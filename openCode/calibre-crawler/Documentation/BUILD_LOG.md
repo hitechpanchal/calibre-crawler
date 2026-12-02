@@ -280,3 +280,28 @@
   beside Classic / Play Books / iBooks and is saved per book with the other text
   prefs. CSS only: the filter is scoped to the reading area, so covers in the
   library, highlights and controls keep their colours.
+- Checking that batch in a real browser turned up a collision that predates it:
+  `/vendor/quotecard/cardmaker.css` is loaded by the reader for the quote-card
+  dialog, and it paints `:root` too - including a `prefers-color-scheme:dark`
+  block on `:root:not([data-theme="light"])` at specificity 0,2,0. That beat the
+  reader's own theme blocks (0,1,1), so on a machine whose OS is in dark mode
+  sepia and dark were repainted with the card palette: a beige accent bar, near
+  white sidebar text on a light sepia panel, and `color-scheme:dark` giving the
+  scroll box a dark native scrollbar. The theme selectors now carry `[data-feel]`
+  (0,2,1) and set `color-scheme` explicitly, so the reader wins and the feels
+  still win over the themes by coming later. Also: the palette's colour input
+  painted its own solid swatch over the rainbow ring, so it is transparent now
+  while remaining the click target.
+- Screen light, after Kobo's ComfortLight PRO: a sun in the header opens a small
+  panel with Brightness (20-100%) and Comfort (0-100% warmth), Auto, and a
+  Bedtime. Brightness is a black layer over the whole window, so the screen
+  itself dims rather than only the page. Comfort keeps the reader's warm tint;
+  Auto now ramps it instead of stepping in three bands: plain white from
+  mid-morning, warming over the three hours before bedtime, candlelight (85%)
+  through the night, then fading back over four hours after waking. The panel's
+  sliders and the reading panel's ComfortLight row write the same prefs, so
+  either door shows the same numbers.
+- The header used to hide itself 2.6 s after the pointer left the top strip,
+  which pulled every popover inside it out from under the pointer mid-drag. The
+  hide now waits while a header menu is open (light panel, settings, export,
+  saved searches, more).

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="light" data-feel="classic">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -70,7 +70,14 @@
     src:url("/vendor/quotecard/fonts/card/spacemono-400.woff2") format("woff2")}
   @font-face{font-family:"Courier Prime";font-weight:400;font-display:swap;
     src:url("/vendor/quotecard/fonts/card/courierprime-400.woff2") format("woff2")}
-  html[data-theme="light"]{
+  /* The theme blocks carry [data-feel] for a reason: the quote-card stylesheet
+     loaded below (/vendor/quotecard/cardmaker.css) also paints :root, and its
+     prefer-dark block (:root:not([data-theme="light"]), 0,2,0) would otherwise
+     beat these (0,1,1) and repaint the reader with the card palette - beige
+     accent, white text on the sepia panel, a dark native scrollbar. At 0,2,1
+     these win, and the feels below still beat them by coming later. */
+  html[data-theme="light"][data-feel]{
+    color-scheme:light;
     --bg:#EAEDED; --panel:#FFFFFF; --panel2:#F7F8F8; --line:#D5D9D9;
     --text:#0F1111; --muted:#565959; --dim:#767676;
     --accent:#FF9900; --accent-soft:#FFF3E0; --accent-line:#F2C078;
@@ -80,7 +87,8 @@
     --head-dim:#C6CBD1; --shadow:0 6px 24px rgba(15,17,17,.18);
     --scroll:#C9CDCD;
   }
-  html[data-theme="sepia"]{
+  html[data-theme="sepia"][data-feel]{
+    color-scheme:light;
     --bg:#E8DFD0; --panel:#FBF6EC; --panel2:#F3ECDD; --line:#DCCFB8;
     --text:#3B2F23; --muted:#6B5A46; --dim:#8A7861;
     --accent:#B4682B; --accent-soft:#F6E7D3; --accent-line:#D9B58C;
@@ -90,7 +98,8 @@
     --head-dim:#C3B39B; --shadow:0 6px 24px rgba(59,47,35,.22);
     --scroll:#C6B79E;
   }
-  html[data-theme="dark"]{
+  html[data-theme="dark"][data-feel]{
+    color-scheme:dark;
     --bg:#0F1111; --panel:#151A1F; --panel2:#1B2229; --line:#2A333C;
     --text:#E7E9EC; --muted:#A0A6AC; --dim:#79818A;
     --accent:#FF9900; --accent-soft:#33260F; --accent-line:#6E5320;
@@ -197,6 +206,37 @@
   #expmenu a:hover{background:var(--hover);text-decoration:none}
   #expmenu .sep{height:1px;background:var(--line);margin:4px 6px}
   #expmenu .cap{font-size:11px;color:var(--dim);padding:4px 10px 2px;text-transform:uppercase;letter-spacing:.06em}
+
+  /* ---- screen light: brightness + ComfortLight, as an e-reader has ------ */
+  #lightwrap{position:relative}
+  #lightpop{
+    position:absolute;right:0;top:36px;width:286px;padding:12px;z-index:160;
+    background:var(--panel);color:var(--text);border:1px solid var(--line);
+    border-radius:12px;box-shadow:var(--shadow);font-family:var(--ui);
+  }
+  #lightpop[hidden]{display:none}
+  #lightpop .lp-row{display:grid;grid-template-columns:78px 1fr 38px;gap:8px;
+    align-items:center;margin:0 0 11px}
+  #lightpop .lp-row label{font-size:10.5px;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--muted)}
+  #lightpop .lp-row output{font-size:11.5px;color:var(--dim);text-align:right;
+    font-variant-numeric:tabular-nums}
+  #lightpop input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
+  #lightpop .lp-auto{display:flex;align-items:center;gap:7px;font-size:12.5px;
+    color:var(--text);margin:2px 0 10px;cursor:pointer}
+  #lightpop .lp-auto span{color:var(--dim);font-size:11.5px}
+  #lightpop .lp-bed{display:grid;grid-template-columns:78px 1fr;gap:8px;
+    align-items:center;font-size:12px}
+  #lightpop .lp-bed label{font-size:10.5px;text-transform:uppercase;
+    letter-spacing:.06em;color:var(--muted)}
+  #lightpop .lp-bed input{background:var(--panel2);border:1px solid var(--line);
+    border-radius:7px;padding:4px 6px;font-size:12px;color:var(--text);width:100%}
+  #lightpop .lp-foot{margin-top:11px;padding-top:9px;border-top:1px solid var(--line);
+    font-size:11px;color:var(--dim);line-height:1.4}
+  /* Brightness is the screen itself dimming, so it covers the whole window -
+     above the header and the panels, below this popover. */
+  #dimtint{position:fixed;inset:0;background:#000;pointer-events:none;
+    z-index:150;opacity:0;transition:opacity .12s linear}
 
   /* ---- thin status bar under the page ---- */
   #status{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:12px;
@@ -714,8 +754,11 @@
     background:conic-gradient(#C8452F,#C48A2E,#8FDD8F,#2F8A87,#8FC0F5,#7B4B94,#C8452F);
     cursor:pointer}
   .fmcustom.on{outline:2px solid var(--accent);outline-offset:2px}
+  /* The input itself stays clickable but invisible: the browser paints its own
+     value as a solid swatch, which covered the rainbow and made the picker look
+     like a fifth fixed colour. */
   .fmcustom input{position:absolute;inset:-8px;width:44px;height:44px;padding:0;
-    border:0;background:none;cursor:pointer}
+    border:0;background:none;cursor:pointer;opacity:0}
 
   /* ---- hide the now-redundant prev/next toolbar nav ---- */
   .nav{display:none}
@@ -1047,6 +1090,34 @@
         <a data-exp="cards-csv" download>CSV (.csv)</a>
       </div>
     </div>
+    <div id="lightwrap">
+      <button id="lightbtn" class="ibtn" aria-expanded="false"
+              title="Screen light — brightness and ComfortLight"
+              aria-label="Screen light">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <div id="lightpop" hidden role="dialog" aria-label="Screen light">
+        <div class="lp-row">
+          <label for="pbright">Brightness</label>
+          <input id="pbright" type="range" min="20" max="100" step="5" value="100">
+          <output id="pbrightval">100%</output>
+        </div>
+        <div class="lp-row">
+          <label for="pwarmth">Comfort</label>
+          <input id="pwarmth" type="range" min="0" max="100" step="5" value="0">
+          <output id="pwarmthval">0%</output>
+        </div>
+        <label class="lp-auto"><input id="pauto" type="checkbox"> Auto
+          <span>white by day, candlelight at bedtime</span></label>
+        <div class="lp-bed">
+          <label for="pbed">Bedtime</label>
+          <input id="pbed" type="time" value="22:00">
+        </div>
+        <div class="lp-foot">Auto warms over the three hours before bedtime and
+          holds through the night. The same settings live in the reading panel.</div>
+      </div>
+    </div>
     <div id="setwrap">
       <button id="setbtn" title="Reading settings — text, spacing, light, motion (S)"
               aria-expanded="false" aria-label="Reading settings">
@@ -1166,6 +1237,7 @@
 </div>
 <div id="veil"></div>
 <div id="bluetint"></div>
+<div id="dimtint"></div>
 
 <div id="selbar"></div>
 <div id="annpop"></div>
@@ -1528,14 +1600,49 @@
     }
   }
 
-  // Auto takes over completely: the manual strength is kept for when the
-  // reader switches back, but it does not colour the screen meanwhile.
+  // ComfortLight PRO. Manual is the slider. Auto ramps the colour instead of
+  // switching it in steps: it starts warming three hours before bedtime,
+  // reaches candlelight at bedtime, holds through the night and fades back to
+  // plain white over the morning.
+  function clockMinutes(d) {
+    const t = d || new Date();
+    return t.getHours() * 60 + t.getMinutes();
+  }
+  function bedMinutes(p) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(p.bedtime || "22:00"));
+    const h = m ? Math.min(23, Math.max(0, Number(m[1]))) : 22;
+    const mi = m ? Math.min(59, Math.max(0, Number(m[2]))) : 0;
+    return h * 60 + mi;
+  }
+  const WARM_FULL = 85;          // what "candlelight" means on the 0-100 scale
   function blueLevel(p) {
-    if (p.blueauto) {
-      const h = new Date().getHours();
-      return h >= 19 || h < 7 ? 55 : h >= 16 || h < 9 ? 30 : 10;
+    if (!p.blueauto) return Math.min(100, Math.max(0, Number(p.blue) || 0));
+    const bed = bedMinutes(p);
+    const dusk = (bed - 180 + 1440) % 1440;     // warmth begins 3 h before bed
+    const night = 540;                          // nine hours of candlelight
+    const since = (clockMinutes() - dusk + 1440) % 1440;
+    if (since < 180) return Math.round(since / 180 * WARM_FULL);
+    if (since < 180 + night) return WARM_FULL;
+    const dawn = since - 180 - night;            // 0 at waking, plain by +4 h
+    return Math.max(0, Math.round(WARM_FULL * (1 - dawn / 240)));
+  }
+  function brightLevel(p) {
+    const v = p.bright === undefined ? 100 : Number(p.bright);
+    return Math.min(100, Math.max(20, Number.isFinite(v) ? v : 100));
+  }
+  // The header popover and the reading panel are two doors to the same prefs,
+  // so whichever one changed, both show the same numbers.
+  function syncLightPop(p) {
+    const bright = brightLevel(p), warm = blueLevel(p);
+    const b = $("pbright"), w = $("pwarmth"), auto = $("pauto"), bed = $("pbed");
+    if (b && document.activeElement !== b) b.value = String(bright);
+    if (w && document.activeElement !== w) w.value = String(warm);
+    if ($("pbrightval")) $("pbrightval").textContent = bright + "%";
+    if ($("pwarmthval")) {
+      $("pwarmthval").textContent = warm + "%" + (p.blueauto ? " auto" : "");
     }
-    return Math.min(100, Math.max(0, Number(p.blue) || 0));
+    if (auto) auto.checked = !!p.blueauto;
+    if (bed && document.activeElement !== bed) bed.value = p.bedtime || "22:00";
   }
 
   function placeTints() {
@@ -1610,6 +1717,13 @@
       tint.classList.toggle("on", lvl > 0);
       tint.style.opacity = String(Math.round(lvl / 100 * 0.6 * 100) / 100);
     }
+    // Brightness darkens the whole window; 100% is the screen as it is.
+    const dim = $("dimtint");
+    if (dim) {
+      const bright = brightLevel(p);
+      dim.style.opacity = String(Math.round((100 - bright) * 0.85) / 100);
+    }
+    syncLightPop(p);
     const slider = $("blue");
     if (slider) {
       slider.disabled = !!p.blueauto;
@@ -1784,8 +1898,8 @@
     }
 
     add(heading("Eye protection"));
-    add(rangeRow("Blue-light filter", "blue", 0, 100, 5,
-      "Warm tint over the page, easier on the eyes at night"));
+    add(rangeRow("ComfortLight", "blue", 0, 100, 5,
+      "Warmth over the page — white by day, candlelight at night"));
     add(checkRow("Follow the time of day", "blueauto",
       "Stronger after sunset, lighter by day"));
 
@@ -3499,6 +3613,10 @@
       $("expmenu").hidden = true;
       $("expbtn").setAttribute("aria-expanded", "false");
     }
+    if (!e.target.closest("#lightwrap") && $("lightpop")) {
+      $("lightpop").hidden = true;
+      $("lightbtn").setAttribute("aria-expanded", "false");
+    }
     // A Define click lives in #selbar/#annpop; do not close the panel that
     // click just opened.
     if (!e.target.closest("#dict") && !e.target.closest("#selbar") &&
@@ -3580,6 +3698,13 @@
       $("expbtn").setAttribute("aria-expanded", menu.hidden ? "false" : "true");
       return;
     }
+    if (e.target.closest("#lightbtn") && $("lightpop")) {
+      const pop = $("lightpop");
+      pop.hidden = !pop.hidden;
+      $("lightbtn").setAttribute("aria-expanded", pop.hidden ? "false" : "true");
+      if (!pop.hidden) syncLightPop(prefs());
+      return;
+    }
     if (e.target.closest("#dclose")) { hideDict(); return; }
 
     const a = e.target.closest("#page a[href^='#c'], #linkpage a[href^='#c']");
@@ -3642,6 +3767,33 @@
     const p = prefs();
     p.feel = e.target.value;
     p.face = e.target.value === "play" ? "sans" : "serif";
+    savePrefs(p);
+    applyPrefs();
+  };
+  // Screen light. Brightness repaints the overlay only; the ComfortLight
+  // slider takes the wheel from Auto, exactly as the e-reader's does.
+  $("pbright").oninput = (e) => {
+    const p = prefs();
+    p.bright = Number(e.target.value);
+    savePrefs(p);
+    applyLook(p);
+  };
+  $("pwarmth").oninput = (e) => {
+    const p = prefs();
+    p.blue = Number(e.target.value);
+    p.blueauto = false;
+    savePrefs(p);
+    applyPrefs();
+  };
+  $("pauto").onchange = (e) => {
+    const p = prefs();
+    p.blueauto = e.target.checked;
+    savePrefs(p);
+    applyPrefs();
+  };
+  $("pbed").onchange = (e) => {
+    const p = prefs();
+    p.bedtime = e.target.value || "22:00";
     savePrefs(p);
     applyPrefs();
   };
@@ -3833,11 +3985,21 @@
         scheduleHide();
       }
     }
+    // A popover hanging below the bar is still the bar. Hiding it while one is
+    // open pulled the light sliders out from under the pointer mid-drag, and the
+    // settings panel and the export menu with them.
+    function headerMenuOpen() {
+      return ["lightpop", "settings", "expmenu", "savedMenu", "saveForm",
+              "moremenu"].some((id) => {
+        const el = $(id);
+        return !!el && !el.hidden;
+      });
+    }
     function scheduleHide() {
       if (headerPinnedNow()) return;
       if (headerHideTimer) clearTimeout(headerHideTimer);
       headerHideTimer = setTimeout(() => {
-        if (headerHovering || headerPinnedNow()) return;
+        if (headerHovering || headerPinnedNow() || headerMenuOpen()) return;
         const h = header(); if (!h) return;
         h.classList.remove("gone");
         void h.offsetWidth;
@@ -3858,7 +4020,10 @@
     }
     document.addEventListener("mousemove", (e) => {
       if (e.clientY < 72) { headerHovering = true; showHeader(); }
-      else { headerHovering = false; scheduleHide(); }
+      else {
+        headerHovering = false;
+        if (!headerMenuOpen()) scheduleHide();
+      }
     }, { passive: true });
     const btn = $("pinbarbtn");
     if (btn) btn.addEventListener("click", () => {
