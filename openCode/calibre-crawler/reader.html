@@ -216,28 +216,28 @@
     border-radius:12px;box-shadow:var(--shadow);font-family:var(--ui);
   }
   #lightpop[hidden]{display:none}
+  /* Options are inset from the panel's own edge, so the sliders and the time
+     field are not flush with the rounded corners. */
   #lightpop .lp-row{display:grid;grid-template-columns:78px 1fr 38px;gap:8px;
-    align-items:center;margin:0 0 11px}
+    align-items:center;margin:0 0 11px;padding:0 6px}
   #lightpop .lp-row label{font-size:10.5px;text-transform:uppercase;
     letter-spacing:.06em;color:var(--muted)}
   #lightpop .lp-row output{font-size:11.5px;color:var(--dim);text-align:right;
     font-variant-numeric:tabular-nums}
   #lightpop input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer}
+  /* Auto owns the filter, so the strength slider is locked, as it was in the
+     old reading panel. */
+  #lightpop input[type=range]:disabled{opacity:.45;cursor:not-allowed}
   #lightpop .lp-auto{display:flex;align-items:center;gap:7px;font-size:12.5px;
-    color:var(--text);margin:2px 0 10px;cursor:pointer}
+    color:var(--text);margin:2px 0 10px;padding:0 6px;cursor:pointer}
   #lightpop .lp-auto span{color:var(--dim);font-size:11.5px}
-  #lightpop .lp-bed{display:grid;grid-template-columns:78px 1fr;gap:8px;
-    align-items:center;font-size:12px}
-  #lightpop .lp-bed label{font-size:10.5px;text-transform:uppercase;
-    letter-spacing:.06em;color:var(--muted)}
-  #lightpop .lp-bed input{background:var(--panel2);border:1px solid var(--line);
-    border-radius:7px;padding:4px 6px;font-size:12px;color:var(--text);width:100%}
-  #lightpop .lp-foot{margin-top:11px;padding-top:9px;border-top:1px solid var(--line);
+  #lightpop .lp-foot{margin-top:11px;padding:9px 6px 0;border-top:1px solid var(--line);
     font-size:11px;color:var(--dim);line-height:1.4}
-  /* Brightness is the screen itself dimming, so it covers the whole window -
-     above the header and the panels, below this popover. */
-  #dimtint{position:fixed;inset:0;background:#000;pointer-events:none;
-    z-index:150;opacity:0;transition:opacity .12s linear}
+  /* Brightness dims the reading pane itself, like the sepia veil and the warmth
+     do: the page and nothing else. Header, side panel and status bar stay lit,
+     and placeTints() keeps the sheet on the scroller's box. */
+  #dimtint{position:fixed;background:#000;pointer-events:none;
+    z-index:24;opacity:0;transition:opacity .12s linear}
 
   /* ---- thin status bar under the page ---- */
   #status{flex:0 0 auto;position:relative;display:flex;align-items:center;gap:12px;
@@ -1100,7 +1100,7 @@
     </div>
     <div id="lightwrap">
       <button id="lightbtn" class="ibtn" aria-expanded="false"
-              title="Screen light — brightness and ComfortLight"
+              title="Screen light — brightness and blue light"
               aria-label="Screen light">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/>
           <path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4l1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
@@ -1112,18 +1112,16 @@
           <output id="pbrightval">100%</output>
         </div>
         <div class="lp-row">
-          <label for="pwarmth">Comfort</label>
+          <label for="pwarmth">Blue light</label>
           <input id="pwarmth" type="range" min="0" max="100" step="5" value="0">
           <output id="pwarmthval">0%</output>
         </div>
-        <label class="lp-auto"><input id="pauto" type="checkbox"> Auto
-          <span>white by day, candlelight at bedtime</span></label>
-        <div class="lp-bed">
-          <label for="pbed">Bedtime</label>
-          <input id="pbed" type="time" value="22:00">
-        </div>
-        <div class="lp-foot">Auto warms over the three hours before bedtime and
-          holds through the night. The same settings live in the reading panel.</div>
+        <label class="lp-auto"><input id="pauto" type="checkbox"> Follow the time of day
+          <span>10% by day, 30% at dusk, 55% through the night</span></label>
+        <div class="lp-foot">Follow the time of day owns the filter while it is
+          on: 10% from 9 am to 4 pm, 30% in the late afternoon and early
+          morning, 55% from 7 pm to 7 am. Turn it off to set the strength
+          yourself.</div>
       </div>
     </div>
     <button id="quotebtn" class="ibtn" title="Turn the selection into a quote card"
@@ -1619,31 +1617,15 @@
     }
   }
 
-  // ComfortLight PRO. Manual is the slider. Auto ramps the colour instead of
-  // switching it in steps: it starts warming three hours before bedtime,
-  // reaches candlelight at bedtime, holds through the night and fades back to
-  // plain white over the morning.
-  function clockMinutes(d) {
-    const t = d || new Date();
-    return t.getHours() * 60 + t.getMinutes();
-  }
-  function bedMinutes(p) {
-    const m = /^(\d{1,2}):(\d{2})$/.exec(String(p.bedtime || "22:00"));
-    const h = m ? Math.min(23, Math.max(0, Number(m[1]))) : 22;
-    const mi = m ? Math.min(59, Math.max(0, Number(m[2]))) : 0;
-    return h * 60 + mi;
-  }
-  const WARM_FULL = 85;          // what "candlelight" means on the 0-100 scale
+  // ComfortLight PRO. Manual is the slider. Auto is the reader's older stepped
+  // curve, restored as it was: gentle by day, warmer through the late afternoon
+  // and early morning, candlelight from 7 pm to 7 am.
   function blueLevel(p) {
-    if (!p.blueauto) return Math.min(100, Math.max(0, Number(p.blue) || 0));
-    const bed = bedMinutes(p);
-    const dusk = (bed - 180 + 1440) % 1440;     // warmth begins 3 h before bed
-    const night = 540;                          // nine hours of candlelight
-    const since = (clockMinutes() - dusk + 1440) % 1440;
-    if (since < 180) return Math.round(since / 180 * WARM_FULL);
-    if (since < 180 + night) return WARM_FULL;
-    const dawn = since - 180 - night;            // 0 at waking, plain by +4 h
-    return Math.max(0, Math.round(WARM_FULL * (1 - dawn / 240)));
+    if (p.blueauto) {
+      const h = new Date().getHours();
+      return h >= 19 || h < 7 ? 55 : h >= 16 || h < 9 ? 30 : 10;
+    }
+    return Math.min(100, Math.max(0, Number(p.blue) || 0));
   }
   function brightLevel(p) {
     const v = p.bright === undefined ? 100 : Number(p.bright);
@@ -1653,22 +1635,26 @@
   // so whichever one changed, both show the same numbers.
   function syncLightPop(p) {
     const bright = brightLevel(p), warm = blueLevel(p);
-    const b = $("pbright"), w = $("pwarmth"), auto = $("pauto"), bed = $("pbed");
+    const b = $("pbright"), w = $("pwarmth"), auto = $("pauto");
     if (b && document.activeElement !== b) b.value = String(bright);
-    if (w && document.activeElement !== w) w.value = String(warm);
+    if (w) {
+      if (document.activeElement !== w) w.value = String(warm);
+      w.disabled = !!p.blueauto;
+      w.title = p.blueauto ? "Locked: the filter follows the time of day"
+        : "Warm tint over the page, easier on the eyes at night";
+    }
     if ($("pbrightval")) $("pbrightval").textContent = bright + "%";
     if ($("pwarmthval")) {
       $("pwarmthval").textContent = warm + "%" + (p.blueauto ? " auto" : "");
     }
     if (auto) auto.checked = !!p.blueauto;
-    if (bed && document.activeElement !== bed) bed.value = p.bedtime || "22:00";
   }
 
   function placeTints() {
     const sc = $("scroller");
     if (!sc) return;
     const r = sc.getBoundingClientRect();
-    ["veil", "bluetint"].forEach((id) => {
+    ["veil", "bluetint", "dimtint"].forEach((id) => {
       const el = $(id);
       if (!el) return;
       el.style.left = r.left + "px";
@@ -1736,7 +1722,7 @@
       tint.classList.toggle("on", lvl > 0);
       tint.style.opacity = String(Math.round(lvl / 100 * 0.6 * 100) / 100);
     }
-    // Brightness darkens the whole window; 100% is the screen as it is.
+    // Brightness darkens the reading pane; 100% is the page as it is.
     const dim = $("dimtint");
     if (dim) {
       const bright = brightLevel(p);
@@ -3827,12 +3813,6 @@
   $("pauto").onchange = (e) => {
     const p = prefs();
     p.blueauto = e.target.checked;
-    savePrefs(p);
-    applyPrefs();
-  };
-  $("pbed").onchange = (e) => {
-    const p = prefs();
-    p.bedtime = e.target.value || "22:00";
     savePrefs(p);
     applyPrefs();
   };

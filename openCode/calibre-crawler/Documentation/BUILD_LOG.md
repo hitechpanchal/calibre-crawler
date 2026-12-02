@@ -293,14 +293,15 @@
   painted its own solid swatch over the rainbow ring, so it is transparent now
   while remaining the click target.
 - Screen light, after Kobo's ComfortLight PRO: a sun in the header opens a small
-  panel with Brightness (20-100%) and Comfort (0-100% warmth), Auto, and a
-  Bedtime. Brightness is a black layer over the whole window, so the screen
-  itself dims rather than only the page. Comfort keeps the reader's warm tint;
-  Auto now ramps it instead of stepping in three bands: plain white from
-  mid-morning, warming over the three hours before bedtime, candlelight (85%)
-  through the night, then fading back over four hours after waking. The panel's
-  sliders and the reading panel's ComfortLight row write the same prefs, so
-  either door shows the same numbers.
+  panel with Brightness (20-100%), and Blue light (0-100%) with Follow the time
+  of day. Brightness dims only the reading pane (see below). Blue light is the
+  reader's own filter, the amber `#FFB468` layer in multiply: the panel's row
+  writes the same `blue`/`blueauto` prefs the reading panel's old ComfortLight
+  row did, with its label, and the slider locks while Follow the time of day is
+  on ("the filter follows the time of day"), as it did there. Follow the time
+  of day is the reader's older stepped curve, restored as it was: 10% by day,
+  30% through the late afternoon and early morning, candlelight (55%) from
+  7 pm to 7 am - so the Bedtime field went with the ramp it belonged to.
 - The header used to hide itself 2.6 s after the pointer left the top strip,
   which pulled every popover inside it out from under the pointer mid-drag. The
   hide now waits while a header menu is open (light panel, settings, export,
@@ -318,10 +319,20 @@
   YAML front matter and `tags:` for Obsidian, inline `#books #highlights` for
   Joplin, and no front matter for Notion, which would otherwise import the YAML
   as literal text (`export_note` in reader.py).
-- The screen's light now lives in one place: brightness, ComfortLight, Auto and
-  Bedtime behind the sun button, and the reading panel's eye-protection rows are
-  gone. The reading settings button is a hamburger (it was a gear, the same shape
-  the light button used) and sits next to the pin.
+- The screen's light now lives in one place: brightness and blue light behind
+  the sun button, and the reading panel's eye-protection rows are gone. The
+  reading settings button is a hamburger (it was a gear, the same shape the
+  light button used) and sits next to the pin.
+- Brightness only dims the reading pane now, not the window: `#dimtint` shares the
+  scroller's box through `placeTints()`, like the sepia veil and the warmth, so the
+  header, side panel and status bar stay lit.
+- The Screen light panel's rows are inset from its edge (6px), so the sliders and
+  the time field no longer kiss the rounded corners.
+- Its warmth control is the old reading-panel filter again, not a new one: the row
+  says "Blue light", the switch says "Follow the time of day" (stronger after
+  sunset, lighter by day), and the strength slider locks while the switch is on,
+  exactly as that row did. The filter is the same amber `#FFB468` layer in
+  multiply, so nothing about it changed but the name.
 - The speed-read and quote buttons in the header are drawn, not glyphs: the
   two-triangle arrow from SVGrepo's "triangle double arrow right", both
   paths filled `#B40101`, and the circled quote from "double quote round",
