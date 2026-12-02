@@ -1,0 +1,227 @@
+# Calibre Crawler — Master Prompt (living document)
+
+> Last amended: 2026-12-01. Append a dated note at the bottom whenever the app changes.
+
+You are building **Calibre Crawler**: a Python-stdlib-only, single-machine web app
+that gives a faceted search UI over Calibre ebook libraries stored at
+`D:\myEbooks`, plus its own browser reader (`/reader`) for EPUB / MOBI / AZW3 / PDF.
+No external Python dependencies. Every `metadata.db` is opened read-only; library
+files are never written; no cover caching; reader state lives only in
+`calibre-crawler/reader-state.json`.
+
+## 1. Stack and constraints
+
+- Python 3 standard library only (`http.server`, `sqlite3`, `json`, `pathlib`,
+  `zipfile`, `re`, `urllib`, …).
+- One process, one port (default 8765). Static files served from the same
+  directory as `server.py`.
+- Read-only access to Calibre libraries. Writes are limited to
+  `reader-state.json` and the `uploads/` directory for externally opened files.
+- Windows console is cp1252: print ASCII only (`encode("ascii", "replace")`).
+- Server recipe: find the listener PID, kill it, then start
+  `python -u server.py --port 8765 > run.log 2>&1` in the background from the
+  `calibre-crawler/` directory. Register the preview with that PID.
+
+## 2. Data model
+
+### Libraries
+- Discovered by scanning `D:\myEbooks` for `metadata.db` files. Each library has a
+  name, path and id. The selected library is persisted in a cookie/URL param.
+- Books: read from Calibre's `books` / `authors` / `tags` / `series` /
+  `publishers` / `languages` / `data` tables. Fields: id, title, authors, series,
+  series_index, tags, publisher, language, pubdate, comments, formats, has_cover,
+  path (relative to library root).
+
+### Reader state (`reader-state.json`)
+Per book key (`libid:bookid` or `ext:<path>`):
+- `annotations`: list of `{id, chapter, text, note, color, created, updated}`.
+- `notes`: list of `{id, body, created}`.
+- `cards`: list of `{id, front, back, chapter, created, updated}`.
+- `last`: `{chapter, offset}` (scroll ratio within the chapter).
+- `progress`: `{chapter, total, pct, updated}`.
+
+### External files
+- Opened via `/reader?key=ext:<encoded path>` or uploaded through the shelf.
+- Stored under `uploads/` with a generated key. Supported formats: EPUB, MOBI,
+  AZW3, PDF. The reader treats them exactly like library books (highlights,
+  notes, cards, progress, export) except there is no cover.
+
+## 3. Server routes
+
+- `GET /` → `index.html` (library).
+- `GET /reader` → `reader.html`.
+- `GET /api/libraries` → list of libraries.
+- `GET /api/books?lib=…&q=…&facet=…` → faceted search results.
+- `GET /api/book/<key>` → full metadata.
+- `GET /cover/<key>` → `cover.jpg` from the book folder (404 if absent).
+- `GET /api/reader/manifest?key=…&bfmt=…` → `{key, title, authors, library,
+  format, native, file_url, chapters, state, formats, style_url, cover_url}`.
+- `GET /api/reader/chapter?key=…&n=…` → `{html, css, body_class}`.
+- `GET /api/reader/asset?key=…&p=…` → binary asset inside an EPUB.
+- `GET /api/reader/file?key=…` → the raw book file (for native PDFs).
+- `GET /api/reader/style?key=…` → the book's CSS.
+- `GET /api/reader/export?key=…&fmt=…` → Markdown / HTML / TXT / Anki / CSV /
+  JSON exports.
+- `POST /api/reader/position` → save `{key, chapter, offset, total}`.
+- `POST /api/reader/annotation`, `/note`, `/card` → CRUD for marks.
+- `POST /api/reader/translate` → proxy to Google Translate.
+- `POST /api/reader/upload?name=…` → store an external file and return its key.
+- `GET /api/reader/external` → shelf data for the start screen.
+- `GET /api/reading-now` → books in progress.
+- `GET /manifest.webmanifest` (or `/manifest.json`) → PWA manifest.
+- `GET /sw.js` → service worker (app-shell cache).
+- `GET /offline.html` → offline fallback page.
+- `GET /favicon.png` → app icon (64×64 PNG).
+
+## 4. Reader engine (`reader.py`)
+
+- `EpubBook`: unpacks the EPUB zip, parses OPF (spine, manifest, metadata,
+  TOC via NCX/nav), extracts per-chapter HTML and CSS, rewrites links/images,
+  resolves the cover. Chapters are the spine items.
+  - Contents are the book's own: the EPUB 3 nav document first (even when the
+    package forgets `properties="nav"` and the file is just `nav.xhtml` or
+    `toc.xhtml`; only the `toc` <nav> is read, not landmarks), then the NCX.
+    A title is guessed from the chapter's own heading only for a reading unit
+    the book's contents do not name (cover, copyright, a part divider), and
+    only when the book has neither a nav nor an NCX is the whole list made up.
+  - `book.toc` is that contents as nested `[{label, n, children}]`, sent to the
+    reader in the manifest. The Contents panel renders it in the book's order
+    and nesting, jumps to `n` (the spine index), and lists any reading unit the
+    contents skip under "Not in the contents" so nothing becomes unreachable.
+    Entries with children fold by a caret (a Part heading row folds whole); the
+    folded paths live in `crawler.toc.<key>` in localStorage, and a part opens
+    itself when the chapter being read is inside it.
+- Page turns: `turn()` is the fallback (slide/fade). The curl runs through
+  `flipSwap()`, which wraps the change that makes the next page in
+  `document.startViewTransition` so the browser snapshots the real page, then
+  styles `::view-transition-old/new(pageflip)` from `html[data-turn="next|back"]`
+  (`#scroller` carries `view-transition-name:pageflip`). The change itself is
+  always applied — never behind a feature check — and a 140ms timer covers a
+  browser that holds the snapshot (hidden tab).
+- Book files are borrowed, never held: `EpubBook` opens its zip for the life of
+  the parsed copy, so the cache keeps only a few books, closes whatever it drops
+  or replaces (`_shut`), and the reader page calls `forget_book()` through
+  `/api/reader/close` on `pagehide`. A leaked handle stops Calibre from editing
+  or replacing that book (Windows: "already opened in Python").
+- `MobiBook` / `Azw3Book`: unpack the MOBI/AZW3 via Calibre's `mobimeta` logic
+  (stdlib reimplementation) into an intermediate HTML, split into chapters.
+- `PdfBook`: extracts text per page using a real PDF parser:
+  - `_pdf_objects` splits the file into numbered objects.
+  - `_pdf_font_maps_by_stream` walks each page's `/Resources /Font` dict and
+    resolves `ToUnicode` CMaps (bfchar, bfrange, array form) per font.
+  - `_pdf_stream_text` decodes strings (`Tj`, `TJ`) using the active font's map,
+    tracks `Tf`, and joins glyph-by-glyph runs into words (`_join_glyphs`).
+  - `_looks_readable` rejects mojibake (≥ 200 letters must contain common
+    English fragments like the/and/ing/ion/ent/tha/for/ere/ate/his/her).
+  - If readable, each page is a chapter; otherwise `native = True` (browser
+    viewer fallback).
+- `external_key`, `external_path`, `external_target`: helpers for non-library
+  books.
+- `manifest(book, key, meta)`: builds the manifest dict, including
+  `cover_url = /cover/<key>` for library books.
+- `book_state`, `save_state`: read/write `reader-state.json`.
+- Annotations, notes, cards: CRUD functions that mutate state and persist.
+
+## 5. Reader UI (`reader.html`)
+
+### Layout
+- Header: back link, title/authors, cover thumbnail (26×36), tool cluster.
+- `#scroller` (main) with `#page` article; `#veil` and `#blue` overlays cover the
+  whole reading area.
+- `#side` aside: tabs (Contents, Marks, Cards), scrollable pane, credit footer.
+- `#status` bar: chapter number, fold chip, page/progress, progress fill.
+- Overlays: selection bar, annotation pop, link popup, study, format picker, modal,
+  toast.
+
+### Reading controls (gear panel `#settings`)
+- Page layout: flow (pages/continuous), columns (1/2/3), feel (classic/play/ibooks/paper),
+  alignment, theme (light/sepia/dark).
+- Text: font (serif/sans), size (slider 14–32), line spacing, paragraph spacing,
+  first-line indent, hyphenation.
+- Eye protection: blue-light slider (0–100) + "follow time of day" auto.
+- Motion & scrolling: page turn (curl/slide/off), auto-scroll speed, wheel step
+  (line/page/pixel).
+- Bookmark fold: fold colour (red/gold/teal/plum).
+- This book: format (when multiple).
+- Keyboard: rebindable shortcuts (bigger/smaller/theme), default Shift+= / Shift+- / Shift+D.
+
+### Preferences (`localStorage` key `crawlerReaderPrefs`)
+size, theme, face, feel, align, cols, flow, autospeed, lh, ps, indent, hyphen,
+blue, blueauto, wstep, anim, foldcolor, side, keys.
+
+### Features
+- Spread paging: CSS multi-column; page padding 0 in spread; side margins on
+  `main.spread`; turns use `behavior:"instant"`; `step` advances
+  `columns × (columnWidth + gap)`.
+- Sepia: sticky `#veil` overlay (multiply blend) over the whole reading area;
+  paper stays white.
+- Blue-light filter: `#blue` overlay, opacity from slider or auto time-of-day.
+- Auto-scroll, TTS (Web Speech), wheel paging, internal-link popup, external
+  links in a new tab.
+- Highlights (4 colours) with notes, marks list, export (Markdown/HTML/TXT).
+- Flashcards (front/back, study mode, export Anki/CSV/JSON).
+- Book notes.
+- Page turn: a short fade in the turn direction (the jumpy curl was removed
+  on request).
+- Click zones: left 12% of the reading area → previous page/chapter, right 12% →
+  next.
+- Rabbit-ear fold: a corner curl in the manner of `codepen.io/libbyriley/pen/ZGrymM`
+  (45-degree gradient flap, peeled corner, soft shadow), pinned to the page's own
+  top-right corner. An unfolded page shows only a faint 20 px crease (no shadow,
+  no colour); it doubles to 44 px and curls up on hover, and once the page is
+  folded the chosen colour fills the flap triangle alone. The ear sits on the
+  corner of the page on screen, so a fold can be made anywhere in a chapter, not
+  only at its first page; it records page and scroll position. Click marks the
+  current position; the chip in the status bar jumps back.
+- Re-opening a book resumes at the saved chapter and offset, with a "Back to
+  chapter N, M% in" toast. `history.scrollRestoration = "manual"`, and the
+  restore is re-applied over the first moments in case a reflow clamps it.
+- Cover thumbnail in the header (from `/cover/<key>`).
+- Keyboard shortcuts for size and theme, rebindable.
+
+### Native PDF fallback
+When `_looks_readable` is false, render an iframe to `file_url` plus a notice and
+an "Open in a new tab" link.
+
+## 6. Library UI (`index.html`)
+
+- Faceted search over title/author/series/tags/publisher/language.
+- Header buttons: Reading, Open a book…, More (dropdown: Libraries, Review,
+  Stats). All with icons and tooltips.
+- Footer: "Calibre Crawler is developed by @hitechpanchal" with profile link.
+- Grid of book cards with covers, metadata chips, format badges.
+- Detail panel, resize handle, sort/order, library selector, rescan.
+- Reading overlay listing in-progress books with progress.
+
+## 7. Files
+
+- `server.py` — HTTP server, routing, Calibre DB access, reader APIs.
+- `reader.py` — extraction engine and state persistence.
+- `reader.html` — reader UI.
+- `index.html` — library UI.
+- `reader-state.json` — per-book reader state.
+- `uploads/` — externally opened files.
+- `manifest.webmanifest`, `sw.js`, `offline.html` — PWA offline app shell.
+- `MASTER_PROMPT.md` — this file.
+- `BUILD_LOG.md` — chronological feature history.
+
+## 8. Verification checklist
+
+- `python -m py_compile reader.py server.py`.
+- `node --check` on the inline scripts of both HTML files.
+- Start the server, confirm `GET /` and `GET /reader` return 200.
+- Open a text PDF → readable chapters, no iframe; open a scanned PDF → iframe +
+  notice + new-tab link.
+- Browser: spread geometry at 1280px, 2 pages (no sliver); sepia overlay covers
+  the whole reading area and sticks while scrolling.
+- Status bar shows chapter/progress; fold chip works; click zones turn pages.
+- Report honestly what was and was not checked.
+
+## Amendment log
+
+- 2026-12-01: Offline/PWA shell added (manifest, service worker caching the app shell, offline fallback page, SW registration in both pages).
+- 2026-11-28: Initial master prompt covering the full app through the PDF
+  ToUnicode fix, attribution footer, "Open a book…" entry, and the 15-item
+  reader enhancement batch (settings panel, blue-light, status bar, fold, curl,
+  click zones, cover, spacing/indent/hyphenation, size slider + shortcuts, wheel
+  step, library icon dropdown).

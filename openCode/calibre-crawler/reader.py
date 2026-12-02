@@ -1,0 +1,2501 @@
+#!/usr/bin/env python3
+"""
+Calibre Crawler's own reader - the engine behind /reader.
+
+Standard library only. EPUBs are read straight out of the book folder and
+turned into clean HTML chapters; MOBI/AZW3 first try Calibre's own
+ebook-convert (it is already installed for the viewer), and a plain MOBI7 is
+unpacked in-process when Calibre is missing; PDFs give up their text when the
+file is simple enough, otherwise the page falls back to the browser's own PDF
+viewer.
+
+Nothing in the library is ever written. Highlights, notes and reading
+positions live in reader-state.json beside this file, keyed by the same
+"library:book" key the search page uses.
+"""
+
+from __future__ import annotations
+
+import base64
+import csv
+import html
+import io
+import json
+import mimetypes
+import os
+import posixpath
+import re
+import shutil
+import subprocess
+import threading
+import time
+import urllib.parse
+import urllib.request
+import zipfile
+import zlib
+from html.parser import HTMLParser
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+STATE_PATH = HERE / "reader-state.json"
+CACHE_DIR = HERE / ".reader-cache"
+
+COLORS = {"yellow", "green", "blue", "pink"}
+MAX_ANNOTATIONS = 2000
+MAX_NOTES = 500
+MAX_CARDS = 2000
+MAX_VOCAB = 2000
+MAX_MASTER_VOCAB = 20000
+
+FORMAT_ORDER = ("EPUB", "AZW3", "MOBI", "PDF")
+
+
+class Unsupported(Exception):
+    """The book exists but this build cannot turn it into readable text."""
+
+
+# --------------------------------------------------------------------------
+# highlights, notes and reading positions (our own file, never the library)
+# --------------------------------------------------------------------------
+
+_STATE_LOCK = threading.Lock()
+_STATE_CACHE: dict = {}
+_BOOKS: dict = {}
+_BOOKS_LOCK = threading.Lock()
+
+
+def _state() -> dict:
+    try:
+        st = STATE_PATH.stat()
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        stamp = None
+    if stamp is not None and _STATE_CACHE.get("stamp") == stamp:
+        return _STATE_CACHE["data"]
+    data: dict = {"books": {}, "vocab": []}
+    try:
+        raw = json.loads(STATE_PATH.read_text(encoding="utf-8"))
+        if isinstance(raw, dict) and isinstance(raw.get("books"), dict):
+            data = raw
+    except Exception:
+        pass
+    if not isinstance(data.get("vocab"), list):
+        data["vocab"] = []
+    else:
+        data.setdefault("vocab", [])
+    _STATE_CACHE["stamp"], _STATE_CACHE["data"] = stamp, data
+    return data
+
+
+def _save(data: dict) -> None:
+    tmp = STATE_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    os.replace(tmp, STATE_PATH)
+    _STATE_CACHE.pop("stamp", None)
+
+
+def _empty_entry() -> dict:
+    return {"annotations": [], "notes": [], "cards": [], "vocab": [],
+            "last": {}, "progress": {}, "prefs": {}}
+
+
+def book_state(key: str) -> dict:
+    """One book's annotations, notes, cards and last position (never the library)."""
+    ent = _state()["books"].get(key) or {}
+    return {
+        "annotations": [dict(a) for a in (ent.get("annotations") or [])],
+        "notes": [dict(n) for n in (ent.get("notes") or [])],
+        "cards": [dict(c) for c in (ent.get("cards") or [])],
+        "vocab": [dict(v) for v in (ent.get("vocab") or [])],
+        "last": dict(ent.get("last") or {}),
+        "progress": dict(ent.get("progress") or {}),
+        "prefs": dict(ent.get("prefs") or {}),
+    }
+
+
+def _mutate(key: str, fn):
+    with _STATE_LOCK:
+        data = _state()
+        books = data.setdefault("books", {})
+        ent = books.get(key)
+        if not isinstance(ent, dict):
+            ent = books[key] = _empty_entry()
+        ent.setdefault("annotations", [])
+        ent.setdefault("notes", [])
+        ent.setdefault("cards", [])
+        ent.setdefault("vocab", [])
+        ent.setdefault("prefs", {})
+        result = fn(ent)
+        _save(data)
+        return result
+
+
+def _clean_pos(pos) -> dict | None:
+    if not isinstance(pos, dict):
+        return None
+    path = pos.get("path")
+    if not isinstance(path, list) or not path or len(path) > 64:
+        return None
+    try:
+        steps = [int(i) for i in path]
+        offset = max(0, int(pos.get("offset") or 0))
+    except (TypeError, ValueError):
+        return None
+    if any(i < 0 or i > 5000 for i in steps):
+        return None
+    return {"path": steps, "offset": offset}
+
+
+def _clean_ann(ann: dict) -> dict:
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    kind = "highlight" if str(ann.get("kind")) == "highlight" else "note"
+    try:
+        chapter = max(1, int(ann.get("chapter") or 1))
+    except (TypeError, ValueError):
+        chapter = 1
+    color = str(ann.get("color") or "yellow")
+    return {
+        "id": str(ann.get("id") or "")[:40],
+        "kind": kind,
+        "color": color if color in COLORS else "yellow",
+        "chapter": chapter,
+        "chapter_title": str(ann.get("chapter_title") or "")[:200],
+        "quote": str(ann.get("quote") or "")[:4000],
+        "note": str(ann.get("note") or "")[:4000],
+        "created": str(ann.get("created") or "")[:40] or now,
+        "start": _clean_pos(ann.get("start")),
+        "end": _clean_pos(ann.get("end")),
+    }
+
+
+def add_annotation(key: str, raw: dict) -> dict:
+    """Add or extend a highlight (a highlight with a note is an annotation)."""
+    ann = _clean_ann(raw or {})
+
+    def work(ent: dict) -> dict:
+        items = ent["annotations"]
+        existing = None
+        if ann["id"]:
+            existing = next((a for a in items if a.get("id") == ann["id"]), None)
+        if existing is None and ann["kind"] == "highlight" and ann["start"] and ann["end"]:
+            for a in items:
+                if (a.get("kind") == "highlight" and a.get("chapter") == ann["chapter"]
+                        and a.get("start") == ann["start"] and a.get("end") == ann["end"]):
+                    existing = a
+                    break
+        if existing is not None:
+            existing["note"] = ann["note"] or existing.get("note", "")
+            existing["color"] = ann["color"]
+            existing["chapter_title"] = ann["chapter_title"] or existing.get("chapter_title", "")
+            return dict(existing)
+        if len(items) >= MAX_ANNOTATIONS:
+            raise ValueError("this book already has the maximum number of highlights")
+        ann["id"] = ann["id"] or f"h{int(time.time() * 1000):x}{len(items):x}"
+        items.append(ann)
+        return dict(ann)
+
+    try:
+        return _mutate(key, work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+
+
+def update_annotation(key: str, ann_id: str, patch: dict) -> dict | None:
+    def work(ent: dict):
+        for a in ent["annotations"]:
+            if a.get("id") == ann_id:
+                if "note" in patch:
+                    a["note"] = str(patch.get("note") or "")[:4000]
+                if str(patch.get("color")) in COLORS:
+                    a["color"] = str(patch["color"])
+                return dict(a)
+        return None
+
+    return _mutate(key, work)
+
+
+def delete_annotation(key: str, ann_id: str) -> bool:
+    def work(ent: dict) -> bool:
+        before = len(ent["annotations"])
+        ent["annotations"] = [a for a in ent["annotations"] if a.get("id") != ann_id]
+        return len(ent["annotations"]) != before
+
+    return bool(_mutate(key, work))
+
+
+def add_note(key: str, raw: dict) -> dict:
+    text = str((raw or {}).get("text") or "").strip()[:8000]
+    if not text:
+        raise Unsupported("a note needs some text")
+    note = {
+        "id": str((raw or {}).get("id") or "")[:40] or f"n{int(time.time() * 1000):x}",
+        "text": text,
+        "chapter": int((raw or {}).get("chapter") or 0) or 1,
+        "chapter_title": str((raw or {}).get("chapter_title") or "")[:200],
+        "created": time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+
+    def work(ent: dict) -> dict:
+        if len(ent["notes"]) >= MAX_NOTES:
+            raise ValueError("this book already has the maximum number of notes")
+        ent["notes"].append(note)
+        return dict(note)
+
+    try:
+        return _mutate(key, work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+
+
+def delete_note(key: str, note_id: str) -> bool:
+    def work(ent: dict) -> bool:
+        before = len(ent["notes"])
+        ent["notes"] = [n for n in ent["notes"] if n.get("id") != note_id]
+        return len(ent["notes"]) != before
+
+    return bool(_mutate(key, work))
+
+
+def _clean_card(raw: dict) -> dict:
+    try:
+        chapter = max(1, int((raw or {}).get("chapter") or 1))
+    except (TypeError, ValueError):
+        chapter = 1
+    return {
+        "id": str((raw or {}).get("id") or "")[:40],
+        "front": str((raw or {}).get("front") or "").strip()[:4000],
+        "back": str((raw or {}).get("back") or "").strip()[:4000],
+        "chapter": chapter,
+        "chapter_title": str((raw or {}).get("chapter_title") or "")[:200],
+        "created": str((raw or {}).get("created") or "")[:40]
+        or time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+
+
+def add_card(key: str, raw: dict) -> dict:
+    card = _clean_card(raw or {})
+    if not card["front"]:
+        raise Unsupported("a card needs a front")
+
+    def work(ent: dict) -> dict:
+        if len(ent["cards"]) >= MAX_CARDS:
+            raise ValueError("this book already has the maximum number of cards")
+        card["id"] = card["id"] or f"k{int(time.time() * 1000):x}{len(ent['cards']):x}"
+        ent["cards"].append(card)
+        return dict(card)
+
+    try:
+        return _mutate(key, work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+
+
+def update_card(key: str, card_id: str, patch: dict) -> dict | None:
+    def work(ent: dict):
+        for c in ent["cards"]:
+            if c.get("id") == card_id:
+                if "front" in patch and str(patch.get("front") or "").strip():
+                    c["front"] = str(patch["front"]).strip()[:4000]
+                if "back" in patch:
+                    c["back"] = str(patch.get("back") or "").strip()[:4000]
+                return dict(c)
+        return None
+
+    return _mutate(key, work)
+
+
+def delete_card(key: str, card_id: str) -> bool:
+    def work(ent: dict) -> bool:
+        before = len(ent["cards"])
+        ent["cards"] = [c for c in ent["cards"] if c.get("id") != card_id]
+        return len(ent["cards"]) != before
+
+    return bool(_mutate(key, work))
+
+
+# A vocabulary card is a word and what it means - a dictionary definition or
+# the same word translated into a language being learned. It is deliberately
+# its own list: a flashcard is a passage from this book that the reader chose
+# to ask themselves about, a vocabulary card is a word worth knowing. Mixing
+# them would make both decks worse.
+
+def _clean_vocab(raw: dict) -> dict:
+    kind = str((raw or {}).get("kind") or "definition")
+    if kind not in ("definition", "translation"):
+        kind = "definition"
+    try:
+        chapter = max(1, int((raw or {}).get("chapter") or 1))
+    except (TypeError, ValueError):
+        chapter = 1
+    return {
+        "id": str((raw or {}).get("id") or "")[:40],
+        "word": " ".join(str((raw or {}).get("word") or "").split())[:120],
+        "meaning": str((raw or {}).get("meaning") or "").strip()[:4000],
+        "kind": kind,
+        "lang": re.sub(r"[^A-Za-z-]", "", str((raw or {}).get("lang") or ""))[:12],
+        "pos": re.sub(r"[^A-Za-z .]", "", str((raw or {}).get("pos") or ""))[:40],
+        "phonetic": str((raw or {}).get("phonetic") or "").strip()[:80],
+        "chapter": chapter,
+        "chapter_title": str((raw or {}).get("chapter_title") or "")[:200],
+        "book": str((raw or {}).get("book") or "")[:200],
+        "created": str((raw or {}).get("created") or "")[:40]
+        or time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+
+
+def add_vocab(key: str, raw: dict) -> dict:
+    """Save one word and its meaning.
+
+    The same word saved again updates the meaning it already has rather than
+    piling up identical cards - a reader looking the word up a second time in
+    a later chapter wants the newer sense, not a duplicate.
+    """
+    card = _clean_vocab(raw or {})
+    if not card["word"]:
+        raise Unsupported("a vocabulary card needs a word")
+    if not card["meaning"]:
+        raise Unsupported("a vocabulary card needs a meaning")
+
+    def work(ent: dict) -> dict:
+        for old in ent["vocab"]:
+            if (str(old.get("word", "")).lower() == card["word"].lower()
+                    and old.get("kind") == card["kind"]
+                    and (old.get("lang") or "") == card["lang"]):
+                old["meaning"] = card["meaning"]
+                if card["pos"]:
+                    old["pos"] = card["pos"]
+                if card["phonetic"]:
+                    old["phonetic"] = card["phonetic"]
+                out = dict(old)
+                out["duplicate"] = True
+                return out
+        if len(ent["vocab"]) >= MAX_VOCAB:
+            raise ValueError("this book already has the maximum number of words")
+        card["id"] = card["id"] or f"v{int(time.time() * 1000):x}{len(ent['vocab']):x}"
+        ent["vocab"].append(card)
+        return dict(card)
+
+    try:
+        result = _mutate(key, work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+    # Keep the master vocabulary list in sync: every word saved to a book is
+    # also appended to the master list (deduped by word/kind/language).
+    try:
+        add_master_vocab(result if isinstance(result, dict) else card,
+                         source=key)
+    except Exception:
+        pass
+    return result
+
+
+def delete_vocab(key: str, card_id: str) -> bool:
+    def work(ent: dict) -> bool:
+        before = len(ent["vocab"])
+        ent["vocab"] = [v for v in ent["vocab"] if v.get("id") != card_id]
+        return len(ent["vocab"]) != before
+
+    return bool(_mutate(key, work))
+
+
+# --------------------------------------------------------------------------
+# master vocabulary list (across all books)
+# --------------------------------------------------------------------------
+
+def _mutate_master(fn):
+    with _STATE_LOCK:
+        data = _state()
+        lst = data.get("vocab")
+        if not isinstance(lst, list):
+            lst = data["vocab"] = []
+        result = fn(lst)
+        _save(data)
+        return result
+
+
+def master_vocab() -> list[dict]:
+    """Every word saved across all books, newest last."""
+    return [dict(v) for v in (_state().get("vocab") or [])]
+
+
+def add_master_vocab(raw, source: str = "") -> dict:
+    card = _clean_vocab(raw or {})
+    if source and not card.get("book"):
+        card["book"] = str(source)[:200]
+    if not card["word"]:
+        raise Unsupported("a vocabulary card needs a word")
+    if not card["meaning"]:
+        raise Unsupported("a vocabulary card needs a meaning")
+
+    def work(lst: list) -> dict:
+        for old in lst:
+            if (str(old.get("word", "")).lower() == card["word"].lower()
+                    and old.get("kind") == card["kind"]
+                    and (old.get("lang") or "") == card["lang"]):
+                old["meaning"] = card["meaning"]
+                if card.get("pos"):
+                    old["pos"] = card["pos"]
+                if card.get("phonetic"):
+                    old["phonetic"] = card["phonetic"]
+                if card.get("book"):
+                    old["book"] = card["book"]
+                out = dict(old)
+                out["duplicate"] = True
+                return out
+        if len(lst) >= MAX_MASTER_VOCAB:
+            raise ValueError("the master vocabulary list is full")
+        card["id"] = card["id"] or f"m{int(time.time() * 1000):x}{len(lst):x}"
+        lst.append(card)
+        return dict(card)
+
+    try:
+        return _mutate_master(work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+
+
+def delete_master_vocab(card_id: str) -> bool:
+    def work(lst: list) -> bool:
+        before = len(lst)
+        lst[:] = [v for v in lst if v.get("id") != card_id]
+        return len(lst) != before
+
+    return bool(_mutate_master(work))
+
+
+def save_position(key: str, chapter: int, offset: float, total: int = 0) -> dict:
+    """Remember where the reader is, and keep the progress of the book."""
+    try:
+        chapter = max(1, int(chapter))
+        offset = min(1.0, max(0.0, float(offset)))
+        total = max(0, int(total or 0))
+    except (TypeError, ValueError):
+        chapter, offset, total = 1, 0.0, 0
+
+    def work(ent: dict) -> dict:
+        now = time.strftime("%Y-%m-%dT%H:%M:%S")
+        ent["last"] = {"chapter": chapter, "offset": round(offset, 4), "at": now}
+        prog = ent.get("progress") if isinstance(ent.get("progress"), dict) else {}
+        percent = 0.0
+        if total:
+            percent = round(min(1.0, max(0.0, ((chapter - 1) + offset) / total)), 4)
+        prog.update({"chapter": chapter, "offset": round(offset, 4), "total": total,
+                     "percent": percent, "updated": now})
+        prog.setdefault("started", now)
+        if total and percent >= 0.995:
+            prog["finished"] = True
+        elif not prog.get("manual_finish"):
+            prog["finished"] = bool(total and percent >= 0.995)
+        ent["progress"] = prog
+        return dict(prog)
+
+    return _mutate(key, work)
+
+
+def set_finished(key: str, on: bool = True) -> dict:
+    def work(ent: dict) -> dict:
+        prog = ent.get("progress") if isinstance(ent.get("progress"), dict) else {}
+        prog["finished"] = bool(on)
+        prog["manual_finish"] = bool(on)
+        prog.setdefault("updated", time.strftime("%Y-%m-%dT%H:%M:%S"))
+        ent["progress"] = prog
+        return dict(prog)
+
+    return _mutate(key, work)
+
+
+def clear_progress(key: str) -> None:
+    """Take a book off the reading list (marks and notes are kept)."""
+    def work(ent: dict):
+        ent.pop("progress", None)
+        ent.pop("last", None)
+        return None
+
+    _mutate(key, work)
+
+
+def save_prefs(key: str, raw) -> dict:
+    """Remember this book's font/text settings so they are restored on reopen."""
+    allowed = {"font", "face", "size", "lh", "ps", "indent", "hyphen",
+               "align", "width", "feel", "theme"}
+    prefs = {}
+    if isinstance(raw, dict):
+        for k, v in raw.items():
+            if k not in allowed:
+                continue
+            if k in ("size",):
+                try:
+                    prefs[k] = min(32, max(14, int(v)))
+                except (TypeError, ValueError):
+                    pass
+            elif k in ("lh", "ps"):
+                try:
+                    prefs[k] = float(v)
+                except (TypeError, ValueError):
+                    pass
+            elif k in ("indent",):
+                try:
+                    prefs[k] = float(v)
+                except (TypeError, ValueError):
+                    pass
+            elif k in ("hyphen",):
+                prefs[k] = bool(v)
+            else:
+                prefs[k] = v
+
+    def work(ent: dict) -> dict:
+        ent["prefs"] = prefs
+        return dict(prefs)
+
+    return _mutate(key, work)
+
+
+def progress_books() -> list[dict]:
+    """Every book opened in this reader, with its saved progress."""
+    out = []
+    for key, ent in _state()["books"].items():
+        prog = ent.get("progress") if isinstance(ent, dict) else None
+        if not isinstance(prog, dict) or not prog:
+            continue
+        out.append({"key": key, **{k: prog.get(k) for k in (
+            "chapter", "total", "percent", "updated", "started", "finished")}})
+    return out
+
+
+# --------------------------------------------------------------------------
+# Google Translate (through this server, so the browser has no CORS problem)
+# --------------------------------------------------------------------------
+
+_TRANSLATE_CACHE: dict = {}
+_TRANSLATE_LOCK = threading.Lock()
+
+
+def translate(text: str, target: str = "hi") -> dict:
+    """Translate a passage with Google's public translate endpoint."""
+    text = " ".join(str(text or "").split())[:1800]
+    target = re.sub(r"[^A-Za-z-]", "", target or "hi")[:8] or "hi"
+    if not text:
+        raise Unsupported("select some text to translate")
+    cache_key = (target, text)
+    with _TRANSLATE_LOCK:
+        hit = _TRANSLATE_CACHE.get(cache_key)
+    if hit:
+        return hit
+    url = ("https://translate.googleapis.com/translate_a/single?"
+           + urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": target,
+                                     "dt": "t", "q": text}))
+    req = urllib.request.Request(url, headers={
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+        "Accept": "application/json",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=15) as res:
+            data = json.loads(res.read().decode("utf-8", "replace"))
+    except Exception as exc:
+        raise Unsupported("Google Translate could not be reached "
+                           f"({type(exc).__name__}) - check the internet connection")
+    pieces = data[0] if isinstance(data, list) and data else []
+    out = "".join(p[0] for p in pieces if isinstance(p, list) and p and p[0])
+    if not out:
+        raise Unsupported("Google Translate returned nothing for that text")
+    result = {"text": out, "target": target,
+              "detected": data[2] if len(data) > 2 and isinstance(data[2], str) else ""}
+    with _TRANSLATE_LOCK:
+        if len(_TRANSLATE_CACHE) > 200:
+            _TRANSLATE_CACHE.clear()
+        _TRANSLATE_CACHE[cache_key] = result
+    return result
+
+
+# --------------------------------------------------------------------------
+# export: markdown / html / txt
+# --------------------------------------------------------------------------
+
+def _group_by_chapter(items: list[dict]) -> list[tuple[int, str, list[dict]]]:
+    groups: dict[int, tuple[str, list[dict]]] = {}
+    for item in items:
+        ch = int(item.get("chapter") or 1)
+        title = item.get("chapter_title") or f"Chapter {ch}"
+        groups.setdefault(ch, (title, []))[1].append(item)
+    return [(ch, groups[ch][0], groups[ch][1]) for ch in sorted(groups)]
+
+
+def _quote_lines(text: str) -> list[str]:
+    return [f"> {line}" if line.strip() else ">" for line in text.splitlines()] or [">"]
+
+
+def export_markdown(key: str, meta: dict) -> str:
+    st = book_state(key)
+    anns = st["annotations"]
+    notes = st["notes"]
+    title = meta.get("title") or "Untitled"
+    authors = ", ".join(meta.get("authors") or [])
+    out = [f"# {title}", ""]
+    if authors:
+        out.append(f"**{authors}**" + (f" · {meta['library']}" if meta.get("library") else ""))
+    out += [f"*{len(anns)} highlight{'s' if len(anns) != 1 else ''} · "
+            f"{len(notes)} note{'s' if len(notes) != 1 else ''} · "
+            f"exported {time.strftime('%d %b %Y %H:%M')}*", ""]
+    highlights = [a for a in anns if a.get("quote")]
+    if highlights:
+        out += ["## Highlights", ""]
+        for ch, ch_title, items in _group_by_chapter(highlights):
+            out += [f"### {ch_title}", ""]
+            for a in items:
+                out += _quote_lines(a["quote"]) + [""]
+                if a.get("note"):
+                    out += [f"**Note:** {a['note']}", ""]
+                out += [f"*{a.get('color', 'yellow')} · "
+                        f"{str(a.get('created', ''))[:10]}*", "", "---", ""]
+    if notes:
+        out += ["## Notes", ""]
+        for ch, ch_title, items in _group_by_chapter(notes):
+            out += [f"### {ch_title}", ""]
+            for n in items:
+                out += [n["text"], ""]
+    if not highlights and not notes:
+        out += ["_Nothing marked yet._", ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
+def export_text(key: str, meta: dict) -> str:
+    st = book_state(key)
+    anns = st["annotations"]
+    notes = st["notes"]
+    title = meta.get("title") or "Untitled"
+    authors = ", ".join(meta.get("authors") or [])
+    line = "=" * max(10, min(len(title), 72))
+    out = [title, line]
+    if authors:
+        out.append(authors)
+    if meta.get("library"):
+        out.append(meta["library"])
+    out += [f"{len(anns)} highlights, {len(notes)} notes · "
+            f"exported {time.strftime('%d %b %Y %H:%M')}", ""]
+    highlights = [a for a in anns if a.get("quote")]
+    if highlights:
+        out += ["HIGHLIGHTS", "-" * 40, ""]
+        for ch, ch_title, items in _group_by_chapter(highlights):
+            out += [ch_title.upper(), ""]
+            for a in items:
+                out += ["  " + ln for ln in a["quote"].splitlines()] + [""]
+                if a.get("note"):
+                    out += ["  Note: " + a["note"], ""]
+                out += [f"  ({a.get('color', 'yellow')}, {str(a.get('created', ''))[:10]})",
+                        "", ""]
+    if notes:
+        out += ["NOTES", "-" * 40, ""]
+        for ch, ch_title, items in _group_by_chapter(notes):
+            out += [ch_title.upper(), ""]
+            for n in items:
+                out += [n["text"], ""]
+    if not highlights and not notes:
+        out.append("Nothing marked yet.")
+    return "\n".join(out).rstrip() + "\n"
+
+
+def export_html(key: str, meta: dict) -> str:
+    st = book_state(key)
+    anns = [a for a in st["annotations"] if a.get("quote")]
+    notes = st["notes"]
+    title = html.escape(meta.get("title") or "Untitled")
+    authors = html.escape(", ".join(meta.get("authors") or []))
+    parts = [
+        "<!DOCTYPE html>",
+        '<html lang="en"><head><meta charset="utf-8">',
+        f"<title>{title} — reading notes</title>",
+        "<style>",
+        "body{max-width:720px;margin:40px auto;padding:0 20px;"
+        "font:16px/1.6 Georgia,serif;color:#0F1111;background:#fff}",
+        "h1{font-size:26px;margin:0 0 4px}h2{margin-top:36px;color:#565959;"
+        "font-size:15px;text-transform:uppercase;letter-spacing:.08em}",
+        "h3{font-size:17px;margin:26px 0 8px}",
+        ".by{color:#565959;margin:0 0 6px}.meta{color:#565959;font-size:13px}",
+        "blockquote{margin:10px 0;padding:6px 0 6px 14px;border-left:3px solid #FF9900;"
+        "background:#FFF8E5}",
+        ".note{margin:6px 0 0;padding:8px 12px;background:#F7F8F8;border-radius:8px;"
+        "font-family:system-ui,sans-serif;font-size:14px}",
+        ".c-yellow{background:#FFEF9F}.c-green{background:#C8F0C8}"
+        ".c-blue{background:#CFE3FA}.c-pink{background:#FBD2E3}",
+        ".stamp{color:#767676;font-size:12px;margin-top:4px}",
+        "hr{border:none;border-top:1px solid #EDEFEF;margin:18px 0}",
+        ".empty{color:#767676;font-style:italic}",
+        "</style></head><body>",
+        f"<h1>{title}</h1>",
+    ]
+    if authors:
+        parts.append(f'<p class="by">{authors}</p>')
+    parts.append(f'<p class="meta">{len(anns)} highlights · {len(notes)} notes · '
+                 f'exported {time.strftime("%d %b %Y %H:%M")}</p>')
+    if anns:
+        parts.append("<h2>Highlights</h2>")
+        for ch, ch_title, items in _group_by_chapter(anns):
+            parts.append(f"<h3>{html.escape(ch_title)}</h3>")
+            for a in items:
+                color = a.get("color") if a.get("color") in COLORS else "yellow"
+                parts.append(f'<blockquote><mark class="c-{color}">'
+                             f'{html.escape(a["quote"])}</mark></blockquote>')
+                if a.get("note"):
+                    parts.append(f'<p class="note">{html.escape(a["note"]).replace(chr(10), "<br>")}</p>')
+                parts.append(f'<p class="stamp">{color} · '
+                             f'{html.escape(str(a.get("created", ""))[:10])}</p>')
+                parts.append("<hr>")
+    if notes:
+        parts.append("<h2>Notes</h2>")
+        for ch, ch_title, items in _group_by_chapter(notes):
+            parts.append(f"<h3>{html.escape(ch_title)}</h3>")
+            for n in items:
+                parts.append(f'<p>{html.escape(n["text"]).replace(chr(10), "<br>")}</p>')
+    if not anns and not notes:
+        parts.append('<p class="empty">Nothing marked yet.</p>')
+    parts.append("</body></html>")
+    return "\n".join(parts)
+
+
+def cards(key: str) -> list[dict]:
+    """The book's flashcards, front and back as written."""
+    return [{"front": c.get("front", ""), "back": c.get("back") or "",
+             "chapter": c.get("chapter")}
+            for c in book_state(key)["cards"] if c.get("front")]
+
+
+def export_cards(key: str, meta: dict, fmt: str) -> tuple[str, str, str]:
+    """(body, content-type, filename) for Anki, Quizlet, a spreadsheet or a script."""
+    fmt = (fmt or "anki").lower()
+    title = re.sub(r"[^A-Za-z0-9 ._-]+", "", meta.get("title") or "book").strip() or "book"
+    title = title[:60].strip() or "book"
+    rows = cards(key)
+    if fmt == "json":
+        body = json.dumps({"book": meta.get("title") or "", "cards": rows},
+                          ensure_ascii=False, indent=2)
+        return body + "\n", "application/json; charset=utf-8", f"{title} - cards.json"
+    if fmt in ("csv", "sheets"):
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(["Front", "Back", "Chapter"])
+        for c in rows:
+            writer.writerow([c["front"], c["back"], c["chapter"] or ""])
+        return buf.getvalue(), "text/csv; charset=utf-8", f"{title} - cards.csv"
+    # Anki's "Text separated by tabs" and Quizlet both take two tabbed columns.
+    lines = []
+    for c in rows:
+        front = " ".join(str(c["front"]).split())
+        back = " ".join(str(c["back"] or "").split())
+        if front:
+            lines.append(f"{front}\t{back}")
+    return ("\n".join(lines) + "\n", "text/tab-separated-values; charset=utf-8",
+            f"{title} - anki.txt")
+
+
+def vocab_cards(key: str) -> list[dict]:
+    """The book's vocabulary: the word asks, the meaning answers."""
+    return [{"word": v.get("word", ""), "meaning": v.get("meaning", ""),
+             "kind": v.get("kind", "definition"), "lang": v.get("lang", ""),
+             "chapter": v.get("chapter")}
+            for v in book_state(key)["vocab"] if v.get("word")]
+
+
+def export_vocab(key: str, meta: dict, fmt: str) -> tuple[str, str, str]:
+    """(body, content-type, filename) for the vocabulary deck alone."""
+    title = re.sub(r"[^A-Za-z0-9 ._-]+", "", meta.get("title") or "book").strip() or "book"
+    title = title[:60].strip() or "book"
+    rows = vocab_cards(key)
+    if fmt == "vocab-json":
+        body = json.dumps({"book": meta.get("title") or "", "vocabulary": rows},
+                          ensure_ascii=False, indent=2)
+        return body + "\n", "application/json; charset=utf-8", f"{title} - vocabulary.json"
+    if fmt == "vocab-csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(["Word", "Meaning", "Kind", "Language", "Chapter"])
+        for v in rows:
+            writer.writerow([v["word"], v["meaning"], v["kind"], v["lang"],
+                             v["chapter"] or ""])
+        return buf.getvalue(), "text/csv; charset=utf-8", f"{title} - vocabulary.csv"
+    lines = []
+    for v in rows:
+        word = " ".join(str(v["word"]).split())
+        meaning = " ".join(str(v["meaning"] or "").split())
+        if word:
+            lines.append(f"{word}\t{meaning}")
+    return ("\n".join(lines) + "\n", "text/tab-separated-values; charset=utf-8",
+            f"{title} - vocabulary.txt")
+
+
+def export_master_vocab(fmt: str) -> tuple[str, str, str]:
+    """(body, content-type, filename) for the master vocabulary list (all books)."""
+    fmt = (fmt or "anki").lower()
+    rows = master_vocab()
+    if fmt in ("json", "vocab-json", "master-json"):
+        body = json.dumps({"vocabulary": rows}, ensure_ascii=False, indent=2)
+        return body + "\n", "application/json; charset=utf-8", "Vocabulary - master.json"
+    if fmt in ("csv", "vocab-csv", "master-csv"):
+        buf = io.StringIO()
+        writer = csv.writer(buf, lineterminator="\n")
+        writer.writerow(["Word", "Meaning", "Kind", "Language", "Source", "Chapter"])
+        for v in rows:
+            writer.writerow([v.get("word", ""), v.get("meaning", ""),
+                            v.get("kind", "definition"), v.get("lang", ""),
+                            v.get("book", ""), v.get("chapter") or ""])
+        return buf.getvalue(), "text/csv; charset=utf-8", "Vocabulary - master.csv"
+    if fmt in ("md", "markdown", "vocab-md", "master-md"):
+        out = ["# Vocabulary (master list)", "",
+               f"*{len(rows)} word{'s' if len(rows) != 1 else ''} · "
+               f"exported {time.strftime('%d %b %Y %H:%M')}*", ""]
+        for v in rows:
+            out.append(f"- **{v.get('word', '')}** — {v.get('meaning', '')}")
+            meta_bits = []
+            if v.get("book"):
+                meta_bits.append(v["book"])
+            if v.get("kind") and v.get("kind") != "definition":
+                meta_bits.append(v["kind"])
+            if v.get("lang"):
+                meta_bits.append(v["lang"])
+            if meta_bits:
+                out.append(f"  *{' · '.join(meta_bits)}*")
+        if not rows:
+            out.append("_Nothing saved yet._")
+        return "\n".join(out).rstrip() + "\n", "text/markdown; charset=utf-8", \
+            "Vocabulary - master.md"
+    # Anki / tab-separated (default)
+    lines = []
+    for v in rows:
+        word = " ".join(str(v.get("word", "")).split())
+        meaning = " ".join(str(v.get("meaning") or "").split())
+        if word:
+            lines.append(f"{word}\t{meaning}")
+    return ("\n".join(lines) + ("\n" if lines else ""),
+            "text/tab-separated-values; charset=utf-8",
+            "Vocabulary - master.txt")
+
+
+def export(key: str, meta: dict, fmt: str) -> tuple[str, str, str]:
+    """(body, content-type, filename) for one book's reading notes."""
+    fmt = (fmt or "md").lower()
+    title = re.sub(r"[^A-Za-z0-9 ._-]+", "", meta.get("title") or "book").strip() or "book"
+    title = title[:60].strip() or "book"
+    if fmt in ("vocab", "vocab-anki", "vocab-csv", "vocab-json"):
+        return export_vocab(key, meta, fmt)
+    if fmt in ("anki", "quizlet", "cards"):
+        return export_cards(key, meta, "anki")
+    if fmt == "cards-csv":
+        return export_cards(key, meta, "csv")
+    if fmt == "cards-json":
+        return export_cards(key, meta, "json")
+    if fmt in ("html", "htm"):
+        return export_html(key, meta), "text/html; charset=utf-8", f"{title} - notes.html"
+    if fmt == "txt":
+        return export_text(key, meta), "text/plain; charset=utf-8", f"{title} - notes.txt"
+    return export_markdown(key, meta), "text/markdown; charset=utf-8", f"{title} - notes.md"
+
+
+# --------------------------------------------------------------------------
+# picking the file from a Calibre book folder
+# --------------------------------------------------------------------------
+
+def pick_file(library_root, book_rel: str, files: list[tuple[str, str]]):
+    """('EPUB', Path) for the best readable format in a book folder."""
+    root = Path(library_root)
+    book_dir = root / (book_rel or "")
+    try:
+        resolved = book_dir.resolve()
+        if root.resolve() not in resolved.parents and resolved != root.resolve():
+            return None, None
+    except OSError:
+        return None, None
+    by_fmt = {str(f).upper(): n for f, n in files}
+    for fmt in FORMAT_ORDER:
+        name = by_fmt.get(fmt)
+        if not name:
+            continue
+        path = book_dir / f"{name}.{fmt.lower()}"
+        if path.is_file():
+            return fmt, path
+    return None, None
+
+
+# --------------------------------------------------------------------------
+# EPUB
+# --------------------------------------------------------------------------
+
+ALLOWED_TAGS = {
+    "p", "div", "span", "h1", "h2", "h3", "h4", "h5", "h6", "em", "i", "strong",
+    "b", "u", "s", "small", "big", "sub", "sup", "blockquote", "ul", "ol", "li",
+    "dl", "dt", "dd", "table", "thead", "tbody", "tfoot", "tr", "td", "th",
+    "caption", "colgroup", "col", "pre", "code", "tt", "br", "hr", "img", "a",
+    "figure", "figcaption", "section", "article", "aside", "header", "footer",
+    "cite", "q", "abbr", "mark", "center", "font", "address", "time", "ruby",
+    "rt", "rp", "bdi", "bdo", "wbr", "nav", "main",
+}
+VOID_TAGS = {"br", "hr", "img", "wbr", "col", "source", "meta", "link",
+              "input", "embed", "base", "area", "param", "track", "frame"}
+# Calibre's titlepage.xhtml wraps the cover in <svg><image xlink:href=…/></svg>,
+# so an SVG <image> is turned into a plain <img> rather than dropping the SVG.
+# foreignObject is dropped with its contents because it can carry arbitrary HTML.
+DROP_CONTENT = {
+    "script", "style", "head", "foreignobject", "audio", "video", "object",
+    "embed", "iframe", "form", "input", "button", "select", "textarea",
+    "noscript", "canvas", "template", "link", "meta",
+}
+XHTML_TYPES = {"application/xhtml+xml", "text/html", "application/xml",
+               "application/x-dtbook+xml"}
+
+
+def _norm(base: str, href: str) -> str:
+    href = urllib.parse.unquote((href or "").split("#")[0].split("?")[0]).strip()
+    if not href:
+        return ""
+    joined = posixpath.normpath(posixpath.join(base, href))
+    return joined.lstrip("/")
+
+
+# --------------------------------------------------------------------------
+# the book's own CSS, scoped to the reading column
+# --------------------------------------------------------------------------
+
+# Inline styles from the book are kept, but only these properties: the rest
+# could reposition the whole page or fetch from the network.
+STYLE_PROPS = {
+    "text-align", "font-style", "font-weight", "font-variant", "font-family",
+    "font-size", "line-height", "text-decoration", "text-transform",
+    "letter-spacing", "word-spacing", "text-indent", "margin", "margin-top",
+    "margin-bottom", "margin-left", "margin-right", "padding", "padding-top",
+    "padding-bottom", "padding-left", "padding-right", "color",
+    "background-color", "width", "height", "max-width", "max-height",
+    "min-width", "min-height", "float", "clear", "vertical-align",
+    "white-space", "border", "border-top", "border-bottom", "border-left",
+    "border-right", "border-collapse", "border-spacing", "list-style-type",
+    "display", "break-before", "break-after", "page-break-before",
+    "page-break-after",
+}
+
+
+def _clean_style(value: str) -> str:
+    keep = []
+    for decl in (value or "").split(";"):
+        prop, _, val = decl.partition(":")
+        prop, val = prop.strip().lower(), val.strip()
+        low = val.lower()
+        if (prop in STYLE_PROPS and val and "url(" not in low
+                and "expression" not in low and "javascript" not in low):
+            keep.append(f"{prop}:{val}")
+    return ";".join(keep)[:400]
+
+
+def _strip_css_comments(css: str) -> str:
+    return re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+
+
+def _split_top(text: str) -> list[str]:
+    """Split a selector list on its top-level commas."""
+    parts, buf, depth, quote = [], [], 0, ""
+    for ch in text:
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                quote = ""
+            continue
+        if ch in "\"'":
+            quote = ch
+        elif ch in "([":
+            depth += 1
+        elif ch in ")]":
+            depth = max(0, depth - 1)
+        elif ch == "," and depth == 0:
+            parts.append("".join(buf))
+            buf = []
+            continue
+        buf.append(ch)
+    parts.append("".join(buf))
+    return parts
+
+
+def _prefix_selector(sel: str) -> str:
+    s = sel.strip()
+    if not s:
+        return ""
+    low = s.lower()
+    for root in ("body", "html"):
+        if low == root:
+            return "#page"
+        if low.startswith(root):
+            rest = s[len(root):]
+            if rest[0] in ".#:":  # body.calibre -> the article carries that class
+                return "#page" + rest
+            if rest[0] in " >+~":
+                return "#page" + rest
+    if s.startswith("#page"):
+        return s
+    return "#page " + s
+
+
+def _prefix_selectors(prelude: str) -> str:
+    sels = [_prefix_selector(p) for p in _split_top(prelude)]
+    return ", ".join(s for s in sels if s)
+
+
+def _css_blocks(css: str):
+    i, n = 0, len(css)
+    while i < n:
+        brace = css.find("{", i)
+        if brace < 0:
+            return
+        prelude = css[i:brace].strip()
+        depth, j, quote = 1, brace + 1, ""
+        while j < n and depth:
+            ch = css[j]
+            if quote:
+                if ch == quote:
+                    quote = ""
+            elif ch in "\"'":
+                quote = ch
+            elif ch == "{":
+                depth += 1
+            elif ch == "}":
+                depth -= 1
+            j += 1
+        yield prelude, css[brace + 1:j - 1]
+        i = j
+
+
+def _scope_css(css: str) -> str:
+    """Prefix a book's rules with #page so they cannot touch the app chrome."""
+    out = []
+    for prelude, body in _css_blocks(_strip_css_comments(css)):
+        low = prelude.lower()
+        if not prelude or low.startswith(("@charset", "@namespace", "@page",
+                                          "@import")):
+            continue
+        if low.startswith(("@font-face", "@keyframes", "@-webkit-keyframes",
+                           "@-moz-keyframes")):
+            out.append(f"{prelude}{{{body}}}")
+        elif low.startswith(("@media", "@supports")):
+            out.append(f"{prelude}{{{_scope_css(body)}}}")
+        elif prelude.startswith("@"):
+            continue
+        else:
+            sel = _prefix_selectors(prelude)
+            if sel:
+                out.append(f"{sel}{{{body}}}")
+    return "\n".join(out)
+
+
+def _rewrite_css_urls(css: str, base: str, resolve, key: str) -> str:
+    def repl(match):
+        raw = match.group(1).strip().strip("\"'")
+        if not raw or raw.startswith(("data:", "http://", "https://", "#")):
+            return match.group(0)
+        name = resolve(_norm(base, raw))
+        if not name:
+            return "url()"
+        return ("url(\"/api/reader/asset?key=" + urllib.parse.quote(key)
+                + "&p=" + urllib.parse.quote(name) + "\")")
+
+    return re.sub(r"(?is)url\(\s*([^)]+?)\s*\)", repl, css)
+
+
+class _Clean(HTMLParser):
+    """Turn one EPUB document into safely displayable HTML.
+
+    Links between documents become #c<N>, images carry their archive path in
+    data-epub (the page turns it into an asset URL), and everything that could
+    run code or fetch from the network is dropped.
+    """
+
+    def __init__(self, base: str, link_map: dict, resolve):
+        super().__init__(convert_charrefs=True)
+        self.base = base
+        self.link_map = link_map
+        self.resolve = resolve
+        self.out: list[str] = []
+        self.skip = 0
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        # A Calibre cover is an SVG <image>; treat it as a normal picture.
+        if tag == "image":
+            tag = "img"
+        if tag in DROP_CONTENT:
+            if tag not in VOID_TAGS:
+                self.skip += 1
+            return
+        if self.skip or tag not in ALLOWED_TAGS:
+            return
+        a = {k.lower(): (v or "") for k, v in attrs}
+        parts = [tag]
+        for key in ("id", "title", "lang", "dir"):
+            if a.get(key):
+                parts.append(f'{key}="{html.escape(a[key])}"')
+        if a.get("class") and re.fullmatch(r"[A-Za-z0-9 _-]{1,200}", a["class"]):
+            parts.append(f'class="{html.escape(a["class"])}"')
+        inline = _clean_style(a.get("style") or "")
+        if inline:
+            parts.append(f'style="{html.escape(inline)}"')
+        if tag == "a":
+            self._link(parts, a)
+        elif tag == "img":
+            rel = _norm(self.base, a.get("src") or a.get("xlink:href") or
+                        a.get("href") or "")
+            name = self.resolve(rel) if rel else None
+            if not name:
+                name = self.resolve(_norm(self.base, a.get("data-src") or "")) \
+                    if a.get("data-src") else None
+            if not name:
+                return
+            parts.append(f'data-epub="{html.escape(name)}"')
+            if a.get("alt"):
+                parts.append(f'alt="{html.escape(a["alt"])}"')
+            if a.get("width", "").isdigit():
+                parts.append(f'width="{a["width"]}"')
+            if a.get("height", "").isdigit():
+                parts.append(f'height="{a["height"]}"')
+        elif tag in ("td", "th"):
+            for key in ("colspan", "rowspan"):
+                if a.get(key, "").isdigit():
+                    parts.append(f'{key}="{a[key]}"')
+        self.out.append("<" + " ".join(parts) + ">")
+
+    def _link(self, parts, a):
+        href = (a.get("href") or "").strip()
+        if not href:
+            return
+        if href.startswith("#"):
+            parts.append(f'href="{html.escape(href)}"')
+            return
+        doc, _, frag = href.partition("#")
+        target = self.link_map.get(_norm(self.base, doc)) if doc else None
+        if target:
+            parts.append(f'href="#c{target}"')
+            if frag:
+                parts.append(f'data-frag="{html.escape(frag)}"')
+        elif re.match(r"^(?:https?|mailto|tel):", href, re.I):
+            parts.append(f'href="{html.escape(href)}" target="_blank" '
+                         'rel="noopener noreferrer"')
+        # anything else (javascript:, file:, relative files we cannot show) is
+        # left as plain text
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag in DROP_CONTENT:
+            if self.skip and tag not in VOID_TAGS:
+                self.skip -= 1
+            return
+        if self.skip or tag not in ALLOWED_TAGS or tag in VOID_TAGS:
+            return
+        self.out.append(f"</{tag}>")
+
+    def handle_data(self, data):
+        if not self.skip and data:
+            self.out.append(html.escape(data, quote=False))
+
+
+def _decode_doc(raw: bytes) -> str:
+    """EPUB documents are meant to be UTF-8, but older ones are cp1252."""
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16", "replace")
+    match = re.search(rb"encoding\s*=\s*[\"']([A-Za-z0-9._-]+)[\"']", raw[:400])
+    encodings = [match.group(1).decode("ascii", "ignore")] if match else []
+    encodings += ["utf-8", "cp1252"]
+    for enc in encodings:
+        try:
+            return raw.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return raw.decode("utf-8", "replace")
+
+
+def _local(tag: str) -> str:
+    return str(tag).rsplit("}", 1)[-1].lower()
+
+
+def _prune_toc(nodes: list[dict]) -> list[dict]:
+    """Drop empty entries, tidy labels, and keep the book's own order."""
+    out = []
+    for node in nodes:
+        kids = _prune_toc(node.get("children") or [])
+        label = re.sub(r"\s+", " ", node.get("label") or "").strip()
+        if not label and not kids:
+            continue
+        out.append({"label": label, "n": node.get("n"), "children": kids})
+    return out
+
+
+class _NavToc(HTMLParser):
+    """An EPUB 3 nav document read into nested ``[{label, n, children}]``."""
+
+    def __init__(self, base: str, chapter_map: dict, only_toc: bool = True):
+        super().__init__(convert_charrefs=True)
+        self.base = base
+        self.chapter_map = chapter_map
+        self.only_toc = only_toc
+        self.root: list[dict] = []
+        self.lists: list[list[dict]] = [self.root]
+        self.items: list[dict] = []
+        self.navs: list[bool] = []
+        self.node: dict | None = None
+        self.capture = ""
+        self.buf: list[str] = []
+
+    def _inside(self) -> bool:
+        return all(self.navs) if self.navs else not self.only_toc
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "nav":
+            kind = (a.get("epub:type") or a.get("type") or "").lower()
+            role = (a.get("role") or "").lower()
+            self.navs.append("toc" in kind or role == "doc-toc" or not self.only_toc)
+            return
+        if not self._inside():
+            return
+        if tag in ("ol", "ul"):
+            parent = self.items[-1] if self.items else None
+            self.lists.append(parent["children"] if parent else self.root)
+        elif tag == "li":
+            node = {"label": "", "n": None, "children": []}
+            self.lists[-1].append(node)
+            self.items.append(node)
+            self.node = node
+        elif tag == "a" and self.node is not None:
+            n = self.chapter_map.get(_norm(self.base, a.get("href") or ""))
+            if n and not self.node["n"]:
+                self.node["n"] = n
+            self.capture, self.buf = "a", []
+        elif tag == "span" and self.node is not None:
+            self.capture, self.buf = "span", []
+
+    def handle_endtag(self, tag):
+        if tag == "nav":
+            if self.navs:
+                self.navs.pop()
+        elif tag in ("a", "span") and self.capture == tag:
+            label = re.sub(r"\s+", " ", "".join(self.buf)).strip()
+            if label and self.node is not None and not self.node["label"]:
+                self.node["label"] = label
+            self.capture = ""
+        elif tag == "li":
+            if self.items:
+                self.items.pop()
+            self.node = self.items[-1] if self.items else None
+        elif tag in ("ol", "ul"):
+            if len(self.lists) > 1:
+                self.lists.pop()
+
+    def handle_data(self, data):
+        if self.capture:
+            self.buf.append(data)
+
+
+class _NcxToc(HTMLParser):
+    """An NCX navMap read into the same nested shape."""
+
+    def __init__(self, base: str, chapter_map: dict):
+        super().__init__(convert_charrefs=True)
+        self.base = base
+        self.chapter_map = chapter_map
+        self.root: list[dict] = []
+        self.stack: list[dict] = []
+        self.capture = False
+        self.buf: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "navpoint":
+            node = {"label": "", "n": None, "children": []}
+            (self.stack[-1]["children"] if self.stack else self.root).append(node)
+            self.stack.append(node)
+        elif tag == "text" and self.stack:
+            self.capture = True
+            self.buf = []
+        elif tag == "content" and self.stack:
+            n = self.chapter_map.get(_norm(self.base, a.get("src") or ""))
+            if n and not self.stack[-1]["n"]:
+                self.stack[-1]["n"] = n
+
+    def handle_endtag(self, tag):
+        if tag == "navpoint":
+            if self.stack:
+                self.stack.pop()
+        elif tag == "text" and self.capture:
+            self.capture = False
+            label = re.sub(r"\s+", " ", "".join(self.buf)).strip()
+            if label and self.stack and not self.stack[-1]["label"]:
+                self.stack[-1]["label"] = label
+
+    def handle_data(self, data):
+        if self.capture:
+            self.buf.append(data)
+
+
+class EpubBook:
+    """One EPUB (or a MOBI/AZW3 Calibre already converted for us)."""
+
+    native = False
+
+    def close(self) -> None:
+        """Let go of the file. On Windows an open zip keeps the EPUB locked, and
+        Calibre refuses to replace a book another process still has open."""
+        try:
+            self.zip.close()
+        except Exception:
+            pass
+
+    def __init__(self, path: Path, label: str = "EPUB"):
+        self.path = path
+        self.fmt = label
+        self.zip = zipfile.ZipFile(path)
+        self.names = set(self.zip.namelist())
+        self.lower = {n.lower(): n for n in self.names}
+        self.opf_path = self._find_opf()
+        self.opf_dir = posixpath.dirname(self.opf_path)
+        self.title, self.authors = self._read_meta()
+        self.manifest = self._read_manifest()
+        self.spine = self._read_spine()
+        self._chapter_map = {href: i + 1 for i, href in enumerate(self.spine)}
+        # The book's own contents, nested as the book nests them. Empty only
+        # when it has neither a nav document nor an NCX, and the reader then
+        # lists the spine files themselves.
+        self.toc = self._read_toc()
+        self.titles = self._titles_from_toc(self.toc)
+        self.chapters = []
+        for i, href in enumerate(self.spine):
+            n = i + 1
+            title = self.titles.get(n) or _guess_title(self.zip, href) or f"Chapter {n}"
+            # Uncompressed size of the chapter file, read from the zip index and
+            # so free: the reader weights each chapter by it to show how far
+            # through the whole book you are, rather than counting chapters
+            # as if a title page and a 40-page chapter were the same length.
+            try:
+                size = self.zip.getinfo(href).file_size
+            except KeyError:
+                size = 0
+            self.chapters.append({"n": n, "title": title[:200], "chars": size})
+        self._css_cache = ""
+        self._css_key = ""
+        self._chapter_css: dict[int, str] = {}
+        self._body_classes: dict[int, str] = {}
+
+    # -- package ---------------------------------------------------------
+    def _find_opf(self) -> str:
+        try:
+            container = _decode_doc(self.zip.read("META-INF/container.xml"))
+            m = re.search(r'full-path\s*=\s*"([^"]+)"', container)
+            if m and m.group(1) in self.names:
+                return m.group(1)
+        except Exception:
+            pass
+        for name in self.names:
+            if name.lower().endswith(".opf"):
+                return name
+        raise Unsupported("this EPUB has no package document")
+
+    def _read_meta(self) -> tuple[str, list[str]]:
+        """Title and author as the book itself declares them."""
+        try:
+            text = _decode_doc(self.zip.read(self.opf_path))
+        except KeyError:
+            return "", []
+
+        def grab(tag: str) -> list[str]:
+            found = re.findall(rf"(?is)<(?:\w+:)?{tag}\b[^>]*>(.*?)</(?:\w+:)?{tag}>", text)
+            out = []
+            for raw in found:
+                value = html.unescape(re.sub(r"<[^>]+>", " ", raw))
+                value = re.sub(r"\s+", " ", value).strip()
+                if value:
+                    out.append(value[:300])
+            return out
+
+        titles = grab("title")
+        return (titles[0] if titles else ""), grab("creator")[:5]
+
+    def _read_manifest(self) -> dict:
+        raw = self.zip.read(self.opf_path)
+        text = _decode_doc(raw)
+        items = {}
+        for m in re.finditer(r"<(?:\w+:)?item\b([^>]*)>", text, re.I):
+            attrs = dict(re.findall(r'([\w:-]+)\s*=\s*"([^"]*)"', m.group(1)))
+            href = attrs.get("href")
+            if not href:
+                continue
+            items[attrs.get("id", "")] = {
+                "href": _norm(self.opf_dir, href),
+                "type": (attrs.get("media-type") or "").lower(),
+                "props": (attrs.get("properties") or "").lower(),
+            }
+        return items
+
+    def _read_spine(self) -> list[str]:
+        text = _decode_doc(self.zip.read(self.opf_path))
+        spine = []
+        for m in re.finditer(r"<(?:\w+:)?itemref\b([^>]*)>", text, re.I):
+            attrs = dict(re.findall(r'([\w:-]+)\s*=\s*"([^"]*)"', m.group(1)))
+            item = self.manifest.get(attrs.get("idref", ""))
+            if not item:
+                continue
+            if item["type"] and item["type"] not in XHTML_TYPES:
+                continue
+            if item["href"] in self.names:
+                spine.append(item["href"])
+        if not spine:
+            raise Unsupported("this EPUB has no readable chapters")
+        return spine
+
+    # -- table of contents ----------------------------------------------
+    def _read_toc(self) -> list[dict]:
+        """The book's own contents, nested: ``[{label, n, children}]``.
+
+        The nav document comes first, then the NCX. Nothing is invented: the
+        tree is empty only when the book has neither of them, and the reader
+        then shows the spine files instead of a made-up structure.
+        """
+        nav = self._nav_document()
+        if nav:
+            tree = self._toc_from_nav(nav)
+            if tree:
+                return tree
+        ncx = next((it for it in self.manifest.values()
+                    if it["type"] == "application/x-dtbncx+xml"), None)
+        if ncx and ncx["href"] in self.names:
+            return self._toc_from_ncx(ncx["href"])
+        return []
+
+    def _titles_from_toc(self, tree: list[dict]) -> dict[int, str]:
+        """The first label the book gives each reading unit, in contents order."""
+        out: dict[int, str] = {}
+
+        def walk(items):
+            for it in items:
+                n = it.get("n")
+                label = (it.get("label") or "").strip()
+                if n and label and n not in out:
+                    out[n] = label
+                walk(it.get("children") or [])
+
+        walk(tree)
+        return out
+
+    def _nav_document(self) -> str:
+        """The EPUB 3 navigation document, even if the package forgets to flag it."""
+        for item in self.manifest.values():
+            if "nav" in item["props"].split() and item["href"] in self.names:
+                return item["href"]
+        # Some books ship nav.xhtml without properties="nav" (or put the toc in
+        # toc.xhtml). Those files are still the book's own contents, so read
+        # them before any title is guessed.
+        for item in self.manifest.values():
+            href = item["href"]
+            if href in self.names and posixpath.basename(href).lower() in (
+                    "nav.xhtml", "nav.html", "toc.xhtml", "toc.html"):
+                return href
+        return ""
+
+    def _toc_from_nav(self, path: str) -> list[dict]:
+        try:
+            text = _decode_doc(self.zip.read(path))
+        except KeyError:
+            return []
+        # Landmarks and page lists also hold links; only the toc nav is the
+        # contents, unless the document marks no nav at all.
+        typed = re.search(r"(?is)<nav\b[^>]*(?:epub:type\s*=\s*[\"'][^\"']*toc"
+                          r"|role\s*=\s*[\"']doc-toc)", text)
+        parser = _NavToc(posixpath.dirname(path), self._chapter_map, bool(typed))
+        try:
+            parser.feed(text)
+            parser.close()
+        except Exception:
+            pass
+        return _prune_toc(parser.root)
+
+    def _toc_from_ncx(self, path: str) -> list[dict]:
+        try:
+            text = _decode_doc(self.zip.read(path))
+        except KeyError:
+            return []
+        parser = _NcxToc(posixpath.dirname(path), self._chapter_map)
+        try:
+            parser.feed(text)
+            parser.close()
+        except Exception:
+            pass
+        return _prune_toc(parser.root)
+
+    # -- content ---------------------------------------------------------
+    def resolve(self, rel: str) -> str | None:
+        return self.lower.get((rel or "").lower())
+
+    def chapter_html(self, n: int) -> str:
+        if not 1 <= n <= len(self.spine):
+            raise Unsupported("no such chapter")
+        href = self.spine[n - 1]
+        try:
+            raw = _decode_doc(self.zip.read(href))
+        except (KeyError, UnicodeDecodeError):
+            raise Unsupported("this chapter could not be read")
+        cleaner = _Clean(posixpath.dirname(href), self._chapter_map, self.resolve)
+        try:
+            cleaner.feed(raw)
+            cleaner.close()
+        except Exception as exc:  # malformed markup is common; keep what we got
+            print(f"reader: cleaned {href} with warnings ({exc})")
+        body = "".join(cleaner.out).strip()
+        return body or "<p><em>(this chapter is empty)</em></p>"
+
+    def asset(self, rel: str):
+        name = self.resolve(rel)
+        if not name:
+            return None, None
+        try:
+            data = self.zip.read(name)
+        except KeyError:
+            return None, None
+        ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
+        if ctype.startswith("text/") or ctype in ("application/xhtml+xml",):
+            ctype = "application/octet-stream"
+        return data, ctype
+
+    # -- the book's own stylesheet ---------------------------------------
+    def stylesheet(self, key: str) -> str:
+        """Every CSS file in the package, scoped to the reading column."""
+        if self._css_cache and self._css_key == key:
+            return self._css_cache
+        parts, seen = [], set()
+        for item in self.manifest.values():
+            if item["type"] != "text/css" or item["href"] not in self.names:
+                continue
+            parts.append(self._css_doc(item["href"], key, 0, seen))
+        css = _scope_css("\n".join(p for p in parts if p))
+        self._css_cache, self._css_key = css[:1_500_000], key
+        return self._css_cache
+
+    def _css_doc(self, href: str, key: str, depth: int, seen: set) -> str:
+        if href in seen or depth > 3 or href not in self.names:
+            return ""
+        seen.add(href)
+        try:
+            raw = _decode_doc(self.zip.read(href))
+        except KeyError:
+            return ""
+        base = posixpath.dirname(href)
+
+        def take(match):
+            target = _norm(base, match.group(1))
+            return self._css_doc(target, key, depth + 1, seen) if target else ""
+
+        raw = re.sub(r'(?is)@import\s+(?:url\()?\s*["\']?([^"\')\s;]+)["\']?\s*\)?\s*;',
+                     take, raw)
+        return _rewrite_css_urls(raw, base, self.resolve, key)
+
+    def chapter_css(self, n: int, key: str) -> str:
+        """<style> blocks that ship inside the chapter document itself."""
+        if not 1 <= n <= len(self.spine):
+            return ""
+        if n in self._chapter_css:
+            return self._chapter_css[n]
+        href = self.spine[n - 1]
+        try:
+            raw = _decode_doc(self.zip.read(href))
+        except KeyError:
+            raw = ""
+        blocks = re.findall(r"(?is)<style\b[^>]*>(.*?)</style>", raw)
+        css = ""
+        if blocks:
+            css = _scope_css(_rewrite_css_urls(
+                "\n".join(blocks), posixpath.dirname(href), self.resolve, key))
+        self._chapter_css[n] = css[:400_000]
+        return self._chapter_css[n]
+
+    def body_class(self, n: int) -> str:
+        """The chapter body's own classes, so book rules like body.calibre apply."""
+        if not 1 <= n <= len(self.spine):
+            return ""
+        if n in self._body_classes:
+            return self._body_classes[n]
+        try:
+            raw = _decode_doc(self.zip.read(self.spine[n - 1]))
+        except KeyError:
+            raw = ""
+        match = re.search(r"(?is)<body\b[^>]*\bclass\s*=\s*[\"']([^\"']+)[\"']", raw)
+        tokens = []
+        if match:
+            tokens = [t for t in re.split(r"\s+", match.group(1))
+                      if re.fullmatch(r"[A-Za-z0-9_-]{1,40}", t)]
+        self._body_classes[n] = " ".join(tokens)[:200]
+        return self._body_classes[n]
+
+    def specifies_font(self) -> bool:
+        """Whether the book's own CSS or markup declares a font-family."""
+        for item in self.manifest.values():
+            if item.get("type") != "text/css" or item.get("href") not in self.names:
+                continue
+            try:
+                raw = _decode_doc(self.zip.read(item["href"]))
+            except KeyError:
+                continue
+            if re.search(r"font-family", raw, re.I):
+                return True
+        for href in self.spine:
+            try:
+                raw = _decode_doc(self.zip.read(href))
+            except KeyError:
+                continue
+            if re.search(r"font-family", raw, re.I):
+                return True
+        return False
+
+
+def _guess_title(zf: zipfile.ZipFile, href: str) -> str:
+    try:
+        raw = _decode_doc(zf.read(href))
+    except KeyError:
+        return ""
+    m = re.search(r"<(h[1-3])\b[^>]*>(.*?)</\1>", raw, re.I | re.S)
+    if not m:
+        m = re.search(r"<title[^>]*>(.*?)</title>", raw, re.I | re.S)
+    if not m:
+        return ""
+    text = html.unescape(re.sub(r"<[^>]+>", " ", m.group(m.lastindex)))
+    return re.sub(r"\s+", " ", text).strip()[:200]
+
+
+# --------------------------------------------------------------------------
+# MOBI / AZW3
+# --------------------------------------------------------------------------
+
+def find_ebook_convert() -> str:
+    env = os.environ.get("CALIBRE_EBOOK_CONVERT", "")
+    if env and Path(env).is_file():
+        return env
+    found = shutil.which("ebook-convert")
+    if found:
+        return found
+    roots = [os.environ.get(v) for v in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)")]
+    roots += ["C:/Program Files", "C:/Program Files (x86)"]
+    for base in roots:
+        if not base:
+            continue
+        exe = Path(base) / "Calibre2" / "ebook-convert.exe"
+        if exe.is_file():
+            return str(exe)
+    return ""
+
+
+def _prune_cache(keep: int = 16) -> None:
+    try:
+        files = sorted(CACHE_DIR.glob("*.epub"), key=lambda p: p.stat().st_mtime, reverse=True)
+    except OSError:
+        return
+    for stale in files[keep:]:
+        try:
+            stale.unlink()
+        except OSError:
+            pass
+
+
+def convert_to_epub(src: Path) -> Path:
+    """Unpack a MOBI/AZW3 into an EPUB with Calibre's own converter (cached)."""
+    exe = find_ebook_convert()
+    if not exe:
+        raise Unsupported("MOBI/AZW3 needs Calibre's ebook-convert; install Calibre "
+                          "or convert this book to EPUB")
+    try:
+        st = src.stat()
+    except OSError:
+        raise Unsupported("the book file is missing")
+    CACHE_DIR.mkdir(exist_ok=True)
+    tag = re.sub(r"[^A-Za-z0-9]+", "-", src.stem)[:40]
+    out = CACHE_DIR / f"{tag}-{st.st_size}-{int(st.st_mtime)}.epub"
+    if out.is_file() and out.stat().st_size > 0:
+        return out
+    part = out.with_name(out.name[:-5] + ".part.epub")
+    flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
+    try:
+        proc = subprocess.run([exe, str(src), str(part)], capture_output=True,
+                              timeout=300, creationflags=flags)
+    except subprocess.TimeoutExpired:
+        raise Unsupported("Calibre took too long to convert this book")
+    except OSError as exc:
+        raise Unsupported(f"could not run Calibre's converter: {exc}")
+    if proc.returncode != 0 or not part.is_file() or part.stat().st_size == 0:
+        try:
+            part.unlink()
+        except OSError:
+            pass
+        tail = (proc.stderr or proc.stdout or b"").decode("utf-8", "replace").strip()
+        tail = tail.splitlines()[-1][:200] if tail else "no details"
+        raise Unsupported(f"Calibre could not convert this {src.suffix[1:].upper()} ({tail})")
+    os.replace(part, out)
+    _prune_cache()
+    return out
+
+
+def _palmdoc_decompress(buf: bytes) -> bytes:
+    out = bytearray()
+    i, n = 0, len(buf)
+    while i < n:
+        c = buf[i]
+        i += 1
+        if c == 0 or 8 < c < 0x80:
+            out.append(c)
+        elif c <= 8:
+            out += buf[i:i + c]
+            i += c
+        elif c >= 0xC0:
+            out.append(0x20)
+            out.append(c ^ 0x80)
+        else:
+            if i >= n:
+                break
+            c = (c << 8) | buf[i]
+            i += 1
+            dist = (c >> 3) & 0x7FF
+            length = (c & 0x07) + 3
+            start = len(out) - dist
+            # dist 0 appears in the trailing bytes of some MOBI text records;
+            # it would point one past the end of the output.
+            if dist <= 0 or start < 0:
+                continue
+            for k in range(length):
+                out.append(out[start + k])
+    return bytes(out)
+
+
+def mobi_text(path: Path) -> str:
+    data = path.read_bytes()
+    if len(data) < 200:
+        raise Unsupported("this MOBI file is too short to read")
+    count = int.from_bytes(data[76:78], "big")
+    # Each 8-byte record entry starts with a 4-byte offset (then attributes,
+    # a 3-byte unique id), which is why reading 8 bytes looks like garbage.
+    offsets = [int.from_bytes(data[78 + i * 8:82 + i * 8], "big") for i in range(count)]
+    offsets.append(len(data))
+    if count < 2:
+        raise Unsupported("this MOBI file has no text records")
+    head = data[offsets[0]:offsets[1]]
+    if len(head) < 16:
+        raise Unsupported("this MOBI header is damaged")
+    compression = int.from_bytes(head[0:2], "big")
+    text_len = int.from_bytes(head[4:8], "big")
+    text_recs = int.from_bytes(head[8:10], "big") or (count - 1)
+    if compression == 17480:
+        raise Unsupported("this is a KF8 (AZW3) book with HUFF/CDIC compression")
+    if compression not in (1, 2):
+        raise Unsupported("unknown MOBI compression")
+    chunks = []
+    for i in range(1, min(text_recs, count - 1) + 1):
+        raw = data[offsets[i]:offsets[i + 1]]
+        chunks.append(_palmdoc_decompress(raw) if compression == 2 else raw)
+    blob = b"".join(chunks)[:text_len]
+    for enc in ("utf-8", "cp1252"):
+        try:
+            return blob.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return blob.decode("utf-8", "replace")
+
+
+class MobiBook:
+    """Plain MOBI7 text, split into parts at page breaks."""
+
+    native = False
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.fmt = "MOBI"
+        raw = mobi_text(path)
+        parts = re.split(r"(?i)<mbp:pagebreak[^>]*/?>", raw)
+        parts = [p for p in parts if len(re.sub(r"<[^>]+>", "", p).strip()) > 40]
+        if not parts:
+            raise Unsupported("this MOBI has no readable text")
+        self._pages = []
+        for part in parts:
+            cleaner = _Clean("", {}, lambda rel: None)
+            cleaner.feed(part)
+            cleaner.close()
+            body = "".join(cleaner.out).strip()
+            self._pages.append(body or "<p></p>")
+        self.chapters = [{"n": i + 1, "title": f"Part {i + 1}",
+                           "chars": len(self._pages[i])}
+                         for i in range(len(self._pages))]
+
+    def chapter_html(self, n: int) -> str:
+        if not 1 <= n <= len(self._pages):
+            raise Unsupported("no such chapter")
+        return self._pages[n - 1]
+
+    def asset(self, rel: str):
+        return None, None
+
+    def stylesheet(self, key: str) -> str:
+        return ""
+
+    def chapter_css(self, n: int, key: str) -> str:
+        return ""
+
+    def body_class(self, n: int) -> str:
+        return ""
+
+    def specifies_font(self) -> bool:
+        return False
+
+
+# --------------------------------------------------------------------------
+# PDF
+# --------------------------------------------------------------------------
+
+_PDF_TOKEN = re.compile(
+    rb"\((?:\\.|[^\\()])*\)"            # (literal string)
+    rb"|<[0-9A-Fa-f\s]+>"               # <hex string>
+    rb"|\[|\]"                          # array / closing
+    rb"|/[^\s/\[\]<>()]+"               # name
+    rb"|-?\d+(?:\.\d+)?"                # number
+    rb"|[A-Za-z'\"*]+",                 # operator
+    re.S,
+)
+
+
+def _pdf_unescape_bytes(raw: bytes) -> bytes:
+    out = bytearray()
+    i, n = 0, len(raw)
+    while i < n:
+        c = raw[i]
+        if c != 0x5C:  # backslash
+            out.append(c)
+            i += 1
+            continue
+        i += 1
+        if i >= n:
+            break
+        c = raw[i]
+        i += 1
+        simple = {0x6E: 10, 0x72: 13, 0x74: 9, 0x62: 8, 0x66: 12}
+        if c in simple:
+            out.append(simple[c])
+        elif 0x30 <= c <= 0x37:
+            digits = bytes([c])
+            while i < n and len(digits) < 3 and 0x30 <= raw[i] <= 0x37:
+                digits += bytes([raw[i]])
+                i += 1
+            out.append(int(digits, 8) & 0xFF)
+        elif c in (0x0A, 0x0D):
+            continue
+        else:
+            out.append(c)
+    return bytes(out)
+
+
+def _pdf_unescape(raw: bytes) -> str:
+    return _pdf_unescape_bytes(raw).decode("latin-1")
+
+
+def _pdf_hex(raw: bytes) -> str:
+    digits = re.sub(rb"[^0-9A-Fa-f]", b"", raw)
+    if len(digits) % 2:
+        digits += b"0"
+    try:
+        blob = bytes.fromhex(digits.decode("ascii"))
+    except ValueError:
+        return ""
+    if blob[:2] == b"\xfe\xff":
+        return blob[2:].decode("utf-16-be", "replace")
+    if blob and blob.count(0) > len(blob) // 3:
+        return blob.decode("utf-16-be", "replace")
+    return blob.decode("latin-1")
+
+
+def _pdf_hex_bytes(raw: bytes) -> bytes:
+    digits = re.sub(rb"[^0-9A-Fa-f]", b"", raw)
+    if len(digits) % 2:
+        digits += b"0"
+    try:
+        return bytes.fromhex(digits.decode("ascii"))
+    except ValueError:
+        return b""
+
+
+def _utf16_be(digits: str) -> str:
+    blob = _pdf_hex_bytes(digits.encode("ascii"))
+    if not blob:
+        return ""
+    if len(blob) % 2:
+        blob = b"\x00" + blob
+    return blob.decode("utf-16-be", "replace")
+
+
+def _parse_tounicode(content: bytes) -> tuple[dict, int] | None:
+    """<code, unicode> pairs from a ToUnicode CMap, and the code width."""
+    text = content.decode("latin-1", "replace")
+    table: dict[int, str] = {}
+    width = 0
+    space = re.search(r"begincodespacerange(.*?)endcodespacerange", text, re.S)
+    if space:
+        first = re.search(r"<([0-9A-Fa-f]+)>", space.group(1))
+        if first:
+            width = max(1, len(first.group(1)) // 2)
+    for block in re.findall(r"beginbfchar(.*?)endbfchar", text, re.S):
+        for src, dst in re.findall(r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", block):
+            table[int(src, 16)] = _utf16_be(dst)
+    for block in re.findall(r"beginbfrange(.*?)endbfrange", text, re.S):
+        for lo, hi, dst in re.findall(
+                r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>", block):
+            start, end = int(lo, 16), min(int(hi, 16), int(lo, 16) + 4096)
+            base = int(dst, 16)
+            size = len(dst) // 2
+            for k in range(start, end + 1):
+                code = base + (k - start)
+                blob = code.to_bytes(max(1, size), "big")
+                table[k] = blob.decode("utf-16-be", "replace") if size > 1 else chr(code)
+        for lo, hi, arr in re.findall(
+                r"<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[(.*?)\]", block, re.S):
+            start = int(lo, 16)
+            for i, dst in enumerate(re.findall(r"<([0-9A-Fa-f]+)>", arr)):
+                table[start + i] = _utf16_be(dst)
+    if not table:
+        return None
+    if not width:
+        width = 2 if max(table) > 255 else 1
+    return table, width
+
+
+def _cmap_decode(raw: bytes, entry) -> str | None:
+    """Decode string bytes through a font's ToUnicode map, or None without one."""
+    if not entry:
+        return None
+    table, width = entry
+    width = max(1, width or 1)
+    out = []
+    for i in range(0, len(raw) - width + 1, width):
+        code = int.from_bytes(raw[i:i + width], "big")
+        ch = table.get(code)
+        if ch is None:
+            ch = chr(code) if 32 <= code < 0x3000 else ""
+        out.append(ch)
+    return "".join(out)
+
+
+def _pdf_font_maps(data: bytes) -> dict:
+    """Resource font name -> ToUnicode map, for every font that has one."""
+    to_unicode: dict[int, int] = {}
+    for m in re.finditer(rb"(\d+)\s+0\s+obj\s*<<((?:(?!>>).){0,40000})>>", data, re.S):
+        head = m.group(2)
+        if not re.search(rb"/Type\s*/Font", head):
+            continue
+        ref = re.search(rb"/ToUnicode\s+(\d+)\s+0\s+R", head)
+        if ref:
+            to_unicode[int(m.group(1))] = int(ref.group(1))
+    if not to_unicode:
+        return {}
+
+    fonts: dict[str, set[int]] = {}
+    for m in re.finditer(rb"/Font\s*<<((?:(?!>>).){0,20000})>>", data, re.S):
+        for name, num in re.findall(rb"/([A-Za-z0-9_.+-]+)\s+(\d+)\s+0\s+R", m.group(1)):
+            fonts.setdefault(name.decode("latin-1"), set()).add(int(num))
+
+    streams: dict[int, bytes] = {}
+    for m in re.finditer(rb"(\d+)\s+0\s+obj\s*<<((?:(?!>>).){0,40000})>>\s*stream\r?\n",
+                         data, re.S):
+        num, head = int(m.group(1)), m.group(2)
+        if num not in set(to_unicode.values()):
+            continue
+        start = m.end()
+        end = data.find(b"endstream", start)
+        if end < 0:
+            continue
+        raw = data[start:end]
+        if b"FlateDecode" in head:
+            try:
+                raw = zlib.decompress(raw.rstrip(b"\r\n"))
+            except zlib.error:
+                continue
+        streams[num] = raw
+
+    maps: dict[str, tuple] = {}
+    for name, nums in fonts.items():
+        found = {to_unicode[n] for n in nums if n in to_unicode}
+        if len(found) != 1:          # no map, or one name meaning two fonts
+            continue
+        cmap = _parse_tounicode(streams.get(found.pop(), b""))
+        if cmap:
+            maps[name] = cmap
+    return maps
+
+
+def _join_glyphs(line: str) -> str:
+    """Undo per-glyph positioning: "T a b l e" -> "Table".
+
+    These PDFs put every character in its own text run, so single spaces sit
+    between letters while real word gaps come out as double spaces.
+    """
+    parts = line.split(" ")
+    if len(parts) < 6:
+        return line
+    singles = sum(1 for p in parts if len(p) == 1)
+    if singles / len(parts) < 0.6:
+        return line
+    out = ""
+    for part in parts:
+        if not part:
+            if out and not out.endswith(" "):
+                out += " "
+        else:
+            out += part
+    return out.strip()
+
+
+def _pdf_stream_text(content: bytes, cmaps: dict | None = None) -> str:
+    if b"BT" not in content:
+        return ""
+    cmaps = cmaps or {}
+    lines: list[str] = []
+    cur: list[str] = []
+    in_array = False
+    gap = False
+    font = ""
+    cmap = None
+    nums: list[float] = []
+    last_x: float | None = None
+    last_y: float | None = None
+
+    def space():
+        if cur and not cur[-1].endswith(" "):
+            cur.append(" ")
+
+    def flush():
+        text = "".join(cur).strip()
+        if text:
+            lines.append(_join_glyphs(text))
+        cur.clear()
+
+    for m in _PDF_TOKEN.finditer(content):
+        tok = m.group(0)
+        if tok.startswith(b"("):
+            if gap and cur:
+                cur.append(" ")
+            gap = False
+            raw = tok[1:-1]
+            decoded = _cmap_decode(_pdf_unescape_bytes(raw), cmap)
+            cur.append(decoded if decoded is not None else _pdf_unescape(raw))
+        elif tok.startswith(b"<"):
+            if gap and cur:
+                cur.append(" ")
+            gap = False
+            raw = tok[1:-1]
+            decoded = _cmap_decode(_pdf_hex_bytes(raw), cmap)
+            cur.append(decoded if decoded is not None else _pdf_hex(raw))
+        elif tok == b"[":
+            in_array = True
+        elif tok == b"]":
+            in_array = False
+        elif tok.startswith(b"/"):
+            font = tok[1:].decode("latin-1")
+            continue
+        elif tok[:1].isdigit() or tok[:1] in (b"-", b"."):
+            try:
+                nums.append(float(tok))
+            except ValueError:
+                pass
+            if len(nums) > 8:
+                nums.pop(0)
+            if in_array and nums and nums[-1] < -120:
+                gap = True
+        else:
+            op = tok.decode("latin-1")
+            if op == "Tf":
+                cmap = cmaps.get(font)
+            elif op in ("Td", "TD") and len(nums) >= 2:
+                # Glyph-by-glyph PDFs move a character at a time; only a vertical
+                # move starts a new line, a wide horizontal one starts a word.
+                tx, ty = nums[-2], nums[-1]
+                if abs(ty) > 1:
+                    flush()
+                    last_x = last_y = None
+                elif tx > 2.0:
+                    space()
+            elif op == "Tm" and len(nums) >= 6:
+                x, y = nums[-2], nums[-1]
+                if last_y is not None and abs(y - last_y) > 1:
+                    flush()
+                elif last_x is not None and x - last_x > 2.0:
+                    space()
+                last_x, last_y = x, y
+            elif op in ("T*", "ET", "BT", "'", '"'):
+                flush()
+                last_x = last_y = None
+            nums.clear()
+    flush()
+    text = "\n".join(lines)
+    # Custom font encodings leave control codes behind; they are never text.
+    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
+
+
+def _pdf_objects(data: bytes) -> dict[int, bytes]:
+    """Object number -> everything between `obj` and `endobj`."""
+    objs: dict[int, bytes] = {}
+    for m in re.finditer(rb"(\d+)\s+0\s+obj\b", data):
+        end = data.find(b"endobj", m.end())
+        if end > m.end():
+            objs[int(m.group(1))] = data[m.end():end]
+    return objs
+
+
+def _pdf_body_stream(body: bytes) -> bytes | None:
+    """The decoded stream of an object body, or None when it has none."""
+    tag = body.find(b"stream")
+    if tag < 0:
+        return None
+    start = tag + len(b"stream")
+    if body[start:start + 2] == b"\r\n":
+        start += 2
+    elif body[start:start + 1] in (b"\n", b"\r"):
+        start += 1
+    end = body.find(b"endstream", start)
+    raw = body[start:end] if end >= 0 else body[start:]
+    head = body[:tag]
+    if b"FlateDecode" in head:
+        try:
+            raw = zlib.decompress(raw.rstrip(b"\r\n"))
+        except zlib.error:
+            try:
+                raw = zlib.decompressobj().decompress(raw)
+            except zlib.error:
+                return None
+    return raw
+
+
+def _pdf_dict_at(text: bytes, pos: int) -> bytes:
+    """The body of the next <<...>> dictionary, counting nested ones."""
+    start = text.find(b"<<", pos)
+    if start < 0:
+        return b""
+    depth, i = 0, start
+    while i < len(text) - 1:
+        pair = text[i:i + 2]
+        if pair == b"<<":
+            depth += 1
+            i += 2
+            continue
+        if pair == b">>":
+            depth -= 1
+            i += 2
+            if depth == 0:
+                return text[start + 2:i - 2]
+            continue
+        i += 1
+    return text[start + 2:]
+
+
+def _pdf_font_maps_by_stream(data: bytes, objs: dict[int, bytes] | None = None) -> dict:
+    """Content stream number -> {resource font name: ToUnicode map}.
+
+    Font names are page-local, so the fonts a page names are read from its own
+    /Resources dictionary instead of guessing across the document.
+    """
+    objs = objs if objs is not None else _pdf_objects(data)
+    cache: dict[int, tuple | None] = {}
+
+    def cmap_for(num: int):
+        if num not in cache:
+            cache[num] = _parse_tounicode(_pdf_body_stream(objs.get(num, b"")) or b"")
+        return cache[num]
+
+    def fonts_in(resources: bytes) -> dict:
+        found = {}
+        at = resources.find(b"/Font")
+        block = _pdf_dict_at(resources, at) if at >= 0 else b""
+        if not block:
+            return found
+        for name, target in re.findall(rb"/([A-Za-z0-9_.+-]+)\s+(\d+)\s+0\s+R", block):
+            font = objs.get(int(target), b"")
+            ref = re.search(rb"/ToUnicode\s+(\d+)\s+0\s+R", font)
+            if not ref:
+                continue
+            cmap = cmap_for(int(ref.group(1)))
+            if cmap:
+                found[name.decode("latin-1")] = cmap
+        return found
+
+    maps: dict[int, dict] = {}
+    for body in objs.values():
+        if not re.search(rb"/Type\s*/Page\b(?!/s)", body):
+            continue
+        at = body.find(b"/Resources")
+        res_body = _pdf_dict_at(body, at) if at >= 0 else b""
+        indirect = re.search(rb"/Resources\s+(\d+)\s+0\s+R", body)
+        if indirect:
+            res_body = objs.get(int(indirect.group(1)), b"")
+        fonts = fonts_in(res_body)
+        if not fonts:
+            continue
+        refs = re.findall(rb"/Contents\s*(?:\[\s*)?(\d+)\s+0\s+R", body)
+        for num in refs:
+            maps.setdefault(int(num), fonts)
+    return maps
+
+
+def _pdf_pages(data: bytes, limit: int = 2000) -> list[str]:
+    objs = _pdf_objects(data)
+    by_stream = _pdf_font_maps_by_stream(data, objs)
+    pages: list[str] = []
+    for num, body in objs.items():
+        head = body[:body.find(b"stream")] if b"stream" in body else body
+        if re.search(rb"/Subtype\s*/Image|/Type\s*/Font|/FontFile|/Type\s*/ObjStm|/Type\s*/XRef",
+                     head):
+            continue
+        raw = _pdf_body_stream(body)
+        if not raw:
+            continue
+        text = _pdf_stream_text(raw, by_stream.get(num))
+        if len(text.strip()) >= 20:
+            pages.append(text)
+        if len(pages) >= limit:
+            break
+    return pages
+
+
+def _looks_readable(text: str) -> bool:
+    """PDFs with custom font encodings decode to mojibake; do not show that."""
+    if not text:
+        return False
+    good = sum(1 for ch in text
+               if ch.isalnum() or ch in " \n\t.,;:'\"!?()[]-/&%$#@+=*_<>")
+    if good / len(text) < 0.85:
+        return False
+    # Fonts with shifted encodings extract as strings of single letters
+    # ("7 D E O H R I"), which passes the character check but is unreadable.
+    words = re.findall(r"[A-Za-z]+", text)
+    if len(words) >= 30:
+        singles = sum(1 for w in words if len(w) == 1)
+        if singles / len(words) > 0.35:
+            return False
+    # Letter-shifted encodings keep the alphabet but lose English: real prose
+    # of this length always contains one of these groups.
+    letters = re.sub(r"[^a-z]", "", text.lower())
+    if len(letters) >= 200 and not re.search(
+            r"the|and|ing|ion|ent|tha|for|ere|ate|his|her", letters):
+        return False
+    return True
+
+
+def _reflow(text: str) -> list[str]:
+    """Join the hard line breaks of extracted PDF text into paragraphs."""
+    paras: list[str] = []
+    buf: list[str] = []
+    for raw in text.replace("\r", "\n").split("\n"):
+        line = raw.strip()
+        if not line:
+            if buf:
+                paras.append(" ".join(buf))
+                buf = []
+            continue
+        if buf and buf[-1].endswith("-") and not buf[-1].endswith("--"):
+            buf[-1] = buf[-1][:-1] + line
+        else:
+            buf.append(line)
+    if buf:
+        paras.append(" ".join(buf))
+    return [p for p in paras if p.strip()]
+
+
+class PdfBook:
+    def __init__(self, path: Path):
+        self.path = path
+        self.fmt = "PDF"
+        self.native = False
+        self._pages: list[str] = []
+        try:
+            text_pages = _pdf_pages(path.read_bytes())
+        except OSError:
+            text_pages = []
+        readable = [p for p in text_pages if _looks_readable(p) and len(p.strip()) >= 40]
+        enough = (len(readable) >= max(2, int(len(text_pages) * 0.6))
+                  and sum(len(p) for p in readable) >= 400)
+        if enough:
+            for i, text in enumerate(text_pages):
+                if not _looks_readable(text):
+                    self._pages.append("<p><em>This page could not be read as text.</em></p>")
+                    continue
+                paras = _reflow(text)
+                self._pages.append("".join(f"<p>{html.escape(p)}</p>" for p in paras)
+                                   or "<p></p>")
+            self.chapters = [{"n": i + 1, "title": f"Page {i + 1}",
+                               "chars": len(self._pages[i])}
+                             for i in range(len(self._pages))]
+        else:
+            self.native = True
+            self.chapters = []
+
+    def chapter_html(self, n: int) -> str:
+        if not 1 <= n <= len(self._pages):
+            raise Unsupported("no such page")
+        return self._pages[n - 1]
+
+    def asset(self, rel: str):
+        return None, None
+
+    def stylesheet(self, key: str) -> str:
+        return ""
+
+    def chapter_css(self, n: int, key: str) -> str:
+        return ""
+
+    def body_class(self, n: int) -> str:
+        return ""
+
+    def specifies_font(self) -> bool:
+        return False
+
+
+# --------------------------------------------------------------------------
+# opening a book (with a small cache) and describing it
+# --------------------------------------------------------------------------
+
+KEEP_BOOKS = 3
+
+
+def _shut(book) -> None:
+    """Close a parsed book if it holds anything open (EPUB holds its zip)."""
+    close = getattr(book, "close", None)
+    if callable(close):
+        try:
+            close()
+        except Exception:
+            pass
+
+
+def _same_file(path) -> str:
+    return os.path.normcase(os.path.abspath(str(path)))
+
+
+def forget_book(path) -> int:
+    """Release every parsed copy of a book file and close it.
+
+    Called when the reader page goes away: the file must be free again so
+    Calibre can edit or replace it.
+    """
+    want = _same_file(path)
+    with _BOOKS_LOCK:
+        keys = [k for k in _BOOKS if _same_file(k[0]) == want]
+        gone = [_BOOKS.pop(k) for k in keys]
+    for _, book in gone:
+        _shut(book)
+    return len(gone)
+
+
+def close_all() -> None:
+    """Release every book this process still has open."""
+    with _BOOKS_LOCK:
+        gone = list(_BOOKS.values())
+        _BOOKS.clear()
+    for _, book in gone:
+        _shut(book)
+
+
+def open_book(fmt: str, path: Path):
+    try:
+        st = path.stat()
+    except OSError:
+        raise Unsupported("the book file is missing")
+    stamp = (st.st_size, st.st_mtime_ns)
+    key = (str(path), fmt)
+    stale = None
+    with _BOOKS_LOCK:
+        hit = _BOOKS.get(key)
+        if hit and hit[0] == stamp:
+            return hit[1]
+        if hit:
+            stale = _BOOKS.pop(key)[1]
+    if stale is not None:
+        _shut(stale)
+    if fmt == "EPUB":
+        book = EpubBook(path, "EPUB")
+    elif fmt == "PDF":
+        book = PdfBook(path)
+    elif fmt in ("AZW3", "MOBI"):
+        try:
+            book = EpubBook(convert_to_epub(path), fmt)
+        except Unsupported:
+            if fmt == "MOBI":
+                book = MobiBook(path)
+            else:
+                raise
+    else:
+        raise Unsupported(f"{fmt} is not a reading format")
+    dropped = []
+    with _BOOKS_LOCK:
+        # Keep the book being read open, and only a couple besides, so a file is
+        # not held for the life of the server.
+        while len(_BOOKS) >= KEEP_BOOKS:
+            dropped.append(_BOOKS.pop(next(iter(_BOOKS)))[1])
+        _BOOKS[key] = (stamp, book)
+    for old in dropped:
+        _shut(old)
+    return book
+
+
+# --------------------------------------------------------------------------
+# books from outside the library
+# --------------------------------------------------------------------------
+
+UPLOAD_DIR = CACHE_DIR / "uploads"
+EXTERNAL_SUFFIXES = (".epub", ".mobi", ".azw3", ".pdf")
+
+
+def external_key(path) -> str:
+    """A stable key that carries the file's path (external books are not in a library)."""
+    raw = base64.urlsafe_b64encode(str(Path(path)).encode("utf-8")).decode("ascii")
+    return "ext:" + raw.rstrip("=")
+
+
+def external_path(key: str):
+    if not str(key).startswith("ext:"):
+        return None
+    raw = str(key)[4:]
+    try:
+        path = Path(base64.urlsafe_b64decode(raw + "=" * (-len(raw) % 4)).decode("utf-8"))
+    except Exception:
+        return None
+    if path.suffix.lower() not in EXTERNAL_SUFFIXES or not path.is_file():
+        return None
+    return path
+
+
+def external_target(key: str) -> dict | None:
+    """Title, author and format of a book opened from this computer."""
+    path = external_path(key)
+    if not path:
+        return None
+    fmt = path.suffix[1:].upper()
+    title, authors = path.stem, []
+    if fmt == "EPUB":
+        try:
+            book = open_book("EPUB", path)
+            title = book.title or title
+            authors = book.authors or []
+        except Unsupported:
+            pass
+    return {"title": title, "authors": authors, "library": "This computer",
+            "fmt": fmt, "path": path, "formats": [fmt],
+            "paths": {fmt: path}, "readable": [fmt]}
+
+
+def manifest(book, key: str, meta: dict) -> dict:
+    return {
+        "key": key,
+        "title": meta.get("title") or "",
+        "authors": meta.get("authors") or [],
+        "library": meta.get("library") or "",
+        "format": book.fmt,
+        "native": bool(getattr(book, "native", False)),
+        "file_url": f"/api/reader/file?key={urllib.parse.quote(key)}",
+        "cover_url": ("" if key.startswith("ext:")
+                    else f"/cover/{urllib.parse.quote(key)}"),
+        "chapters": book.chapters,
+        "toc": getattr(book, "toc", []) or [],
+        "state": book_state(key),
+        "formats": meta.get("formats") or [],
+        "style_url": f"/api/reader/style?key={urllib.parse.quote(key)}",
+        "has_fonts": bool(getattr(book, "specifies_font", lambda: False)()),
+    }

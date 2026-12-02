@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Pack Calibre Crawler for shipping to someone else.
+
+Runs from the calibre-crawler folder and writes a zip beside it (in the parent
+directory) holding only what the application needs to run: the two Python
+modules, the two pages, the icons, the two launchers and the vendor front-end
+code (the quote-card maker and its fonts).
+
+Everything else stays behind - documentation, config.json, saved searches,
+unread marks, reader state, the converted-book cache, __pycache__, the personal
+myResources folder, the packer itself. This is an allowlist rather than a list
+of exclusions, so a new notes file or build script cannot slip into a shipment
+by being forgotten.
+
+A clean config.example.json is added so the recipient can rename it to
+config.json and fill in their own library paths.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import sys
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+OUT = HERE.parent / ("calibre-crawler-ship-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + ".zip")
+
+# The whole application: these files at the top level...
+INCLUDE_FILES = {
+    "server.py",
+    "reader.py",
+    "reader.html",
+    "index.html",
+    "favicon.svg",
+    "cc.ico",
+    "CC.bat",
+    "open-browser.bat",
+    "choose-browser.bat",
+    "install.bat",
+    "install.py",
+}
+# ...and these folders, whole. vendor/ is the quote-card maker plus the fonts its
+# cards are drawn in, so every file under it is needed.
+INCLUDE_DIRS = {"vendor"}
+# Never worth shipping even inside an included folder.
+SKIP_DIRS = {"__pycache__", ".freebuff", ".reader-cache"}
+SKIP_SUFFIXES = (".pyc", ".log", ".lnk")
+
+# If one of these goes missing the zip would start and then fail for the
+# recipient, so say so now rather than finding out from them.
+REQUIRED = (
+    "server.py",
+    "reader.py",
+    "reader.html",
+    "index.html",
+    "favicon.svg",
+    "CC.bat",
+    "open-browser.bat",
+    "choose-browser.bat",
+    "install.bat",
+    "install.py",
+    "vendor/quotecard/cardmaker.css",
+    "vendor/quotecard/cardmaker.js",
+    "vendor/quotecard/cardengine.js",
+    "vendor/quotecard/cardfonts.js",
+)
+
+DEFAULT_CONFIG = {
+    "roots": ["D:\\\\myEbooks"],
+    "libraries": [],
+    "active": "*",
+    "viewer": "",
+    "editor": "",
+    "pdf_viewer": "calibre",
+    "comic_viewer": "calibre",
+    "epub_reader": "calibre",
+    "epub_editor": "calibre",
+    "viewer_paths": {},
+    "sigil_path": "",
+    "port": 8765,
+}
+
+SHIP_README = """Calibre Crawler - setup
+=======================
+
+1. Install Python 3 once (https://www.python.org/downloads/), ticking
+   "Add python.exe to PATH" in its installer.
+
+2. Double-click  install.bat  and wait. There is nothing to answer - it
+
+   - copies the app to %LOCALAPPDATA%\\Calibre Crawler,
+   - finds the Calibre libraries and writes config.json,
+   - adds a desktop and a Start-menu shortcut,
+   - checks the files it copied,
+   - starts Calibre Crawler.
+
+   No administrator rights, and nothing is written outside its own folder
+   and those two shortcuts.
+
+3. From then on, open it from the "Calibre Crawler" shortcut.
+
+Nothing to configure
+--------------------
+Calibre's own library list is read first, so every library Calibre already
+knows about appears on its own. A library Calibre has never been told about
+can be added in the app, or by putting its folder in config.json under
+"roots".
+
+Choosing the browser (optional)
+-------------------------------
+CC.bat opens the Windows default browser and asks nothing. To pin a particular
+one, run this once; the answer is saved in browser.txt beside it:
+
+    CC.bat --choose-browser
+
+Doing it by hand instead
+------------------------
+- Rename config.example.json to config.json (optionally set "roots").
+- Double-click CC.bat (or run:  python server.py --open).
+- The page opens on http://127.0.0.1:8765
+
+Notes
+-----
+- The app only ever reads metadata.db in read-only mode; it never writes to
+  your Calibre libraries.
+- Reader state (highlights, notes, bookmarks, reading position) is stored in
+  reader-state.json beside server.py.
+- Saved searches live in searches.json; unread marks in unread.json.
+- Python standard library only - no pip install needed.
+- Running install.bat again updates the program and keeps your config.json,
+  saved searches, unread marks and reader state.
+"""
+
+
+def shipped(rel: str) -> bool:
+    """True when this relative path belongs in a shipment."""
+    name = rel.rsplit("/", 1)[-1]
+    if name.endswith(SKIP_SUFFIXES):
+        return False
+    if "/" not in rel:
+        return rel in INCLUDE_FILES
+    return rel.split("/", 1)[0] in INCLUDE_DIRS
+
+
+def walk_dirs(rel_dir: str) -> list[str]:
+    """Which subfolders of a shipped folder to descend into."""
+    root = HERE if not rel_dir else HERE / rel_dir
+    keep = []
+    for name in sorted(os.listdir(root)):
+        path = root / name
+        if not path.is_dir() or name in SKIP_DIRS or name.startswith("."):
+            continue
+        if rel_dir in ("", "."):
+            if name in INCLUDE_DIRS:
+                keep.append(name)
+        elif rel_dir.split("/", 1)[0] in INCLUDE_DIRS:
+            keep.append(name)
+    return keep
+
+
+def main() -> None:
+    if OUT.exists():
+        OUT.unlink()
+
+    picked: list[str] = []
+
+    def collect(rel_dir: str) -> None:
+        root = HERE if not rel_dir else HERE / rel_dir
+        for name in sorted(os.listdir(root)):
+            path = root / name
+            rel = f"{rel_dir}/{name}" if rel_dir else name
+            if path.is_dir():
+                if name in walk_dirs(rel_dir):
+                    collect(rel)
+            elif shipped(rel):
+                picked.append(rel)
+
+    collect("")
+
+    missing = [R for R in REQUIRED if R not in picked]
+    if missing:
+        print("These files the app needs are missing, so no zip was written:")
+        for m in missing:
+            print("  " + m)
+        sys.exit(1)
+
+    with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in picked:
+            src = HERE / rel
+            if rel.lower().endswith((".bat", ".cmd")):
+                # cmd.exe cannot find its own :labels in a batch file with Unix
+                # line endings, so every .bat ships as CRLF whatever the
+                # working copy happens to use.
+                body = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+                z.writestr("calibre-crawler/" + rel, body.replace(b"\n", b"\r\n"))
+            else:
+                z.write(src, "calibre-crawler/" + rel)
+        z.writestr("calibre-crawler/config.example.json",
+                   json.dumps(DEFAULT_CONFIG, indent=2) + "\n")
+        z.writestr("calibre-crawler/SHIP-README.txt", SHIP_README)
+
+    skipped = sorted(p.name for p in HERE.iterdir()
+                     if p.name not in INCLUDE_FILES and p.name not in INCLUDE_DIRS)
+    print(f"Created: {OUT}")
+    print(f"Files packed: {len(picked)} (+ config.example.json, SHIP-README.txt)")
+    print("Left out: " + ", ".join(skipped))
+
+
+if __name__ == "__main__":
+    main()

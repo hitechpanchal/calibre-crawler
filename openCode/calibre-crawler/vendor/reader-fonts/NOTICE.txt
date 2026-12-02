@@ -1,0 +1,22 @@
+Reading fonts bundled for the reader's Font menu
+=================================================
+
+These files are the Latin subsets published by Google Fonts
+(https://fonts.google.com), downloaded unmodified.
+
+  merriweather-400.woff2   Merriweather        SIL Open Font License 1.1
+  librecaslon-400.woff2    Libre Caslon Text   SIL Open Font License 1.1
+  notoserif-400.woff2      Noto Serif          SIL Open Font License 1.1
+  notosans-400.woff2       Noto Sans           SIL Open Font License 1.1
+  sourceserif4-400.woff2   Source Serif 4      SIL Open Font License 1.1
+  sourcecodepro-400.woff2  Source Code Pro     SIL Open Font License 1.1
+  roboto-400.woff2         Roboto              Apache License 2.0
+  ubuntu-400.woff2         Ubuntu              Ubuntu Font License 1.0
+
+The remaining faces in the menu (Literata, EB Garamond, Cormorant Garamond,
+Spectral, Newsreader, Libre Baskerville, Instrument Serif, Inter, Poppins,
+Montserrat, JetBrains Mono, IBM Plex Mono, Space Mono, Courier Prime) are
+served from vendor/quotecard/fonts/ and carry their own licenses there.
+
+Bookerly, Calibre and Minion are commercial faces and are not included; the
+menu falls back to an installed copy or to a bundled face of the same kind.

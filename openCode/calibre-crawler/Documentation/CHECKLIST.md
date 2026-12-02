@@ -1,0 +1,102 @@
+# Calibre Crawler — Request Checklist
+
+Every feature asked for so far, in the order it was asked, with where it lives.
+Status: **done**, **partial**, or **open**. Kept in step with `BUILD_LOG.md`.
+
+Last checked: 2026-12-01.
+
+## Batch 1 — the first fifteen
+
+| # | Asked for | Status | Where |
+|---|-----------|--------|-------|
+| 1 | Sepia overlay over the whole reading area, not just the text column | done | `reader.html` `placeTints()` sizes `#veil` to `#scroller` |
+| 2 | Meaningful icons, with dropdown panels for deeper settings | done | header icons, `#settings` gear panel, `#textset` Text panel |
+| 3 | Blue-light / eye-protection filter, slider and auto | done | gear panel → Eye protection; `blueLevel()` follows the clock |
+| 4 | Thin status bar: chapter number and progress | done | `#status`: chapter, fold chip, page, `#sfill` progress line |
+| 5 | Rabbit-ear fold as a bookmark, colour choice, clicked at the page corner | done | `#fold` on the page's own top-right corner; 4 colours |
+| 6 | A master prompt in Markdown, amended over time | done | `MASTER_PROMPT.md` |
+| 7 | A build chronology in Markdown, amended over time | done | `BUILD_LOG.md` (Phases 0–6 + amendment log) |
+| 8 | Icons with dropdown panels and tooltips on the library screen | done | `index.html` header icons, `#moremenu` (Libraries / Review / Stats) |
+| 9 | Page-curl animation | superseded | shipped in Phase 4, then removed on request (#18) in favour of the fade |
+| 10 | Click left/right of the reading pane to turn pages | done | `reader.html` click zones, left/right 12% |
+| 11 | Duplicate export buttons in the top toolbar | open | the side panels export; the toolbar still has `Export ▾` |
+| 12 | Show the book cover in the reader | done | `#bcover` in the reader header |
+| 13 | Line spacing, paragraph spacing, first-line indent, hyphenation | done | Text panel (`#textsetmenu`) |
+| 14 | Font-size slider plus rebindable shortcuts (size, theme) | done | gear panel → Keyboard; several combos per action |
+| 15 | Wheel scroll step: line / page / pixel | done | gear panel → Motion; `wstep` |
+
+## Batch 2 — sixteen to twenty-three
+
+| # | Asked for | Status | Where |
+|---|-----------|--------|-------|
+| 16 | Sync reading progress, notes and highlights with Moon+ Reader | partial | `MoonReader` imports a `.mrexpt` export (highlights, notes, colour). No WebDAV/Dropbox/Drive progress sync |
+| 17 | Fold hidden until the corner is clicked; a list of every fold; the curl on the right of the specific page in multi-page; colour choice | done | `#fold` + Bookmarks list in the Marks panel, per chapter/position |
+| 18 | Remove the jumpy page curl; fade instead | done | `#page.fade` animation |
+| 19 | Large images fit the page | done | `#page img{max-width:100%;height:auto}` |
+| 20 | Drop the next/previous page buttons from the toolbar | done | `.nav{display:none}`, replaced by click zones and keys |
+| 21 | Replicate the Goodreads quote maker | done | `vendor/quotecard/`, called by `openQuote()` |
+| 22 | Text size as a dropdown with a slider; out of the reading settings | done | Text panel → Size slider; removed from the gear panel |
+| 23 | Spritz speed reading, from the Spritz reader | done | `#spritzmodal`: fixed pivot, red ORP letter, WPM slider |
+
+## Batch 3 — the five text/Spritz asks
+
+| # | Asked for | Status | Where |
+|---|-----------|--------|-------|
+| 1 | Paragraph spacing actually applies | done | `#page p{margin:0 0 var(--ps)!important}` beats the book's CSS |
+| 2 | Several key combinations per action | done | `keyList()`, chips in the gear panel |
+| 3 | Reset font size to the default | done | "Reset" in the Text panel → 19 px |
+| 4 | Text settings in their own dropdown panel | done | `Text ▾` in the toolbar |
+| 5 | Take something from the Keith Wyland Spritz pen | done | the fixed pivot with the red recognition letter |
+
+## Batch 4 — the quote maker
+
+| # | Asked for | Status | Where |
+|---|-----------|--------|-------|
+| 1 | Use the Goodreads quote creator exactly as it is, site tag included | done | vendored byte-for-byte; `THE OPINIONATED OWL` / `theopinionatedowl.netlify.app` |
+
+## Batch 5 — the fold, round by round
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Fold marks the last reading position, not a chapter average | done | `paintFold()` matches chapter + scroll ratio |
+| Fold visible on hover, no flicker | done | pure-CSS hover |
+| Fold sits on the page's own corner, not in the gutter | done | `paintFold()` positions from the `#page` rect |
+| Hover target as small as possible so text selects | done | 20px corner, down from the 28px triangle |
+| **The Pen's corner curl (`codepen.io/libbyriley/pen/ZGrymM`)** | done | 45° gradient flap + peeled corner + soft shadow; 20px → 44px on hover |
+| **A faint resting flake so the corner can be found, without the page reading as folded** | done | hairline crease + faint corner shading, 20px, no shadow, no colour |
+| **Only the folded triangle carries the fold colour** | done | `.here` paints the flap half; the peeled corner stays page-shaded |
+| **Fold anywhere in a chapter, not just its first page** | done | the ear is pinned to the corner of the page on screen; the page index and offset are saved with the fold |
+| **Re-open a book and continue where you stopped** | done | saved chapter + offset restored (re-applied across reflows, browser scroll restoration off), "Back to chapter N, M% in" toast |
+| **Page turn like a paper page** | done | the page lifts about the spine and shades as it turns, carrying its own text (View Transitions snapshot), the next page already underneath; Curl / Slide / Fade / None |
+| **Bookmark "Go" returns to that fold** | done | `data-foldgo`; it no longer collides with the contents list's `data-goto` and jumps to the last chapter |
+| **Contents come from the EPUB's nav, generated only when it is missing** | done | nav (incl. unflagged `nav.xhtml`/`toc.xhtml`, `toc` nav only) → NCX → that chapter's own heading for units the contents skip |
+| **Contents follow the book's own order and nesting** | done | `book.toc` tree → one row per entry, indented by depth; units the contents skip under "Not in the contents"; spine list only when the book has neither nav nor NCX |
+| **Contents hierarchy can be folded** | done | caret on any entry with children (whole row for a Part heading); the number still jumps; folds remembered per book in `crawler.toc.<key>`; the part being read opens itself |
+| **An open book does not lock the file against Calibre** | done | parsed-book cache keeps 3 and closes what it drops; `forget_book()` on `/api/reader/close`, sent when the reader page is closed |
+| **The library's Reading button opens the panel** | done | the filter pill and the overlay both had `id="reading"`; the pill is `readingPill` now |
+
+## Batch 11 — offline / PWA
+
+| # | Asked for | Status | Where |
+|---|----------|--------|-------|
+| 1 | Offline / PWA shell (app shell cached, offline fallback page, service worker) | done | `manifest.webmanifest`, `sw.js`, `offline.html`, registered in `index.html` and `reader.html`, served by `server.py` |
+
+## Reading progress
+
+- Every book opened in our own reader is written to `reader-state.json`
+  (`progress`: chapter, offset, total, percent, finished).
+- `POST /api/reader/position` fires as you move (debounced ~0.9 s), and on close.
+- The library's **Reading** button lists every book in progress with cover,
+  percentage bar, chapter, "x min ago", Continue / Finish / Remove
+  (`GET /api/reading-now`).
+- A book counts as finished at 99.5 %, or when you press Finish.
+
+## Batch 13 — reading tools (2026-12-02)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| An option to review the master vocabulary too | done | Review button in the Master vocabulary section (`mvstudybtn`, `openMasterVocabStudy`); the overlay title says which list is under review |
+| The listen function is not working | done | `#listen` had no click handler (only the L key) and the selection bar never handled Listen; both wired, speech reworked (deferred queue after cancel, resume, onend/onerror on every chunk) |
+| Nice icons instead of Note, Card, Define, Listen, Translate, Copy | done | the six selection-bar buttons are icon-only (19px stroked SVGs in 34px buttons, tooltips + aria-labels); their `padding:0` rule sits after the shared `.abtn` padding, so it can no longer be overridden by it; the colour dots are 24px to sit level; Define/Remove in the highlight popover got icons too |
+| Right-click (or long-press) the fold to change the colour, one colour per fold | done | `#foldmenu` palette on the ear's contextmenu / 550 ms long press: four fixed swatches plus a fifth rainbow swatch that opens the system colour picker (repaints the ear live while the dialog is open, commits on close, and takes the selection outline when the fold wears a custom colour); `setFoldColor` stores the colour on that fold in `crawler.folds.<key>`; `paintFold` paints the ear from the fold under it |
+| Paper Mode (e-ink) as a reader theme | done | fourth reader feel, "Paper (e-ink)": warm sheet in every theme (#F4EFE3 light, #F3EAD6 sepia, #16150F dark), softer ink, 1.88 line-height, 640px measure, pictures and the header cover in grey (grayscale, contrast .9), grey text selection; picked from the header Feel menu, saved per book |

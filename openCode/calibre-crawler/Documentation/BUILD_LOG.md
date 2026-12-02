@@ -1,0 +1,282 @@
+# Calibre Crawler — Build Log (living document)
+
+> Last amended: 2026-12-02. Append a dated entry whenever a feature ships.
+
+## Phase 0 — Foundation
+- Python-stdlib-only HTTP server over Calibre `metadata.db` (read-only).
+- Faceted search UI (title, author, series, tags, publisher, language).
+- Book detail panel, covers, format badges, library selector, rescan.
+
+## Phase 1 — Reader core
+- `/reader` route with EPUB/MOBI/AZW3/PDF support.
+- Chapter rendering, table of contents, position save/restore.
+- Highlights (4 colours) with notes, marks panel, export (MD/HTML/TXT).
+- Flashcards with study mode and Anki/CSV/JSON export.
+- Book notes, annotations CRUD, reader state in `reader-state.json`.
+
+## Phase 2 — Reading experience
+- Google Translate integration.
+- Book stylesheet application.
+- 1/2/3-page spread with correct column geometry.
+- Currently-reading + progress tracking.
+- Hide/show contents panel.
+- Wheel paging and chapter jumps.
+- Internal-link popup; external links in a new tab.
+- Reader feels (Classic / Play Books / iBooks).
+- Format choice when multiple files exist.
+- Reader without a book + open external files (path or upload).
+- Alignment options; page vs continuous mode.
+- Icons + tooltips.
+- Page-turn animation.
+- Keyboard shortcuts.
+- Auto-scroll.
+- TTS (read aloud).
+- Sepia overlay (multiply tint over the whole reading area).
+
+## Phase 3 — Fixes and polish (2026-11-28)
+- PDF text extraction rewritten: real `ToUnicode` CMap decoding, page-local font
+  maps from `/Resources /Font`, glyph-run joining. CASHTAGS PDF went from fallback
+  to 265 readable pages.
+- `_looks_readable` tightened (common English fragments).
+- Native (scanned) PDF notice softened + "Open in a new tab" link.
+- Attribution footer added to library and reader: "Calibre Crawler is developed
+  by @hitechpanchal" → https://hitechpanchal.github.io/Profile/.
+- Visible "Open a book…" entry in the library header (opens reader start screen).
+
+## Phase 4 — Reader enhancement batch (2026-11-28)
+- Sepia overlay now covers the complete reading area (fixed, sized to the scroller).
+- Gear settings panel with meaningful sections: page layout, text, eye protection,
+  motion & scrolling, bookmark fold, this book, keyboard.
+- Eye-protection blue-light filter with slider and auto (time-of-day) mode.
+- Thin status bar below the page: chapter number, page, progress fill.
+- Rabbit-ear fold marker at the top-right page corner; selectable colour
+  (red/gold/teal/plum); status-bar chip jumps back.
+- Page curl animation (default) plus slide/off.
+- Click zones: left 12% → previous page/chapter, right 12% → next.
+- Cover thumbnail shown in the reader header.
+- Line spacing, paragraph spacing, first-line indent, hyphenation controls.
+- Font size slider (14–32) with Shift+/− (and Shift+D for theme) shortcuts,
+  rebindable per action.
+- Wheel scroll step: line / page / pixel.
+- Library header: icons + "More" dropdown (Libraries, Review, Stats) with tooltips.
+- Master prompt (`MASTER_PROMPT.md`) and this build log created.
+
+## Phase 5 — Reader polish (2026-11-28)
+- Paragraph spacing actually applies: book stylesheets set per-class margins that
+  overrode it, so `#page p` margins/indent now win.
+- Rabbit-ear fold is invisible until the pointer enters the top-right corner;
+  multiple folds per book, listed under "Bookmarks" in the Marks panel.
+- Page turn: the jumpy curl is gone, replaced by a short fade.
+- Oversized images scale to the column.
+- Redundant next/previous toolbar buttons hidden.
+- Quote card maker (panel/minimal/centred, 3 sizes, 2 faces, alignment, marks,
+  PNG download and share).
+- Spritz speed reading: word-by-word, red optimum-recognition letter fixed on a
+  pivot, punctuation pauses, WPM slider, Space/arrows, progress.
+- MoonReader import: `.mrexpt` highlights, notes and colours merge into the book.
+- Text panel ("Text ▾" in the toolbar) now owns font, size, line spacing,
+  paragraph spacing, indent and hyphenation; the gear panel keeps layout, light,
+  motion and keyboard.
+- Size can be reset to the 19 px default from the text panel.
+- Shortcuts accept several combinations per action, shown as removable chips,
+  with a reset.
+
+## Phase 6 — Quote maker, folds, progress, the More menu (2026-11-28)
+- Quote cards come from the Goodreads site's own maker now, copied in unchanged
+  under `vendor/quotecard/` (cardengine.js, cardmaker.js, cardfonts.js and the
+  font files, byte for byte) and served by a `/vendor/` route. Three layouts,
+  four sizes, twenty faces, JPEG/PNG/WebP, download and share, and the card
+  still carries the site's own tag: THE OPINIONATED OWL /
+  theopinionatedowl.netlify.app. Only the palette names are supplied locally so
+  the maker's stylesheet needs no edit. That stylesheet is not hand-kept:
+  `tools/build_cardmaker_css.py` assembles it from Goodreads/lib/style.css and
+  lib/cardfonts.js the way the site's convert.js does, so it can be rebuilt
+  whenever the site changes.
+- Rabbit-ear fold fixed: the corner is a plain CSS hover pad, so the ear no
+  longer flickers away the instant the pointer reaches it, and the ear sits on
+  the page's own top-right corner instead of floating in the gutter. The button
+  itself takes no pointer: only the ear's own clipped triangle did, resting at
+  28px and growing to 54px on hover. The rest of the corner selects text again.
+- The fold is now the corner curl from `codepen.io/libbyriley/pen/ZGrymM`:
+  a square on the page's top-right corner painted with a 45-degree gradient, so
+  its lower-left half is the lifted flap (sheen, hard crease, soft shadow) and
+  its upper-right half is the corner peeled away. It rests at 20px — the old
+  28px triangle was 392px2 of dead corner, this is 400px2 — and doubles to 44px
+  down-left on hover, like the pen's own 40px to 80px.
+- An unfolded page must not look folded. At rest the corner draws only a
+  hairline crease and a whisper of corner shading (opacity 0.55, 0.75 when the
+  book has folds elsewhere) with no shadow and no fold colour, so the spot can
+  be found without a page reading as folded; hovering curls the paper up, still
+  in paper tones. A folded page lays the fold colour on the flap triangle alone
+  and leaves the peeled corner behind it in the page's own shading.
+- Reading progress is the whole book's, weighted by each chapter's size, rather
+  than one chapter in fifty counting as 2% of the book. The status bar reads
+  "N% of the book · M% of this chapter".
+- The library's More menu had no icon sizes of its own, so its three SVGs kept
+  their default 300x150 box and printed black shapes (the Review circle read as
+  a keyhole). Icons are 15px and stroked like the header's, and the rows line
+  up with their labels.
+
+## Phase 7 — Reading anywhere, resuming exactly (2026-11-29)
+- Folding was only possible at a chapter's first page. In a paged spread the
+  sheet is many screens wide, so pinning the ear to the sheet's right edge sent
+  it off-screen the moment the reader turned a page. The ear now sits on the
+  corner of the page on screen, wherever in the chapter the reader paused, and
+  the fold records that page and its scroll position.
+- Re-opening a book always came back to the top of the chapter. `openChapter`
+  saved the position before its restore had been applied, and a late reflow
+  (book stylesheet, webfonts, the spread becoming columns) clamped the restored
+  scroll back to the start. The restore is now re-applied over the first
+  moments, only while the reader is still at the start, the save happens after
+  the scroll settles, and the browser's own scroll restoration is turned off so
+  it cannot land on top of the saved place. Opening a book mid-chapter says
+  "Back to chapter N, M% in".
+- "Go" on a bookmark opened the last chapter: bookmark buttons carried
+  `data-goto`, the attribute the contents list uses, and the document handler
+  read the fold's timestamp id as a chapter number. They use `data-foldgo` now.
+
+## Phase 8 — Contents come from the book (2026-11-29)
+- The reader was already reading the book's own table of contents for chapter
+  titles, but only from an EPUB 3 nav document that the package flagged with
+  `properties="nav"`, and it read every `<a>` in that file, landmarks included.
+  It now also picks up a nav shipped as `nav.xhtml` / `nav.html` / `toc.xhtml` /
+  `toc.html` without the flag, reads only the `toc` `<nav>`, and falls back to
+  the NCX as before. Measured on real books: 72/73, 72/75, 26/26 and 30/32
+  spine items named from the book's own nav; the rest were guessed headings for
+  cover/jacket/copyright pages the contents do not list.
+- The Contents panel now renders that tree: the book's own entries, in its own
+  order and nesting (a Part heading with its chapters indented under it), with
+  jumps that land on the spine file each entry points to. Reading units the
+  book's contents skip are listed under "Not in the contents" so they stay
+  reachable; the flat spine list appears only when the book has neither a nav
+  nor an NCX. Chapters remain the spine files, so turns, folds and progress are
+  unchanged.
+- That tree folds: an entry with something inside it gets a caret, the caret
+  closes that branch (a Part heading row folds as a whole because it has no
+  page of its own), the number still jumps, and the fold state is remembered
+  per book in `crawler.toc.<key>`. The part holding the chapter being read
+  opens itself, so the current row is never hidden. Books whose contents is a
+  flat list get no carets at all.
+- The library's Reading button did nothing: two elements shared `id="reading"`
+  — the search filter pill and the overlay — and `$("reading")` returned the
+  pill, so the overlay was never shown (and the pill was given a display). The
+  pill is `readingPill` now and the overlay keeps `reading`.
+
+## Phase 9 — an open book no longer locks the file (2026-11-29)
+- `EpubBook` kept its `zipfile.ZipFile` open, the parsed-book cache held up to
+  twelve books for the life of the server, and overflowing it with
+  `_BOOKS.clear()` dropped the objects without closing them. So an EPUB stayed
+  locked after the reader was closed, and Calibre reported "already opened in
+  Python" and refused to edit or replace the book (`PermissionError WinError 5`
+  on `replace_with_retry`).
+- The cache now keeps three books and closes whatever it drops, replacing a
+  book closes the stale copy, `forget_book(path)` releases a named file, and
+  the reader page posts `/api/reader/close` on `pagehide` (and again on
+  `beforeunload` through the position save). Verified with an exclusive-open
+  probe (`CreateFileW`, share mode 0): held while a reader tab is open, free
+  after the tab is closed, and the fourth book opened evicts the first.
+
+## Phase 10 — a real page turn (2026-11-29)
+- The reader's "Page turn" setting only ever slid the text 16px or faded it. The
+  turn is now a leaf: the page lifts about the spine (its left edge), its text
+  still on it, shading as it swings away, with the next page already underneath
+  — the motion of the hackfin book pen (a page face rotating `rotateY(0→-180)`
+  about `left top`, `backface-visibility:hidden`) with turn.js's shading.
+- The text comes for free because the snapshot is the browser's own: the change
+  that makes the next page (a scroll in pages mode, a new chapter in scroll
+  mode) runs inside `document.startViewTransition`, and five CSS rules style
+  `::view-transition-old/new(pageflip)` from `html[data-turn]`. 460 ms,
+  `cubic-bezier(.32,.62,.28,1)`, 1700px perspective at the spine.
+- The flip decorates, never gates: `flipSwap()` always applies the change, a
+  140 ms timer applies it if the browser holds the snapshot (hidden tab, a
+  window that stops painting), and the old fade/slide remain as the fallback
+  when View Transitions are missing. The setting now reads Curl / Slide / Fade /
+  None, with Curl the default. It runs even where the system asks for reduced
+  motion — "None" is how the reader turns it off.
+- Bug found while wiring it: the first version returned before applying the
+  change when it could not animate, which left the page on "Loading…" forever.
+
+## Phase 11 — Offline / PWA shell (2026-12-01)
+- Added `manifest.webmanifest` (standalone display, SVG icon, theme colour) and linked it from `index.html` and `reader.html`.
+- Added `sw.js` service worker caching the app shell (`/`, `/index.html`, `/reader`, `/reader.html`, favicon, manifest, offline page); network-first for `/api/`, cache-first otherwise with offline navigation fallback.
+- Added `offline.html` fallback page.
+- Registered the service worker from both pages on load.
+- Server now serves `/manifest.webmanifest`, `/manifest.json`, `/sw.js`, `/offline.html` and `/favicon.png`.
+
+## Amendment log
+- 2026-11-28: created.
+- 2026-11-29: fold rebuilt as the Pen's corner curl; the resting hint became a
+  crease rather than a fold, and only the folded flap takes the fold colour;
+  `CHECKLIST.md` added with every request and its status.
+- 2026-11-29: folding works anywhere in a chapter, books reopen where the reader
+  stopped, and bookmark Go no longer jumps to the last chapter.
+- 2026-11-29: contents read the book's nav even without `properties="nav"`, and
+  only its `toc` nav element.
+- 2026-11-29: the Contents panel follows the book's own tree and nesting; the
+  library Reading button works again (duplicate `id="reading"`).
+- 2026-11-29: page turns are a leaf lifting about the spine (View Transitions
+  snapshot of the real page); "Curl" is the default page-turn setting.
+- 2026-11-29: the reader releases a book's file when its page closes, so
+  Calibre can edit or replace it again.
+- 2026-11-29: contents fold by caret. Also repaired `reader-state.json`: nine
+  progress entries had been written under a retired library id (`6abe67`) while
+  the same books now live in `bf8e0c` (Default); they were re-keyed onto the
+  library that holds each id, merging the two entries where both existed. The
+  pre-repair file is kept beside it as `reader-state.json.bak-20261129-094901`.
+  Edit that file only with the server stopped: `_state()` caches on mtime, so a
+  running server writes its copy back over an out-of-band edit.
+- 2026-12-01: added a "Choose browser…" button in Settings and a choose-browser.bat
+  launcher, so the web browser that opens Calibre Crawler (Chrome/Edge/Brave/Firefox /
+  Windows default) can be picked without remembering the CC.bat --choose-browser flag;
+  the choice is saved in browser.txt.
+
+- 2026-12-01: full-text search in the reader — Find box in the header, highlights matches in the
+  current chapter, Enter/Shift+Enter and ‹/› move between matches, and jumps to the next/previous
+  chapter that contains the term (backend /api/reader/search). Cleared on chapter change.
+
+- 2026-12-01: reader UI polish pass — header auto-hides (fades to display:none after 2.6s idle, reappears on mouse near top) with a pin toggle; cursor auto-hides after 3s; arrow keys turn pages with preventDefault; status-bar clock (#sttime) updated every 10s; 'S' shortcut toggles the side panel; fold ear moved flush to top:0; fold listings capture the first 4 words of the page (pageSnippet) into preview; header overflow visible normally so dropdowns are not clipped (hidden only when faded).
+- 2026-12-01: side panel tabs converted to an Opera/Bootstrap-style vertical rail on the left (tab labels rotated -90°, sans-serif, darker text; the active tab's accent bar on the rail's outer edge, clear of the panel divider - the 180° label rotation puts a border-left on the visual right, so it is a border-right); a separate Folds panel (was merged into Marks) with its own tab and count; chapter indications removed from status bar and fold listings in favour of percentages; blue-light filter now re-covers the reading area on header hide/show so no untinted band remains.
+- 2026-12-01: fonts — tab labels, menu/toolbar/panel text switched to sans-serif (var(--ui)) with darker colours; status bar speaks only percentages.
+
+## Phase 12 — reading tools (2026-12-02)
+- Master vocabulary can be reviewed on its own: the Master list gets a Review
+  button, which fills the same review deck from every book's words (the book
+  list still reviews only its own). The overlay header says which list is being
+  reviewed ("this book" / "all books"). The button is disabled while the master
+  list is empty (loaded on open and after every save).
+- Read aloud did not work from the toolbar: `#listen` had a key (L) but no click
+  handler at all, and the selection bar's Listen action was never handled.
+  Both are wired now, and the speech itself is sturdier: the next utterance is
+  queued a tick after `cancel()` (Chrome drops one queued in the same task),
+  `resume()` wakes the engine, every chunk reports done (not only the last, so a
+  dropped chunk cannot leave the button stuck "on"), and `onerror` resets it too.
+- The selection bar is icons only (Note, Card, Define, Listen, Translate, Copy):
+  six words crowded the passage they act on. Elegant stroked icons, 19px, in 34px
+  buttons; each keeps its tooltip and gains an aria-label. The highlight popover's
+  Define and Remove rows got the matching icons. Two corrections after review: the
+  icon-only `padding:0` rule has to come after the shared `.abtn` rules (it was
+  written before them at equal specificity, so their 5px 9px padding returned and
+  the buttons stayed text-sized), and the four 22px colour dots grew to 24px so the
+  row sits level with the taller buttons.
+- A fold can carry its own colour. Right-click (or a long press on a touch
+  screen) on the ear opens a small palette — red, gold, teal, plum, or any colour
+  from the picker — and only that fold changes, so two folds in one book can be
+  told apart. Colouring a page that is not folded yet folds it first. `paintFold`
+  now paints the ear in the colour of the fold under it instead of the global
+  one, and the chosen colour also becomes the default for new folds. A long press
+  does not also toggle the fold (its trailing click is swallowed).
+  The fifth swatch is the picker itself: a rainbow ring beside the four fixed
+  colours (an empty dashed circle read as a disabled control), which opens the
+  system colour dialog, repaints the ear on every colour the dialog reports
+  (`setFoldColor(value, true)` keeps those silent) and commits with one toast
+  when the dialog closes. It takes the selection outline when the fold already
+  wears a colour of its own, so the palette shows which of the five is in use.
+- A fourth reader feel, Paper (e-ink), after the Paper Mode extension: the page
+  reads as a sheet rather than a screen. A warm ground in every theme (#F4EFE3
+  over light, #F3EAD6 over sepia, #16150F over dark), a softer ink, more air
+  between the lines and a narrower measure (640px), pictures and the header cover
+  in grey (grayscale with contrast eased to .9 so a photograph does not punch
+  through the page), and a grey text selection. It sits in the header's Feel menu
+  beside Classic / Play Books / iBooks and is saved per book with the other text
+  prefs. CSS only: the filter is scoped to the reading area, so covers in the
+  library, highlights and controls keep their colours.

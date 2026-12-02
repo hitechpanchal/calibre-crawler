@@ -1,0 +1,13 @@
+{
+  "name": "Calibre Crawler",
+  "short_name": "Calibre Crawler",
+  "description": "Faceted search and browser reader for Calibre libraries.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1f2937",
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

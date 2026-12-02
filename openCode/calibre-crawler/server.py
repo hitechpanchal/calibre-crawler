@@ -1,0 +1,3138 @@
+#!/usr/bin/env python3
+"""
+Calibre Crawler - a fast, faceted search front-end for Calibre libraries.
+
+Standard library only. It reads each library's metadata.db in read-only mode
+(so it never touches your books) and launches Calibre's own viewer / editor for
+the book you pick.
+
+    python server.py
+    python server.py --library "D:\\myEbooks\\Fiction" --open
+
+Libraries come from Calibre's own settings (its default library plus every
+library in its library switcher), then from config.json ("libraries", plus a
+scan of "roots", default D:\\myEbooks). The UI can search one library at a
+time or all of them at once.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import glob
+import hashlib
+import csv
+import io
+import json
+import base64
+import os
+import re
+import shutil
+import socket
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+import urllib.request
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import reader as book_reader
+
+HERE = Path(__file__).resolve().parent
+CONFIG_PATH = HERE / "config.json"
+SEARCHES_PATH = HERE / "searches.json"
+UNREAD_PATH = HERE / "unread.json"
+# Windows-only: makes a bind to a port somebody else holds fail instead of
+# silently sharing it (the second server then answered nothing at all).
+_EXCLUSIVE_ADDR = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+
+DEFAULT_CONFIG = {
+    "roots": ["D:\\myEbooks"],
+    "libraries": [],
+    "active": "*",
+    "viewer": "",
+    "editor": "",
+    "pdf_viewer": "calibre",
+    "comic_viewer": "calibre",
+    "epub_reader": "calibre",
+    "epub_editor": "calibre",
+    "viewer_paths": {},
+    "sigil_path": "",
+    "port": 8765,
+}
+
+SKIP_DIRS = {
+    "node_modules", ".git", "AppData", "Windows", "Program Files",
+    "Program Files (x86)", "ProgramData", "$Recycle.Bin",
+    "System Volume Information", "__pycache__", "venv", ".venv", ".cache",
+}
+
+# Where a library in the registry came from. Discovery tries them in this order,
+# so a library Calibre still lists is reported as Calibre's, not as a leftover.
+LIB_SOURCES = ("calibre", "config", "scan", "manual")
+# config.json may remember how a library was first found, but never "calibre":
+# that answer is only ever decided live, from Calibre's own settings.
+STORED_SOURCES = ("config", "scan", "manual")
+
+
+# --------------------------------------------------------------------------
+# configuration and the library registry
+# --------------------------------------------------------------------------
+
+def load_config() -> dict:
+    cfg = dict(DEFAULT_CONFIG)
+    if CONFIG_PATH.is_file():
+        try:
+            cfg.update(json.loads(CONFIG_PATH.read_text(encoding="utf-8")))
+        except Exception:
+            pass
+    # older single-library config
+    legacy = cfg.pop("library", "")
+    if legacy and is_library(legacy) and not cfg.get("libraries"):
+        cfg["libraries"] = [{"path": legacy}]
+    return cfg
+
+
+def save_config(cfg: dict) -> None:
+    merged = dict(cfg)
+    # "source" rides along so a library found by the roots scan still says so
+    # after it has been written into config.json; "calibre" is never stored.
+    merged["libraries"] = []
+    for lib in LIBRARIES:
+        entry = {"path": lib["path"]}
+        if lib.get("source") in STORED_SOURCES:
+            entry["source"] = lib["source"]
+        merged["libraries"].append(entry)
+    try:
+        CONFIG_PATH.write_text(json.dumps(merged, indent=2), encoding="utf-8")
+    except Exception:
+        pass
+
+
+def load_searches() -> list[dict]:
+    """Saved searches live in a small file beside the script: [{name, query, lib}]."""
+    try:
+        items = json.loads(SEARCHES_PATH.read_text(encoding="utf-8"))
+        return [s for s in items if isinstance(s, dict) and s.get("name")]
+    except Exception:
+        return []
+
+
+# Books the reader marked unread: only the keys are stored here, so Calibre's
+# own resume data (and the whole library) is never written to.
+UNREAD_CACHE: dict = {}
+UNREAD_LOCK = threading.Lock()
+
+
+def load_unread() -> set[str]:
+    """{'a1b2c3:86', ...} — book keys marked unread, in this app only."""
+    try:
+        st = UNREAD_PATH.stat()
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        stamp = None
+    if stamp is not None and UNREAD_CACHE.get("stamp") == stamp:
+        return UNREAD_CACHE["keys"]
+    keys: set[str] = set()
+    try:
+        data = json.loads(UNREAD_PATH.read_text(encoding="utf-8"))
+        items = data.get("unread") if isinstance(data, dict) else data
+        keys = {str(k) for k in (items or []) if isinstance(k, str)}
+    except Exception:
+        keys = set()
+    UNREAD_CACHE["stamp"], UNREAD_CACHE["keys"] = stamp, keys
+    return keys
+
+
+def _write_unread(keys: set[str]) -> None:
+    """Replace the unread file; callers hold UNREAD_LOCK."""
+    UNREAD_PATH.write_text(json.dumps({"unread": sorted(keys)}, indent=2),
+                           encoding="utf-8")
+    UNREAD_CACHE.pop("stamp", None)
+
+
+def set_unread(key: str, on: bool) -> bool:
+    """Mark (or unmark) one book unread and return the new state."""
+    with UNREAD_LOCK:
+        keys = set(load_unread())
+        if on:
+            keys.add(key)
+        else:
+            keys.discard(key)
+        _write_unread(keys)
+    return on
+
+
+def mark_all_unread(f: dict) -> int:
+    """Mark every book in the current reading result set unread.
+
+    The filters are the ones on screen, so the master button only ever touches
+    what the list actually shows.
+    """
+    keys = set(load_unread())
+    added = 0
+    for lib in active_libraries():
+        local = lib_filters(f, lib)
+        if local is None:
+            continue
+        local = dict(local, reading=True, unread=[])
+        try:
+            con = connect(lib["path"])
+        except sqlite3.OperationalError:
+            continue
+        try:
+            where, params = build_where(local)
+            rows = con.execute(f"SELECT b.id FROM books b WHERE {where}",
+                               params).fetchall()
+        finally:
+            con.close()
+        for r in rows:
+            key = f"{lib['key']}:{r['id']}"
+            if key not in keys:
+                keys.add(key)
+                added += 1
+    if added:
+        with UNREAD_LOCK:
+            _write_unread(keys)
+    return added
+
+
+def unread_ids(lib: dict) -> list[int]:
+    """Book ids of one library the reader marked unread."""
+    prefix = f"{lib['key']}:"
+    out = []
+    for key in load_unread():
+        if key.startswith(prefix) and key[len(prefix):].isdigit():
+            out.append(int(key[len(prefix):]))
+    return out
+
+
+def is_library(path: str | os.PathLike) -> bool:
+    return bool(path) and (Path(path) / "metadata.db").is_file()
+
+
+def calibre_config_dir() -> Path | None:
+    """Where Calibre keeps its own settings (CALIBRE_CONFIG_DIRECTORY wins)."""
+    candidates = []
+    env = os.environ.get("CALIBRE_CONFIG_DIRECTORY")
+    if env:
+        candidates.append(Path(env))
+    if os.name == "nt":
+        base = os.environ.get("APPDATA")
+        if base:
+            candidates.append(Path(base) / "calibre")
+    else:
+        candidates.append(Path.home() / ".config" / "calibre")
+    for p in candidates:
+        if p.is_dir():
+            return p
+    return None
+
+
+def calibre_libraries() -> list[str]:
+    """The library folders Calibre itself knows about.
+
+    global.py.json -> library_path is the library Calibre currently opens;
+    gui.json -> library_usage_stats holds every library in its switcher, so a
+    library you moved or changed in Calibre is picked up without touching
+    config.json.
+    """
+    cfg_dir = calibre_config_dir()
+    if not cfg_dir:
+        return []
+
+    def read_json(name: str) -> dict:
+        """Calibre's json settings are rewritten while it runs: never trust them."""
+        try:
+            data = json.loads((cfg_dir / name).read_text(encoding="utf-8"))
+        except Exception:
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    # the library Calibre currently opens, then its switcher list by usage
+    candidates = [read_json("global.py.json").get("library_path")]
+    usage = read_json("gui.json").get("library_usage_stats")
+    if isinstance(usage, dict):
+        ranked = sorted(usage.items(),
+                        key=lambda kv: -(kv[1] if isinstance(kv[1], (int, float)) else 0))
+        candidates += [path for path, _count in ranked]
+
+    found: list[str] = []
+    seen: set[str] = set()
+    for value in candidates:
+        if not value:
+            continue
+        try:
+            real = str(Path(str(value)).expanduser().resolve())
+        except (OSError, RuntimeError, TypeError, ValueError):
+            continue
+        if real.lower() in seen or not is_library(real):
+            continue  # a folder Calibre remembers but no longer holds a library
+        seen.add(real.lower())
+        found.append(real)
+    return found
+
+
+def lib_key(path: str) -> str:
+    return hashlib.sha1(str(Path(path)).lower().encode("utf-8")).hexdigest()[:6]
+
+
+def library_name(path: str) -> str:
+    name = Path(path).name or str(path)
+    return name
+
+
+def scan_for_libraries(roots, max_depth: int = 3, budget: float = 8.0) -> list[str]:
+    """Find library folders under roots. Never descends into a library."""
+    found, seen, t0 = [], 0, time.time()
+    for root in roots:
+        if not root or not os.path.isdir(root):
+            continue
+        queue = [(Path(root), 0)]
+        while queue:
+            current, depth = queue.pop(0)
+            seen += 1
+            if seen > 40000 or time.time() - t0 > budget:
+                return found
+            try:
+                with os.scandir(current) as it:
+                    entries = list(it)
+            except OSError:
+                continue
+            if any(e.is_file() and e.name == "metadata.db" for e in entries):
+                found.append(str(current))
+                continue  # a library: do not look inside it
+            if depth >= max_depth:
+                continue
+            for e in entries:
+                try:
+                    if e.is_dir() and e.name not in SKIP_DIRS and not e.name.startswith("."):
+                        queue.append((Path(e.path), depth + 1))
+                except OSError:
+                    continue
+    return found
+
+
+def resolve_libraries(cfg: dict) -> list[dict]:
+    # Calibre's own settings first, then anything config.json remembers,
+    # then a scan of the configured roots. The first source to claim a library
+    # wins, which is why a library Calibre still lists never shows as stale.
+    candidates: list[tuple[str, str]] = [(p, "calibre") for p in calibre_libraries()]
+    for entry in cfg.get("libraries") or []:
+        if isinstance(entry, dict):
+            source = entry.get("source")
+            candidates.append((entry["path"],
+                               source if source in STORED_SOURCES else "config"))
+        else:
+            candidates.append((entry, "config"))
+    candidates += [(p, "scan")
+                   for p in scan_for_libraries([r for r in (cfg.get("roots") or []) if r])]
+
+    libs: list[dict] = []
+    seen: set[str] = set()
+    for p, source in candidates:
+        if not is_library(p):
+            continue
+        real = str(Path(p).resolve())
+        if real.lower() in seen:
+            continue
+        seen.add(real.lower())
+        libs.append({"path": real, "key": lib_key(real), "name": library_name(real),
+                     "books": 0, "source": source})
+    return libs
+
+
+def counts_for(libs: list[dict]) -> None:
+    """Book counts per library. A library Calibre is busy writing keeps its
+    previous count instead of dropping to zero."""
+    for lib in libs:
+        for _ in range(3):
+            try:
+                con = sqlite3.connect(f"file:{db_uri(lib['path'])}?mode=ro", uri=True,
+                                      timeout=5)
+                lib["books"] = con.execute("SELECT COUNT(*) FROM books").fetchone()[0]
+                con.close()
+                break
+            except Exception:
+                time.sleep(0.15)
+
+
+def active_libraries() -> list[dict]:
+    """Libraries to search right now, skipping any whose folder vanished."""
+    live = [lib for lib in LIBRARIES if is_library(lib["path"])]
+    if ACTIVE != "*":
+        chosen = [lib for lib in live if lib["key"] == ACTIVE]
+        if chosen:
+            return chosen
+    return live
+
+
+def prune_missing() -> None:
+    """Forget libraries whose metadata.db is gone (e.g. moved in Calibre)."""
+    global ACTIVE
+    live = [lib for lib in LIBRARIES if is_library(lib["path"])]
+    if len(live) == len(LIBRARIES):
+        return
+    LIBRARIES[:] = live  # one in-place write: threads never see a half list
+    if ACTIVE != "*" and not lib_by_key(ACTIVE):
+        ACTIVE = "*"
+
+
+def lib_by_key(key: str) -> dict | None:
+    for lib in LIBRARIES:
+        if lib["key"] == key:
+            return lib
+    return None
+
+
+def db_uri(library: str) -> str:
+    p = (Path(library) / "metadata.db").as_posix()
+    return urllib.parse.quote(p, safe="/:")
+
+
+# --------------------------------------------------------------------------
+# launching calibre tools
+# --------------------------------------------------------------------------
+
+TOOL_NAMES = {
+    "viewer": ["ebook-viewer", "zen-ebook-viewer-portable", "ebook-viewer-portable"],
+    "editor": ["ebook-edit", "zen-ebook-edit-portable", "ebook-edit-portable"],
+}
+
+
+def _tool_dirs(library: str) -> list[Path]:
+    dirs = [Path(os.environ[v]) for v in ("PROGRAMFILES", "PROGRAMFILES(X86)",
+                                          "PROGRAMW6432") if os.environ.get(v)]
+    dirs += [Path("C:/Program Files"), Path("C:/Program Files (x86)")]
+    # a portable install sitting next to (or above) the library
+    here = Path(library or HERE)
+    for parent in [here] + list(here.parents)[:4]:
+        dirs += [parent, parent / "Calibre", parent / "Calibre2"]
+    dirs.append(HERE)
+    return dirs
+
+
+def find_tool(kind: str, explicit: str | None, library: str) -> str:
+    if explicit and Path(explicit).is_file():
+        return str(Path(explicit))
+    for name in TOOL_NAMES[kind]:
+        found = shutil.which(name)
+        if found:
+            return found
+    for name in TOOL_NAMES[kind]:
+        for d in _tool_dirs(library):
+            for candidate in (d / f"{name}.exe", d / "Calibre2" / f"{name}.exe"):
+                if candidate.is_file():
+                    return str(candidate)
+    return ""
+
+
+PREFERRED_VIEW = ["EPUB", "AZW3", "MOBI", "KFX", "PDF", "CBZ", "CBR", "DJVU",
+                  "ORIGINAL_EPUB"]
+PREFERRED_EDIT = ["EPUB", "AZW3", "ORIGINAL_EPUB"]
+READING_FORMATS = ("EPUB", "AZW3", "MOBI", "KFX")
+
+PDF_VIEWERS = {
+    "calibre": "Calibre viewer",
+    "acrobat": "Adobe Acrobat",
+    "pdf24": "PDF24",
+    "sumatra": "SumatraPDF",
+    "mupdf": "MuPDF",
+    "okular": "Okular",
+}
+
+# Readers for the ebook files themselves. Okular's ebook backend reads EPUB
+# (it has no Mobipocket/AZW3 support, so those stay with Calibre's viewer).
+EPUB_READERS = {"calibre": "Calibre viewer", "okular": "Okular"}
+
+# comics: Calibre's viewer reads CBZ/CBR; SumatraPDF and YACReader are the alternatives
+COMIC_FORMATS = ("CBZ", "CBR")
+COMIC_VIEWERS = {"calibre": "Calibre viewer", "sumatra": "SumatraPDF",
+                 "yacreader": "YACReader", "okular": "Okular"}
+
+
+def comic_viewer_key(cfg: dict) -> str:
+    """The configured comic reader, or Calibre's viewer if that key is not ours."""
+    key = str(cfg.get("comic_viewer") or "calibre")
+    return key if key in COMIC_VIEWERS else "calibre"
+
+# where third-party readers usually live (globs are relative to each root)
+VIEWER_PATTERNS = {
+    "acrobat": ["Adobe/*/Acrobat/Acrobat.exe", "Adobe/*/Acrobat/AcroRd32.exe",
+                "Adobe/*/Reader/AcroRd32.exe", "Adobe/Acrobat DC/Acrobat/Acrobat.exe"],
+    "pdf24": ["PDF24/pdf24-Reader.exe", "PDF24/pdf24.exe", "PDF24/pdf24-Creator.exe"],
+    "sumatra": ["SumatraPDF/SumatraPDF.exe", "SumatraPDF/SumatraPDF-*.exe",
+                "SumatraPDF/*/SumatraPDF.exe"],
+    "mupdf": ["mupdf/mupdf.exe", "mupdf/mupdf-gl.exe"],
+    "yacreader": ["YACReader/YACReader.exe", "YACReader */YACReader.exe",
+                  "yacreader/YACReader.exe", "YACReader*.exe"],
+    "sigil": ["Sigil/Sigil.exe", "Sigil */Sigil.exe", "sigil/Sigil.exe"],
+    "okular": ["Okular/bin/okular.exe", "Okular/okular.exe",
+               "KDE/bin/okular.exe", "KDE/okular.exe",
+               "Okular */bin/okular.exe"],
+}
+
+PATH_NAMES = {
+    "acrobat": ["AcroRd32", "Acrobat"],
+    "pdf24": ["pdf24-Creator", "pdf24"],
+    "sumatra": ["SumatraPDF"],
+    "mupdf": ["mupdf"],
+    "yacreader": ["YACReader", "YACReader.exe"],
+    "sigil": ["Sigil"],
+    "okular": ["okular", "okular.exe"],
+}
+
+VIEWER_CACHE: dict[str, str] = {}
+
+
+def _viewer_roots() -> list[str]:
+    roots = []
+    for env in ("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
+                "LOCALAPPDATA", "APPDATA"):
+        if os.environ.get(env):
+            roots.append(os.environ[env])
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        roots.append(os.path.join(local, "Programs"))
+    roots += ["C:\\Program Files", "C:\\Program Files (x86)", str(HERE),
+              "C:\\", "D:\\", "E:\\"]
+    out = []
+    for r in roots:
+        if r and os.path.isdir(r) and r not in out:
+            out.append(r)
+    return out
+
+
+def find_app(key: str, explicit: str = "") -> str:
+    """Locate a third-party reader/editor; empty string when not installed."""
+    if explicit and Path(explicit).is_file():
+        return str(Path(explicit))
+    if key in VIEWER_CACHE:
+        return VIEWER_CACHE[key]
+    found = ""
+    for root in _viewer_roots():
+        for pattern in VIEWER_PATTERNS.get(key, []):
+            for match in glob.glob(os.path.join(root, pattern)):
+                if os.path.isfile(match):
+                    found = os.path.normpath(match)
+                    break
+            if found:
+                break
+        if found:
+            break
+    if not found:
+        for name in PATH_NAMES.get(key, []):
+            hit = shutil.which(name)
+            if hit:
+                found = hit
+                break
+    VIEWER_CACHE[key] = found
+    return found
+
+
+def resolve_viewers(cfg: dict) -> dict:
+    overrides = cfg.get("viewer_paths") or {}
+    out = {"calibre": TOOLS.get("viewer", "")}
+    for key in ("acrobat", "pdf24", "sumatra", "mupdf", "yacreader", "okular"):
+        out[key] = find_app(key, str(overrides.get(key, "") or ""))
+    out["sigil"] = find_app("sigil", str(cfg.get("sigil_path", "") or ""))
+    return out
+
+
+def parse_key(key: str) -> tuple[dict | None, int]:
+    """'a1b2c3:86' -> (library, 86)"""
+    raw = str(key or "")
+    if ":" not in raw:
+        if len(LIBRARIES) == 1:
+            try:
+                return LIBRARIES[0], int(raw)
+            except ValueError:
+                return None, 0
+        return None, 0
+    lib_part, _, book_part = raw.rpartition(":")
+    try:
+        book_id = int(book_part)
+    except ValueError:
+        return None, 0
+    return lib_by_key(lib_part), book_id
+
+
+def launch(key: str, target: str, fmt: str = "") -> dict:
+    cfg = load_config()
+    lib, book_id = parse_key(key)
+    if not lib:
+        return {"ok": False, "error": "unknown library"}
+    con = connect(lib["path"])
+    try:
+        book = con.execute("SELECT path FROM books WHERE id=?", (book_id,)).fetchone()
+        if not book:
+            return {"ok": False, "error": "book not found"}
+        files = con.execute("SELECT format, name FROM data WHERE book=? ORDER BY format",
+                            (book_id,)).fetchall()
+    finally:
+        con.close()
+
+    book_dir = safe_book_dir(lib["path"], book["path"])
+    by_fmt = {row["format"].upper(): row["name"] for row in files}
+    fmt = (fmt or "").upper()
+
+    def open_fmt(name: str, exe: str, label: str) -> dict | None:
+        if not exe or name not in by_fmt:
+            return None
+        path = book_dir / f"{by_fmt[name]}.{name.lower()}"
+        if path.is_file():
+            _spawn([exe, str(path)])
+            return {"ok": True, "opened": path.name, "tool": label}
+        return None
+
+    if target == "folder":
+        if not book_dir.is_dir():
+            return {"ok": False, "error": "book folder is missing"}
+        _spawn_dir(book_dir)
+        return {"ok": True, "opened": str(book_dir)}
+
+    overrides = cfg.get("viewer_paths") or {}
+
+    if target == "editor":
+        if cfg.get("epub_editor") == "sigil" and "EPUB" in by_fmt:
+            sigil = find_app("sigil", str(cfg.get("sigil_path", "") or ""))
+            done = open_fmt("EPUB", sigil, "Sigil")
+            if done:
+                return done
+        exe = TOOLS.get("editor", "")
+        for name in PREFERRED_EDIT:
+            done = open_fmt(name, exe, "Calibre editor")
+            if done:
+                return done
+        # a PDF-only book is edited in Acrobat
+        if "PDF" in by_fmt:
+            acro = find_app("acrobat", str(overrides.get("acrobat", "") or ""))
+            done = open_fmt("PDF", acro, "Adobe Acrobat")
+            if done:
+                return done
+            return {"ok": False, "error": "Adobe Acrobat not found — cannot edit this PDF"}
+        return {"ok": False, "error": "no editable format (EPUB/AZW3/PDF) for this book"}
+
+    # viewer: a PDF-only book (or an explicit PDF click) can use a chosen reader
+    pdf_key = cfg.get("pdf_viewer") or "calibre"
+    has_reading_copy = any(f in by_fmt for f in READING_FORMATS)
+    has_comic_copy = any(f in by_fmt for f in COMIC_FORMATS)
+    want_pdf = (fmt == "PDF" or (not fmt and not has_reading_copy)) and "PDF" in by_fmt
+    if want_pdf and pdf_key != "calibre":
+        exe = find_app(pdf_key, str(overrides.get(pdf_key, "") or ""))
+        done = open_fmt("PDF", exe, PDF_VIEWERS.get(pdf_key, pdf_key))
+        if done:
+            return done
+
+    # comics: a CBZ/CBR click, or a book whose only content is comics, opens in
+    # the chosen comic reader (Calibre's own viewer stays the last resort below)
+    comic_key = comic_viewer_key(cfg)
+    comic_fmt = fmt if fmt in COMIC_FORMATS else ""
+    want_comic = bool(comic_fmt) or (not fmt and not has_reading_copy
+                                     and "PDF" not in by_fmt and has_comic_copy)
+    if want_comic and comic_key != "calibre":
+        exe = find_app(comic_key, str(overrides.get(comic_key, "") or ""))
+        label = COMIC_VIEWERS[comic_key]
+        for name in ([comic_fmt] if comic_fmt else COMIC_FORMATS):
+            done = open_fmt(name, exe, label)  # no-ops when the reader is missing
+            if done:
+                return done
+
+    # EPUB in the reader picked in the settings; anything else (AZW3, MOBI,
+    # KFX) has no Okular backend and falls through to Calibre's viewer.
+    epub_key = str(cfg.get("epub_reader") or "calibre")
+    if epub_key != "calibre" and fmt in ("", "EPUB") and "EPUB" in by_fmt:
+        okular = find_app(epub_key, str(overrides.get(epub_key, "") or ""))
+        done = open_fmt("EPUB", okular, EPUB_READERS.get(epub_key, epub_key))
+        if done:
+            return done
+
+    exe = TOOLS.get("viewer", "")
+    if not exe:
+        return {"ok": False, "error": "Calibre viewer not found (set it in config.json)"}
+    for name in ([fmt] if fmt else PREFERRED_VIEW):
+        done = open_fmt(name, exe, "Calibre viewer")
+        if done:
+            return done
+    if "PDF" in by_fmt and pdf_key != "calibre":
+        done = open_fmt("PDF", find_app(pdf_key, str(overrides.get(pdf_key, "") or "")),
+                        PDF_VIEWERS.get(pdf_key, pdf_key))
+        if done:
+            return done
+    return {"ok": False, "error": "no openable format for this book "
+                                  f"(have: {', '.join(sorted(by_fmt)) or 'none'})"}
+
+
+def _spawn(argv: list[str]) -> None:
+    kwargs = {"close_fds": True}
+    if os.name == "nt":
+        kwargs["creationflags"] = 0x00000008 | 0x00000200  # DETACHED | NEW_GROUP
+    subprocess.Popen(argv, **kwargs)
+
+
+def _spawn_dir(path: Path) -> None:
+    if os.name == "nt":
+        os.startfile(str(path))  # noqa: S606 - opens Explorer
+    else:
+        _spawn(["xdg-open", str(path)])
+
+
+# --------------------------------------------------------------------------
+# database helpers
+# --------------------------------------------------------------------------
+
+LIBRARIES: list[dict] = []
+ACTIVE = "*"
+TOOLS: dict[str, str] = {}
+
+
+def connect(library: str) -> sqlite3.Connection:
+    con = sqlite3.connect(f"file:{db_uri(library)}?mode=ro", uri=True, timeout=3.0)
+    con.row_factory = sqlite3.Row
+    return con
+
+
+def safe_book_dir(library: str, rel: str) -> Path:
+    root = Path(library).resolve()
+    p = (root / rel).resolve()
+    if root != p and root not in p.parents:
+        return root / "__invalid__"
+    return p
+
+
+# --------------------------------------------------------------------------
+# search: query building
+# --------------------------------------------------------------------------
+
+FIELD_ALIASES = {
+    "t": "title", "title": "title",
+    "a": "author", "author": "author", "authors": "author",
+    "tag": "tag", "tags": "tag",
+    "s": "series", "series": "series",
+    "p": "publisher", "publisher": "publisher", "pubr": "publisher",
+    "lang": "language", "language": "language",
+    "fmt": "format", "format": "format",
+    "pub": "pubdate", "pubdate": "pubdate", "published": "pubdate",
+    "date": "pubdate", "year": "pubdate",
+    "added": "timestamp", "timestamp": "timestamp",
+    "desc": "comments", "description": "comments", "comments": "comments",
+}
+
+UNKNOWN_WORDS = {"unknown", "none", "undated", "missing", "?", "n/a"}
+
+# Each condition is a self-contained IN subquery so SQLite materialises the
+# matching ids once instead of probing per candidate book.
+FIELD_CONDITIONS = {
+    "title": ["b.title LIKE ?", "b.sort LIKE ?"],
+    "author": ["b.id IN (SELECT l.book FROM books_authors_link l JOIN authors a "
+                        "ON a.id=l.author WHERE a.name LIKE ? OR a.sort LIKE ?)"],
+    "tag": ["b.id IN (SELECT l.book FROM books_tags_link l JOIN tags t "
+                     "ON t.id=l.tag WHERE t.name LIKE ?)"],
+    "series": ["b.id IN (SELECT l.book FROM books_series_link l JOIN series s "
+                        "ON s.id=l.series WHERE s.name LIKE ?)"],
+    "publisher": ["b.id IN (SELECT l.book FROM books_publishers_link l JOIN publishers p "
+                            "ON p.id=l.publisher WHERE p.name LIKE ?)"],
+    "language": ["b.id IN (SELECT l.book FROM books_languages_link l JOIN languages lg "
+                           "ON lg.id=l.lang_code WHERE lg.lang_code LIKE ?)"],
+    "format": ["b.id IN (SELECT book FROM data WHERE data.format LIKE ?)"],
+    "isbn": ["b.id IN (SELECT book FROM identifiers WHERE val LIKE ?)"],
+    "comments": ["b.id IN (SELECT book FROM comments WHERE text LIKE ?)"],
+}
+
+DATE_COLUMNS = {"pubdate": "b.pubdate", "timestamp": "b.timestamp"}
+
+
+# Google-style operators: "quoted phrase", +required, -excluded, OR / |,
+# field:value, and = before the value for an exact match (tags:=Fiction,
+# tags:="Fiction").  The = sits outside the quotes so both forms read the same.
+_TERM_RE = re.compile(
+    r'(?P<or>OR\b|\|)'
+    r'|(?P<sign>[-+])?'
+    r'(?:(?P<field>[A-Za-z_]\w*):)?'
+    r'(?P<exact>=)?'
+    r'(?:"(?P<quoted>[^"]*)"|(?P<bare>\S+))'
+)
+
+
+def tokenize(query: str) -> list[tuple[str, str, bool, bool, bool]]:
+    """Split a query into (field, value, negated, exact, is_or) terms."""
+    out: list[tuple[str, str, bool, bool, bool]] = []
+    for m in _TERM_RE.finditer(query):
+        if m.group("or"):
+            out.append(("", "", False, False, True))
+            continue
+        field = (m.group("field") or "").lower()
+        value = m.group("quoted")
+        if value is None:
+            value = m.group("bare") or ""
+        value = value.strip()
+        if not value:
+            continue  # "" holds no phrase to search for
+        if not field:
+            if value.upper() == "AND":
+                continue  # every term is ANDed already
+            # a dangling operator: a lone sign, or "field:" with nothing after
+            if value in ("-", "+") or (value.endswith(":")
+                                        and value[:-1].lower() in FIELD_ALIASES):
+                continue
+        out.append((field, value, m.group("sign") == "-",
+                    m.group("exact") is not None, False))
+    return out
+
+
+def query_groups(query: str) -> list[list[tuple[str, str, bool, bool]]]:
+    """OR alternatives; each alternative is a list of ANDed terms."""
+    groups: list[list[tuple[str, str, bool, bool]]] = [[]]
+    for field, value, negated, exact, is_or in tokenize(query):
+        if is_or:
+            if groups[-1]:
+                groups.append([])
+            continue
+        groups[-1].append((field, value, negated, exact))
+    return [g for g in groups if g]
+
+
+def _iso(parts: list[str]) -> str:
+    y = int(parts[0])
+    m = int(parts[1]) if len(parts) > 1 else 1
+    d = int(parts[2]) if len(parts) > 2 else 1
+    return f"{y:04d}-{m:02d}-{d:02d}"
+
+
+def _next_day(iso: str) -> str:
+    return (dt.date.fromisoformat(iso) + dt.timedelta(days=1)).isoformat()
+
+
+def _end_of(parts: list[str]) -> str:
+    """First instant after the period described by parts."""
+    y = int(parts[0])
+    if len(parts) == 1:
+        return f"{y + 1:04d}-01-01"
+    m = int(parts[1])
+    if len(parts) == 2:
+        return f"{y + 1:04d}-01-01" if m == 12 else f"{y:04d}-{m + 1:02d}-01"
+    return _next_day(_iso(parts))
+
+
+def date_bounds(value: str) -> tuple[str, str] | None:
+    """Parse '1990', '1990-05', '1990-05-03', '1990-2000', '>1990', '<2000'."""
+    v = value.strip().lower().replace("\u2013", "-")
+    m = re.fullmatch(r'(>=|<=|>|<)\s*(\d{4}(?:-\d{1,2}){0,2})', v)
+    if m:
+        op, date = m.groups()
+        parts = date.split("-")
+        if op == ">":
+            return _end_of(parts), "9999-12-31"
+        if op == ">=":
+            return _iso(parts), "9999-12-31"
+        if op == "<":
+            return "0001-01-01", _iso(parts)
+        return "0001-01-01", _end_of(parts)
+    m = re.fullmatch(r'(\d{4}(?:-\d{1,2}){0,2})\s*-{1,2}\s*(\d{4}(?:-\d{1,2}){0,2})', v)
+    if m:
+        lo, hi = m.groups()
+        return _iso(lo.split("-")), _end_of(hi.split("-"))
+    m = re.fullmatch(r'\d{4}(?:-\d{1,2}){0,2}', v)
+    if m:
+        parts = v.split("-")
+        return _iso(parts), _end_of(parts)
+    return None
+
+
+# Fields a bare word is looked for in.  Descriptions stay out: a common word
+# would scan every blurb and swamp the hits with off-topic books.
+ANY_FIELDS = ("title", "author", "series", "publisher", "tag", "language", "isbn")
+
+
+def _match_conditions(conds: list[str], value: str, exact: bool) -> tuple[str, list]:
+    """One field's conditions for a word: substring, or the whole value."""
+    if exact:
+        conds = [c.replace(" LIKE ?", " = ? COLLATE NOCASE") for c in conds]
+        match = value
+    else:
+        match = f"%{value}%"
+    return ("(" + " OR ".join(conds) + ")",
+            [match] * sum(c.count("?") for c in conds))
+
+
+def word_clause(field: str, value: str, exact: bool = False) -> tuple[str, list] | None:
+    """One search term -> SQL fragment, or None for an unknown field."""
+    field = FIELD_ALIASES.get(field, field)
+    if field in DATE_COLUMNS:
+        col = DATE_COLUMNS[field]
+        if value.lower() in UNKNOWN_WORDS:
+            return f"{col} LIKE '0101%'", []
+        bounds = date_bounds(value)
+        if not bounds:
+            return None
+        lo, hi = bounds
+        return f"{col} >= ? AND {col} < ?", [lo, hi]
+    conds = FIELD_CONDITIONS.get(field)
+    if not conds:
+        return None
+    return _match_conditions(conds, value, exact)
+
+
+def any_field_clause(value: str, exact: bool = False) -> tuple[str, list]:
+    """A bare word: match it anywhere in the bibliographic record."""
+    conds, params = [], []
+    for field in ANY_FIELDS:
+        sql, p = _match_conditions(FIELD_CONDITIONS[field], value, exact)
+        conds.append(sql)
+        params.extend(p)
+    return "(" + " OR ".join(conds) + ")", params
+
+
+def word_where(f: dict) -> tuple[str, list]:
+    """The free-text query: ANDed terms, OR alternatives, + / - operators."""
+    parts: list[str] = []
+    params: list = []
+    for group in query_groups(f["q"]):
+        clauses: list[str] = []
+        group_params: list = []
+        for field, value, negated, exact in group:
+            # an unknown field:value falls back to searching the value anywhere
+            built = word_clause(field, value, exact) if field else None
+            clause, p = built or any_field_clause(value, exact)
+            clauses.append(f"NOT ({clause})" if negated else clause)
+            group_params.extend(p)
+        parts.append("(" + " AND ".join(clauses) + ")")
+        params.extend(group_params)
+    if not parts:
+        return "", []
+    return "(" + " OR ".join(parts) + ")", params
+
+
+# --------------------------------------------------------------------------
+# Calibre's own virtual libraries, translated into the query above
+# --------------------------------------------------------------------------
+
+# Calibre's search field names, mapped to the names this app searches by.
+CALIBRE_FIELDS = {
+    "authors": "author", "author": "author",
+    "tags": "tag", "tag": "tag",
+    "formats": "format", "format": "format",
+    "series": "series",
+    "publishers": "publisher", "publisher": "publisher",
+    "languages": "language", "language": "language",
+    "title": "title", "comments": "desc", "description": "desc",
+    "isbn": "isbn", "identifiers": "isbn",
+    "pubdate": "pub", "published": "pub", "date": "pub",
+}
+
+_CALIBRE_TERM = re.compile(
+    r'(?P<group>[()])'
+    r'|(?:(?P<field>[A-Za-z_]\w*):)?(?:"(?P<quoted>[^"]*)"|(?P<bare>[^\s"]+))'
+)
+
+VLIB_CACHE: dict[str, tuple[float, dict]] = {}
+
+
+def translate_calibre_query(expr: str) -> str | None:
+    """Calibre's search syntax -> this app's, or None when it is too fancy.
+
+    Calibre writes an exact match inside the quotes (authors:"=Isaac Asimov"),
+    this app writes it before them (author:="Isaac Asimov").  Parentheses and
+    #custom columns are refused rather than silently mis-read as something else.
+    """
+    terms: list[str] = []
+    negate = False
+    for m in _CALIBRE_TERM.finditer(expr):
+        if m.group("group"):
+            return None
+        field = m.group("field")
+        raw = m.group("quoted") if m.group("quoted") is not None else m.group("bare")
+        if raw is None:
+            return None
+        low = raw.lower()
+        if not field:
+            if raw.startswith("#"):
+                return None  # a Calibre custom column: no such facet here
+            if low == "and":
+                continue  # every term is ANDed already
+            if low == "or":
+                if not terms:
+                    return None
+                terms.append("OR")
+                negate = False
+                continue
+            if low == "not":
+                negate = True
+                continue
+        value = raw.strip()
+        if not value:
+            continue
+        exact = value.startswith("=") and len(value) > 1
+        if exact:
+            value = value[1:]
+        if not value or '"' in value:
+            return None
+        if field:
+            name = CALIBRE_FIELDS.get(field.lower())
+            if not name:
+                return None
+            term = f'{name}:{"=" if exact else ""}"{value}"'
+        else:
+            term = f'"{value}"'
+        terms.append(("-" if negate else "") + term)
+        negate = False
+    if negate or not terms:
+        return None
+    return " ".join(terms)
+
+
+def read_pref(con: sqlite3.Connection, key: str) -> str | None:
+    try:
+        row = con.execute("SELECT val FROM preferences WHERE key=?", (key,)).fetchone()
+    except sqlite3.Error:
+        return None
+    return row["val"] if row else None
+
+
+def calibre_virtual_libraries(lib: dict) -> dict[str, str | None]:
+    """{name: query} from this library's own Calibre settings, cached by mtime."""
+    path = lib["path"]
+    try:
+        stamp = (Path(path) / "metadata.db").stat().st_mtime
+    except OSError:
+        return {}
+    hit = VLIB_CACHE.get(path)
+    if hit and hit[0] == stamp:
+        return hit[1]
+    found: dict[str, str | None] = {}
+    try:
+        con = connect(path)
+    except sqlite3.Error:
+        return {}
+    try:
+        raw = read_pref(con, "virtual_libraries")
+    finally:
+        con.close()
+    try:
+        data = json.loads(raw) if raw else {}
+    except ValueError:
+        data = {}
+    if isinstance(data, dict):
+        for name, expr in data.items():
+            found[str(name)] = translate_calibre_query(str(expr))
+    VLIB_CACHE[path] = (stamp, found)
+    return found
+
+
+def lib_filters(f: dict, lib: dict) -> dict | None:
+    """One library's filters, with its own virtual library folded in.
+
+    None means this library does not define that filter, so it contributes
+    nothing rather than quietly ignoring it.
+    """
+    local = f
+    name = f.get("vlib") or ""
+    if name:
+        expr = calibre_virtual_libraries(lib).get(name)
+        if not expr:
+            return None
+        q = f"({f['q']}) AND ({expr})" if f["q"] else expr
+        local = dict(f, q=q)
+    # this library's own unread marks: hidden from the reading list, and their
+    # progress badge is suppressed everywhere
+    marks = unread_ids(lib)
+    if marks:
+        local = dict(local, unread=marks)
+    return local
+
+
+# --------------------------------------------------------------------------
+# match highlighting: which field and text satisfied the query
+# --------------------------------------------------------------------------
+
+def _field_values(book: dict, field: str):
+    """Values a result row carries for a search field, or None when we cannot
+    inspect it from the row (comments, identifiers, ...) and must trust SQL."""
+    field = (field or "").lower()
+    field = FIELD_ALIASES.get(field, field)
+    if not field:
+        return None
+    if field == "title":
+        return [book.get("title") or "", book.get("sort") or ""]
+    if field == "author":
+        return list(book.get("authors") or []) + [book.get("author_sort") or ""]
+    if field == "tag":
+        return list(book.get("tags") or [])
+    if field == "series":
+        return [book.get("series") or ""]
+    if field == "publisher":
+        return [book.get("publisher") or ""]
+    if field == "language":
+        return list(book.get("languages") or [])
+    if field == "format":
+        return list(book.get("formats") or [])
+    if field in ("pubdate", "pub", "published", "date", "year"):
+        return [book.get("pubdate") or ""]
+    if field in ("timestamp", "added"):
+        return [book.get("added") or "", book.get("added_ts") or ""]
+    return None
+
+
+def _contains(values, value, exact):
+    low = (value or "").lower()
+    for v in values or []:
+        s = str(v or "")
+        if exact:
+            if s.lower() == low:
+                return True
+        else:
+            if low in s.lower():
+                return True
+    return False
+
+
+def _term_satisfied(term, book):
+    """Whether a single (field, value, negated, exact) term holds for a book."""
+    field, value, negated, exact = term
+    canon = FIELD_ALIASES.get((field or "").lower(), (field or "").lower())
+    date_fields = {"pubdate", "pub", "published", "date", "year", "added", "timestamp"}
+    if canon in date_fields:
+        return True  # trust the SQL bounds
+    if field:
+        vals = _field_values(book, field)
+        if vals is None:
+            return True  # not inspectable: trust SQL
+        present = _contains(vals, value, exact)
+        return (not present) if negated else present
+    # bare word: verify only against the fields we can see
+    if negated:
+        return not any(
+            _field_values(book, f) is not None
+            and _contains(_field_values(book, f), value, exact)
+            for f in ANY_FIELDS)
+    return True  # may have matched in comments/identifiers we cannot see
+
+
+def _term_matches_book(term, book):
+    """Descriptors explaining how a satisfied term matched this book."""
+    field, value, negated, exact = term
+    canon = FIELD_ALIASES.get((field or "").lower(), (field or "").lower())
+    date_fields = {"pubdate", "pub", "published", "date", "year", "added", "timestamp"}
+    if canon in date_fields:
+        disp = "pubdate" if canon in ("pub", "published", "date", "year") else "added"
+        return [{"field": disp, "value": value, "negated": True}] if negated \
+            else [{"field": disp, "value": value}]
+    if field:
+        vals = _field_values(book, field)
+        disp = canon or field
+        if vals is None:
+            return [{"field": disp, "value": value, "negated": True}] if negated \
+                else [{"field": disp, "value": value}]
+        present = _contains(vals, value, exact)
+        if negated:
+            if present:
+                return []
+            return [{"field": disp, "value": value, "negated": True}]
+        if not present:
+            return []
+        return [{"field": disp, "value": value}]
+    # bare word
+    if negated:
+        present_any = any(
+            _field_values(book, f) is not None
+            and _contains(_field_values(book, f), value, exact)
+            for f in ANY_FIELDS)
+        if present_any:
+            return []
+        return [{"field": "any", "value": value, "negated": True}]
+    out = []
+    for f in ANY_FIELDS:
+        vals = _field_values(book, f)
+        if vals and _contains(vals, value, exact):
+            out.append({"field": f, "value": value})
+    if not out:
+        out.append({"field": "any", "value": value})
+    return out
+
+
+def match_terms(f: dict, book: dict) -> list[dict]:
+    """For a book already in the result set, describe which query terms it
+    matched and in which field. Read-only; nothing is cached."""
+    q = (f.get("q") or "").strip()
+    if not q:
+        return []
+    for group in query_groups(q):
+        if all(_term_satisfied(t, book) for t in group):
+            out: list[dict] = []
+            for t in group:
+                out.extend(_term_matches_book(t, book))
+            return out
+    return []
+
+
+# The id-list shortcut evaluates the free-text clause once and reuses it for
+# every facet query, but each id costs a SQL parameter, and a broad query such
+# as -true matches most of the library. Past this many ids we let each query
+# carry the plain WHERE clause instead of blowing SQLite's variable limit.
+MAX_HIT_IDS = 900
+
+
+def hits_for(con: sqlite3.Connection, f: dict) -> list[int] | None:
+    """Book ids matching the free-text query, evaluated once per request.
+
+    Returns None when there is no query, or when the result set is too large
+    to pass as SQL parameters: callers then fall back to the plain clause.
+    """
+    words, params = word_where(f)
+    if not words:
+        return None
+    rows = con.execute(f"SELECT b.id FROM books b WHERE {words} LIMIT ?",
+                       params + [MAX_HIT_IDS + 1])
+    ids = [r[0] for r in rows]
+    return None if len(ids) > MAX_HIT_IDS else ids
+
+
+def build_where(f: dict, skip: tuple[str, ...] = (),
+                hits: list[int] | None = None) -> tuple[str, list]:
+    clauses: list[str] = []
+    params: list = []
+
+    words, word_params = word_where(f)
+    if words:
+        if hits is None:
+            clauses.append(words)
+            params.extend(word_params)
+        elif hits:
+            clauses.append("b.id IN (" + ",".join("?" * len(hits)) + ")")
+            params.extend(hits)
+        else:
+            clauses.append("0=1")
+
+    simple = {
+        "author": ("b.id IN (SELECT l.book FROM books_authors_link l JOIN authors a "
+                            "ON a.id=l.author WHERE a.name = ? COLLATE NOCASE)", "author"),
+        "tag": ("b.id IN (SELECT l.book FROM books_tags_link l JOIN tags t "
+                         "ON t.id=l.tag WHERE t.name = ? COLLATE NOCASE)", "tag"),
+        "series": ("b.id IN (SELECT l.book FROM books_series_link l JOIN series s "
+                             "ON s.id=l.series WHERE s.name = ? COLLATE NOCASE)", "series"),
+        "publisher": ("b.id IN (SELECT l.book FROM books_publishers_link l JOIN publishers p "
+                                "ON p.id=l.publisher WHERE p.name = ? COLLATE NOCASE)", "publisher"),
+        "language": ("b.id IN (SELECT l.book FROM books_languages_link l JOIN languages lg "
+                               "ON lg.id=l.lang_code WHERE lg.lang_code = ? COLLATE NOCASE)",
+                     "language"),
+        "format": ("b.id IN (SELECT d.book FROM data d WHERE d.format = ? COLLATE NOCASE)",
+                   "format"),
+    }
+    for key, (sql, facet) in simple.items():
+        if facet in skip or not f[key]:
+            continue
+        if facet == "format":  # "PDF or EPUB", not "PDF and EPUB"
+            clauses.append("(" + " OR ".join([sql] * len(f[key])) + ")")
+            params.extend(f[key])
+            continue
+        for value in f[key]:
+            clauses.append(sql)
+            params.append(value)
+
+    if "date" not in skip:
+        col = DATE_COLUMNS.get(f["date_field"], "b.pubdate")
+        if f["undated"]:
+            clauses.append(f"{col} LIKE '0101%'")
+        if f["date_from"]:
+            clauses.append(f"{col} >= ?")
+            params.append(f["date_from"])
+        if f["date_to"]:
+            clauses.append(f"{col} < ?")
+            params.append(_next_day(f["date_to"]) if len(f["date_to"]) == 10 else f["date_to"])
+
+    if f.get("reading"):
+        # started in Calibre's viewer but not finished: its own resume data
+        sql = ("b.id IN (SELECT book FROM last_read_positions "
+               "WHERE pos_frac > ? AND pos_frac < ?)")
+        params.extend([0.001, 0.98])
+        unread = list(f.get("unread") or ())
+        if unread:
+            sql += " AND b.id NOT IN (" + ",".join("?" * len(unread)) + ")"
+            params.extend(unread)
+        clauses.append("(" + sql + ")")
+
+    return (" AND ".join(clauses) if clauses else "1=1"), params
+
+
+# Each sort is (terms that always ascend, terms that follow the chosen order).
+# The direction has to be repeated on every term: "a, b DESC" would sort a
+# ascending, which silently turned "date added, newest first" into oldest first.
+SORT_SQL = {
+    "title": ((), ("b.sort COLLATE NOCASE",)),
+    "author": ((), ("b.author_sort COLLATE NOCASE", "b.series_index COLLATE NOCASE",
+                    "b.sort COLLATE NOCASE")),
+    "pubdate": (("CASE WHEN b.pubdate LIKE '0101%' THEN 1 ELSE 0 END",), ("b.pubdate",)),
+    "added": ((), ("b.timestamp", "b.sort COLLATE NOCASE")),
+    "size": ((), ("COALESCE((SELECT MAX(uncompressed_size) FROM data "
+                  "WHERE data.book=b.id), 0)",)),
+    "series": (("CASE WHEN (SELECT 1 FROM books_series_link l WHERE l.book=b.id) IS NULL "
+                "THEN 1 ELSE 0 END",),
+               ("(SELECT s.sort COLLATE NOCASE FROM books_series_link l JOIN series s "
+                "ON s.id=l.series WHERE l.book=b.id)",
+                "b.series_index", "b.sort COLLATE NOCASE")),
+    "rating": ((), ("(SELECT r.rating FROM books_ratings_link l JOIN ratings r "
+                    "ON r.id=l.rating WHERE l.book=b.id)",)),
+    "lastread": (("(SELECT MAX(r.epoch) FROM last_read_positions r WHERE r.book=b.id) "
+                  "IS NULL",),
+                 ("(SELECT MAX(r.epoch) FROM last_read_positions r WHERE r.book=b.id)",
+                  "b.sort COLLATE NOCASE")),
+}
+
+BOOK_COLUMNS = """
+ b.id, b.title, b.sort, b.pubdate, b.timestamp, b.series_index,
+ b.author_sort, b.path, b.has_cover,
+ (SELECT group_concat(name, '|') FROM (SELECT a.name AS name FROM books_authors_link l
+    JOIN authors a ON a.id=l.author WHERE l.book=b.id ORDER BY l.id)) AS authors,
+ (SELECT group_concat(name, '|') FROM (SELECT s.name AS name FROM books_series_link l
+    JOIN series s ON s.id=l.series WHERE l.book=b.id)) AS series,
+ (SELECT group_concat(name, '|') FROM (SELECT p.name AS name FROM books_publishers_link l
+    JOIN publishers p ON p.id=l.publisher WHERE l.book=b.id)) AS publisher,
+ (SELECT group_concat(name, '|') FROM (SELECT t.name AS name FROM books_tags_link l
+    JOIN tags t ON t.id=l.tag WHERE l.book=b.id ORDER BY t.name)) AS tags,
+ (SELECT group_concat(name, '|') FROM (SELECT lg.lang_code AS name FROM books_languages_link l
+    JOIN languages lg ON lg.id=l.lang_code WHERE l.book=b.id)) AS languages,
+ (SELECT group_concat(format, '|') FROM data WHERE data.book=b.id) AS formats,
+ (SELECT MAX(uncompressed_size) FROM data WHERE data.book=b.id) AS size,
+ (SELECT r.rating FROM ratings r JOIN books_ratings_link l ON l.rating=r.id
+    WHERE l.book=b.id) AS rating
+"""
+
+
+def clean_date(value: str | None, keep_future: bool = False) -> str | None:
+    """Calibre stores undated books as year 101; imports can bring junk too.
+
+    keep_future keeps far-future years, which are deliberate markers in this
+    library (a 9999 "date added" pins a project to the top of the list).
+    """
+    if not value or len(value) < 10:
+        return None
+    year = value[:4]
+    if not year.isdigit():
+        return None
+    y = int(year)
+    if y < 1000 or (not keep_future and y > dt.date.today().year + 1):
+        return None
+    return value[:10]
+
+
+def split_list(value: str | None) -> list[str]:
+    return [v for v in (value or "").split("|") if v]
+
+
+def book_dict(row: sqlite3.Row, lib: dict) -> dict:
+    return {
+        "key": f"{lib['key']}:{row['id']}",
+        "id": row["id"],
+        "lib": lib["key"],
+        "libname": lib["name"],
+        "title": row["title"],
+        "sort": row["sort"] or "",
+        "author_sort": row["author_sort"] or "",
+        "authors": split_list(row["authors"]),
+        "series": row["series"] or "",
+        "series_index": row["series_index"] if row["series_index"] not in (None, 1.0) else None,
+        "publisher": row["publisher"] or "",
+        "tags": split_list(row["tags"]),
+        "languages": split_list(row["languages"]),
+        "pubdate": clean_date(row["pubdate"]),
+        "added": clean_date(row["timestamp"], keep_future=True),
+        "added_ts": row["timestamp"] or "",
+        "formats": split_list(row["formats"]),
+        "path": row["path"] or "",
+        "size": row["size"] or 0,
+        "rating": row["rating"] or 0,
+        "cover": bool(row["has_cover"]),
+        "progress": 0.0,
+        "lastread": 0.0,
+        "matches": [],
+    }
+
+
+FACETS = {
+    "authors": ("author", "SELECT a.name AS v, COUNT(*) AS n FROM books_authors_link l "
+                         "JOIN authors a ON a.id=l.author WHERE l.book IN ({base}) "
+                         "GROUP BY a.id ORDER BY n DESC, a.name COLLATE NOCASE LIMIT {lim}"),
+    "series": ("series", "SELECT s.name AS v, COUNT(*) AS n FROM books_series_link l "
+                         "JOIN series s ON s.id=l.series WHERE l.book IN ({base}) "
+                         "GROUP BY s.id ORDER BY n DESC, s.name COLLATE NOCASE LIMIT {lim}"),
+    "tags": ("tag", "SELECT t.name AS v, COUNT(*) AS n FROM books_tags_link l "
+                    "JOIN tags t ON t.id=l.tag WHERE l.book IN ({base}) "
+                    "GROUP BY t.id ORDER BY n DESC, t.name COLLATE NOCASE LIMIT {lim}"),
+    "publishers": ("publisher", "SELECT p.name AS v, COUNT(*) AS n FROM books_publishers_link l "
+                                "JOIN publishers p ON p.id=l.publisher WHERE l.book IN ({base}) "
+                                "GROUP BY p.id ORDER BY n DESC, p.name COLLATE NOCASE LIMIT {lim}"),
+    "languages": ("language", "SELECT lg.lang_code AS v, COUNT(*) AS n FROM books_languages_link l "
+                              "JOIN languages lg ON lg.id=l.lang_code WHERE l.book IN ({base}) "
+                              "GROUP BY lg.id ORDER BY n DESC LIMIT {lim}"),
+    "formats": ("format", "SELECT d.format AS v, COUNT(DISTINCT d.book) AS n FROM data d "
+                          "WHERE d.book IN ({base}) GROUP BY d.format "
+                          "ORDER BY n DESC, d.format LIMIT {lim}"),
+}
+
+FACET_KEYS = {"author": "author", "series": "series", "tag": "tag",
+              "publisher": "publisher", "language": "language",
+              "format": "format"}
+
+
+def facet_counts(con: sqlite3.Connection, f: dict, hits: list[int] | None = None,
+                 limit: int = 150) -> dict:
+    out = {}
+    # every book in the current result set carries each of its selected facet
+    # values, so the count shown for a selection is simply the result total
+    full_where, full_params = build_where(f, hits=hits)
+    total = con.execute(f"SELECT COUNT(*) FROM books b WHERE {full_where}",
+                        full_params).fetchone()[0]
+    for name, (dim, sql) in FACETS.items():
+        where, params = build_where(f, skip=(dim,), hits=hits)
+        base = f"SELECT b.id FROM books b WHERE {where}"
+        try:
+            rows = con.execute(sql.format(base=base, lim=limit), params).fetchall()
+        except sqlite3.Error:
+            rows = []
+        items = [{"v": r["v"], "n": r["n"]} for r in rows]
+        have = {i["v"] for i in items}
+        # keep selections visible even if they fall outside the top N
+        for value in f[FACET_KEYS[dim]]:
+            if value not in have:
+                items.insert(0, {"v": value, "n": total})
+        out[name] = {"items": items, "truncated": len(items) >= limit}
+
+    where, params = build_where(f, skip=("date",), hits=hits)
+    rows = con.execute(
+        "SELECT substr(b.pubdate, 1, 4) AS y, COUNT(*) AS n FROM books b "
+        f"WHERE {where} AND b.pubdate NOT LIKE '0101%' AND b.pubdate NOT LIKE '9999%' "
+        "GROUP BY y ORDER BY y DESC", params).fetchall()
+    decades: dict[str, int] = {}
+    for r in rows:
+        if not r["y"] or not r["y"].isdigit():
+            continue
+        key = f"{(int(r['y']) // 10) * 10}s"
+        decades[key] = decades.get(key, 0) + r["n"]
+    undated = con.execute(
+        f"SELECT COUNT(*) FROM books b WHERE {where} AND b.pubdate LIKE '0101%'",
+        params).fetchone()[0]
+    out["decades"] = {
+        "items": [{"v": k, "n": v} for k, v in sorted(decades.items(), reverse=True)],
+        "undated": undated,
+    }
+    return out
+
+
+def merge_facets(parts: list[dict]) -> dict:
+    merged: dict = {}
+    for name in list(FACETS) + ["decades"]:
+        bucket: dict[str, int] = {}
+        undated = 0
+        truncated = False
+        for part in parts:
+            data = part.get(name) or {}
+            for item in data.get("items") or []:
+                bucket[item["v"]] = bucket.get(item["v"], 0) + item["n"]
+            undated += data.get("undated") or 0
+            truncated = truncated or bool(data.get("truncated"))
+        items = [{"v": k, "n": v} for k, v in bucket.items()]
+        if name == "decades":
+            items.sort(key=lambda i: i["v"], reverse=True)
+        else:
+            items.sort(key=lambda i: (-i["n"], str(i["v"]).lower()))
+        merged[name] = {"items": items[:150], "truncated": truncated}
+        if name == "decades":
+            merged[name]["undated"] = undated
+    return merged
+
+
+# --------------------------------------------------------------------------
+# searching one library, and merging libraries
+# --------------------------------------------------------------------------
+
+def retry_locked(fn, attempts: int = 3):
+    """Calibre holds a write lock while it moves books around; wait it out."""
+    for attempt in range(attempts):
+        try:
+            return fn()
+        except sqlite3.OperationalError as exc:
+            if "locked" not in str(exc).lower() or attempt == attempts - 1:
+                raise
+            time.sleep(0.15 * (attempt + 1))
+
+
+def search_lib(lib: dict, f: dict, offset: int, limit: int) -> tuple[int, list[dict]]:
+    local = lib_filters(f, lib)
+    if local is None:
+        return 0, []
+    con = connect(lib["path"])
+    try:
+        total, books = retry_locked(lambda: _search_lib_once(con, lib, local, offset, limit))
+        for b in books:
+            b["matches"] = match_terms(f, b)
+        return total, books
+    finally:
+        con.close()
+
+
+def is_unopenable(exc: BaseException) -> bool:
+    return "unable to open database file" in str(exc).lower()
+
+
+def safe_search_lib(lib: dict, f: dict, offset: int, limit: int,
+                    failed: list[str]) -> tuple[int, list[dict]]:
+    """One missing/locked library must not sink a search across the others."""
+    try:
+        return search_lib(lib, f, offset, limit)
+    except sqlite3.OperationalError as exc:
+        if not is_unopenable(exc):
+            raise
+        failed.append(lib["name"])
+        return 0, []
+
+
+def facet_parts(libs: list[dict], f: dict) -> list[dict]:
+    """Facet counts per library, skipping any that vanished since discovery."""
+    parts = []
+    for lib in libs:
+        try:
+            con = connect(lib["path"])
+        except sqlite3.OperationalError as exc:
+            if is_unopenable(exc):
+                continue
+            raise
+        local = lib_filters(f, lib)
+        if local is None:
+            con.close()
+            continue
+        try:
+            parts.append(retry_locked(
+                lambda c=con, g=local: facet_counts(c, g, hits=hits_for(c, g))))
+        finally:
+            con.close()
+    return parts
+
+
+def merge_parts(parts: list[dict]) -> dict:
+    """One library's facets are already merged; several need summing."""
+    if len(parts) > 1:
+        return merge_facets(parts)
+    return parts[0] if parts else {}
+
+
+def reading_state(con: sqlite3.Connection,
+                  ids: list[int]) -> dict[int, tuple[float, float]]:
+    """book id -> (fraction read, last read epoch) from Calibre's resume data."""
+    if not ids:
+        return {}
+    marks = ",".join("?" * len(ids))
+    try:
+        rows = con.execute(
+            "SELECT book, MAX(pos_frac) AS p, MAX(epoch) AS e FROM last_read_positions "
+            f"WHERE book IN ({marks}) GROUP BY book", ids).fetchall()
+    except sqlite3.Error:
+        return {}  # a library from an older Calibre has no such table
+    return {r["book"]: (r["p"] or 0.0, r["e"] or 0.0) for r in rows}
+
+
+def _search_lib_once(con: sqlite3.Connection, lib: dict, f: dict, offset: int,
+                     limit: int) -> tuple[int, list[dict]]:
+    hits = hits_for(con, f)
+    where, params = build_where(f, hits=hits)
+    total = con.execute(f"SELECT COUNT(*) FROM books b WHERE {where}", params).fetchone()[0]
+    fixed, floating = SORT_SQL.get(f["sort"], SORT_SQL["title"])
+    direction = "DESC" if f["order"] == "desc" else "ASC"
+    terms = [f"{t} ASC" for t in fixed] + [f"{t} {direction}" for t in floating]
+    order = ", ".join(terms + ["b.id ASC"])
+    sql = (f"SELECT {BOOK_COLUMNS} FROM books b WHERE {where} "
+           f"ORDER BY {order} LIMIT ? OFFSET ?")
+    rows = con.execute(sql, params + [limit, offset]).fetchall()
+    books = [book_dict(r, lib) for r in rows]
+    marks = reading_state(con, [b["id"] for b in books])
+    unread = set(f.get("unread") or ())
+    for b in books:
+        b["unread"] = b["id"] in unread
+        b["progress"], b["lastread"] = (0.0, 0.0) if b["unread"] else \
+            marks.get(b["id"], (0.0, 0.0))
+    return total, books
+
+
+SORT_KEYS = {
+    "title": (lambda b: (b["sort"] or b["title"]).lower(), lambda b: ""),
+    "author": (lambda b: (b["author_sort"] or "").lower(),
+               lambda b: (b["series_index"] or 0, (b["sort"] or "").lower())),
+    "added": (lambda b: b.get("added_ts") or "", lambda b: (b["sort"] or "").lower()),
+    "size": (lambda b: b["size"] or 0, lambda b: (b["sort"] or "").lower()),
+    "lastread": (lambda b: b.get("lastread") or 0, lambda b: (b["sort"] or "").lower()),
+    "series": (lambda b: (1 if not b["series"] else 0, (b["series"] or "").lower()),
+               lambda b: (b["series_index"] or 0, (b["sort"] or "").lower())),
+}
+
+
+def sort_books(books: list[dict], f: dict) -> list[dict]:
+    """Order a merged list the way SQL ordered each library."""
+    desc = f["order"] == "desc"
+    mode = f["sort"]
+    if mode == "pubdate":
+        dated = [b for b in books if b["pubdate"]]
+        undated = [b for b in books if not b["pubdate"]]
+        dated.sort(key=lambda b: b["pubdate"], reverse=desc)
+        return dated + undated
+    if mode == "rating":
+        books.sort(key=lambda b: b["rating"] or 0, reverse=not desc)
+        return books
+    if mode == "size":
+        books.sort(key=lambda b: b["size"] or 0, reverse=desc)
+        return books
+    primary, secondary = SORT_KEYS.get(mode, SORT_KEYS["title"])
+    books.sort(key=secondary)
+    books.sort(key=primary, reverse=desc)
+    return books
+
+
+def do_search(f: dict, want_facets: bool = True) -> dict:
+    t0 = time.time()
+    libs = active_libraries()
+    result: dict = {"offset": f["offset"], "limit": f["limit"], "libraries": len(libs)}
+
+    failed: list[str] = []
+    if len(libs) <= 1:
+        if not libs:
+            result.update(total=0, books=[], took_ms=0)
+            return result
+        total, books = safe_search_lib(libs[0], f, f["offset"], f["limit"], failed)
+    else:
+        need = f["offset"] + f["limit"]
+        pool: list[dict] = []
+        total = 0
+        for lib in libs:
+            part_total, part_books = safe_search_lib(lib, f, 0, need, failed)
+            total += part_total
+            pool.extend(part_books)
+        sort_books(pool, f)
+        books = pool[f["offset"]:f["offset"] + f["limit"]]
+    if failed and len(failed) == len(libs):
+        raise sqlite3.OperationalError(f"unable to open database file ({failed[0]})")
+
+    result.update(total=total, books=books,
+                  took_ms=round((time.time() - t0) * 1000, 1))
+
+    if want_facets:
+        result["facets"] = merge_parts(facet_parts(libs, f))
+        result["took_ms"] = round((time.time() - t0) * 1000, 1)
+    return result
+
+
+def facets_only(f: dict) -> dict:
+    return merge_parts(facet_parts(active_libraries(), f))
+
+
+CSV_COLUMNS = ["library", "title", "authors", "series", "series_index", "publisher",
+               "published", "added", "tags", "languages", "formats", "size",
+               "rating", "progress", "path"]
+
+
+def csv_export(f: dict, cap: int = 20000) -> str:
+    """The current result set as CSV, generated per request and never stored."""
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\r\n")
+    writer.writerow(CSV_COLUMNS)
+    written = 0
+    for lib in active_libraries():
+        local = lib_filters(f, lib)
+        if local is None or written >= cap:
+            continue
+        con = connect(lib["path"])
+        try:
+            offset, total = 0, None
+            while written < cap:
+                part_total, books = _search_lib_once(con, lib, local, offset, 500)
+                total = part_total if total is None else total
+                if not books:
+                    break
+                for b in books:
+                    writer.writerow([
+                        b["libname"], b["title"], "; ".join(b["authors"]), b["series"],
+                        b["series_index"] or "", b["publisher"], b["pubdate"] or "",
+                        b["added"] or "", "; ".join(b["tags"]), "; ".join(b["languages"]),
+                        "; ".join(b["formats"]), b["size"], b["rating"] or "",
+                        f"{round(b['progress'] * 100)}%" if b["progress"] else "",
+                        str(safe_book_dir(lib["path"], b["path"])) if b.get("path") else "",
+                    ])
+                    written += 1
+                    if written >= cap:
+                        break
+                offset += len(books)
+                if offset >= total:
+                    break
+        finally:
+            con.close()
+    return out.getvalue()
+
+
+def html_to_text(value: str | None) -> str:
+    if not value:
+        return ""
+    text = value.replace("<!-- void -->", "")
+    text = re.sub(r"(?i)<br\s*/?>", "\n", text)
+    text = re.sub(r"(?i)</p\s*>", "\n\n", text)
+    text = re.sub(r"<[^>]+>", "", text)
+    text = (text.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
+                .replace("&gt;", ">").replace("&quot;", '"').replace("&#39;", "'"))
+    return re.sub(r"\n{3,}", "\n\n", text).strip()
+
+
+def book_detail(lib: dict, book_id: int) -> dict | None:
+    con = connect(lib["path"])
+    try:
+        row = con.execute(f"SELECT {BOOK_COLUMNS} FROM books b WHERE b.id=?",
+                          (book_id,)).fetchone()
+        if not row:
+            return None
+        book = book_dict(row, lib)
+        extra = con.execute("SELECT text FROM comments WHERE book=?", (book_id,)).fetchone()
+        book["description"] = html_to_text(extra["text"] if extra else "")
+        book["identifiers"] = {r["type"]: r["val"] for r in con.execute(
+            "SELECT type, val FROM identifiers WHERE book=?", (book_id,))}
+        book["files"] = []
+        book_dir = safe_book_dir(lib["path"], row["path"])
+        for r in con.execute("SELECT format, name, uncompressed_size FROM data WHERE book=? "
+                             "ORDER BY format", (book_id,)):
+            path = book_dir / f"{r['name']}.{r['format'].lower()}"
+            book["files"].append({"format": r["format"], "size": r["uncompressed_size"],
+                                  "exists": path.is_file()})
+        book["folder_exists"] = book_dir.is_dir()
+        book["unread"] = book_id in set(unread_ids(lib))
+        book["progress"], book["lastread"] = (
+            (0.0, 0.0) if book["unread"] else
+            reading_state(con, [book_id]).get(book_id, (0.0, 0.0)))
+        book["series_books"] = []
+        if book["series"]:
+            for r in con.execute(
+                    "SELECT b.id, b.title, b.series_index FROM books b "
+                    "JOIN books_series_link l ON l.book=b.id "
+                    "JOIN series s ON s.id=l.series WHERE s.name=? "
+                    "ORDER BY b.series_index, b.sort COLLATE NOCASE LIMIT 300",
+                    (book["series"],)):
+                book["series_books"].append({"key": f"{lib['key']}:{r['id']}",
+                                             "title": r["title"],
+                                             "index": r["series_index"]})
+        return book
+    finally:
+        con.close()
+
+
+# --------------------------------------------------------------------------
+# library at a glance: read-only aggregate counts
+# --------------------------------------------------------------------------
+
+
+def do_stats() -> dict:
+    libs = active_libraries()
+    totals = {"books": 0, "authors": 0, "series": 0, "tags": 0,
+              "publishers": 0, "languages": 0}
+    formats: dict[str, int] = {}
+    ratings: dict[int, int] = {}
+    rated = 0
+    undated = 0
+    no_cover = 0
+    no_tags = 0
+    reading_started = 0
+    reading_finished = 0
+    by_library = []
+    decades: dict[str, int] = {}
+    for lib in libs:
+        try:
+            con = connect(lib["path"])
+        except sqlite3.Error:
+            continue
+        try:
+            n = con.execute("SELECT COUNT(*) FROM books").fetchone()[0]
+            totals["books"] += n
+            totals["authors"] += con.execute("SELECT COUNT(*) FROM authors").fetchone()[0]
+            totals["series"] += con.execute("SELECT COUNT(*) FROM series").fetchone()[0]
+            totals["tags"] += con.execute("SELECT COUNT(*) FROM tags").fetchone()[0]
+            totals["publishers"] += con.execute("SELECT COUNT(*) FROM publishers").fetchone()[0]
+            totals["languages"] += con.execute("SELECT COUNT(*) FROM languages").fetchone()[0]
+            undated += con.execute(
+                "SELECT COUNT(*) FROM books WHERE pubdate LIKE '0101%'").fetchone()[0]
+            no_cover += con.execute(
+                "SELECT COUNT(*) FROM books WHERE has_cover=0").fetchone()[0]
+            no_tags += con.execute(
+                "SELECT COUNT(*) FROM books b WHERE NOT EXISTS "
+                "(SELECT 1 FROM books_tags_link l WHERE l.book=b.id)").fetchone()[0]
+            for r in con.execute(
+                    "SELECT r.rating AS rating, COUNT(*) AS n FROM books_ratings_link l "
+                    "JOIN ratings r ON r.id=l.rating GROUP BY r.rating"):
+                ratings[r["rating"]] = ratings.get(r["rating"], 0) + r["n"]
+                rated += r["n"]
+            for r in con.execute(
+                    "SELECT d.format AS f, COUNT(DISTINCT d.book) AS n FROM data d GROUP BY d.format"):
+                formats[r["f"]] = formats.get(r["f"], 0) + r["n"]
+            for r in con.execute(
+                    "SELECT substr(pubdate,1,4) AS y, COUNT(*) AS n FROM books "
+                    "WHERE pubdate NOT LIKE '0101%' AND pubdate NOT LIKE '9999%' "
+                    "GROUP BY y"):
+                if r["y"] and r["y"].isdigit():
+                    key = f"{(int(r['y']) // 10) * 10}s"
+                    decades[key] = decades.get(key, 0) + r["n"]
+            unread = set(unread_ids(lib))
+            try:
+                rows = con.execute(
+                    "SELECT book, pos_frac FROM last_read_positions").fetchall()
+                for r in rows:
+                    if unread and r["book"] in unread:
+                        continue  # marked unread here, so not in progress
+                    p = r["pos_frac"] or 0.0
+                    if p >= 0.98:
+                        reading_finished += 1
+                    elif p > 0.001:
+                        reading_started += 1
+            except sqlite3.Error:
+                pass
+            by_library.append({"name": lib["name"], "books": n})
+        finally:
+            con.close()
+    return {
+        "totals": totals,
+        "formats": sorted(formats.items(), key=lambda kv: -kv[1]),
+        "ratings": sorted(ratings.items()),
+        "rated": rated,
+        "undated": undated,
+        "no_cover": no_cover,
+        "no_tags": no_tags,
+        "reading_started": reading_started,
+        "reading_finished": reading_finished,
+        "decades": sorted(decades.items(), reverse=True),
+        "by_library": by_library,
+        "libraries": len(libs),
+    }
+
+
+# --------------------------------------------------------------------------
+# library review: duplicates, missing files, metadata gaps
+# --------------------------------------------------------------------------
+
+
+def _summaries(con: sqlite3.Connection, lib: dict, ids: list[int]) -> list[dict]:
+    if not ids:
+        return []
+    marks = ",".join("?" * len(ids))
+    rows = con.execute(f"SELECT {BOOK_COLUMNS} FROM books b "
+                       f"WHERE b.id IN ({marks}) ORDER BY b.id", ids).fetchall()
+    return [book_dict(r, lib) for r in rows]
+
+
+def do_audit(limit: int = 120, files: bool = True) -> dict:
+    """Read-only check of what Calibre has against what it claims to have.
+
+    Nothing is written and no metadata is copied: every answer comes from the
+    library's own database and the files Calibre itself points at.  files=False
+    skips the disk walk, which is the only slow part on a cold drive.
+    """
+    libs = active_libraries()
+    duplicates: list[dict] = []
+    missing: list[dict] = []
+    missing_total = 0
+    gaps = {"no_tags": 0, "no_cover": 0, "undated": 0, "no_author": 0}
+
+    for lib in libs:
+        try:
+            con = connect(lib["path"])
+        except sqlite3.Error:
+            continue
+        try:
+            for r in con.execute(
+                    "SELECT lower(title) AS t, lower(author_sort) AS a, COUNT(*) AS n "
+                    "FROM books GROUP BY t, a HAVING n > 1 LIMIT ?", (limit,)):
+                ids = [x[0] for x in con.execute(
+                    "SELECT id FROM books WHERE lower(title)=? AND lower(author_sort)=? "
+                    "ORDER BY id LIMIT 12", (r["t"], r["a"]))]
+                books = _summaries(con, lib, ids)
+                if len(books) > 1:
+                    duplicates.append({"reason": "same title and author", "books": books})
+            for r in con.execute(
+                    "SELECT val, COUNT(DISTINCT book) AS n FROM identifiers "
+                    "WHERE type='isbn' GROUP BY val HAVING n > 1 LIMIT ?", (limit,)):
+                ids = [x[0] for x in con.execute(
+                    "SELECT book FROM identifiers WHERE type='isbn' AND val=? "
+                    "ORDER BY book LIMIT 12", (r["val"],))]
+                books = _summaries(con, lib, ids)
+                if len(books) > 1:
+                    duplicates.append({"reason": f"same ISBN {r['val']}",
+                                       "books": books})
+
+            if files:
+                root = Path(lib["path"])
+                for r in con.execute("SELECT b.id, b.title, b.path, d.format, d.name "
+                                     "FROM data d JOIN books b ON b.id=d.book"):
+                    if not r["path"] or ".." in r["path"]:
+                        missing_total += 1
+                        continue
+                    target = root / r["path"] / f"{r['name']}.{r['format'].lower()}"
+                    if target.is_file():
+                        continue
+                    missing_total += 1
+                    if len(missing) < limit:
+                        missing.append({"key": f"{lib['key']}:{r['id']}",
+                                        "libname": lib["name"], "title": r["title"],
+                                        "format": r["format"]})
+
+            gaps["no_tags"] += con.execute(
+                "SELECT COUNT(*) FROM books b WHERE NOT EXISTS "
+                "(SELECT 1 FROM books_tags_link l WHERE l.book=b.id)").fetchone()[0]
+            gaps["no_author"] += con.execute(
+                "SELECT COUNT(*) FROM books b WHERE NOT EXISTS "
+                "(SELECT 1 FROM books_authors_link l WHERE l.book=b.id)").fetchone()[0]
+            gaps["no_cover"] += con.execute(
+                "SELECT COUNT(*) FROM books WHERE has_cover=0").fetchone()[0]
+            gaps["undated"] += con.execute(
+                "SELECT COUNT(*) FROM books WHERE pubdate LIKE '0101%'").fetchone()[0]
+        finally:
+            con.close()
+
+    return {"duplicates": duplicates, "missing": missing,
+            "missing_total": missing_total, "gaps": gaps,
+            "libraries": [lib["name"] for lib in libs]}
+
+
+# --------------------------------------------------------------------------
+# HTTP
+# --------------------------------------------------------------------------
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+    # Windows lets a second process bind a port that a plain SO_REUSEADDR
+    # socket is already listening on; the older server then keeps answering
+    # while the new one believes it has "started". SO_EXCLUSIVEADDRUSE (see
+    # server_bind) makes that second bind fail out loud instead.
+    allow_reuse_address = os.name != "nt"
+
+    def server_bind(self):
+        if _EXCLUSIVE_ADDR:
+            self.socket.setsockopt(socket.SOL_SOCKET, _EXCLUSIVE_ADDR, 1)
+        super().server_bind()
+
+    def handle_error(self, request, client_address):
+        """The browser hanging up mid-request is normal, not an error."""
+        exc = sys.exc_info()[1]
+        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError,
+                            BrokenPipeError, TimeoutError)):
+            return
+        super().handle_error(request, client_address)
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "CalibreCrawler/2.2"
+    protocol_version = "HTTP/1.1"
+
+    def handle_one_request(self):
+        try:
+            super().handle_one_request()
+        except (ConnectionResetError, ConnectionAbortedError, BrokenPipeError):
+            self.close_connection = True
+
+    def log_message(self, fmt, *args):  # quiet
+        pass
+
+    def _send(self, status: int, body: bytes, ctype: str, cache: str = "no-store"):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", cache)
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError):
+            pass
+
+    def _json(self, obj, status: int = 200):
+        self._send(status, json.dumps(obj).encode("utf-8"),
+                   "application/json; charset=utf-8")
+
+    def _error(self, status: int, message: str):
+        self._json({"error": message}, status)
+
+    def do_GET(self):
+        parsed = urllib.parse.urlparse(self.path)
+        path, qs = parsed.path, urllib.parse.parse_qs(parsed.query)
+
+        if path in ("/", "/index.html"):
+            return self._send(200, (HERE / "index.html").read_bytes(),
+                              "text/html; charset=utf-8")
+        if path == "/favicon.svg":
+            icon = HERE / "favicon.svg"
+            if icon.is_file():
+                return self._send(200, icon.read_bytes(), "image/svg+xml",
+                                  cache="no-cache")
+            return self._error(404, "no icon")
+        if path == "/api/state":
+            return self._state()
+        if path == "/api/search":
+            return self._search(qs)
+        if path == "/api/facets":
+            return self._facets(qs)
+        if path == "/api/searches":
+            return self._json({"searches": load_searches()})
+        if path == "/api/export":
+            f = self._filters(qs)
+            body = csv_export(f).encode("utf-8-sig")
+            self.send_response(200)
+            self.send_header("Content-Type", "text/csv; charset=utf-8")
+            self.send_header("Content-Disposition",
+                             'attachment; filename="calibre-crawler.csv"')
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionAbortedError):
+                pass
+            return
+        if path == "/api/stats":
+            try:
+                return self._json(do_stats())
+            except sqlite3.Error as exc:
+                return self._error(500, f"database error: {exc}")
+        if path == "/api/audit":
+            try:
+                files = (qs.get("files") or ["1"])[0] != "0"
+                return self._json(do_audit(files=files))
+            except sqlite3.Error as exc:
+                return self._error(500, f"database error: {exc}")
+        if path == "/api/reader/translate":
+            try:
+                return self._json(book_reader.translate(
+                    (qs.get("q") or [""])[0], (qs.get("tl") or ["hi"])[0]))
+            except book_reader.Unsupported as exc:
+                return self._error(502, str(exc))
+        if path == "/api/reading-now":
+            try:
+                return self._json(reading_now())
+            except sqlite3.Error as exc:
+                return self._error(500, f"database error: {exc}")
+        if path == "/api/reader/master-vocab":
+            return self._json({"vocab": book_reader.master_vocab()})
+        if path == "/api/reader/export-master":
+            fmt = (qs.get("fmt") or ["anki"])[0]
+            body, ctype, name = book_reader.export_master_vocab(fmt)
+            return self._send_download(body.encode("utf-8"), ctype, name)
+        if path.startswith("/api/reader/"):
+            return self._reader(path[len("/api/reader/"):], qs)
+        if path == "/reader":
+            page = HERE / "reader.html"
+            if not page.is_file():
+                return self._error(404, "reader page missing")
+            return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
+        if path.startswith("/api/book/"):
+            return self._detail(urllib.parse.unquote(path[len("/api/book/"):]))
+        if path.startswith("/cover/"):
+            return self._cover(urllib.parse.unquote(path[len("/cover/"):]))
+        if path in ("/manifest.webmanifest", "/manifest.json"):
+            f = HERE / "manifest.webmanifest"
+            if f.is_file():
+                return self._send(200, f.read_bytes(),
+                                  "application/manifest+json; charset=utf-8",
+                                  cache="no-cache")
+            return self._error(404, "no manifest")
+        if path == "/sw.js":
+            f = HERE / "sw.js"
+            if f.is_file():
+                return self._send(200, f.read_bytes(),
+                                  "application/javascript; charset=utf-8",
+                                  cache="no-cache")
+            return self._error(404, "no service worker")
+        if path == "/offline.html":
+            f = HERE / "offline.html"
+            if f.is_file():
+                return self._send(200, f.read_bytes(),
+                                  "text/html; charset=utf-8")
+            return self._error(404, "no offline page")
+        if path == "/favicon.png":
+            f = HERE / "favicon.png"
+            if f.is_file():
+                return self._send(200, f.read_bytes(), "image/png",
+                                  cache="no-cache")
+            return self._error(404, "no icon")
+        if path.startswith("/vendor/"):
+            return self._vendor(urllib.parse.unquote(path[len("/vendor/"):]))
+        return self._error(404, "not found")
+
+    def do_POST(self):
+        origin = self.headers.get("Origin")
+        if origin and urllib.parse.urlparse(origin).netloc not in (
+                f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
+            return self._error(403, "cross-origin request refused")
+        parsed = urllib.parse.urlparse(self.path)
+        path = parsed.path
+        if path == "/api/reader/upload":
+            name = (urllib.parse.parse_qs(parsed.query).get("name") or [""])[0]
+            return self._reader_upload(name)
+        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            payload = json.loads(self.rfile.read(length) or b"{}")
+        except Exception:
+            return self._error(400, "bad json")
+
+        if path == "/api/open":
+            target = str(payload.get("target", "viewer"))
+            if target not in ("viewer", "editor", "folder"):
+                return self._error(400, "unknown target")
+            return self._json(launch(str(payload.get("key", "")), target,
+                                     str(payload.get("format", ""))))
+        if path == "/api/settings":
+            return self._set_settings(payload)
+        if path == "/api/active":
+            return self._set_active(str(payload.get("key", "*")))
+        if path == "/api/libraries":
+            return self._add_library(str(payload.get("path", "")))
+        if path == "/api/rescan":
+            return self._rescan()
+        if path == "/api/searches":
+            return self._searches_save(payload)
+        if path == "/api/reading":
+            return self._set_reading(payload)
+        if path == "/api/reader/annotation":
+            return self._reader_annotation(payload)
+        if path == "/api/reader/card":
+            return self._reader_card(payload)
+        if path == "/api/reader/vocab":
+            return self._reader_vocab(payload)
+        if path == "/api/reader/master-vocab":
+            return self._reader_master_vocab(payload)
+        if path == "/api/reader/note":
+            return self._reader_note(payload)
+        if path == "/api/reader/position":
+            return self._reader_position(payload)
+        if path == "/api/reader/prefs":
+            return self._reader_prefs(payload)
+        if path == "/api/reader/close":
+            return self._reader_close(payload)
+        if path == "/api/reader/external":
+            return self._reader_external(payload)
+        if path == "/api/reader/browse":
+            return self._reader_browse()
+        if path == "/api/reader/moonimport":
+            return self._reader_moonimport(payload)
+        if path == "/api/reading-now":
+            return self._set_reading_now(payload)
+        if path == "/api/choose-browser":
+            return self._choose_browser()
+        return self._error(404, "not found")
+
+    # -- state -----------------------------------------------------------
+    def _state(self):
+        prune_missing()
+        counts_for(LIBRARIES)
+        return self._json({
+            "libraries": [{"key": lib["key"], "name": lib["name"],
+                           "path": lib["path"], "books": lib["books"],
+                           "source": lib.get("source") or "config",
+                           "virtual": [{"name": n, "ok": q is not None}
+                                       for n, q in
+                                       calibre_virtual_libraries(lib).items()]}
+                          for lib in LIBRARIES],
+            "active": ACTIVE,
+            "books": sum(lib["books"] for lib in active_libraries()),
+            "tools": TOOLS,
+            "viewers": resolve_viewers(load_config()),
+            "pdf_viewer": load_config().get("pdf_viewer") or "calibre",
+            "comic_viewer": comic_viewer_key(load_config()),
+            "epub_reader": load_config().get("epub_reader") or "calibre",
+            "epub_editor": load_config().get("epub_editor") or "calibre",
+            "sigil_path": load_config().get("sigil_path") or "",
+            "pdf_viewer_labels": PDF_VIEWERS,
+            "comic_viewer_labels": COMIC_VIEWERS,
+            "epub_reader_labels": EPUB_READERS,
+            "roots": load_config().get("roots") or [],
+            "calibre_config_dir": str(calibre_config_dir() or ""),
+            "version": self.server_version,
+            **instance_info(self.server.server_address[1]),
+        })
+
+    def _set_active(self, key: str):
+        global ACTIVE
+        if key != "*" and not lib_by_key(key):
+            return self._error(400, "unknown library")
+        ACTIVE = key
+        cfg = load_config()
+        cfg["active"] = key
+        save_config(cfg)
+        return self._json({"ok": True, "active": ACTIVE})
+
+    def _add_library(self, path: str):
+        candidate = str(Path(path.strip().strip('"')).resolve())
+        if not is_library(candidate):
+            return self._error(400, "that folder has no metadata.db")
+        if not any(lib["path"].lower() == candidate.lower() for lib in LIBRARIES):
+            lib = {"path": candidate, "key": lib_key(candidate),
+                   "name": library_name(candidate), "books": 0, "source": "manual"}
+            counts_for([lib])
+            LIBRARIES.append(lib)
+        cfg = load_config()
+        save_config(cfg)
+        return self._json({"ok": True, "libraries": LIBRARIES})
+
+    def _rescan(self):
+        cfg = load_config()
+        fresh = resolve_libraries(cfg)
+        known = {lib["path"].lower() for lib in fresh}
+        for lib in LIBRARIES:  # keep libraries added by hand, if they still exist
+            if lib["path"].lower() not in known and is_library(lib["path"]):
+                fresh.append(lib)
+                known.add(lib["path"].lower())
+        counts_for(fresh)
+        LIBRARIES[:] = fresh
+        save_config(cfg)  # save_config writes LIBRARIES back into config.json
+        return self._state()
+
+    def _choose_browser(self):
+        """Open a console that lets the user pick which browser opens the app."""
+        try:
+            if os.name == "nt":
+                subprocess.Popen(
+                    ["cmd", "/c", "start", "", str(HERE / "choose-browser.bat")],
+                    cwd=str(HERE), close_fds=True)
+            else:
+                return self._error(501, "browser picking is Windows-only")
+        except OSError as exc:
+            return self._error(500, str(exc))
+        return self._json({"ok": True})
+
+    def _set_settings(self, payload):
+        cfg = load_config()
+        if "pdf_viewer" in payload:
+            key = str(payload["pdf_viewer"])
+            if key not in PDF_VIEWERS:
+                return self._error(400, "unknown pdf viewer")
+            cfg["pdf_viewer"] = key
+        if "comic_viewer" in payload:
+            key = str(payload["comic_viewer"])
+            if key not in COMIC_VIEWERS:
+                return self._error(400, "unknown comic viewer")
+            cfg["comic_viewer"] = key
+        if "epub_reader" in payload:
+            key = str(payload["epub_reader"])
+            if key not in EPUB_READERS:
+                return self._error(400, "unknown epub reader")
+            cfg["epub_reader"] = key
+        if "epub_editor" in payload:
+            key = str(payload["epub_editor"])
+            if key not in ("calibre", "sigil"):
+                return self._error(400, "unknown editor")
+            cfg["epub_editor"] = key
+        if "sigil_path" in payload:
+            cfg["sigil_path"] = str(payload["sigil_path"]).strip()
+            VIEWER_CACHE.pop("sigil", None)
+        save_config(cfg)
+        return self._json({"ok": True, "viewers": resolve_viewers(cfg),
+                           "pdf_viewer": cfg.get("pdf_viewer"),
+                           "comic_viewer": cfg.get("comic_viewer"),
+                           "epub_reader": cfg.get("epub_reader"),
+                           "epub_editor": cfg.get("epub_editor"),
+                           "sigil_path": cfg.get("sigil_path", "")})
+
+    # -- saved searches --------------------------------------------------
+    def _searches_save(self, payload):
+        action = str(payload.get("action", "save"))
+        name = str(payload.get("name", "")).strip()[:80]
+        if not name:
+            return self._error(400, "a name is required")
+        items = [s for s in load_searches()
+                 if s.get("name", "").lower() != name.lower()]
+        if action != "delete":
+            items.insert(0, {"name": name,
+                             "query": str(payload.get("query", ""))[:4000],
+                             "lib": str(payload.get("lib", "*") or "*")})
+            items = items[:200]
+        try:
+            SEARCHES_PATH.write_text(json.dumps(items, indent=2), encoding="utf-8")
+        except OSError as exc:
+            return self._error(500, f"could not save: {exc}")
+        return self._json({"ok": True, "searches": items})
+
+    # -- reading marks ---------------------------------------------------
+    def _set_reading(self, payload):
+        """Mark a book unread / restore it. Only unread.json is written."""
+        key = str(payload.get("key", ""))
+        if payload.get("all"):
+            f = self._filters(urllib.parse.parse_qs(str(payload.get("query", ""))))
+            try:
+                marked = mark_all_unread(f)
+            except sqlite3.Error as exc:
+                return self._error(500, f"database error: {exc}")
+            return self._json({"ok": True, "marked": marked})
+        lib, book_id = parse_key(key)
+        if not lib:
+            return self._error(404, "unknown library")
+        con = connect(lib["path"])
+        try:
+            found = con.execute("SELECT 1 FROM books WHERE id=?", (book_id,)).fetchone()
+        finally:
+            con.close()
+        if not found:
+            return self._error(404, "book not found")
+        on = payload.get("unread") in (True, 1, "1", "true")
+        try:
+            on = set_unread(f"{lib['key']}:{book_id}", on)
+        except OSError as exc:
+            return self._error(500, f"could not save: {exc}")
+        return self._json({"ok": True, "key": key, "unread": on})
+
+    # -- reader ----------------------------------------------------------
+    def _reader(self, what: str, qs):
+        key = (qs.get("key") or [""])[0]
+        target = book_target(key, (qs.get("bfmt") or [""])[0])
+        if not target:
+            return self._error(404, "book not found")
+        if what == "state":
+            return self._json({"key": key, "state": book_reader.book_state(key)})
+        if what == "export":
+            fmt = (qs.get("fmt") or ["md"])[0]
+            body, ctype, name = book_reader.export(key, target, fmt)
+            return self._send_download(body.encode("utf-8"), ctype, name)
+        if not target["fmt"]:
+            return self._error(422, "this book has no EPUB, AZW3, MOBI or PDF file")
+        if what == "file":
+            path = target["path"]
+            if target["fmt"] != "PDF" or not path.is_file():
+                return self._error(404, "no file")
+            data = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/pdf")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Disposition", 'inline; filename="book.pdf"')
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            try:
+                self.wfile.write(data)
+            except (BrokenPipeError, ConnectionAbortedError):
+                pass
+            return
+        try:
+            book = book_reader.open_book(target["fmt"], target["path"])
+            if what == "manifest":
+                return self._json(book_reader.manifest(book, key, target))
+            if what == "style":
+                css = book.stylesheet(key) if hasattr(book, "stylesheet") else ""
+                return self._send(200, css.encode("utf-8"),
+                                  "text/css; charset=utf-8", cache="no-store")
+            if what == "chapter":
+                try:
+                    n = int((qs.get("n") or ["1"])[0])
+                except ValueError:
+                    n = 1
+                try:
+                    body = book.chapter_html(n)
+                except book_reader.Unsupported as exc:
+                    return self._error(404, str(exc))
+                title = next((c["title"] for c in book.chapters if c["n"] == n), "")
+                css = book.chapter_css(n, key) if hasattr(book, "chapter_css") else ""
+                body_class = book.body_class(n) if hasattr(book, "body_class") else ""
+                return self._json({"n": n, "title": title, "html": body,
+                                   "css": css, "body_class": body_class})
+            if what == "search":
+                q = (qs.get("q") or [""])[0].strip()
+                if not q:
+                    return self._json({"q": "", "results": []})
+                try:
+                    book = book_reader.open_book(target["fmt"], target["path"])
+                except book_reader.Unsupported as exc:
+                    return self._error(422, str(exc))
+                qn = q.lower()
+                results = []
+                for ch in book.chapters:
+                    n = ch["n"]
+                    try:
+                        html = book.chapter_html(n)
+                    except book_reader.Unsupported:
+                        continue
+                    text = re.sub(r"<[^>]+>", " ", html)
+                    text = re.sub(r"\s+", " ", text).strip()
+                    low = text.lower()
+                    idx = low.find(qn)
+                    if idx != -1:
+                        start = max(0, idx - 80)
+                        end = min(len(text), idx + len(q) + 80)
+                        results.append({"n": n, "title": ch.get("title", ""),
+                                        "count": low.count(qn),
+                                        "snippet": text[start:end]})
+                return self._json({"q": q, "results": results})
+            if what == "asset":
+                rel = (qs.get("p") or [""])[0]
+                data, ctype = book.asset(rel)
+                if not data:
+                    return self._error(404, "no such image")
+                return self._send(200, data, ctype, cache="public, max-age=86400")
+        except book_reader.Unsupported as exc:
+            return self._error(422, str(exc))
+        return self._error(404, "not found")
+
+    def _send_download(self, body: bytes, ctype: str, filename: str):
+        ascii_name = re.sub(r"[^A-Za-z0-9._ -]", "_", filename) or "notes.txt"
+        quoted = urllib.parse.quote(filename)
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Disposition",
+                         f"attachment; filename=\"{ascii_name}\"; "
+                         f"filename*=UTF-8''{quoted}")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionAbortedError):
+            pass
+
+    def _reader_annotation(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        op = str(payload.get("op") or "add")
+        try:
+            if op == "add":
+                book_reader.add_annotation(key, payload.get("ann") or {})
+            elif op == "update":
+                done = book_reader.update_annotation(
+                    key, str(payload.get("id", "")), payload.get("patch") or {})
+                if not done:
+                    return self._error(404, "no such highlight")
+            elif op == "delete":
+                book_reader.delete_annotation(key, str(payload.get("id", "")))
+            else:
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "state": book_reader.book_state(key)})
+
+    def _reader_card(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        op = str(payload.get("op") or "add")
+        try:
+            if op == "add":
+                book_reader.add_card(key, payload.get("card") or {})
+            elif op == "update":
+                done = book_reader.update_card(
+                    key, str(payload.get("id", "")), payload.get("patch") or {})
+                if not done:
+                    return self._error(404, "no such card")
+            elif op == "delete":
+                book_reader.delete_card(key, str(payload.get("id", "")))
+            else:
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "state": book_reader.book_state(key)})
+
+    def _reader_vocab(self, payload):
+        """The vocabulary deck: a word as the question, its meaning as the answer."""
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        op = str(payload.get("op") or "add")
+        card = None
+        try:
+            if op == "add":
+                card = book_reader.add_vocab(key, payload.get("card") or {})
+            elif op == "delete":
+                book_reader.delete_vocab(key, str(payload.get("id", "")))
+            else:
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "card": card,
+                           "state": book_reader.book_state(key)})
+
+    def _reader_master_vocab(self, payload):
+        """The master vocabulary list across all books."""
+        op = str(payload.get("op") or "list")
+        card = None
+        try:
+            if op == "add":
+                card = book_reader.add_master_vocab(
+                    payload.get("card") or {}, payload.get("source") or "")
+            elif op == "delete":
+                book_reader.delete_master_vocab(str(payload.get("id", "")))
+            elif op != "list":
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "card": card,
+                           "vocab": book_reader.master_vocab()})
+
+    def _reader_note(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        op = str(payload.get("op") or "add")
+        try:
+            if op == "add":
+                book_reader.add_note(key, payload.get("note") or {})
+            elif op == "delete":
+                book_reader.delete_note(key, str(payload.get("id", "")))
+            else:
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "state": book_reader.book_state(key)})
+
+    def _reader_moonimport(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        try:
+            raw = base64.b64decode(payload.get("content", "") or "")
+        except Exception:
+            return self._error(400, "bad content")
+        text = None
+        for enc in ("utf-8-sig", "utf-8", "cp1252", "latin-1"):
+            try:
+                text = raw.decode(enc); break
+            except Exception:
+                continue
+        if text is None:
+            return self._error(400, "decode failed")
+        lines = text.splitlines()
+        i = 0
+        while i < len(lines) and lines[i].strip() != "":
+            i += 1
+        while i < len(lines) and lines[i].strip() == "":
+            i += 1
+        color_map = {"0": "yellow", "1": "green", "2": "blue", "3": "pink"}
+        imported = 0
+        blocks = []
+        cur_block = []
+        for ln in lines[i:]:
+            if ln.strip() == "":
+                if cur_block:
+                    blocks.append(cur_block); cur_block = []
+            else:
+                cur_block.append(ln)
+        if cur_block:
+            blocks.append(cur_block)
+        existing = set()
+        def _do(ent):
+            nonlocal imported
+            ent.setdefault("annotations", [])
+            existing.update(a.get("text", "") for a in ent["annotations"])
+            for b in blocks:
+                hl = b[0].strip()
+                if not hl or hl in existing:
+                    continue
+                color = color_map.get(
+                    (b[1].strip() if len(b) > 1 else "0"), "yellow")
+                note = ""
+                if len(b) > 2:
+                    note = " ".join(
+                        x.strip() for x in b[2:] if x.strip()
+                        and not x.strip().isdigit())
+                ent["annotations"].append({
+                    "text": hl, "color": color, "note": note,
+                    "chapter": 1, "created": int(time.time() * 1000)})
+                existing.add(hl)
+                imported += 1
+        try:
+            book_reader._mutate(key, _do)
+        except Exception as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "imported": imported,
+                           "state": book_reader.book_state(key)})
+
+    def _reader_position(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        return self._json({"ok": True, "last": book_reader.save_position(
+            key, payload.get("chapter"), payload.get("offset"),
+            payload.get("total") or 0)})
+
+    def _reader_prefs(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        return self._json({"ok": True, "prefs": book_reader.save_prefs(
+            key, payload.get("prefs") or {})})
+
+    def _reader_external(self, payload):
+        raw = str(payload.get("path") or "").strip().strip('"')
+        if not raw:
+            return self._error(400, "give the path of a book")
+        path = Path(raw).expanduser()
+        if not path.is_file():
+            return self._error(404, "there is no file at that path")
+        if path.suffix.lower() not in book_reader.EXTERNAL_SUFFIXES:
+            return self._error(400, "only EPUB, MOBI, AZW3 and PDF can be opened")
+        key = book_reader.external_key(path)
+        meta = book_reader.external_target(key)
+        if not meta:
+            return self._error(400, "that file could not be read")
+        return self._json({"ok": True, "key": key, "title": meta["title"],
+                           "format": meta["fmt"]})
+
+    def _reader_browse(self):
+        """Open a native file picker on this computer and return the chosen path.
+
+        The picker runs in a separate child process with a timeout, so a stuck
+        or cancelled dialog can never hang the server. When it fails (no file
+        chosen, timeout, error) we report `fallback: "upload"` so the browser
+        can fall back to the upload picker instead.
+        """
+        path = self._pick_book_file()
+        if not path:
+            return self._json({"ok": False, "error": "No file chosen.",
+                               "fallback": "upload"})
+        return self._json({"ok": True, "path": path})
+
+    def _pick_book_file(self):
+        # 1) tkinter (stdlib, cross-platform) in a separate process.
+        try:
+            import tempfile
+            code = ("import tkinter, sys\n"
+                    "from tkinter import filedialog\n"
+                    "root = tkinter.Tk()\n"
+                    "root.withdraw()\n"
+                    "try:\n"
+                    "    root.attributes('-topmost', True)\n"
+                    "except Exception:\n"
+                    "    pass\n"
+                    "chosen = filedialog.askopenfilename(\n"
+                    "    title='Open a book',\n"
+                    "    filetypes=[('Books', '*.epub *.mobi *.azw3 *.pdf'), "
+                    "               ('All files', '*.*')])\n"
+                    "try:\n"
+                    "    root.destroy()\n"
+                    "except Exception:\n"
+                    "    pass\n"
+                    "sys.stdout.write(chosen or '')\n"
+                    "sys.stdout.flush()\n")
+            fd, tmp = tempfile.mkstemp(suffix=".py")
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    f.write(code)
+                out = subprocess.run(
+                    [sys.executable, tmp],
+                    capture_output=True, text=True, timeout=120)
+                p = (out.stdout or "").strip()
+                if p and Path(p).is_file():
+                    return p
+            finally:
+                try:
+                    os.remove(tmp)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        # 2) Windows fallback: a PowerShell WinForms dialog (already a process).
+        if sys.platform.startswith("win"):
+            try:
+                cmd = ("Add-Type -AssemblyName System.Windows.Forms; "
+                       "$d=New-Object System.Windows.Forms.OpenFileDialog; "
+                       "$d.Title='Open a book'; "
+                       "$d.Filter='Books|*.epub;*.mobi;*.azw3;*.pdf|All files|*.*'; "
+                       "if($d.ShowDialog() -eq 'OK'){ $d.FileName }")
+                out = subprocess.run(
+                    ["powershell.exe", "-NoProfile", "-STA", "-Command", cmd],
+                    capture_output=True, text=True, timeout=120)
+                p = (out.stdout or "").strip()
+                if p and Path(p).is_file():
+                    return p
+            except Exception:
+                pass
+        return None
+
+    def _reader_upload(self, name: str):
+        clean = re.sub(r"[^A-Za-z0-9._ -]", "_", str(name or "book"))[:120]
+        suffix = Path(clean).suffix.lower()
+        if suffix not in book_reader.EXTERNAL_SUFFIXES:
+            return self._error(400, "choose an EPUB, MOBI, AZW3 or PDF file")
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > 400 * 1024 * 1024:
+            return self._error(400, "that file is empty or too large")
+        data = self.rfile.read(length)
+        if len(data) != length:
+            return self._error(400, "the upload was cut short")
+        book_reader.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        dest = book_reader.UPLOAD_DIR / (hashlib.sha1(data).hexdigest()[:16] + suffix)
+        dest.write_bytes(data)
+        meta = book_reader.external_target(book_reader.external_key(dest)) or {}
+        return self._json({"ok": True, "key": book_reader.external_key(dest),
+                           "title": meta.get("title") or clean,
+                           "format": meta.get("fmt") or suffix[1:].upper()})
+
+    def _reader_close(self, payload):
+        """The reader page is going away: release the book file.
+
+        Windows keeps an EPUB locked while our parsed copy holds the zip, and
+        Calibre then refuses to edit or replace it.
+        """
+        key = str(payload.get("key", ""))
+        if not key:
+            return self._json({"ok": True, "released": 0})
+        try:
+            target = book_target(key)
+        except Exception:
+            target = None
+        released = book_reader.forget_book(target["path"]) if target else 0
+        return self._json({"ok": True, "released": released})
+
+    def _set_reading_now(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        op = str(payload.get("op") or "")
+        if op == "finish":
+            book_reader.set_finished(key, True)
+        elif op == "unfinish":
+            book_reader.set_finished(key, False)
+        elif op == "remove":
+            book_reader.clear_progress(key)
+        else:
+            return self._error(400, "unknown operation")
+        return self._json({"ok": True, **reading_now()})
+
+    # -- queries ---------------------------------------------------------
+    @staticmethod
+    def _filters(qs) -> dict:
+        first = lambda k, d="": (qs.get(k) or [d])[0]  # noqa: E731
+        many = lambda k: [v for v in (qs.get(k) or []) if v]  # noqa: E731
+        try:
+            limit = max(1, min(int(first("limit", "60") or 60), 300))
+            offset = max(0, int(first("offset", "0") or 0))
+        except ValueError:
+            limit, offset = 60, 0
+        f = {
+            "q": first("q").strip(),
+            "title": [],  # title has no facet; it comes from free text
+            "author": many("author"), "tag": many("tag"), "series": many("series"),
+            "publisher": many("publisher"), "language": many("language"),
+            "format": many("format"),
+            "date_field": "timestamp" if first("date_field") == "timestamp" else "pubdate",
+            "date_from": first("from"), "date_to": first("to"),
+            "undated": first("undated") in ("1", "true"),
+            "sort": first("sort", "title") or "title",
+            "order": first("order"),
+            "vlib": first("vlib"),
+            "reading": first("reading") in ("1", "true"),
+            "limit": limit, "offset": offset,
+        }
+        if f["sort"] not in SORT_SQL:
+            f["sort"] = "title"
+        if f["order"] not in ("asc", "desc"):
+            f["order"] = ("desc" if f["sort"] in ("pubdate", "added", "size", "lastread")
+                          else "asc")
+        return f
+
+    def _search(self, qs):
+        f = self._filters(qs)
+        want = (qs.get("facets") or ["1"])[0] != "0"
+        try:
+            return self._json(do_search(f, want_facets=want))
+        except sqlite3.Error as exc:
+            return self._error(500, f"database error: {exc}")
+
+    def _facets(self, qs):
+        f = self._filters(qs)
+        try:
+            return self._json({"facets": facets_only(f)})
+        except sqlite3.Error as exc:
+            return self._error(500, f"database error: {exc}")
+
+    def _detail(self, key):
+        lib, book_id = parse_key(key)
+        if not lib:
+            return self._error(404, "unknown library")
+        book = book_detail(lib, book_id)
+        if not book:
+            return self._error(404, "book not found")
+        return self._json(book)
+
+    # Third-party front-end code kept verbatim in vendor/ -- the quote-card maker
+    # is copied from the Goodreads site unchanged, so it is served as files rather
+    # than inlined into the reader page. Only that folder, only those four kinds.
+    _VENDOR_TYPES = {
+        ".js": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".woff2": "font/woff2",
+        ".png": "image/png",
+    }
+
+    def _vendor(self, rel):
+        root = (HERE / "vendor").resolve()
+        try:
+            target = (root / rel).resolve()
+        except (OSError, ValueError):
+            return self._error(404, "not found")
+        if root not in target.parents or not target.is_file():
+            return self._error(404, "not found")
+        ctype = self._VENDOR_TYPES.get(target.suffix.lower())
+        if not ctype:
+            return self._error(404, "not found")
+        cache = "no-cache" if target.suffix == ".js" else "max-age=86400"
+        return self._send(200, target.read_bytes(), ctype, cache=cache)
+
+    def _cover(self, key):
+        lib, book_id = parse_key(key)
+        if not lib:
+            return self._error(404, "unknown library")
+        con = connect(lib["path"])
+        try:
+            row = con.execute("SELECT path, has_cover FROM books WHERE id=?",
+                              (book_id,)).fetchone()
+        finally:
+            con.close()
+        if not row or not row["has_cover"]:
+            return self._error(404, "no cover")
+        path = safe_book_dir(lib["path"], row["path"]) / "cover.jpg"
+        if not path.is_file():
+            return self._error(404, "no cover")
+        return self._send(200, path.read_bytes(), "image/jpeg",
+                          cache="public, max-age=86400")
+
+
+def reading_now(limit: int = 60) -> dict:
+    """Books read in this app, newest first, with their saved progress."""
+    by_lib: dict[str, list[dict]] = {}
+    extra: list[dict] = []
+    for item in book_reader.progress_books():
+        prog = {"percent": round(float(item.get("percent") or 0), 4),
+                "chapter": item.get("chapter") or 1,
+                "total": item.get("total") or 0,
+                "finished": bool(item.get("finished")),
+                "updated": item.get("updated") or item.get("started") or ""}
+        if item["key"].startswith("ext:"):
+            meta = book_reader.external_target(item["key"])
+            if not meta:
+                continue
+            extra.append({"key": item["key"], "title": meta["title"],
+                          "authors": meta["authors"], "cover": False,
+                          "library": meta["library"], "lib": "ext", **prog})
+            continue
+        lib, book_id = parse_key(item["key"])
+        if not lib:
+            continue
+        by_lib.setdefault(lib["key"], []).append(
+            {**item, **prog, "id": book_id, "lib": lib})
+    out = []
+    for rows in by_lib.values():
+        lib = rows[0]["lib"]
+        ids = [r["id"] for r in rows]
+        con = connect(lib["path"])
+        try:
+            marks = ",".join("?" * len(ids))
+            found = {r["id"]: r for r in con.execute(
+                "SELECT b.id, b.title, b.has_cover, "
+                "(SELECT group_concat(a.name,'|') FROM books_authors_link l "
+                "JOIN authors a ON a.id=l.author WHERE l.book=b.id) AS authors "
+                f"FROM books b WHERE b.id IN ({marks})", ids)}
+        finally:
+            con.close()
+        for row in rows:
+            book = found.get(row["id"])
+            if not book:
+                continue
+            out.append({
+                "key": row["key"], "title": book["title"],
+                "authors": split_list(book["authors"]),
+                "cover": bool(book["has_cover"]), "library": lib["name"],
+                "lib": lib["key"],
+                "percent": round(float(row.get("percent") or 0), 4),
+                "chapter": row.get("chapter") or 1, "total": row.get("total") or 0,
+                "finished": bool(row.get("finished")),
+                "updated": row.get("updated") or row.get("started") or "",
+            })
+    out.extend(extra)
+    out.sort(key=lambda x: x["updated"], reverse=True)
+    out.sort(key=lambda x: 1 if x["finished"] else 0)
+    return {"books": out[:limit]}
+
+
+def reader_target(lib: dict, book_id: int) -> dict | None:
+    """Title, authors and every readable file a book has."""
+    con = connect(lib["path"])
+    try:
+        row = con.execute("SELECT title, path FROM books WHERE id=?",
+                          (book_id,)).fetchone()
+        if not row:
+            return None
+        files = [(r["format"], r["name"]) for r in con.execute(
+            "SELECT format, name FROM data WHERE book=? ORDER BY format", (book_id,))]
+        authors = [r["name"] for r in con.execute(
+            "SELECT a.name FROM books_authors_link l JOIN authors a ON a.id=l.author "
+            "WHERE l.book=? ORDER BY l.id", (book_id,))]
+    finally:
+        con.close()
+    paths = {}
+    for name, stem in files:
+        fmt = str(name).upper()
+        if fmt not in book_reader.FORMAT_ORDER:
+            continue
+        candidate = Path(lib["path"]) / row["path"] / f"{stem}.{fmt.lower()}"
+        if candidate.is_file():
+            paths[fmt] = candidate
+    fmt, path = book_reader.pick_file(lib["path"], row["path"], files)
+    return {"title": row["title"], "authors": authors, "library": lib["name"],
+            "fmt": fmt, "path": path, "paths": paths,
+            "readable": list(paths), "formats": list(paths)}
+
+
+def book_target(key: str, fmt: str = "") -> dict | None:
+    """A library book or a file from this computer, in the format asked for."""
+    if key.startswith("ext:"):
+        target = book_reader.external_target(key)
+    else:
+        lib, book_id = parse_key(key)
+        target = reader_target(lib, book_id) if lib else None
+    if not target:
+        return None
+    wanted = (fmt or "").upper()
+    if wanted and wanted in (target.get("paths") or {}):
+        target["fmt"] = wanted
+        target["path"] = target["paths"][wanted]
+    return target
+
+
+def valid_key(key: str) -> bool:
+    if key.startswith("ext:"):
+        return bool(book_reader.external_target(key))
+    lib, _ = parse_key(key)
+    return bool(lib)
+
+
+def resolve_tools(cfg: dict) -> dict:
+    reference = LIBRARIES[0]["path"] if LIBRARIES else str(HERE)
+    return {kind: find_tool(kind, cfg.get(kind), reference)
+            for kind in ("viewer", "editor")}
+
+
+# --------------------------------------------------------------------------
+# one instance per port
+# --------------------------------------------------------------------------
+
+INSTANCE_STARTED = time.time()
+
+
+def script_stamp() -> tuple[str, int, int]:
+    """(path, mtime, size) of this build — what a second launch compares against."""
+    path = Path(__file__).resolve()
+    try:
+        st = path.stat()
+        return str(path), int(st.st_mtime), st.st_size
+    except OSError:
+        return str(path), 0, 0
+
+
+def instance_info(port: int) -> dict:
+    """Identity of the process answering a request, so the UI can name it."""
+    path, mtime, size = script_stamp()
+    return {
+        "pid": os.getpid(),
+        "port": port,
+        "started": dt.datetime.fromtimestamp(INSTANCE_STARTED)
+                                    .isoformat(timespec="seconds"),
+        "uptime": int(time.time() - INSTANCE_STARTED),
+        "script": path,
+        "script_mtime": mtime,
+        "script_size": size,
+    }
+
+
+def _exclusive_bind(host: str, port: int) -> socket.socket | None:
+    """Our own socket on host:port, or None when somebody already holds it."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    if _EXCLUSIVE_ADDR:
+        s.setsockopt(socket.SOL_SOCKET, _EXCLUSIVE_ADDR, 1)
+    try:
+        s.bind((host, port))
+    except OSError:
+        s.close()
+        return None
+    return s
+
+
+def port_in_use(host: str, port: int) -> bool:
+    s = _exclusive_bind(host, port)
+    if s is None:
+        return True
+    s.close()
+    return False
+
+
+def served_state(host: str, port: int, timeout: float = 2.0) -> dict | None:
+    """The /api/state of whatever answers on the port, when it answers as JSON."""
+    try:
+        url = f"http://{host}:{port}/api/state"
+        with urllib.request.urlopen(url, timeout=timeout) as res:
+            data = json.loads(res.read())
+    except Exception:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def is_crawler(data: dict | None) -> bool:
+    if not data:
+        return False
+    if str(data.get("version", "")).startswith("CalibreCrawler"):
+        return True
+    return "libraries" in data and "active" in data  # older build still counts
+
+
+def ago(seconds: float) -> str:
+    s = max(0, int(seconds))
+    if s < 90:
+        return f"{s}s"
+    if s < 5400:
+        return f"{s // 60}m {s % 60}s"
+    if s < 86400:
+        return f"{s // 3600}h {(s % 3600) // 60}m"
+    return f"{s // 86400}d {(s % 86400) // 3600}h"
+
+
+def port_report(host: str, port: int) -> list[str] | None:
+    """Who is on this port? None when it is free, else lines to print."""
+    if not port_in_use(host, port):
+        return None
+    url = f"http://{host}:{port}/"
+    data = served_state(host, port)
+    if not is_crawler(data):
+        return [f"Port {port} is already in use by another program, not Calibre Crawler.",
+                f"  url:      {url}",
+                "Refusing to start - stop that program, or start elsewhere:"
+                f"  python server.py --port {port + 1}"]
+    assert data is not None
+    path, mtime, size = script_stamp()
+    pid = data.get("pid")
+    up = data.get("uptime")
+    lines = [f"Calibre Crawler is already answering on port {port} - refusing to "
+             "start a second server.",
+             f"  version:  {data.get('version') or 'unknown build'}",
+             f"  url:      {url}"]
+    if pid:
+        lines.append(f"  pid:      {pid}")
+    started = str(data.get("started") or "").replace("T", " ")
+    if started:
+        since = f"  ({ago(up)} ago)" if isinstance(up, (int, float)) else ""
+        lines.append(f"  started:  {started}{since}")
+    theirs = str(data.get("script") or "")
+    if theirs:
+        lines.append(f"  script:   {theirs}")
+    stale = ""
+    try:
+        old = (int(data["script_mtime"]), int(data["script_size"]))
+    except (KeyError, TypeError, ValueError):
+        stale = "that build predates this check and cannot report its own code"
+    else:
+        if theirs and os.path.normcase(theirs) != os.path.normcase(path):
+            stale = f"it runs a different copy of the app than this one ({path})"
+        elif old != (mtime, size):
+            stale = "it loaded a different server.py than the one on disk now (stale code)"
+    if stale:
+        when = dt.datetime.fromtimestamp(mtime).strftime("%d %b %Y %H:%M") if mtime else "?"
+        lines += [f"  stale:    {stale}",
+                  f"  on disk:  {path}  (modified {when})"]
+    if pid:
+        lines.append(f"  stop it:  taskkill /PID {pid} /F")
+    lines.append("Use the instance above, or stop it first, or start elsewhere:"
+                 f"  python server.py --port {port + 1}")
+    return lines
+
+
+PORT = DEFAULT_CONFIG["port"]
+
+
+def open_browser(url: str) -> None:
+    """Open url in the browser the launcher picked, else the Windows default.
+
+    open-browser.bat exports PREVIEW_BROWSER with the .exe the user chose;
+    webbrowser.open alone would always land in the default browser.
+    """
+    exe = os.environ.get("PREVIEW_BROWSER", "").strip()
+    if exe:
+        try:
+            subprocess.Popen([exe, url])
+            return
+        except OSError:
+            pass
+    webbrowser.open(url)
+
+
+def main() -> int:
+    global LIBRARIES, ACTIVE, TOOLS, PORT
+    cfg = load_config()
+
+    ap = argparse.ArgumentParser(
+        description="Calibre Crawler - fast search for Calibre libraries")
+    ap.add_argument("--library", action="append",
+                    help="path to a Calibre library folder (repeatable)")
+    ap.add_argument("--root", action="append", help="folder to scan for libraries")
+    ap.add_argument("--all", action="store_true", help="start in all-libraries mode")
+    ap.add_argument("--port", type=int, default=int(cfg.get("port") or 8765))
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--viewer", help="path to ebook-viewer(.exe)")
+    ap.add_argument("--editor", help="path to ebook-edit(.exe)")
+    ap.add_argument("--open", action="store_true", help="open the browser on start")
+    args = ap.parse_args()
+
+    if args.library:
+        cfg["libraries"] = [{"path": p} for p in args.library]
+    if args.root:
+        cfg["roots"] = args.root
+    if args.viewer:
+        cfg["viewer"] = args.viewer
+    if args.editor:
+        cfg["editor"] = args.editor
+    if args.all:
+        cfg["active"] = "*"
+
+    # who is on the port? never share it: two servers on one port means the
+    # browser keeps talking to whichever one bound first (stale code).
+    busy = port_report(args.host, args.port)
+    if busy:
+        print("\n".join(busy))
+        if args.open:
+            open_browser(f"http://{args.host}:{args.port}/")
+        return 1
+
+    PORT = args.port
+    try:
+        httpd = Server((args.host, PORT), Handler)
+    except OSError as exc:
+        print(f"Could not listen on {args.host}:{PORT} - {exc}")
+        print("\n".join(port_report(args.host, PORT) or
+                        ["Another process took the port after it was checked; rerun to see it."]))
+        return 1
+
+    LIBRARIES = resolve_libraries(cfg)
+    counts_for(LIBRARIES)
+
+    ACTIVE = cfg.get("active") or "*"
+    if ACTIVE != "*" and not lib_by_key(ACTIVE):
+        ACTIVE = "*"
+    TOOLS = resolve_tools(cfg)
+
+    save_config(cfg)  # remember what we found (save_config writes LIBRARIES)
+
+    if not LIBRARIES:
+        print("No Calibre library found.")
+        print("Pass --library \"D:\\myEbooks\\Some Library\" or use the web page to add one.")
+    else:
+        print(f"{len(LIBRARIES)} librar{'y' if len(LIBRARIES) == 1 else 'ies'}:")
+        for lib in LIBRARIES:
+            print(f"  [{lib['key']}] {lib['name']:<28} {lib['books']:>6} books  {lib['path']}")
+        print(f"Viewer  : {TOOLS['viewer'] or '(not found)'}")
+        print(f"Editor  : {TOOLS['editor'] or '(not found)'}")
+
+    url = f"http://{args.host}:{PORT}/"
+    print(f"Open    : {url}")
+    print(f"Instance: pid {os.getpid()}  (exclusive bind on port {PORT})")
+    if args.open:
+        open_browser(url)
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        print("\nbye")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

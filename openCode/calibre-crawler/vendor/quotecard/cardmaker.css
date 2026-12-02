@@ -1,0 +1,1826 @@
+@font-face{
+  font-family:'Literata';
+  font-style:normal;
+  font-weight:200 900;
+  font-display:swap;
+  src:url(fonts/literata-latin.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face{
+  font-family:'Literata';
+  font-style:italic;
+  font-weight:200 900;
+  font-display:swap;
+  src:url(fonts/literata-italic-latin.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face{
+  font-family:'Playfair Display';
+  font-style:normal;
+  font-weight:400 900;
+  font-display:swap;
+  src:url(fonts/playfairdisplay-latin.woff2) format('woff2');
+  unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+:root{
+  --bg:#f3ebdf;--surface:#fffdf9;--text:#38220f;--muted:#5d442f;--line:#e3d4bf;
+  --review-bg:#ffffff;
+  --accent:#8a5a3b;--accent-soft:#e0cfb8;--star:#a4714a;--coffee:#5a3d28;--radius:14px;
+  /* Surfaces that used to be hard-coded. As tokens the dark palette can replace
+     them instead of leaving bright cream blocks on a dark page. */
+  --head-bg:#e9ddcc;--hero-bg:#e7d9c3;--hero-line:#8a5a3b;
+  --hero-title:#38220f;--hero-tagline:#5d442f;--btn-bg:#ffffff;
+  --owl-glow:transparent;
+  --danger:#9b2226;--danger-bg:#fdecec;--danger-line:#f0b4b4;
+  --maxw:1120px;--measure:40rem;
+  /* The breathing room on either side of the page, in one place. Phone and
+     tablet values are set in the media queries below; desktop stops at 2rem.
+     Anything that pulls itself out of .wrap to run edge to edge has to negate
+     this exact value, so it never hard-codes a second number. */
+  --gutter:clamp(1.25rem,3vw,2rem);
+  --shadow:0 1px 2px rgba(56,34,15,.05),0 8px 24px -12px rgba(56,34,15,.18);
+  --font-body:"Literata","Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+  --font-display:"Playfair Display","Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --font-ui:ui-sans-serif,system-ui,-apple-system,\"Segoe UI\",Roboto,sans-serif;
+  color-scheme:light;
+}
+/* Dark palette. A warm near-black ground with cards one step above it, rather
+   than the flat mid-brown the page used to become: on a large screen that brown
+   washed the text out and made every card the same value as the page behind it.
+   Body text sits around 13:1 and muted text around 7:1 against the card, so the
+   hierarchy survives at a glance. Written twice on purpose -- once for the OS
+   preference, once for a reader who picked dark by hand -- so keep the two
+   blocks in step. */
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#14100d;--surface:#201a16;--text:#efe6db;--muted:#c0aa97;--line:#3d312a;
+    --review-bg:#1a1512;
+    --accent:#e0bd99;--accent-soft:#2e241d;--star:#e6c69b;--coffee:#cba276;
+    --head-bg:#1a1514;--hero-bg:#261e18;--hero-line:#4d3a2c;
+    --hero-title:#f4ece1;--hero-tagline:#c8b7a6;--btn-bg:#241d19;
+    /* The owl is drawn in dark brown and would sink into a dark card. A soft
+       cream halo keeps it legible without dropping a light box on the page. */
+    --owl-glow:radial-gradient(circle at 50% 46%,rgba(241,234,225,.95) 0%,rgba(241,234,225,.5) 54%,rgba(241,234,225,0) 72%);
+    --danger:#f0a3a3;--danger-bg:#2a1618;--danger-line:#5a2a2c;
+    --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 24px -12px rgba(0,0,0,.8);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#14100d;--surface:#201a16;--text:#efe6db;--muted:#c0aa97;--line:#3d312a;
+  --review-bg:#1a1512;
+  --accent:#e0bd99;--accent-soft:#2e241d;--star:#e6c69b;--coffee:#cba276;
+  --head-bg:#1a1514;--hero-bg:#261e18;--hero-line:#4d3a2c;
+  --hero-title:#f4ece1;--hero-tagline:#c8b7a6;--btn-bg:#241d19;
+  --owl-glow:radial-gradient(circle at 50% 46%,rgba(241,234,225,.95) 0%,rgba(241,234,225,.5) 54%,rgba(241,234,225,0) 72%);
+  --danger:#f0a3a3;--danger-bg:#2a1618;--danger-line:#5a2a2c;
+  --shadow:0 1px 2px rgba(0,0,0,.5),0 8px 24px -12px rgba(0,0,0,.8);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  margin:0;background:var(--bg);color:var(--text);
+  font-family:var(--font-body);font-size:18px;line-height:1.7;
+  font-feature-settings:"kern","liga","onum";
+}
+::selection{color:var(--bg);background:color-mix(in srgb,var(--accent) 55%,var(--accent-soft))}
+a{color:inherit;text-decoration-color:color-mix(in srgb,var(--accent) 55%,transparent);text-underline-offset:3px}
+a:hover{text-decoration-color:var(--accent)}
+img{max-width:100%;height:auto;display:block}
+.wrap{max-width:var(--maxw);margin:0 auto;padding:0 var(--gutter)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+header.site{
+  position:sticky;top:0;z-index:20;
+  background:color-mix(in srgb,var(--head-bg) 92%,transparent);
+  backdrop-filter:blur(12px) saturate(160%);border-bottom:1px solid var(--line);
+}
+/* One row, always. The nav used to wrap onto a second line in the 700-900px band,
+   which made the sticky header grow and shove the page down; below 960px the
+   hamburger takes over instead. */
+header.site .bar{display:flex;gap:1rem;align-items:center;justify-content:space-between;padding:.7rem 0;flex-wrap:nowrap}
+.brand{font-family:var(--font-ui);font-weight:650;letter-spacing:-.015em;font-size:1.02rem;text-decoration:none;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+nav.links{
+  font-family:var(--font-ui);font-size:.86rem;display:flex;gap:1.1rem;
+  margin-left:auto;min-width:0;overflow-x:auto;scrollbar-width:none
+}
+nav.links::-webkit-scrollbar{display:none}
+nav.links a{color:var(--muted);text-decoration:none;white-space:nowrap}
+nav.links a:hover,nav.links a[aria-current=page]{color:var(--accent)}
+
+/* Header controls: the theme switch is always available, the hamburger only
+   appears once the links no longer fit on one line. */
+.bar-tools{display:flex;align-items:center;gap:.45rem;flex:0 0 auto}
+.icon-btn{
+  display:inline-flex;align-items:center;justify-content:center;
+  width:36px;height:36px;padding:0;flex:0 0 auto;
+  border:1px solid var(--line);border-radius:5px;
+  background:var(--surface);color:var(--muted);cursor:pointer;
+  transition:color .15s ease,border-color .15s ease,background-color .15s ease
+}
+.icon-btn:hover{color:var(--accent);border-color:var(--accent)}
+.icon-btn:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:2px}
+.theme-toggle .icon-sun{display:none}
+:root[data-theme="dark"] .theme-toggle .icon-sun{display:block}
+:root[data-theme="dark"] .theme-toggle .icon-moon{display:none}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .theme-toggle .icon-sun{display:block}
+  :root:not([data-theme="light"]) .theme-toggle .icon-moon{display:none}
+}
+.nav-toggle{display:none}
+.nav-bars{position:relative;display:block;width:18px;height:12px}
+.nav-bars span{
+  position:absolute;left:0;right:0;height:2px;border-radius:2px;
+  background:currentColor;transition:transform .2s ease,opacity .15s ease
+}
+.nav-bars span:nth-child(1){top:0}
+.nav-bars span:nth-child(2){top:5px}
+.nav-bars span:nth-child(3){top:10px}
+.nav-toggle[aria-expanded="true"]{color:var(--accent);border-color:var(--accent)}
+.nav-toggle[aria-expanded="true"] .nav-bars span:nth-child(1){transform:translateY(5px) rotate(45deg)}
+.nav-toggle[aria-expanded="true"] .nav-bars span:nth-child(2){opacity:0}
+.nav-toggle[aria-expanded="true"] .nav-bars span:nth-child(3){transform:translateY(-5px) rotate(-45deg)}
+
+[hidden]{display:none !important}
+
+.hero{padding:3rem 0 1.5rem;border-bottom:1px solid var(--line);margin-bottom:1.75rem}
+.hero-header{display:flex;align-items:center;gap:1.5rem;background:var(--hero-bg);padding:1.5rem 1.75rem;border-radius:6px;border:1px solid var(--hero-line);box-shadow:0 4px 18px rgba(56,34,15,.06)}
+.hero h1{font-size:clamp(1.9rem,4.5vw,2.9rem);line-height:1.15;margin:0 0 .25rem;letter-spacing:-.02em;color:var(--hero-title)}
+.hero p{margin:0;color:var(--muted);max-width:var(--measure);font-size:1.05rem}
+.hero p.tagline{color:var(--hero-tagline);font-style:italic;font-weight:500}
+.hero-owl{
+  width:140px;height:140px;object-fit:contain;flex-shrink:0;
+  background:var(--owl-glow);border-radius:50%;
+}
+@media (max-width:480px){
+  .hero-header{gap:1rem;padding:1.1rem 1.2rem}
+  .hero-owl{width:90px;height:90px}
+}
+.stats{display:flex;gap:1.75rem;flex-wrap:wrap;margin-top:1.25rem;font-family:var(--font-ui);font-size:.82rem;color:var(--muted)}
+.stats b{display:block;font-size:1.5rem;color:var(--text);font-weight:600;letter-spacing:-.02em}
+
+.toolbar{display:flex;gap:.75rem;flex-wrap:wrap;align-items:center;margin-bottom:1.5rem;font-family:var(--font-ui)}
+
+/* Ordering a series: two buttons beside a small label, sitting between the
+   toolbar and the grid. Styled like the rating chips so they read as the same
+   kind of control, and quiet enough not to compete with the books. */
+.sortrow{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;margin:-.6rem 0 1.4rem;font-family:var(--font-ui)}
+.sortrow-label{font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin-right:.25rem}
+.sortbtn{
+  font:inherit;font-family:var(--font-ui);font-size:.8rem;line-height:1;cursor:pointer;
+  padding:.4rem .7rem;border-radius:4px;border:1px solid var(--line);
+  background:transparent;color:var(--muted)
+}
+.sortbtn:hover{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.sortbtn[aria-pressed="true"]{
+  color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line));
+  background:color-mix(in srgb,var(--accent) 9%,transparent)
+}
+.search{flex:1 1 260px;position:relative}
+.search input{
+  width:100%;padding:.6rem .85rem;border:1px solid var(--line);border-radius:999px;
+  background:var(--surface);color:var(--text);font:inherit;font-size:.9rem;
+}
+.search input:focus{outline:2px solid color-mix(in srgb,var(--accent) 55%,transparent);outline-offset:1px}
+.chips{display:flex;gap:.4rem;flex-wrap:wrap}
+.chip{
+  border:1px solid var(--line);background:var(--surface);color:var(--muted);
+  border-radius:999px;padding:.32rem .7rem;font:inherit;font-size:.78rem;cursor:pointer;
+}
+.chip[aria-pressed=true]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
+/* The rating control is a range, not one value: drag across the numbers, or
+   hold Shift and click to extend. pan-y leaves vertical scrolling to the page
+   and keeps the horizontal drag for the control, which matters on a phone. */
+.chiprange{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.chiprange-title{
+  font-size:.72rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)
+}
+.chiprange .chips{touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.chiprange .chip{font-variant-numeric:tabular-nums;min-width:2rem;text-align:center}
+.chiprange-read{font-size:.75rem;color:var(--muted);min-width:7.5rem}
+.chip-clear{font-size:.72rem;color:var(--muted)}
+.count{font-size:.78rem;color:var(--muted);margin-left:auto}
+
+/* min(100%,300px) rather than a flat 300px: on a 320px phone the track may not
+   be wider than the column, which is what used to force the page sideways. */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:1.5rem;padding-bottom:3rem}
+.grid>*{min-width:0}
+.card{
+  display:grid;grid-template-columns:76px 1fr;gap:1rem;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);padding:.9rem;box-shadow:var(--shadow);
+  transition:transform .18s ease,border-color .18s ease;
+}
+.card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.card-cover{border-radius:8px;overflow:hidden;background:var(--accent-soft);aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.card-cover img{width:100%;height:100%;object-fit:cover}
+.card-cover .ph{font-family:var(--font-ui);font-size:1.5rem;color:color-mix(in srgb,var(--accent) 80%,transparent);font-weight:600;padding:.3rem;text-align:center;line-height:1.1}
+.card h2{font-family:var(--font-display);font-size:1.04rem;line-height:1.3;margin:.1rem 0 .2rem;letter-spacing:-.01em}
+.card h2 a{text-decoration:none}
+.card h2 a:hover{text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+.card .author{margin:0 0 .4rem;font-family:var(--font-ui);font-size:.8rem;color:var(--muted)}
+.card .excerpt{margin:0 0 .55rem;font-size:.9rem;line-height:1.55;color:color-mix(in srgb,var(--text) 82%,transparent)}
+.meta{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;font-family:var(--font-ui);font-size:.74rem;color:var(--muted)}
+
+/* Wrap, rather than a column: pages built before the caption existed still hold
+   the cup and number as direct children, and they must keep sitting in a row. */
+.rating-cup{display:inline-flex;flex-wrap:wrap;align-items:center;column-gap:.45rem;row-gap:.1rem;vertical-align:middle}
+/* The cup and its number stay on one line; the coffee name that belongs to that
+   rating sits underneath, small and quiet, so every cup says what it means. */
+.cup-mark{display:inline-flex;align-items:center;gap:.45rem}
+.cup-name{flex:0 0 100%;font-family:var(--font-ui);font-size:.62rem;line-height:1.2;letter-spacing:.01em;
+  color:var(--muted);max-width:11rem}
+.cup{width:30px;height:30px;flex:0 0 auto;overflow:visible}
+.cup-body,.cup-handle,.cup-shard{fill:none;stroke:color-mix(in srgb,var(--muted) 78%,transparent);stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+.cup-liquid{fill:var(--coffee)}
+.cup-pour{transform-box:fill-box;transform-origin:bottom;animation:cup-pour .9s cubic-bezier(.22,.61,.36,1) both}
+@keyframes cup-pour{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+.cup-steam path{fill:none;stroke:color-mix(in srgb,var(--muted) 62%,transparent);stroke-width:1.1;stroke-linecap:round;transform-box:fill-box;animation:cup-steam 2.6s ease-in-out infinite}
+.cup-steam path:nth-child(2){animation-delay:.4s}
+.cup-steam path:nth-child(3){animation-delay:.8s}
+@keyframes cup-steam{0%{opacity:0;transform:translateY(2px)}35%{opacity:.85}100%{opacity:0;transform:translateY(-4px)}}
+.cup-num{font-family:var(--font-display);font-variant-numeric:tabular-nums;font-size:30px;font-weight:600;line-height:1}
+/* A reading-now card's cup is a gauge, not a score: smaller than a rating cup,
+   filled with the coffee colour, with the page count set beside it. */
+.progress-cup{display:inline-flex;align-items:center;flex:0 0 auto}
+.progress-cup .cup{width:28px;height:28px}
+.progress-cup .cup-body,.progress-cup .cup-handle{stroke:color-mix(in srgb,var(--muted) 70%,transparent);stroke-width:1.5}
+.progress-cup .cup-liquid{fill:var(--coffee)}
+/* ---------- The cup, by strength ------------------------------------------
+   Each band gets a state of its own instead of "empty cup, blank space": 0 is a
+   cup turned upside down (dashed, no coffee, numeral in muted ink), the low
+   bands hold a shallow puddle that settles, 4 gets two thin wisps of steam, 5
+   keeps the three and breathes a warm glow onto the numeral. Driven entirely by
+   data-band, which cupBand() in lib/text.js writes and lib/app.js mirrors -- so
+   this costs no script. */
+/* ---------- 0: the cup is smashed -----------------------------------------
+   Zero is the coffee that never happened. A mallet drops straight down onto the
+   rim and the body comes apart into eight glass fragments plus the handle: they
+   leave the way broken things leave, outward and spinning, then fall under their
+   own weight and fade. The break itself is one frame of white -- an eased-in
+   shatter reads as a dissolve, not as glass. Then the cup reassembles, so it
+   still reads as a cup between strikes. One 6.5s loop, all CSS, no script. */
+.rating-cup[data-band="empty"] .cup-shard,
+.rating-cup[data-band="empty"] .cup-intact .cup-body,
+.rating-cup[data-band="empty"] .cup-intact .cup-handle{
+  stroke:color-mix(in srgb,var(--muted) 60%,transparent);stroke-width:.9
+}
+/* A zero cup is a whole cup until the mallet lands: the intact outline sits over
+   the wedges and gives way to them on the impact frame, then comes back once they
+   have reassembled. Same geometry, so the swap cannot be seen. */
+.cup-intact{animation:cup-intact 6.5s linear infinite}
+@keyframes cup-intact{
+  0%,43.9%{opacity:1}
+  44.3%{opacity:0}
+  89%{opacity:0}
+  92%,100%{opacity:1}
+}
+.cup-shard{opacity:0;transform-box:fill-box;transform-origin:center;animation:shard-burst 6.5s linear infinite}
+/* The fling follows the fracture: each wedge leaves along its own ray, so the
+   two side pieces go wide and low, the middle one goes up, the handle furthest. */
+.cup-shard-1{--sx:-6.2px;--sy:-2.2px;--rot:-44deg}
+.cup-shard-2{--sx:-3.4px;--sy:-5px;--rot:-19deg}
+.cup-shard-3{--sx:-.4px;--sy:-6.2px;--rot:-5deg}
+.cup-shard-4{--sx:3.4px;--sy:-5px;--rot:21deg}
+.cup-shard-5{--sx:6px;--sy:-2.2px;--rot:46deg}
+.cup-shard-6{--sx:8.4px;--sy:-1px;--rot:64deg}
+/* A few milliseconds apart, so the break cascades from the impact outward
+   instead of every piece leaving on the same frame. */
+.cup-shard-1{animation-delay:0s}
+.cup-shard-2{animation-delay:-.012s}
+.cup-shard-3{animation-delay:-.024s}
+.cup-shard-4{animation-delay:-.036s}
+.cup-shard-5{animation-delay:-.048s}
+.cup-shard-6{animation-delay:-.06s}
+/* The handle is not a loose wedge: it stays fixed at its lower join, so it pivots
+   there and swings outward from the cup like a hinge, then hangs and drops. */
+.cup-shard-6{
+  transform-origin:2% 100%;animation-name:handle-hinge;animation-delay:-.02s
+}
+@keyframes handle-hinge{
+  0%,43.9%{transform:none;opacity:0}
+  44.5%{transform:none;opacity:1}
+  46%{transform:rotate(5deg)}
+  54%{transform:rotate(38deg)}
+  63%{transform:rotate(68deg) translateY(2px);opacity:.9}
+  70%{transform:rotate(84deg) translateY(7px);opacity:0}
+  72%{transform:none;opacity:0}
+  86%{transform:none;opacity:.7}
+  88%{transform:none;opacity:.9}
+  91%,100%{transform:none;opacity:0}
+}
+@keyframes shard-burst{
+  0%,43.9%{transform:none;opacity:0}
+  44.4%{transform:translate(calc(var(--sx) * .12),calc(var(--sy) * .1)) rotate(calc(var(--rot) * .06));opacity:1}
+  50%{transform:translate(var(--sx),var(--sy)) rotate(calc(var(--rot) * .55))}
+  60%{transform:translate(calc(var(--sx) * 1.1),calc(var(--sy) + 7px)) rotate(calc(var(--rot) * 1.05));opacity:.85}
+  68%{transform:translate(calc(var(--sx) * 1.15),calc(var(--sy) + 14px)) rotate(calc(var(--rot) * 1.3));opacity:0}
+  71%{transform:none;opacity:0}
+  85%{transform:none;opacity:.65}
+  88%{transform:none;opacity:.9}
+  91%,100%{transform:none;opacity:0}
+}
+/* The mallet is swung, not dropped. The pivot is its grip, and the whole thing
+   turns about that grip while it comes down: it starts cocked at 2 o'clock, goes
+   anticlockwise over the top (2 -> 12 -> 9 -> 7) and arrives at 7 o'clock with the
+   head driving into the rim -- 210 degrees of travel. Rotation alone would look
+   like a spinning toy, so the grip also descends over the same interval; the
+   translate values are what put the head on the rim at the impact frame.
+   Angles are measured from "head straight below the grip" = 0deg, so 2 o'clock is
+   -120deg and 7 o'clock is -330deg. */
+.cup-hammer{
+  opacity:0;transform-box:view-box;transform-origin:9.5px .4px;
+  animation:mallet-swing 6.5s linear infinite
+}
+.hammer-head{fill:color-mix(in srgb,var(--muted) 88%,transparent);stroke:none}
+.hammer-grip{fill:color-mix(in srgb,var(--muted) 88%,transparent);stroke:none}
+.hammer-shaft{
+  fill:none;stroke:color-mix(in srgb,var(--muted) 88%,transparent);
+  stroke-width:1.8;stroke-linecap:round
+}
+@keyframes mallet-swing{
+  0%,29%{opacity:0;transform:translate(1.2px,-.6px) rotate(-120deg)}
+  31%{opacity:1;transform:translate(1.2px,-.6px) rotate(-120deg);animation-timing-function:cubic-bezier(.4,.02,.9,.5)}
+  43.4%{opacity:1;transform:translate(2.3px,1.22px) rotate(-330deg)}
+  44.6%{opacity:1;transform:translate(2.25px,.5px) rotate(-322deg)}
+  47%{opacity:1;transform:translate(2.2px,-.7px) rotate(-344deg)}
+  51%{opacity:0;transform:translate(2.4px,-2.4px) rotate(-368deg)}
+  100%{opacity:0;transform:translate(1.2px,-.6px) rotate(-120deg)}
+}
+/* The instant of contact: a white flash, a shockwave ring, and five glints that
+   fly out and die. They are what makes it read as glass rather than paper. */
+.cup-flash{
+  fill:#fff;opacity:0;
+  transform-box:fill-box;transform-origin:center;
+  animation:cup-flash 6.5s linear infinite
+}
+@keyframes cup-flash{
+  0%,43.8%{opacity:0;transform:scale(.2)}
+  44.2%{opacity:.85;transform:scale(.9)}
+  46.2%{opacity:0;transform:scale(1.8)}
+  100%{opacity:0;transform:scale(.2)}
+}
+.cup-shock{
+  fill:none;stroke:color-mix(in srgb,var(--muted) 55%,transparent);stroke-width:.55;opacity:0;
+  transform-box:fill-box;transform-origin:center;
+  animation:cup-shock 6.5s linear infinite
+}
+@keyframes cup-shock{
+  0%,43.8%{opacity:0;transform:scale(.25)}
+  45%{opacity:.8;transform:scale(.75)}
+  55%{opacity:0;transform:scale(2.15)}
+  100%{opacity:0;transform:scale(.25)}
+}
+.cup-spark{
+  fill:color-mix(in srgb,var(--star) 85%,#fff);opacity:0;
+  transform-box:fill-box;transform-origin:center;
+  animation:cup-spark 6.5s linear infinite
+}
+.cup-spark:nth-child(1){--dx:-6px;--dy:-6.4px}
+.cup-spark:nth-child(2){--dx:-2.4px;--dy:-7.6px}
+.cup-spark:nth-child(3){--dx:3px;--dy:-7.2px}
+.cup-spark:nth-child(4){--dx:6.4px;--dy:-4.4px}
+.cup-spark:nth-child(5){--dx:1.2px;--dy:5.2px}
+@keyframes cup-spark{
+  0%,43.8%{opacity:0;transform:none}
+  44.6%{opacity:1;transform:translate(calc(var(--dx) * .5),calc(var(--dy) * .5))}
+  56%{opacity:0;transform:translate(var(--dx),calc(var(--dy) + 4.5px))}
+  100%{opacity:0;transform:none}
+}
+/* ---------- 1-3.75: a cup being handled -----------------------------------
+   At these levels the coffee is a sliver, so a moving surface alone is invisible.
+   The whole cup tilts instead, as if it were being swirled -- motion you can see
+   whatever the fill level. */
+.rating-cup[data-band="dregs"] .cup{
+  transform-origin:50% 85%;animation:cup-swirl 6s ease-in-out infinite
+}
+.rating-cup[data-band="half"] .cup{
+  transform-origin:50% 85%;animation:cup-swirl 4.6s ease-in-out infinite
+}
+@keyframes cup-swirl{0%,100%{transform:rotate(-3.4deg)}50%{transform:rotate(3.4deg)}}
+.cup-liquid{transform-box:fill-box;transform-origin:bottom}
+.rating-cup[data-band="dregs"] .cup-liquid{animation:cup-settle 5.2s ease-in-out infinite}
+.rating-cup[data-band="half"] .cup-liquid{animation:cup-settle 4s ease-in-out infinite}
+@keyframes cup-settle{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.86)}}
+/* Nearly full: warm, thin, and slower than a rolling boil. */
+.cup-steam--light path{stroke:color-mix(in srgb,var(--muted) 40%,transparent);animation-duration:4.4s}
+.rating-cup[data-band="full"] .cup-num{animation:cup-warm 3.8s ease-in-out infinite}
+@keyframes cup-warm{
+  0%,100%{text-shadow:0 0 0 transparent}
+  50%{text-shadow:0 0 11px color-mix(in srgb,var(--star) 45%,transparent)}
+}
+/* On espresso the darker half of the scale is the same value as the card behind
+   it, so a 4 or a 5 was near-black on near-black -- and the numeral with it. Dark
+   mode keeps the fill *level*, which is the rating, but pours the coffee in crema
+   so it can be seen. The numeral and the tooltip still carry the exact step. */
+:root[data-theme="dark"] .rating-cup:not([data-band="empty"]) .cup-liquid{fill:var(--coffee)!important}
+:root[data-theme="dark"] .rating-cup:not([data-band="empty"]) .cup-num{color:var(--star)!important}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]) .rating-cup:not([data-band="empty"]) .cup-liquid{fill:var(--coffee)!important}
+  :root:not([data-theme="light"]) .rating-cup:not([data-band="empty"]) .cup-num{color:var(--star)!important}
+}
+
+.empty{grid-column:1/-1;text-align:center;color:var(--muted);font-family:var(--font-ui);font-size:.9rem;padding:3rem 0}
+
+.pagination{display:flex;gap:.5rem;justify-content:center;padding:0 0 3.5rem;font-family:var(--font-ui);font-size:.86rem;flex-wrap:wrap}
+.pagination a,.pagination span{padding:.4rem .8rem;border:1px solid var(--line);border-radius:999px;background:var(--surface);text-decoration:none;color:var(--muted)}
+.pagination span[aria-current]{background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,transparent);color:var(--accent)}
+
+article.post{max-width:var(--measure);margin:0 auto;padding:2.5rem var(--gutter) 4rem;background:var(--review-bg)}
+.post-head h1{font-family:var(--font-display);font-size:clamp(1.7rem,4vw,2.4rem);line-height:1.2;margin:.4rem 0 .35rem;letter-spacing:-.02em}
+.post-head .byline{font-family:var(--font-ui);font-size:.85rem;color:var(--muted);margin:0 0 1.5rem}
+.bookbar{
+  display:flex;gap:1.25rem;align-items:flex-start;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);padding:1rem;margin-bottom:1.75rem;box-shadow:var(--shadow);
+}
+.bookbar img,.bookbar .ph{width:92px;border-radius:8px;aspect-ratio:2/3;object-fit:cover;flex:0 0 auto}
+.bookbar .ph{display:flex;align-items:center;justify-content:center;background:var(--accent-soft);font-family:var(--font-ui);font-size:1.6rem;color:color-mix(in srgb,var(--accent) 80%,transparent);font-weight:600;padding:.4rem;text-align:center;line-height:1.1}
+.bookbar .info{font-family:var(--font-ui);font-size:.85rem}
+.bookbar .info p{margin:0 0 .35rem}
+.bookbar .info p:first-child strong{font-family:var(--font-display);font-weight:600;font-size:1.02rem;line-height:1.35;display:inline-block}
+.bookbar .info .label{color:var(--muted);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;margin-right:.4rem}
+.tags{display:flex;gap:.35rem;flex-wrap:wrap;margin-top:.6rem}
+.tag{font-size:.72rem;border:1px solid var(--line);border-radius:999px;padding:.15rem .55rem;text-decoration:none;color:var(--muted);background:var(--bg)}
+.tag:hover{border-color:var(--accent);color:var(--accent)}
+.prose{font-size:1.06rem;line-height:1.78}
+.prose p{margin:0 0 1.2em}
+.prose blockquote{margin:1.5em 0;padding:.2em 0 .2em 1.1em;border-left:3px solid color-mix(in srgb,var(--accent) 45%,transparent);color:color-mix(in srgb,var(--text) 78%,transparent);font-style:italic}
+.prose blockquote p:last-child{margin-bottom:0}
+.prose em,.prose i{font-style:italic}
+.prose ul,.prose ol{margin:0 0 1.2em;padding-left:1.4em}
+.prose a{color:var(--accent)}
+.prose h2,.prose h3,.prose h4,.prose h5{font-family:var(--font-display);line-height:1.25;letter-spacing:-.01em;margin:1.9em 0 .7em;scroll-margin-top:5.5rem}
+.prose h3{font-size:1.24rem}
+.prose h4{font-size:1.06rem}
+.prose h5{font-family:var(--font-ui);font-size:.78rem;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.prose h2:first-child,.prose h3:first-child{margin-top:0}
+/* The contents list a long review opens with. A plain ruled block, set small
+   and quiet, so it reads as a way in rather than as another paragraph. */
+.review-toc{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:.85rem 0 .9rem;margin:0 0 1.9rem;font-family:var(--font-ui)}
+.review-toc-title{margin:0 0 .55rem;font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.review-toc ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.35rem;font-size:.92rem;line-height:1.4}
+.review-toc li[data-level="4"]{padding-left:1.1rem;font-size:.87rem}
+.review-toc li[data-level="5"]{padding-left:2.2rem;font-size:.83rem}
+.review-toc a{color:inherit;text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 30%,transparent);padding-bottom:1px}
+.review-toc a:hover{color:var(--accent);border-bottom-color:var(--accent)}
+.rating-note{
+  background:var(--accent-soft);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent);
+  border-radius:var(--radius);padding:.7rem 1rem;margin:0 0 1.75rem;font-family:var(--font-ui);font-size:.84rem;color:var(--muted);
+}
+.postnav{display:flex;justify-content:space-between;gap:1rem;margin-top:3rem;padding-top:1.5rem;border-top:1px solid var(--line);font-family:var(--font-ui);font-size:.86rem}
+.postnav a{max-width:45%;text-decoration:none;font-family:var(--font-display);font-size:.95rem;line-height:1.3}
+.postnav .dir{color:var(--muted);font-size:.72rem;display:block;text-transform:uppercase;letter-spacing:.08em}
+.post-body{display:grid;grid-template-columns:minmax(0,1fr);gap:2rem}
+.quotes{font-family:var(--font-ui)}
+.quotes-title{font-family:var(--font-display);font-size:1.05rem;margin:0 0 .75rem;letter-spacing:-.01em}
+.quotes-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:1rem}
+.quotes-list li{background:var(--surface);border:1px solid var(--line);border-left:3px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:var(--radius);padding:.85rem 1rem;box-shadow:var(--shadow)}
+.quotes-list blockquote{margin:0;font-family:var(--font-body);font-size:.95rem;line-height:1.62;color:color-mix(in srgb,var(--text) 88%,transparent);font-style:italic}
+.quotes-list blockquote p{margin:0}
+.quote-meta{display:flex;gap:.6rem;flex-wrap:wrap;margin:.5rem 0 0;font-size:.72rem;color:var(--muted)}
+.quote-page{text-transform:uppercase;letter-spacing:.06em}
+@media (min-width:1000px){
+  article.post.post-has-quotes{max-width:calc(var(--measure) + 22rem)}
+  .post-body.has-quotes{grid-template-columns:minmax(0,1fr) 20rem;align-items:start}
+  .quotes{position:sticky;top:5rem}
+}
+.qwrap{padding-bottom:3rem}
+/* A whisper of a dot grid behind the quotes page only (the CodePen reference),
+   so the flat cards read as cards. Uses currentColor-ish ink so it flips with
+   the colour scheme. */
+body.page-quotes{background-image:radial-gradient(circle at 1px 1px,color-mix(in srgb,var(--text) 14%,transparent) 1px,transparent 0);background-size:18px 18px}
+/* The random quote stage: one big quote at a time, centred, over a control row.
+   The first quote is baked into the HTML; "Another quote" swaps it. */
+.qstage{margin:0;position:relative;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:2.4rem 1.5rem;box-shadow:var(--shadow)}
+.qstage.is-fading .qstage-text,.qstage.is-fading .qstage-attr{opacity:0}
+.qstage::before{content:'\201C';display:block;font-family:var(--font-display);font-size:3.25rem;line-height:.6;color:var(--accent);opacity:.45;margin-bottom:.6rem}
+.qstage-text{margin:0;font-family:var(--font-display);font-weight:400;font-size:clamp(1.35rem,3vw,1.95rem);line-height:1.4;letter-spacing:-.01em;color:color-mix(in srgb,var(--text) 92%,transparent);transition:opacity .6s ease}
+.qstage-text p{margin:0}
+.qstage-text span{transition:font-variation-settings .25s ease}
+.qstage-attr{margin:1.3rem 0 0;font-family:var(--font-ui);font-size:.9rem;color:var(--muted);transition:opacity .6s ease}
+.qstage-book{font-style:italic}
+.q-said{font-style:italic;opacity:.85}
+.qstage-actions{margin-top:1.4rem;display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap}
+/* An icon button: one round target, the shape telling you what it does and the
+   tooltip saying it in words. The tooltip is drawn from data-tip so the visible
+   hint and the screen-reader label can never drift apart; it shows on hover and
+   on keyboard focus, and stays out of the way of a touch tap. */
+.qicobtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:3.15rem;height:2.2rem;padding:0;border-radius:999px;font-family:var(--font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.qicobtn svg{display:block}
+.qicobtn::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + .5rem);transform:translate(-50%,3px);z-index:6;white-space:nowrap;background:var(--text);color:var(--surface);font-size:.72rem;font-weight:600;line-height:1.2;padding:.32rem .58rem;border-radius:6px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease}
+.qicobtn:hover::after,.qicobtn:focus-visible::after{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){.qicobtn::after{transition:none}}
+.qrand{color:var(--surface);background:var(--accent);border:1px solid var(--accent)}
+.qrand:hover{filter:brightness(1.08)}
+.qrand:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.qrand:disabled{opacity:.55;cursor:default}
+.qshare{margin:0;color:var(--muted);background:none;border:1px solid var(--line)}
+.qshare:hover{color:var(--accent);border-color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent)}
+.qshare:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.qshare:disabled{opacity:.6;cursor:default}
+/* The maker is the only thing on this page that produces something a reader can
+   keep, so its button asks for the click: a ring that swells out of the circle
+   every few seconds and a warm glint across the icon. Slow and quiet enough to
+   read as a pulse rather than a demand, and it stops the moment the pointer or
+   the keyboard arrives -- attention already got. */
+.qshare::before{content:'';position:absolute;inset:0;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent) 70%,transparent);opacity:0;pointer-events:none;animation:qshare-ring 5s cubic-bezier(.2,.6,.3,1) 1.2s infinite}
+.qshare svg{animation:qshare-glint 5s ease-in-out 1.2s infinite}
+.qshare:hover::before,.qshare:focus-visible::before{animation:none}
+.qshare:hover svg,.qshare:focus-visible svg{animation:none;color:var(--accent)}
+@keyframes qshare-ring{0%{transform:scale(.9);opacity:.55}45%{transform:scale(1.45);opacity:0}100%{transform:scale(1.45);opacity:0}}
+@keyframes qshare-glint{0%,68%,100%{transform:none;color:var(--muted)}76%{transform:translateY(-1px) scale(1.06);color:var(--accent)}86%{transform:none;color:var(--accent)}}
+@media (prefers-reduced-motion:reduce){.qshare::before,.qshare svg{animation:none}}
+.qsoc{font-family:var(--font-ui);font-size:.82rem;line-height:1.4;color:var(--muted);background:none;border:1px solid var(--line);border-radius:999px;padding:.4rem 1rem;cursor:pointer;text-decoration:none}
+.qsoc:hover{color:var(--accent);border-color:var(--accent)}
+/* A book's own quotes page (/quotes/<book-slug>/): a plain list of cards, one
+   per quote, each with its share row and its own quote-card button. No random
+   stage here -- a reader who followed "More quotes" wants to see them all. */
+.qhero{display:flex;gap:1.4rem;align-items:flex-start}
+.qhero-cover{margin:0;width:96px;height:auto;flex:0 0 auto;border:1px solid var(--line);border-radius:4px;box-shadow:var(--shadow)}
+.qlist{list-style:none;margin:0;padding:0 0 3rem;display:flex;flex-direction:column;gap:1.25rem}
+.qcard{background:var(--surface);border:1px solid var(--line);border-left:3px solid color-mix(in srgb,var(--accent) 45%,transparent);border-radius:var(--radius);padding:1.3rem 1.4rem;box-shadow:var(--shadow);scroll-margin-top:5.5rem}
+.qcard.is-shared{border-left-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent),var(--shadow)}
+.qcard-text{margin:0;font-family:var(--font-display);font-size:1.22rem;line-height:1.48;letter-spacing:-.01em;color:color-mix(in srgb,var(--text) 92%,transparent)}
+.qcard-text p{margin:0}
+.qcard-text p::before{content:'\201C'}
+.qcard-text p::after{content:'\201D'}
+.qcard-attr{margin:.9rem 0 0;font-family:var(--font-ui);font-size:.9rem;color:var(--muted)}
+.qcard-actions{margin-top:1.05rem;display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+/* Cards dissolve into view one at a time as they are reached. The class that
+   hides them is added by quotes.js, never by the HTML, so with scripting off
+   every card is simply there. */
+.qlist--dissolve .qcard{opacity:0;transform:translateY(16px);filter:blur(7px);transition:opacity .68s ease,transform .68s cubic-bezier(.2,.7,.2,1),filter .68s ease;will-change:opacity,transform,filter}
+.qlist--dissolve .qcard.is-in{opacity:1;transform:none;filter:none}
+@media (prefers-reduced-motion:reduce){.qlist--dissolve .qcard{opacity:1;transform:none;filter:none;transition:none}}
+.quotes-more{margin:1.15rem 0 0;font-family:var(--font-ui)}
+.quotes-more a{font-weight:700}
+@media (max-width:560px){.qhero{gap:1rem}.qhero-cover{width:76px}}
+/* Homepage quote strip: one quote at a time in a flat band under the hero. */
+.qstrip{margin:0 0 2.25rem}
+.qstrip-item{margin:0;position:relative;min-height:6rem;display:flex;flex-direction:column;justify-content:center;text-align:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:1.4rem 1.6rem;box-shadow:var(--shadow);transition:opacity .32s ease}
+/* The sand canvas laid over the quote while it comes apart and re-forms. Sized
+   and positioned to the card, never in the way of a click, removed when the
+   swap ends. */
+.qstrip-fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
+.qstrip-item.is-fading{opacity:0}
+.qstrip-text{margin:0;font-family:var(--font-body);font-style:italic;font-size:1.08rem;line-height:1.55;color:color-mix(in srgb,var(--text) 90%,transparent)}
+.qstrip-text p{margin:0}
+.qstrip-text p::before{content:'\201C'}
+.qstrip-text p::after{content:'\201D'}
+.qstrip-attr{margin:.7rem 0 0;font-family:var(--font-ui);font-size:.8rem;color:var(--muted)}
+.qstrip-book{font-style:italic}
+.qwrap .empty{color:var(--muted);font-family:var(--font-ui)}
+.qfilter{margin:1.5rem 0 0;text-align:center;font-family:var(--font-ui);font-size:.85rem;color:var(--muted)}
+.qfilter a{margin-left:.5rem;white-space:nowrap}
+.qfilter[hidden]{display:none}
+.quote-link{margin:.65rem 0 0}
+.quote-link a{font-family:var(--font-ui);font-size:1rem;font-weight:700}
+/* An author's page: the portrait and the bio, the quotes they wrote, and their
+   reviews. The Amazon links are a sidebar, not a second list of titles. */
+.author-profile{margin:0 0 2rem}
+.author-profile-head{display:flex;gap:1.4rem;align-items:flex-start;flex-wrap:wrap}
+.author-photo{width:150px;height:150px;object-fit:cover;border:1px solid var(--line);border-radius:4px;box-shadow:var(--shadow);flex:0 0 auto}
+.author-bio p{margin:0 0 .85rem;max-width:var(--measure);font-size:1rem;line-height:1.65;color:color-mix(in srgb,var(--text) 90%,transparent)}
+.author-bio p:last-child{margin-bottom:0}
+/* Two columns above 1040px, one below. The sidebar is in the markup before the
+   cards but drawn to their right, so a phone reads the Amazon list first and a
+   desktop sees it as a rail that stays in view while the reviews scroll. */
+.author-layout{display:grid;gap:1.6rem 2.2rem;align-items:start}
+@media (min-width:1040px){
+  .author-layout{grid-template-columns:minmax(0,1fr) 17.5rem}
+  .author-aside{grid-column:2;grid-row:1}
+  .author-main{grid-column:1;grid-row:1}
+}
+@media (min-width:1040px){
+  .author-aside-card{position:sticky;top:1.5rem}
+}
+.author-aside-card{border-top:2px solid var(--accent);padding:.9rem 0 0}
+.author-aside h2{font-family:var(--font-ui);font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 .7rem}
+.author-aside ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.5rem}
+.author-aside li{font-family:var(--font-ui);font-size:.86rem;line-height:1.4}
+.author-aside a{color:inherit;text-decoration-thickness:1px;text-underline-offset:2px}
+.author-aside a:hover{color:var(--accent)}
+.author-aside-note{margin:.9rem 0 0;font-family:var(--font-ui);font-size:.68rem;line-height:1.45;color:var(--muted)}
+.author-quotes{margin:0 0 2.75rem;max-width:calc(var(--measure) + 8rem)}
+.author-quote-src{margin:.5rem 0 0;font-family:var(--font-ui);font-size:.78rem;color:var(--muted)}
+.author-quote-src a{font-style:italic}
+@media (max-width:560px){.author-photo{width:110px;height:110px}.author-profile{margin-bottom:1.4rem}}
+.get-book{margin:.65rem 0 0}
+.get-book a{font-family:var(--font-ui);font-size:.85rem;font-weight:600}
+footer.site{border-top:1px solid var(--line);padding:2rem 0 3rem;font-family:var(--font-ui);font-size:.8rem;color:var(--muted)}
+footer.site p{margin:.3rem 0}
+footer.site .foot-links a{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-color:color-mix(in srgb,var(--muted) 45%,transparent)}
+footer.site .foot-links a:hover{color:var(--accent)}
+/* Ad unit under a review. Collapses to nothing when ads are off, because the
+   element is not emitted at all. */
+.ad-slot{margin:2rem 0 0;padding-top:1.25rem;border-top:1px solid var(--line)}
+/* Legal/policy pages (Privacy, Contact). */
+.legal{padding-bottom:3rem}
+.legal h2{font-size:1.15rem;margin:1.9rem 0 .5rem}
+.legal-updated{font-family:var(--font-ui);font-size:.85rem;color:var(--muted)}
+@media (max-width:560px){.ad-slot{margin-top:1.5rem}}
+
+h2.section{font-size:1.3rem;margin:2rem 0 .75rem;letter-spacing:-.01em}
+.bar-chart{display:flex;flex-direction:column;gap:.5rem;padding-bottom:3rem}
+.bar-row{display:grid;grid-template-columns:3.5rem 1fr 2.5rem;gap:.75rem;align-items:center;font-family:var(--font-ui);font-size:.85rem}
+.bar-track{background:var(--accent-soft);border-radius:999px;height:10px;overflow:hidden}
+.bar-fill{background:color-mix(in srgb,var(--accent) 70%,transparent);height:100%}
+@media (max-width:640px){
+  body{font-size:17px}
+  .grid{grid-template-columns:1fr}
+  .bookbar{flex-direction:column}
+  .bookbar img,.bookbar .ph{width:120px}
+}
+
+/* Long unbroken runs -- URLs, ISBNs, a single long word in a title -- break
+   instead of widening the page. Only the text blocks: breaking everywhere would
+   also split the book covers and the coffee cups. */
+.prose,.card .excerpt,.card h2,.author-bio p,.qcard-text,.qstage-text,
+.archive-book-list li,.rating-list li,.now-title{overflow-wrap:break-word}
+
+@media (max-width:560px){
+  /* Search takes its own line; the count stops trying to float right. */
+  .toolbar{gap:.6rem}
+  .search{flex:1 1 100%}
+  .count{margin-left:0;order:3;flex-basis:100%}
+
+  /* Cards lose a little furniture so the cover keeps a readable column. */
+  .card{grid-template-columns:64px 1fr;gap:.8rem;padding:.8rem}
+  .card h2{font-size:1rem}
+
+  /* Prev/next sit one above the other rather than two cramped columns. */
+  .postnav{flex-wrap:wrap;gap:.9rem}
+  .postnav a{max-width:100%;flex:1 1 100%}
+
+  .qcard{padding:1.1rem 1.1rem;border-radius:var(--radius)}
+  .qstrip-item{padding:1.15rem 1.15rem}
+  .bookbar{padding:.85rem}
+  .bar-row{grid-template-columns:2.6rem 1fr 2.2rem;gap:.6rem;font-size:.8rem}
+}
+
+/* Archive Page Styling */
+.archive-tools {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 1.5rem;
+}
+.archive-btn {
+  font: inherit;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--btn-bg);
+  color: var(--muted);
+  cursor: pointer;
+}
+.archive-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.archive-year-group {
+  margin-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.archive-year-group > summary {
+  cursor: pointer;
+  padding: 0.7rem 0.2rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  list-style-position: outside;
+}
+.archive-year-group > summary:hover .archive-year {
+  color: var(--accent);
+}
+.archive-year {
+  font-family: var(--font-ui);
+  font-weight: 700;
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+.archive-tally {
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.archive-year-body {
+  padding: 0.25rem 0 1.1rem 1.1rem;
+}
+.archive-all {
+  margin: 0 0 0.9rem;
+  font-size: 0.88rem;
+}
+/* The year's composed page sits beside its plain listing: two ways in, one line. */
+.archive-all .archive-yib {
+  margin-left: 1rem;
+}
+.archive-month-group {
+  margin-bottom: 0.4rem;
+}
+.archive-month-group > summary {
+  cursor: pointer;
+  padding: 0.35rem 0.2rem;
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.archive-month-group > summary:hover .archive-month {
+  color: var(--accent);
+}
+.archive-book-list {
+  list-style: none;
+  padding-left: 1rem;
+  margin: 0.4rem 0 1rem;
+  border-left: 2px solid var(--line);
+}
+.archive-book-list li {
+  margin-bottom: 0.45rem;
+  font-size: 0.96rem;
+  line-height: 1.5;
+}
+.archive-month {
+  font-family: var(--font-ui);
+  font-weight: 600;
+  font-size: 0.84rem;
+  color: var(--accent);
+}
+.archive-author {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin-left: 0.25rem;
+}
+
+/* YouTube Style Share Modal */
+.yt-share-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(6px);
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.yt-share-card {
+  background: #212121;
+  color: #ffffff;
+  width: 100%;
+  max-width: 500px;
+  border-radius: 16px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+  font-family: var(--font-ui);
+  animation: ytModalPop 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+@keyframes ytModalPop {
+  from { opacity: 0; transform: scale(0.92) translateY(10px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.yt-share-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+.yt-share-title {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+.yt-share-close {
+  background: transparent;
+  border: none;
+  color: #aaaaaa;
+  font-size: 1.4rem;
+  cursor: pointer;
+  line-height: 1;
+  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+.yt-share-close:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #ffffff;
+}
+.yt-share-body {
+  padding: 1.2rem;
+}
+.yt-preview-card {
+  display: flex;
+  gap: 1rem;
+  background: #0f0f0f;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  padding: 0.85rem;
+  margin-bottom: 1.2rem;
+  align-items: center;
+}
+.yt-preview-cover {
+  width: 56px;
+  height: 84px;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  flex-shrink: 0;
+}
+.yt-preview-info {
+  flex: 1;
+  min-width: 0;
+}
+.yt-preview-badge {
+  display: inline-block;
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: #ff4e45;
+  text-transform: uppercase;
+  margin-bottom: 0.2rem;
+}
+.yt-preview-info h4 {
+  margin: 0 0 0.15rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #f1f1f1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.yt-preview-author {
+  margin: 0 0 0.3rem;
+  font-size: 0.8rem;
+  color: #aaaaaa;
+}
+.yt-preview-stars {
+  color: var(--star);
+  font-size: 0.8rem;
+}
+.yt-share-options {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  margin-bottom: 1.1rem;
+}
+.yt-share-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  background: none;
+  border: none;
+  color: #f1f1f1;
+  text-decoration: none;
+  cursor: pointer;
+  font-size: 0.72rem;
+  min-width: 60px;
+}
+.yt-icon-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #2a2a2a;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.15s, background 0.15s;
+  color: #ffffff;
+}
+.yt-share-opt:hover .yt-icon-circle {
+  transform: scale(1.08);
+  background: #383838;
+}
+.yt-share-linkbox {
+  display: flex;
+  gap: 0.5rem;
+  background: #0f0f0f;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 24px;
+  padding: 0.3rem 0.3rem 0.3rem 0.9rem;
+  align-items: center;
+}
+.yt-share-linkbox input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #f1f1f1;
+  font-size: 0.82rem;
+  outline: none;
+}
+.yt-btn-primary {
+  background: #3ea6ff;
+  color: #0f0f0f;
+  border: none;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.45rem 1.1rem;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.yt-btn-primary:hover {
+  background: #65b8ff;
+}
+.yt-btn-primary.copied {
+  background: #2ba640;
+  color: #ffffff;
+}
+.yt-embed-box {
+  margin-top: 0.85rem;
+  text-align: left;
+}
+.yt-embed-box label {
+  display: block;
+  font-size: 0.75rem;
+  color: #aaaaaa;
+  margin-bottom: 0.3rem;
+}
+.yt-embed-box textarea {
+  width: 100%;
+  background: #0f0f0f;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: #3ea6ff;
+  font-family: monospace;
+  font-size: 0.75rem;
+  border-radius: 8px;
+  padding: 0.5rem;
+  resize: none;
+}
+.share-btn {
+  background: none;
+  border: none;
+  color: var(--muted);
+  cursor: pointer;
+  padding: 0.15rem 0.4rem;
+  font-size: 0.8rem;
+  border-radius: 4px;
+  transition: color 0.15s, background 0.15s;
+}
+.share-btn:hover {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.card-share-btn {
+  margin-left: auto;
+}
+
+/* ------------------------------------------------------------------
+   Small screens
+   ------------------------------------------------------------------
+   "THE OPINIONATED OWL" is a long run of capitals, so it is the worst
+   case on a phone. At 375px the hero had only ~190px of text column
+   once the 90px owl and its gap were taken out, while the single word
+   "OPINIONATED" needed roughly 207px at the 1.9rem clamp floor. The word
+   simply did not fit and pushed the page sideways.
+
+   The hero now stacks and centres on narrow screens, giving the title
+   the full width, and the type is driven by vw so it keeps shrinking
+   with the viewport instead of stopping at a fixed floor.
+   overflow-wrap is a safety net: no title, however long or unbroken,
+   can widen the page again.
+   ------------------------------------------------------------------ */
+h1, h2, .hero h1, h1.hero-title {
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+}
+
+@media (max-width: 960px) {
+  /* The hamburger. Below this width the eight links plus the brand no longer fit
+     on one line, so they move into a panel that drops below the sticky header.
+     The panel is positioned against header.site (its nearest positioned
+     ancestor), so it can run edge to edge without fighting the .wrap gutter.
+
+     No JavaScript: `html.js` is only added by the head script, so without it the
+     links stay in the row and scroll sideways, exactly as they used to. */
+  .nav-toggle { display: inline-flex; }
+  header.site .bar { gap: 0.6rem; }
+  /* The links are out of the flow here, so the tools take the right edge. */
+  .bar-tools { margin-left: auto; }
+  html.js header.site .bar { flex-wrap: nowrap; }
+  html.js nav.links {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    display: none;
+    flex-direction: column;
+    gap: 0;
+    margin: 0;
+    padding: 0.35rem clamp(1rem, 4vw, 1.5rem) 0.7rem;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 20px 34px -24px rgba(0, 0, 0, 0.55);
+    max-height: calc(100vh - 3.9rem);
+    /* dvh keeps the panel inside the visible area when a phone's browser bars
+       are showing; the vh line above is the fallback. */
+    max-height: calc(100dvh - 3.9rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  html.js header.site.is-open nav.links { display: flex; }
+  html.js nav.links a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.2rem;
+    font-size: 0.95rem;
+    color: var(--text);
+    border-top: 1px solid color-mix(in srgb, var(--line) 55%, transparent);
+  }
+  html.js nav.links a:first-child { border-top: 0; }
+  html.js nav.links a[aria-current="page"] { color: var(--accent); font-weight: 600; }
+
+  /* Without scripting the links wrap onto their own row and scroll, and the
+     button is not shown at all rather than sitting there doing nothing. */
+  html:not(.js) .nav-toggle { display: none; }
+  html:not(.js) nav.links { order: 3; width: 100%; }
+  html:not(.js) header.site .bar { flex-wrap: wrap; }
+}
+
+@media (max-width: 560px) {
+  :root { --gutter: 1.35rem; }
+
+  header.site .bar { gap: 0.5rem; padding: 0.55rem 0; }
+  .brand { font-size: 0.95rem; }
+  /* A thumb-sized target rather than a mouse-sized one. */
+  .icon-btn { width: 40px; height: 40px; }
+
+  /* Hero: owl above the title, centred, so the title gets full width. */
+  .hero { padding: 2rem 0 1.1rem; margin-bottom: 1.25rem; }
+  .hero-header {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.85rem;
+    padding: 1.35rem 1.1rem;
+  }
+  .hero-owl { width: 104px; height: 104px; }
+  .hero h1 { font-size: clamp(1.45rem, 6.6vw, 2rem); letter-spacing: -0.01em; }
+  .hero p { font-size: 0.95rem; }
+  .stats { gap: 1.1rem; margin-top: 1rem; }
+  .stats b { font-size: 1.3rem; }
+
+  /* Review pages: a long title should shrink rather than scroll. */
+  article.post h1 { font-size: clamp(1.5rem, 5.6vw, 1.95rem); line-height: 1.22; }
+  article.post { padding: 1.75rem var(--gutter) 3rem; }
+  .byline { font-size: 0.85rem; }
+  h2.section { font-size: 1.12rem; }
+
+  /* Archive headings must not force the page wide either. */
+  .archive-year { font-size: 1.05rem; }
+  .archive-year-body { padding-left: 0.35rem; }
+  .archive-book-list { padding-left: 0.8rem; }
+}
+
+/* Very narrow phones (SE and below) trim the hero a little further. */
+@media (max-width: 380px) {
+  .hero h1 { font-size: clamp(1.3rem, 6.2vw, 1.7rem); }
+  .hero-owl { width: 88px; height: 88px; }
+  .hero-header { padding: 1.15rem 0.9rem; }
+}
+/* ---------- About page ---------------------------------------------------
+   A profile, not a page of prose: the biography runs in the main column and a
+   sidebar carries the portrait, the elsewhere links and the numbers. The
+   sidebar sticks while the long text scrolls past it, which is what keeps the
+   photograph attached to the piece instead of scrolling away in paragraph two.
+
+   On a narrow screen the sidebar dissolves (display:contents), so its three
+   parts become ordinary blocks: portrait above the text, links and numbers
+   beneath it.
+
+   Everything is built from theme variables, so the dark palette is picked up
+   for free. */
+/* .hero sets its padding with a shorthand (3rem 0 1.5rem), which wipes the
+   gutter .wrap puts on the sides. On a phone that ran the biography flush to
+   the screen edge, and on a wide screen it sat one gutter left of the record
+   below it. Put the sides back. */
+.about-hero{padding-left:var(--gutter);padding-right:var(--gutter);padding-bottom:.75rem}
+/* No eyebrow rule here: a lone name above the heading read as a stray word and
+   was removed. The heading opens the page. */
+.about-hero .about-intro{
+  display:grid;grid-template-columns:minmax(0,1fr) clamp(190px,24vw,300px);
+  gap:clamp(1.6rem,3.5vw,3rem);align-items:start;margin-top:1.15rem
+}
+.about-hero .about-body{max-width:var(--measure)}
+/* .hero p is muted and width-limited for a tagline; body copy needs neither. */
+.about-hero .about-body p{
+  color:var(--text);font-size:1.06rem;line-height:1.78;
+  margin:0 0 1.15em;max-width:none
+}
+/* The opening line is the standfirst: set larger and hung off a rule, the way
+   a printed profile opens. A drop cap was tried first and rejected -- this line
+   fits on one line, so the initial spilled into the second paragraph and
+   indented it. */
+.about-hero .about-body>p:first-child{
+  font-size:1.19rem;line-height:1.62;
+  border-left:2px solid var(--accent);padding-left:1.05rem;margin-bottom:1.5em
+}
+.about-hero .about-body h2{
+  font-family:var(--font-display);font-size:1.32rem;line-height:1.25;
+  margin:1.5em 0 .5em;letter-spacing:-.01em;color:var(--text)
+}
+.about-hero .about-body ul,.about-hero .about-body ol{margin:0 0 1.15em;padding-left:1.4em}
+.about-hero .about-body li{margin:0 0 .35em}
+.about-hero .about-body strong{font-weight:650}
+.about-hero .about-body code{
+  font-family:var(--font-ui);font-size:.9em;
+  background:var(--accent-soft);padding:.1em .35em;border-radius:4px
+}
+.about-hero .about-body hr{border:0;border-top:1px solid var(--line);margin:1.75em 0}
+
+/* ---- The sidebar ------------------------------------------------------- */
+.about-hero .about-side{
+  position:sticky;top:5.25rem;display:flex;flex-direction:column;gap:1.15rem;
+  font-family:var(--font-ui)
+}
+.about-hero .about-figure{margin:0}
+.about-hero .about-plate{
+  display:block;padding:.4rem;border:1px solid var(--line);border-radius:4px;
+  background:var(--accent-soft);
+  box-shadow:0 16px 34px -26px rgba(56,34,15,.75)
+}
+.about-hero .about-photo{
+  display:block;width:100%;height:auto;border-radius:3px;
+  background:var(--surface);filter:saturate(.95)
+}
+.about-hero .about-caption{
+  display:flex;flex-direction:column;gap:.2rem;
+  margin:.7rem 0 0;padding-top:.55rem;border-top:1px solid var(--line)
+}
+.about-hero .about-caption .about-motto{
+  font-family:var(--font-body);font-style:italic;font-size:.86rem;line-height:1.45;
+  color:var(--muted)
+}
+
+/* The elsewhere links and the numbers, ruled off from the portrait. Two columns
+   for the numbers: six of them stacked would run off the bottom of the screen
+   and break the sticky panel. */
+.about-hero .about-links{
+  margin:0;padding-top:1.05rem;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:.5rem
+}
+.about-hero .stats{
+  display:grid;grid-template-columns:1fr 1fr;gap:.9rem 1.1rem;
+  margin:0;padding-top:1.05rem;border-top:1px solid var(--line);
+  font-size:.78rem;line-height:1.3
+}
+.about-hero .stats b{display:block;font-size:1.24rem}
+
+/* The rating spread and the most-read list are a record, not more prose: small
+   caps headings on a rule, so the page has an ending instead of trailing off. */
+.about-record h2.section{
+  display:flex;align-items:center;gap:.85rem;
+  font-family:var(--font-ui);font-size:.74rem;font-weight:600;
+  letter-spacing:.17em;text-transform:uppercase;color:var(--muted);
+  margin:2.4rem 0 1rem;padding-top:1.1rem;border-top:1px solid var(--line)
+}
+.about-record h2.section::after{
+  content:"";flex:1 1 auto;height:1px;background:var(--line)
+}
+
+@media (max-width:860px){
+  .about-hero .about-intro{grid-template-columns:minmax(0,1fr);gap:1.4rem}
+  /* The sidebar stops being a column: its parts join the flow, so the portrait
+     still opens the page and the numbers close it. */
+  .about-hero .about-side{display:contents}
+  .about-hero .about-figure{order:-2;width:min(62%,240px);margin:0 auto}
+  .about-hero .about-links{order:2;margin-top:.4rem}
+  .about-hero .stats{order:3}
+  .about-hero .about-body>p:first-child{font-size:1.08rem;padding-left:.9rem}
+}
+@media (max-width:420px){
+  .about-hero .stats{grid-template-columns:1fr 1fr;gap:.75rem .8rem}
+}
+/* ---------- Most-read authors, About page -----------------------------
+   Ranked bars rather than buttons. The fill runs from the gold star colour at
+   the top of the list through to the neutral accent lower down, so the ranking
+   is readable before you read a single number. --gold is set per row by
+   render.js, and both colour stops are theme variables, so the dark palette is
+   picked up automatically. */
+.author-bars{
+  list-style:none;counter-reset:none;margin:0;padding:0 0 .5rem;
+  display:flex;flex-direction:column;gap:.35rem
+}
+.abar-row{
+  display:grid;grid-template-columns:1.6rem minmax(0,13rem) 1fr 2.4rem;
+  gap:.85rem;align-items:center;padding:.3rem .5rem;border-radius:4px;
+  transition:background-color .18s ease
+}
+.abar-row:hover{background:var(--accent-soft)}
+.abar-rank{
+  font-family:var(--font-ui);font-size:.72rem;font-weight:700;
+  color:var(--muted);text-align:center;font-variant-numeric:tabular-nums
+}
+/* The top three get a filled gold badge; the rest stay plain so the eye is
+   drawn to the leaders first. */
+.abar-row:nth-child(-n+3) .abar-rank{
+  color:#fff;background:linear-gradient(150deg,var(--star),color-mix(in srgb,var(--star) 62%,var(--accent)));
+  border-radius:4px;line-height:1.5;padding:.1rem 0;
+  box-shadow:0 1px 4px color-mix(in srgb,var(--star) 45%,transparent)
+}
+.abar-name{
+  font-family:var(--font-ui);font-size:.9rem;font-weight:500;text-decoration:none;
+  color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.abar-name:hover{color:var(--accent);text-decoration:underline}
+.abar-track{
+  position:relative;height:15px;border-radius:5px;overflow:hidden;
+  background:var(--accent-soft);
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.07)
+}
+.abar-fill{
+  display:block;height:100%;min-width:8px;border-radius:5px;width:var(--w);
+  background:linear-gradient(90deg,
+    color-mix(in srgb,var(--accent) 92%,transparent),
+    color-mix(in srgb,var(--star) var(--gold),transparent));
+  box-shadow:0 0 14px -3px color-mix(in srgb,var(--star) calc(var(--gold) * .6),transparent);
+  animation:abar-grow .8s cubic-bezier(.22,.9,.28,1) both;
+  animation-delay:calc(var(--i) * 55ms)
+}
+@keyframes abar-grow{from{width:0}to{width:var(--w)}}
+.abar-count{
+  font-family:var(--font-ui);font-size:.82rem;font-weight:600;color:var(--muted);
+  text-align:right;font-variant-numeric:tabular-nums
+}
+.abar-more{font-family:var(--font-ui);font-size:.9rem;margin:1.1rem 0 3rem}
+.abar-more a{color:var(--accent)}
+/* ---------- Authors index, /authors/ --------------------------------------
+   ~400 names, grouped by initial letter. Two columns on a wide screen: a tile
+   grid of letters on the left and the groups themselves on the right. Picking
+   a letter narrows the right-hand side to that group alone; "All" puts the
+   whole index back. Below 860px the rail flattens into a horizontal strip.
+   Filtering is a script-side refinement only: every group is in the document
+   from the first byte, so the page reads with scripting off and the #aidx- ids
+   still resolve. */
+.aidx-wrap{padding-bottom:4rem}
+/* Full-bleed under the centred .wrap padding so the strip reaches both edges. */
+.aidx-jump{
+  position:sticky;top:var(--head-h,3.85rem);z-index:5;display:flex;flex-wrap:wrap;
+  align-items:center;gap:.3rem;padding:.55rem var(--gutter);margin:0 calc(-1 * var(--gutter)) 1.75rem;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--line)
+}
+
+.aidx-jump-label{
+  font-family:var(--font-ui);font-size:.72rem;letter-spacing:.09em;
+  text-transform:uppercase;color:var(--muted);margin-right:.35rem
+}
+.aidx-jump a,.aidx-jump .aidx-all{
+  display:grid;place-items:center;min-width:2.35rem;height:2.35rem;padding:0 .5rem;
+  border-radius:4px;font-family:var(--font-ui);font-size:.95rem;font-weight:600;
+  text-decoration:none;color:var(--text);background:var(--surface);
+  border:1px solid var(--line);cursor:pointer;transition:transform .15s ease
+}
+/* Counts are a desktop-rail detail; in the narrow strip they would wrap a row
+   that is already tight. */
+.aidx-jump a em{display:none}
+.aidx-jump a:hover,.aidx-jump .aidx-all:hover{
+  background:var(--accent);border-color:var(--accent);color:#fff;transform:translateY(-2px)
+}
+.aidx-jump [aria-current]{
+  background:var(--accent);border-color:var(--accent);color:#fff
+}
+/* Set by the script when a letter is picked. The attribute is never in the
+   served HTML, so this only ever hides something a reader can bring back. */
+.aidx-group[hidden]{display:none}
+.aidx-group{margin:0 0 2.5rem}
+/* The id lives on the heading, so the scroll offset has to as well. On narrow
+   screens the offset clears both the header and the strip stuck under it. */
+.aidx-letter{
+  display:flex;align-items:baseline;gap:.6rem;font-family:var(--font-display);
+  font-size:1.5rem;margin:0 0 .85rem;padding-bottom:.4rem;
+  border-bottom:2px solid var(--accent-soft);
+  scroll-margin-top:calc(var(--head-h,3.85rem) + 3.1rem)
+}
+.aidx-letter em{
+  font-family:var(--font-ui);font-size:.75rem;font-style:normal;color:var(--muted);
+  font-weight:500
+}
+.aidx-list{
+  list-style:none;margin:0;padding:0;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(255px,1fr));gap:.1rem .9rem
+}
+.arow{
+  display:grid;grid-template-columns:minmax(0,1fr) 3.5rem 1.9rem;
+  gap:.6rem;align-items:center;padding:.3rem .45rem;border-radius:4px;
+  transition:background-color .15s ease
+}
+.arow:hover{background:var(--accent-soft)}
+.arow-name{
+  font-family:var(--font-ui);font-size:.85rem;text-decoration:none;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap
+}
+.arow-name:hover{color:var(--accent);text-decoration:underline}
+.arow-track{height:6px;border-radius:3px;background:var(--accent-soft);overflow:hidden}
+.arow-fill{
+  display:block;height:100%;width:var(--w);border-radius:3px;
+  background:linear-gradient(90deg,
+    color-mix(in srgb,var(--accent) 80%,transparent),
+    color-mix(in srgb,var(--star) var(--heat),transparent));
+  animation:arow-grow .7s cubic-bezier(.22,.9,.28,1) both;
+  animation-delay:calc(var(--i) * 18ms)
+}
+@keyframes arow-grow{from{width:0}to{width:var(--w)}}
+.arow-n{
+  font-family:var(--font-ui);font-size:.74rem;color:var(--muted);
+  text-align:right;font-variant-numeric:tabular-nums
+}
+.aidx-panes{min-width:0}
+
+/* Wide screens: sticky letter tiles on the left, the groups on the right. The
+   rail is a real column of its own, so one letter can fill the reading pane
+   without the rest of the alphabet going anywhere. The divider sits on the
+   panes, not the rail, so it runs the full height of whatever is showing. */
+@media (min-width:860px){
+  .aidx-wrap{
+    display:grid;grid-template-columns:9.75rem minmax(0,1fr);
+    gap:0 1.75rem;align-items:start
+  }
+  .aidx-panes{border-left:1px solid var(--line);padding-left:1.75rem}
+  .aidx-jump{
+    position:sticky;top:var(--head-h,2.75rem);align-self:start;
+    display:grid;grid-template-columns:repeat(3,1fr);
+    /* Start rather than stretch: the tiles size themselves off their own
+       width, and a stretched row would quietly turn them into rectangles. */
+    align-items:start;gap:.4rem;
+    margin:0;padding:.2rem 0 .2rem .15rem;
+    background:transparent;backdrop-filter:none;border-bottom:0
+  }
+  .aidx-jump-label{
+    grid-column:1/-1;margin:0 0 .45rem;text-align:center
+  }
+  /* "All" is the way back out of a filter, so it gets the full width of the
+     rail rather than sitting as a 27th letter. */
+  .aidx-jump .aidx-all{
+    grid-column:1/-1;height:auto;padding:.6rem .4rem;font-size:.95rem
+  }
+  /* Square tiles: width comes from the 1fr track, height from aspect-ratio.
+     Padding sits inside the square (border-box), so it cannot resize it. */
+  .aidx-jump a{
+    width:100%;height:auto;aspect-ratio:1;padding:.3rem 0;
+    font-size:1.15rem;place-items:center
+  }
+  .aidx-jump a em{
+    display:block;font-family:var(--font-ui);font-size:.7rem;font-style:normal;
+    font-weight:500;color:var(--muted);line-height:1.1;margin-top:.15rem
+  }
+  .aidx-jump a:hover em,.aidx-jump [aria-current] em{color:rgba(255,255,255,.85)}
+  .aidx-letter{scroll-margin-top:calc(var(--head-h,2.75rem) + .6rem)}
+}
+
+@media (max-width:560px){
+  .abar-row{grid-template-columns:1.5rem minmax(0,7rem) 1fr 1.9rem;gap:.55rem}
+  .abar-name{font-size:.8rem}
+  .aidx-list{grid-template-columns:1fr}
+  .aidx-jump{gap:.22rem;padding:.45rem var(--gutter);margin:0 calc(-1 * var(--gutter)) 1.75rem}
+}
+
+@media (prefers-reduced-motion:reduce){
+  .abar-fill,.arow-fill{animation:none}
+  .abar-row,.arow,.aidx-jump a,.aidx-jump .aidx-all,.alink,.alink::after,.qstage,.qstage-text span,.qstrip-item,.rating-jump a,.rating-head::before,.rating-cat-head::before,.icon-btn,.nav-bars span{transition:none}
+  .cup-pour{animation:none}
+  .cup-steam path{animation:none;opacity:.6}
+  .cup-liquid,.cup-num,.cup-shard,.cup-hammer,.cup-flash,.cup-shock,.cup-spark,.cup-intact,.rating-cup .cup{animation:none}
+}
+
+
+/* ---------- Elsewhere links, About page ---------------------------------
+   Small outlined buttons under the biography. Borders and corners stay crisp
+   to match the bars above. */
+.about-links{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:1.6rem 0 .25rem
+}
+.alink{
+  display:inline-flex;align-items:center;gap:.4rem;
+  font-family:var(--font-ui);font-size:.85rem;font-weight:500;
+  text-decoration:none;color:var(--text);background:var(--surface);
+  border:1px solid var(--line);border-radius:5px;padding:.4rem .85rem;
+  transition:border-color .15s ease,color .15s ease,transform .15s ease
+}
+.alink:hover{
+  border-color:var(--accent);color:var(--accent);transform:translateY(-1px)
+}
+/* A small arrow hints that the link leaves the site. */
+.alink::after{
+  content:'\2197';font-size:.9em;line-height:1;color:var(--muted);
+  transition:color .15s ease
+}
+.alink:hover::after{color:var(--accent)}
+
+@media (max-width:560px){
+  .about-links{margin:1.35rem 0 .25rem}
+  .alink{font-size:.8rem;padding:.35rem .7rem}
+}
+
+/* ---------- Ratings index, /ratings/ ---------------------------------------
+   Six strength bands (0-0.75, 1-1.75, ... , 5). Each band is a <details> that
+   cascades into a <details> per quarter step, each holding its reviews. A band
+   name and a step name sit on a solid swatch of their own coffee colour
+   (--catbg / --chipbg, set inline from the same table the cups use), with an
+   auto-picked ink (--catink / --chipink) so the text stays legible at the pale
+   and dark ends alike. The jump rail at the top links to each band. */
+.ratings-wrap{padding-bottom:4rem}
+.rating-jump{
+  position:sticky;top:var(--head-h,3.85rem);z-index:5;display:flex;flex-wrap:wrap;
+  align-items:center;gap:.3rem;padding:.55rem var(--gutter);margin:0 calc(-1 * var(--gutter)) 1.75rem;
+  background:color-mix(in srgb,var(--bg) 88%,transparent);
+  backdrop-filter:blur(8px);border-bottom:1px solid var(--line)
+}
+.rating-jump a{
+  display:grid;place-items:center;min-width:2.35rem;height:2.35rem;padding:0 .6rem;
+  border-radius:4px;font-family:var(--font-ui);font-size:.9rem;font-weight:600;
+  text-decoration:none;color:var(--text);background:var(--surface);
+  border:1px solid var(--line);transition:transform .15s ease
+}
+.rating-jump a:hover{
+  background:var(--accent);border-color:var(--accent);color:#fff;transform:translateY(-2px)
+}
+
+/* Band (category): the top rung of the cascade. */
+.rating-cat{
+  border-left:4px solid var(--catbg,var(--line));padding-left:1rem;margin:0 0 1.1rem;
+  scroll-margin-top:calc(var(--head-h,3.85rem) + 3.1rem)
+}
+.rating-cat-head{
+  display:flex;align-items:center;gap:.6rem;margin:0 0 .7rem;cursor:pointer;list-style:none
+}
+.rating-cat-head::-webkit-details-marker{display:none}
+.rating-cat-head::before{
+  content:'\25B8';flex:0 0 auto;font-size:.9rem;color:var(--muted);
+  transition:transform .15s ease
+}
+.rating-cat[open] .rating-cat-head::before{transform:rotate(90deg)}
+.rating-cat:not([open]) .rating-cat-head{margin-bottom:0}
+.rating-cat-name{
+  font-family:var(--font-display);font-size:1.35rem;font-weight:700;letter-spacing:-.01em;
+  margin:0;padding:.18rem .7rem;border-radius:5px;
+  background:var(--catbg);color:var(--catink)
+}
+.rating-cat-count{
+  margin-left:auto;font-family:var(--font-ui);font-size:.82rem;font-style:normal;
+  font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums
+}
+
+/* Level (quarter step): nested inside a band. */
+.rating-group{
+  border-left:3px solid var(--rcolor,var(--line));padding-left:1.05rem;margin:0 0 .9rem;
+  scroll-margin-top:calc(var(--head-h,3.85rem) + 3.1rem)
+}
+.rating-head{
+  display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:0 0 .7rem;
+  cursor:pointer;list-style:none
+}
+.rating-head::-webkit-details-marker{display:none}
+/* A triangle in the gutter turns down when a row is open. */
+.rating-head::before{
+  content:'\25B8';flex:0 0 auto;font-size:.8rem;color:var(--muted);
+  transition:transform .15s ease
+}
+.rating-group[open] .rating-head::before{transform:rotate(90deg)}
+.rating-group:not([open]) .rating-head{margin-bottom:0}
+.rating-name{
+  font-family:var(--font-display);font-size:1.05rem;font-weight:600;letter-spacing:-.01em;
+  margin:0;padding:.1rem .55rem;border-radius:4px;
+  background:var(--chipbg,transparent);color:var(--chipink,inherit)
+}
+.rating-count{
+  margin-left:auto;font-family:var(--font-ui);font-size:.78rem;font-style:normal;
+  font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums
+}
+.rating-tools{display:flex;gap:.5rem;margin:0 0 1.25rem}
+.rating-btn{
+  font:inherit;font-size:.85rem;padding:.35rem .8rem;border:1px solid var(--line);
+  border-radius:999px;background:var(--surface);color:var(--muted);cursor:pointer
+}
+.rating-btn:hover{border-color:var(--accent);color:var(--accent)}
+.rating-list{
+  list-style:none;margin:0;padding:0;columns:2;column-gap:2rem;font-size:.9rem
+}
+.rating-list li{margin:0 0 .35rem;break-inside:avoid}
+.rating-list a{text-decoration:none;color:var(--text)}
+.rating-list a:hover{text-decoration:underline;color:var(--accent)}
+.rating-year{color:var(--muted);font-size:.85em}
+.rating-author{color:var(--muted);font-size:.82em}
+.rating-empty{
+  color:var(--muted);font-family:var(--font-ui);font-size:.85rem;margin:0
+}
+@media (min-width:860px){
+  .rating-list{columns:3}
+}
+@media (max-width:560px){
+  .rating-list{columns:1}
+  .rating-jump{gap:.22rem;padding:.45rem var(--gutter);margin:0 calc(-1 * var(--gutter)) 1.75rem}
+}
+
+/* Currently reading: a strip on the front page and the /reading/ page. */
+/* Reading rhythm: the run of months with a book in each, and the same month
+   down the years. Sits between the books on the go and the review grid. */
+.rhythm{padding:0 0 3rem}
+.rhythm-title{font-family:var(--font-display);font-size:1.28rem;margin:0 0 .5rem;letter-spacing:-.015em;display:flex;align-items:center;gap:.75rem}
+.rhythm-title::after{content:'';flex:1;height:1px;background:var(--line)}
+.rhythm-lead{margin:0 0 1.25rem;max-width:var(--measure);color:color-mix(in srgb,var(--text) 84%,transparent);line-height:1.6}
+.rhythm-lead strong{color:var(--accent);font-weight:600}
+.rhythm-strip{display:flex;align-items:flex-end;gap:3px;height:38px;padding-bottom:1px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+.rhythm-bar{display:block;flex:1;min-width:2px;height:var(--h);border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--text) 14%,transparent)}
+.rhythm-bar.is-on{background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 55%,transparent))}
+.rhythm-strip-axis{display:flex;justify-content:space-between;margin:.35rem 0 0;font-family:var(--font-ui);font-size:.68rem;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.rhythm-figures{display:flex;flex-wrap:wrap;gap:1.4rem 2.6rem;margin:1.35rem 0 0;font-family:var(--font-ui)}
+.rhythm-figures p{margin:0;display:flex;flex-direction:column;gap:.15rem;max-width:15rem}
+.rhythm-figures b{font-size:1.5rem;font-weight:600;letter-spacing:-.02em;color:var(--text);font-variant-numeric:tabular-nums}
+.rhythm-figures span{font-size:.78rem;line-height:1.4;color:var(--muted)}
+.rhythm-month{margin-top:2rem;border-top:1px solid var(--line);padding-top:1.1rem}
+.rhythm-month h3{font-family:var(--font-ui);font-size:.72rem;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 .3rem}
+.rhythm-month-lead{margin:0 0 .85rem;font-family:var(--font-ui);font-size:.82rem;color:var(--muted)}
+.rhythm-years{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:.4rem;font-family:var(--font-ui);font-size:.88rem;line-height:1.45}
+.rhythm-years li{display:flex;gap:.85rem;align-items:baseline}
+.rhythm-year{flex:0 0 3.2rem;font-weight:700;font-variant-numeric:tabular-nums;color:color-mix(in srgb,var(--text) 80%,transparent)}
+.rhythm-books{color:color-mix(in srgb,var(--text) 72%,transparent)}
+.rhythm-books a{color:inherit;text-decoration-thickness:1px;text-underline-offset:2px}
+.rhythm-books a:hover{color:var(--accent)}
+.rhythm-rest{color:var(--muted)}
+@media (max-width:600px){.rhythm-strip{height:30px}.rhythm-figures{gap:1.1rem 1.6rem}.rhythm-year{flex-basis:2.6rem}}
+
+/* The author streak under a review: the run of books read back to back, or the
+   rest of their shelf when there is no run. Covers small, titles under them, so
+   it reads as a shelf rather than a second review. */
+.author-run{margin:2.6rem 0 0;border-top:1px solid var(--line);padding-top:1.4rem}
+.author-run h2{font-family:var(--font-display);font-size:1.12rem;margin:0 0 .35rem;letter-spacing:-.015em}
+.author-run-lead{margin:0 0 1.15rem;font-family:var(--font-ui);font-size:.84rem;color:var(--muted);max-width:var(--measure)}
+.author-run-lead a{color:inherit;text-decoration-thickness:1px;text-underline-offset:2px}
+.author-run-lead a:hover{color:var(--accent)}
+.author-run-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:1.1rem .9rem}
+.author-run-item a{display:flex;flex-direction:column;gap:.45rem;text-decoration:none;color:inherit}
+.author-run-cover{display:block;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:var(--accent-soft);border:1px solid var(--line)}
+.author-run-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.author-run-cover .ph{display:flex;align-items:center;justify-content:center;height:100%;font-family:var(--font-ui);font-size:1.05rem;font-weight:600;color:color-mix(in srgb,var(--accent) 80%,transparent)}
+.author-run-title{font-family:var(--font-ui);font-size:.78rem;line-height:1.3;color:color-mix(in srgb,var(--text) 86%,transparent)}
+.author-run-item a:hover .author-run-title{color:var(--accent)}
+.author-run-date{font-family:var(--font-ui);font-size:.68rem;color:var(--muted)}
+.author-run-more{margin:1.1rem 0 0;font-family:var(--font-ui);font-size:.82rem}
+.author-run-more a{font-weight:700}
+
+.now-section{padding:0 0 1rem}
+.now-heading{
+  font-family:var(--font-display);font-size:1.25rem;letter-spacing:-.01em;
+  margin:0 0 1rem;display:flex;align-items:center;gap:.6rem
+}
+.now-heading::after{content:'';flex:1;height:1px;background:var(--line)}
+.now-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:1.25rem}
+.now-wrap{padding-bottom:3rem}
+.now-card{
+  display:grid;grid-template-columns:64px 1fr;gap:.9rem;align-items:start;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  padding:.85rem;box-shadow:var(--shadow);
+  scroll-margin-top:5rem
+}
+.now-cover{border-radius:8px;overflow:hidden;background:var(--accent-soft);aspect-ratio:2/3;display:flex;align-items:center;justify-content:center;text-decoration:none}
+.now-cover img{width:100%;height:100%;object-fit:cover}
+.now-cover .ph{font-family:var(--font-ui);font-size:1.3rem;color:color-mix(in srgb,var(--accent) 80%,transparent);font-weight:600;padding:.3rem;text-align:center;line-height:1.1}
+.now-body{min-width:0}
+.now-title{font-family:var(--font-display);font-size:1.02rem;line-height:1.3;margin:0 0 .2rem;letter-spacing:-.01em}
+.now-author{margin:0 0 .35rem;font-family:var(--font-ui);font-size:.8rem;color:var(--muted)}
+.now-series{margin:0 0 .45rem;font-family:var(--font-ui);font-size:.78rem;color:var(--muted)}
+.now-status{
+  display:inline-block;margin:0 0 .5rem;font-family:var(--font-ui);font-size:.72rem;
+  font-weight:500;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--accent);background:var(--accent-soft);
+  border-radius:999px;padding:.2rem .6rem
+}
+/* The page count and the cup that carries the same figure. The cup is the quick
+   read, the words are the exact one, so the two sit on one line with a small
+   gap rather than in separate rows. */
+.now-progress{display:flex;align-items:center;gap:.45rem;margin:0 0 .5rem;font-family:var(--font-ui);font-size:.78rem;color:var(--muted);line-height:1.3}
+.now-progress--text{margin-top:-.1rem}
+.now-card .get-book{margin:0;font-family:var(--font-ui);font-size:.82rem}
+/* The link to the quotes of the book being read. It is the card's own action,
+   so it is set at the card's scale rather than the page's. */
+.now-card .quote-link{margin:.55rem 0 .35rem;font-family:var(--font-ui)}
+.now-card .quote-link a{font-size:.85rem;font-weight:700}
+.now-heading--dnf{margin-top:1.75rem}
+.now-reason{margin:0 0 .4rem;font-family:var(--font-ui);font-size:.8rem;color:var(--muted);line-height:1.4}
+.now-status--dnf{color:var(--danger);background:var(--danger-bg);border:1px solid var(--danger-line)}
+/* ---------------------------------------------------------------------------
+   Quote-card maker (lib/cardmaker.js)
+   A dialog, not a page: it opens from "Get Quote Card" on /quotes/ and on a
+   book's quote page, shows the card live, and downloads it. All colours come
+   from the palette tokens so the dark theme needs no second set of rules.
+--------------------------------------------------------------------------- */
+html.qm-open{overflow:hidden}
+.qm{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:1.2rem;background:rgba(24,17,11,.62);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+.qm[hidden]{display:none}
+.qm-sheet{display:flex;flex-direction:column;width:min(1060px,100%);max-height:calc(100vh - 2.4rem);overflow:auto;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:18px;box-shadow:0 30px 80px rgba(0,0,0,.34)}
+.qm-head{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.85rem 1.1rem;border-bottom:1px solid var(--line)}
+.qm-title{margin:0;font-family:var(--font-display);font-size:1.12rem;letter-spacing:-.01em}
+.qm-close{width:2rem;height:2rem;border:1px solid var(--line);border-radius:50%;background:transparent;color:var(--text);font-size:1.1rem;line-height:1;cursor:pointer}
+.qm-close:hover{background:var(--accent-soft)}
+.qm-body{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(250px,.7fr);align-items:start;gap:1.1rem;padding:1.1rem}
+.qm-preview{display:flex;align-items:center;justify-content:center;min-height:200px;padding:.65rem;background:color-mix(in srgb,var(--bg) 60%,var(--surface));border-radius:12px}
+.qm-canvas{max-width:100%;max-height:54vh;width:auto;height:auto;border-radius:8px;box-shadow:0 14px 34px rgba(0,0,0,.22)}
+.qm-controls{display:flex;flex-direction:column;gap:.9rem;font-family:var(--font-ui)}
+.qm-set{margin:0;padding:0;border:0;min-width:0}
+/* Type first's edge row only exists for that layout. */
+.qm-set[hidden]{display:none}
+.qm-set legend{padding:0 0 .35rem;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.qm-chips{display:flex;flex-wrap:wrap;gap:.32rem}
+.qm-chip{padding:.32rem .62rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:.78rem;cursor:pointer}
+.qm-chip:hover{border-color:var(--accent)}
+.qm-chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fffdf9}
+.qm-field{display:flex;flex-direction:column;gap:.3rem;font-size:.78rem}
+.qm-field label{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.qm-field .qm-label{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.qm-stepper{display:flex;align-items:center;gap:.4rem}
+.qm-step{width:2.1rem;height:2.1rem;display:grid;place-items:center;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:1.05rem;line-height:1;cursor:pointer}
+.qm-step:hover:not(:disabled),.qm-step:focus-visible{border-color:var(--accent);color:var(--accent-ink)}
+.qm-step:disabled{opacity:.38;cursor:default}
+.qm-scale{min-width:3.4rem;text-align:center;font-size:.86rem;font-variant-numeric:tabular-nums;color:var(--text)}
+.qm-aligns{display:flex;gap:.32rem}
+.qm-align{padding:.3rem .38rem;display:grid;place-items:center;line-height:0}
+.qm-align svg{width:1rem;height:1rem}
+.qm-select{max-width:100%;padding:.45rem .55rem;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--text);font:inherit;font-size:.8rem}
+.qm-hint{margin:.35rem 0 0;font-size:.71rem;color:var(--muted);line-height:1.4}
+.qm-field .qm-hint{margin:0}
+.qm-field .qm-check,label.qm-check{display:flex;align-items:center;gap:.45rem;font-size:.78rem;letter-spacing:normal;text-transform:none;color:var(--text);cursor:pointer}
+.qm-check input{width:1rem;height:1rem;accent-color:var(--accent)}
+/* Two colour pickers and the way back to the cover's own colours. The swatch is
+   the button, so it is sized to a comfortable tap target and squared off rather
+   than rounded like the chips. */
+.qm-colours{display:flex;align-items:flex-end;flex-wrap:wrap;gap:.5rem}
+.qm-colorfield{display:flex;flex-direction:column;gap:.3rem;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.qm-color{width:2.8rem;height:2.1rem;padding:.15rem;border:1px solid var(--line);border-radius:5px;background:var(--surface);cursor:pointer}
+.qm-color:hover{border-color:var(--accent)}
+.qm-color::-webkit-color-swatch-wrapper{padding:0}
+.qm-color::-webkit-color-swatch{border:0;border-radius:3px}
+.qm-color::-moz-color-swatch{border:0;border-radius:3px}
+/* Thickness and inset side by side: both are pixel counts, so both use the same
+   stepper as the quote size. */
+.qm-borderrow{display:flex;flex-wrap:wrap;gap:.75rem}
+.qm-borderrow .qm-field{flex:1 1 8rem}
+.qm-actions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.15rem}
+.qm-primary,.qm-secondary{padding:.5rem .9rem;border-radius:9px;font:inherit;font-family:var(--font-ui);font-size:.82rem;font-weight:600;cursor:pointer}
+.qm-primary{border:1px solid var(--accent);background:var(--accent);color:#fffdf9}
+.qm-primary[disabled]{opacity:.55;cursor:progress}
+.qm-secondary{border:1px solid var(--line);background:var(--surface);color:var(--text)}
+.qm-secondary[hidden]{display:none}
+.qm-status{min-height:1.1em;margin:0;font-size:.73rem;color:var(--muted);line-height:1.4}
+@media (max-width:780px){
+  .qm{padding:0;align-items:stretch}
+  .qm-sheet{width:100%;max-height:100vh;border-radius:0;border:0}
+  .qm-body{grid-template-columns:1fr;padding:.8rem}
+  .qm-canvas{max-height:40vh}
+  .qm-preview{min-height:0;padding:.4rem}
+}
+@media (prefers-reduced-motion:no-preference){
+  .qm-sheet{animation:qm-in .18s ease-out}
+  @keyframes qm-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+}
+/* ---------- Year in books -------------------------------------------------
+   One reading year, composed rather than listed: the year itself as the
+   masthead, a shelf of every cover read, the best of them, the rating spread
+   and a twelve-column strip showing when they were read.
+
+   The year is set in the display face at a size nothing else on the site uses,
+   because the year IS the page. Everything else stays in the usual scale, and
+   every colour is a theme variable, so the dark palette is picked up for free. */
+.yib-hero{padding-left:var(--gutter);padding-right:var(--gutter)}
+.yib-hero .yib-eyebrow{
+  font-family:var(--font-ui);font-size:.72rem;font-weight:600;
+  letter-spacing:.18em;text-transform:uppercase;color:var(--muted);
+  margin:0 0 .55rem
+}
+.yib-hero h1{margin:0 0 .7rem;line-height:.95}
+.yib-year{
+  display:block;font-family:var(--font-display);font-weight:600;
+  font-size:clamp(3rem,9.5vw,6.2rem);letter-spacing:-.035em;
+  color:var(--hero-title);font-variant-numeric:lining-nums tabular-nums
+}
+.yib-hero .yib-lede{
+  max-width:36rem;font-size:1.08rem;line-height:1.6;color:var(--text)
+}
+.yib-hero .yib-stats{margin-top:1.5rem;padding-top:1.15rem;border-top:1px solid var(--line)}
+/* The index of years is a list, not a masthead: ordinary heading, ordinary
+   leading, and no rule under the paragraph. */
+.yib-index h1{margin:0 0 .3rem;line-height:1.15}
+.yib-index .yib-lede{max-width:36rem}
+
+/* Section headings, matching the About page's record headings. */
+.yib-h{
+  display:flex;align-items:center;gap:.85rem;
+  font-family:var(--font-ui);font-size:.74rem;font-weight:600;
+  letter-spacing:.17em;text-transform:uppercase;color:var(--muted);
+  margin:2.4rem 0 1rem;padding-top:1.1rem;border-top:1px solid var(--line)
+}
+.yib-h::after{content:"";flex:1 1 auto;height:1px;background:var(--line)}
+
+/* The shelf: every cover, small, in the order they were finished. */
+.yib-shelf{
+  list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:.6rem
+}
+.yib-shelf .yib-cover{
+  display:block;border-radius:3px;transition:transform .16s ease, box-shadow .16s ease
+}
+.yib-shelf img,.yib-shelf .ph{
+  display:block;width:100%;height:auto;border-radius:3px;
+  background:var(--accent-soft);box-shadow:0 3px 10px -6px rgba(56,34,15,.55)
+}
+.yib-shelf .yib-cover:hover{transform:translateY(-3px)}
+.yib-shelf .yib-cover:hover img{box-shadow:0 10px 20px -10px rgba(56,34,15,.7)}
+
+.yib-note a{color:var(--accent);text-decoration:none}
+.yib-note a:hover{text-decoration:underline}
+.yib-note{
+  font-family:var(--font-ui);font-size:.82rem;color:var(--muted);margin:1rem 0 0
+}
+
+/* The best of the year: two columns of cover + title, so four fit on a desktop
+   without turning into a list of rows. */
+.yib-best{
+  list-style:none;margin:0;padding:0;
+  display:grid;grid-template-columns:1fr 1fr;gap:1.1rem 1.8rem
+}
+.yib-best-row{display:flex;gap:.9rem;align-items:flex-start}
+.yib-best-cover{flex:0 0 auto}
+.yib-best-cover img,.yib-best-cover .ph{
+  display:block;width:64px;height:auto;border-radius:3px;background:var(--accent-soft);
+  box-shadow:0 3px 10px -6px rgba(56,34,15,.55)
+}
+.yib-best-text h3{
+  font-family:var(--font-display);font-size:1.02rem;line-height:1.3;
+  margin:0 0 .15rem;letter-spacing:-.01em
+}
+.yib-best-text h3 a{color:var(--text);text-decoration:none}
+.yib-best-text h3 a:hover{color:var(--accent)}
+.yib-best-author{font-family:var(--font-ui);font-size:.8rem;color:var(--muted);margin:0 0 .3rem}
+/* The cup without its caption: in a four-up best-of list the rating name under
+   every book turns the block into wallpaper. */
+.yib-best-text .cup{width:22px;height:22px}
+.yib-best-text .cup-num{font-size:22px}
+
+/* When they were read: twelve columns, height scaled to the busiest month. */
+.yib-months{
+  list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(12,1fr);gap:.45rem;align-items:end
+}
+.yib-month{
+  display:flex;flex-direction:column;align-items:center;gap:.28rem;
+  font-family:var(--font-ui);font-size:.7rem;color:var(--muted)
+}
+.yib-month-n{font-variant-numeric:tabular-nums;color:var(--text);font-size:.74rem;min-height:1em}
+.yib-month-track{
+  display:flex;align-items:flex-end;width:100%;height:88px;
+  background:var(--accent-soft);border-radius:3px;overflow:hidden
+}
+.yib-month-bar{
+  width:100%;border-radius:3px;
+  background:linear-gradient(180deg,var(--star),color-mix(in srgb,var(--star) 55%,var(--accent)))
+}
+.yib-month-l{text-transform:uppercase;letter-spacing:.06em;font-size:.62rem}
+
+/* Between years, and the way back to the reviews themselves. */
+.yib-pager{
+  display:flex;justify-content:space-between;align-items:center;gap:1rem;
+  margin:2.6rem 0 1rem;padding-top:1.15rem;border-top:1px solid var(--line);
+  font-family:var(--font-ui);font-size:.86rem
+}
+.yib-pager .yib-step{color:var(--accent);text-decoration:none}
+.yib-pager .yib-step:hover{text-decoration:underline}
+.yib-pager .yib-step-mid{color:var(--muted)}
+
+/* The index of years. */
+.yib-years{list-style:none;margin:0;padding:0}
+.yib-year-row{border-bottom:1px solid var(--line)}
+.yib-year-row a{
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:1.4rem;
+  align-items:center;padding:1rem 0;text-decoration:none;color:inherit
+}
+.yib-year-num{
+  font-family:var(--font-display);font-size:1.9rem;letter-spacing:-.02em;
+  color:var(--text);font-variant-numeric:tabular-nums
+}
+.yib-year-row a:hover .yib-year-num{color:var(--accent)}
+.yib-year-meta{font-family:var(--font-ui);font-size:.86rem;color:var(--muted)}
+.yib-year-covers{display:flex;gap:.3rem}
+.yib-year-covers img{
+  border-radius:2px;background:var(--accent-soft);
+  box-shadow:0 2px 8px -4px rgba(56,34,15,.55)
+}
+
+/* On a phone the shelf tightens, the best-of goes single column, and the cover
+   strip in the year rows is dropped rather than squeezed. */
+@media (max-width:700px){
+  .yib-shelf{grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:.45rem}
+  .yib-best{grid-template-columns:1fr;gap:.9rem}
+  .yib-months{gap:.3rem}
+  .yib-month-track{height:68px}
+  .yib-year-covers{display:none}
+  .yib-hero .yib-lede{font-size:1.02rem}
+}
