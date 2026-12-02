@@ -540,6 +540,13 @@
   #selbar .dot[data-c="green"]{background:#8FDD8F}
   #selbar .dot[data-c="blue"]{background:#8FC0F5}
   #selbar .dot[data-c="pink"]{background:#F5A6C8}
+  /* The fifth dot is a picker: any colour, the same rainbow the fold palette
+     wears. The input fills it invisibly to catch the click. */
+  #selbar .dot.custom{position:relative;overflow:hidden;border-style:dashed;
+    border-color:var(--accent-line);
+    background:conic-gradient(#C8452F,#C48A2E,#8FDD8F,#2F8A87,#8FC0F5,#7B4B94,#C8452F)}
+  #selbar .dot.custom input{position:absolute;inset:-8px;width:44px;height:44px;
+    padding:0;border:0;background:none;cursor:pointer;opacity:0}
   #selbar .abtn,#annpop .abtn{
     padding:5px 9px;border-radius:8px;font-size:12.5px;background:var(--panel2);
     border:1px solid var(--line);white-space:nowrap;
@@ -1118,19 +1125,18 @@
           holds through the night. The same settings live in the reading panel.</div>
       </div>
     </div>
-    <div id="setwrap">
-      <button id="setbtn" title="Reading settings — text, spacing, light, motion (S)"
-              aria-expanded="false" aria-label="Reading settings">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/>
-          <path d="M12 3v2m0 14v2M3 12h2m14 0h2M5.6 5.6l1.4 1.4m10 10l1.4 1.4m0-12.8l-1.4 1.4m-10 10L5.6 18.4"/></svg>
-      </button>
-      <div id="settings" hidden role="dialog" aria-label="Reading settings"></div>
-    </div>
     <button id="quotebtn" class="ibtn" title="Turn the selection into a quote card"
             aria-label="Quote card">
       <span class="ti ti-q">“</span></button>
     <button id="spritzbtn" class="ibtn" title="Speed-read this chapter (Spritz)"
             aria-label="Speed read"><span class="ti ti-s">»</span></button>
+    <div id="setwrap">
+      <button id="setbtn" title="Reading settings — text, spacing, motion (S)"
+              aria-expanded="false" aria-label="Reading settings">
+        <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <div id="settings" hidden role="dialog" aria-label="Reading settings"></div>
+    </div>
     <button id="pinbarbtn" class="ibtn" title="Pin the menu bar (keep it visible)"
             aria-pressed="false" aria-label="Pin menu bar">📌</button>
     <!-- MoonReader sync is parked for the moment: the dialog and its import
@@ -1197,6 +1203,12 @@
           <a data-exp="md" download>Markdown</a>
           <a data-exp="html" download>HTML</a>
           <a data-exp="txt" download>Text</a>
+        </div>
+        <div class="sidehead"><span>Send to a notes app</span></div>
+        <div class="exportrow">
+          <a data-exp="obsidian" download title="Markdown with YAML front matter and tags">Obsidian</a>
+          <a data-exp="joplin" download title="Markdown with inline #tags">Joplin</a>
+          <a data-exp="notion" download title="Markdown without front matter">Notion</a>
         </div>
       </div>
       <div class="pane" id="foldspane" hidden>
@@ -1724,13 +1736,6 @@
       dim.style.opacity = String(Math.round((100 - bright) * 0.85) / 100);
     }
     syncLightPop(p);
-    const slider = $("blue");
-    if (slider) {
-      slider.disabled = !!p.blueauto;
-      slider.title = p.blueauto
-        ? "Locked: the filter follows the time of day"
-        : "Warm tint over the page, easier on the eyes at night";
-    }
     const veil = $("veil");
     if (veil) veil.classList.toggle("on",
       document.documentElement.dataset.theme === "sepia");
@@ -1752,9 +1757,6 @@
     set("lh", String(lh));
     set("ps", String(ps));
     set("indent", String(indent));
-    const autoBlue = !!p.blueauto;
-    const manualBlue = Math.min(100, Math.max(0, Number(p.blue) || 0));
-    set("blue", String(autoBlue ? blueLevel(p) : manualBlue));
     set("wstep", p.wstep || "line");
     set("anim", p.anim || "curl");
     set("speedstyle", p.speedstyle === "swift" ? "swift" : "spritz");
@@ -1767,7 +1769,6 @@
       $("foldc").value = foldColor(foldCustom ? fc : p.foldc);
     }
     chk("hyphen", p.hyphen);
-    chk("blueauto", p.blueauto);
     set("width", p.width === "fill" ? "fill" : p.width === "comfort"
       ? "comfort" : "a4");
     // Untouched sliders show the padding this layout uses, not a bare 0:
@@ -1790,7 +1791,6 @@
     txt("lhval", lh.toFixed(2));
     txt("psval", ps === 0 ? "none" : ps.toFixed(1) + "em");
     txt("indentval", indent === 0 ? "none" : indent.toFixed(2) + "em");
-    txt("blueval", blueLevel(p) + "%" + (p.blueauto ? " auto" : ""));
     document.querySelectorAll("[data-fmtrow]").forEach((r) => {
       r.hidden = !($("bookfmt") && $("bookfmt").options.length);
     });
@@ -1897,11 +1897,8 @@
       rr.append(rb, rall); textmenu.append(rr);
     }
 
-    add(heading("Eye protection"));
-    add(rangeRow("ComfortLight", "blue", 0, 100, 5,
-      "Warmth over the page — white by day, candlelight at night"));
-    add(checkRow("Follow the time of day", "blueauto",
-      "Stronger after sunset, lighter by day"));
+    // Light lives behind the sun in the header (brightness, ComfortLight,
+    // Auto and Bedtime), not in here: one place for the screen itself.
 
     add(heading("Motion & scrolling"));
     add(pickRow("Page turn", "anim", [["curl", "Curl"], ["slide", "Slide"],
@@ -1972,7 +1969,6 @@
     live("lh", "lh", Number);
     live("ps", "ps", Number);
     live("indent", "indent", Number);
-    live("blue", "blue", Number);
     live("padx", "padx", Number);
     live("pady", "pady", Number);
     live("padb", "padb", Number);
@@ -1987,7 +1983,6 @@
       });
     };
     flag("hyphen", "hyphen");
-    flag("blueauto", "blueauto");
     const pick = (id, key) => {
       const node = $(id);
       if (!node) return;
@@ -2458,7 +2453,7 @@
           <div class="q">${a.quote ? esc(a.quote) : "<em>no quote</em>"}</div>
           ${a.note ? `<div class="n">${esc(a.note)}</div>` : ""}
           <div class="foot">
-            <span><i class="swatch sw-${esc(a.color || "yellow")}"></i>${esc(a.chapter_title || ("Chapter " + a.chapter))}</span>
+            <span><i class="swatch${isHex(a.color) ? "" : " sw-" + esc(a.color || "yellow")}"${isHex(a.color) ? ` style="background:${esc(a.color)}"` : ""}></i>${esc(a.chapter_title || ("Chapter " + a.chapter))}</span>
             <span>
               <button data-jump="${esc(a.id)}" title="Go to this highlight">open</button>
               <button class="rm" data-rmann="${esc(a.id)}" title="Delete this highlight">delete</button>
@@ -3132,23 +3127,54 @@
     }
   }
 
+  // A highlight's colour is one of the four presets or any #rrggbb the reader
+  // picked. The presets are stylesheet rules; a colour of their own gets a rule
+  // written here, because ::highlight() names cannot be made up on the fly.
+  function hlName(color) {
+    if (HL.includes(color)) return "crawler-" + color;
+    return isHex(color) ? "crawler-hl-" + color.slice(1).toLowerCase() : null;
+  }
+  function hexToRgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+  let hlCustomUsed = [];
   function applyHighlights() {
     live = [];
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
     HL.forEach((c) => CSS.highlights.delete("crawler-" + c));
+    hlCustomUsed.forEach((n) => CSS.highlights.delete(n));
+    hlCustomUsed = [];
     const groups = {};
     st.annotations.forEach((a) => {
       if (a.kind !== "highlight" || a.chapter !== cur || !a.start || !a.end) return;
       const range = resolveRange(a.start, a.end);
       if (!range || range.collapsed) return;
       live.push({ ann: a, range: range });
-      (groups[a.color] || (groups[a.color] = [])).push(range);
+      const name = hlName(a.color);
+      if (!name) return;
+      (groups[name] || (groups[name] = [])).push(range);
     });
-    HL.forEach((c) => {
-      if (groups[c] && groups[c].length) {
-        CSS.highlights.set("crawler-" + c, new Highlight(...groups[c]));
+    const presetNames = HL.map((c) => "crawler-" + c);
+    const custom = Object.keys(groups).filter((n) => !presetNames.includes(n));
+    let sheet = document.getElementById("hlcustomcss");
+    if (custom.length) {
+      if (!sheet) {
+        sheet = document.createElement("style");
+        sheet.id = "hlcustomcss";
+        document.head.appendChild(sheet);
       }
+      sheet.textContent = custom.map((n) => {
+        const hex = "#" + n.slice("crawler-hl-".length);
+        return `::highlight(${n}){background-color:${hexToRgba(hex, 0.5)};color:inherit}`;
+      }).join("\n");
+    } else if (sheet) {
+      sheet.textContent = "";
+    }
+    Object.keys(groups).forEach((n) => {
+      CSS.highlights.set(n, new Highlight(...groups[n]));
     });
+    hlCustomUsed = custom;
   }
 
   let findState = { q: "", results: [], curMark: -1 };
@@ -3338,6 +3364,9 @@
     const rect = range.getBoundingClientRect();
     const bar = $("selbar");
     bar.innerHTML = HL.map((c) => `<button class="dot" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
+      '<label class="dot custom" title="Highlight in any colour">' +
+        '<input type="color" id="hlcustom" value="#FFD84D" ' +
+          'aria-label="Pick a highlight colour"></label>' +
       '<button class="abtn" data-do="note" title="Highlight and write a note" aria-label="Note">' +
         '<svg viewBox="0 0 24 24"><path d="M12 20h8"/>' +
         '<path d="M16.8 3.7a2 2 0 012.8 2.8L7.5 18.6 3 20l1.4-4.5L16.8 3.7z"/></svg></button>' +
@@ -3360,6 +3389,9 @@
         '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/>' +
         '<path d="M5 15V6a2 2 0 012-2h8"/></svg></button>';
     place(bar, rect.left + rect.width / 2, rect.top, true);
+    // The picker reports the colour when it closes; that is the highlight.
+    const hp = $("hlcustom");
+    if (hp) hp.addEventListener("change", () => addHighlight(hp.value, ""));
   }
 
   function showAnnPop(item, x, y) {

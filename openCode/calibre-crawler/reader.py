@@ -41,6 +41,19 @@ STATE_PATH = HERE / "reader-state.json"
 CACHE_DIR = HERE / ".reader-cache"
 
 COLORS = {"yellow", "green", "blue", "pink"}
+
+_HEX = re.compile(r"^#[0-9a-f]{6}$", re.I)
+
+
+def norm_color(value) -> str:
+    """A highlight is one of the four presets, or any #rrggbb the reader picked.
+
+    Anything else falls back to yellow, so a corrupt colour cannot break a render.
+    """
+    c = str(value or "yellow").strip()
+    if c in COLORS:
+        return c
+    return c.lower() if _HEX.match(c) else "yellow"
 MAX_ANNOTATIONS = 2000
 MAX_NOTES = 500
 MAX_CARDS = 2000
@@ -153,11 +166,11 @@ def _clean_ann(ann: dict) -> dict:
         chapter = max(1, int(ann.get("chapter") or 1))
     except (TypeError, ValueError):
         chapter = 1
-    color = str(ann.get("color") or "yellow")
+    color = norm_color(ann.get("color"))
     return {
         "id": str(ann.get("id") or "")[:40],
         "kind": kind,
-        "color": color if color in COLORS else "yellow",
+        "color": color,
         "chapter": chapter,
         "chapter_title": str(ann.get("chapter_title") or "")[:200],
         "quote": str(ann.get("quote") or "")[:4000],
@@ -206,8 +219,8 @@ def update_annotation(key: str, ann_id: str, patch: dict) -> dict | None:
             if a.get("id") == ann_id:
                 if "note" in patch:
                     a["note"] = str(patch.get("note") or "")[:4000]
-                if str(patch.get("color")) in COLORS:
-                    a["color"] = str(patch["color"])
+                if patch.get("color"):
+                    a["color"] = norm_color(patch["color"])
                 return dict(a)
         return None
 
@@ -658,6 +671,68 @@ def export_markdown(key: str, meta: dict) -> str:
     return "\n".join(out).rstrip() + "\n"
 
 
+def export_note(key: str, meta: dict, target: str) -> str:
+    """One book's marks and words as a Markdown note shaped for a notes app.
+
+    All three read Markdown, so the note is the same body: what changes is the
+    wrapping each app understands - YAML front matter and plain tags for
+    Obsidian, inline #tags for Joplin, and no front matter for Notion (it would
+    import the YAML as literal text).
+    """
+    st = book_state(key)
+    anns = st["annotations"]
+    notes = st["notes"]
+    vocab = vocab_cards(key)
+    title = meta.get("title") or "Untitled"
+    authors = ", ".join(meta.get("authors") or [])
+    stamp = time.strftime("%Y-%m-%d")
+    highlights = [a for a in anns if a.get("quote")]
+    out: list[str] = []
+    if target == "obsidian":
+        out += ["---", f'title: "{title}"']
+        if authors:
+            out.append(f'author: "{authors}"')
+        out += ["source: Calibre Crawler", "tags:", "  - books",
+                "  - highlights", f"created: {stamp}", "---", ""]
+    out += [f"# {title}", ""]
+    if authors:
+        out += [f"**{authors}**", ""]
+    bits = [f"{len(highlights)} highlight{'s' if len(highlights) != 1 else ''}",
+            f"{len(notes)} note{'s' if len(notes) != 1 else ''}",
+            f"{len(vocab)} word{'s' if len(vocab) != 1 else ''}"]
+    out += [" · ".join(bits) + f" · {stamp}", ""]
+    if target == "joplin":
+        out += ["#books #highlights", ""]
+    if highlights:
+        out += ["## Highlights", ""]
+        for ch, ch_title, items in _group_by_chapter(highlights):
+            out += [f"### {ch_title}", ""]
+            for a in items:
+                out += _quote_lines(a["quote"]) + [""]
+                if a.get("note"):
+                    out += [f"**Note:** {a['note']}", ""]
+                out += [f"*{norm_color(a.get('color'))} · "
+                        f"{str(a.get('created', ''))[:10]}*", "", "---", ""]
+    if notes:
+        out += ["## Notes", ""]
+        for ch, ch_title, items in _group_by_chapter(notes):
+            out += [f"### {ch_title}", ""]
+            for n in items:
+                out += [n["text"], ""]
+    if vocab:
+        out += ["## Vocabulary", "", "| Word | Meaning | Where |",
+                "| --- | --- | --- |"]
+        for v in vocab:
+            word = " ".join(str(v["word"]).split()).replace("|", "\\|")
+            meaning = " ".join(str(v["meaning"] or "").split()).replace("|", "\\|")
+            where = v.get("kind") or "word"
+            out.append(f"| **{word}** | {meaning} | {where} |")
+        out.append("")
+    if not highlights and not notes and not vocab:
+        out += ["_Nothing marked yet._", ""]
+    return "\n".join(out).rstrip() + "\n"
+
+
 def export_text(key: str, meta: dict) -> str:
     st = book_state(key)
     anns = st["annotations"]
@@ -732,8 +807,11 @@ def export_html(key: str, meta: dict) -> str:
         for ch, ch_title, items in _group_by_chapter(anns):
             parts.append(f"<h3>{html.escape(ch_title)}</h3>")
             for a in items:
-                color = a.get("color") if a.get("color") in COLORS else "yellow"
-                parts.append(f'<blockquote><mark class="c-{color}">'
+                color = norm_color(a.get("color"))
+                # The four presets are classes; a picked colour carries its own.
+                mark = (f' class="c-{color}"' if color in COLORS
+                        else f' style="background:{color}66"')
+                parts.append(f'<blockquote><mark{mark}>'
                              f'{html.escape(a["quote"])}</mark></blockquote>')
                 if a.get("note"):
                     parts.append(f'<p class="note">{html.escape(a["note"]).replace(chr(10), "<br>")}</p>')
@@ -882,6 +960,9 @@ def export(key: str, meta: dict, fmt: str) -> tuple[str, str, str]:
         return export_cards(key, meta, "csv")
     if fmt == "cards-json":
         return export_cards(key, meta, "json")
+    if fmt in ("obsidian", "joplin", "notion"):
+        return (export_note(key, meta, fmt), "text/markdown; charset=utf-8",
+                f"{title} - {fmt}.md")
     if fmt in ("html", "htm"):
         return export_html(key, meta), "text/html; charset=utf-8", f"{title} - notes.html"
     if fmt == "txt":

@@ -305,3 +305,20 @@
   which pulled every popover inside it out from under the pointer mid-drag. The
   hide now waits while a header menu is open (light panel, settings, export,
   saved searches, more).
+- Highlights can now take any colour, not just the four presets: a fifth rainbow
+  dot in the selection bar opens the system picker, the `#rrggbb` is stored on
+  that one highlight, and its `::highlight()` rule is written at paint time (a
+  name per colour, since the preset rules are fixed in the stylesheet). The
+  server had been silently turning every unknown colour into yellow
+  (`COLORS` in reader.py); `norm_color` now keeps any `#rrggbb`, and the mark
+  card and the HTML export show it.
+- Exports for notes apps: the Marks panel grows a "Send to a notes app" row
+  under Export, with Obsidian, Joplin and Notion Markdown for the open book. One body - highlights grouped by
+  chapter with their notes, then a vocabulary table - wrapped for each app:
+  YAML front matter and `tags:` for Obsidian, inline `#books #highlights` for
+  Joplin, and no front matter for Notion, which would otherwise import the YAML
+  as literal text (`export_note` in reader.py).
+- The screen's light now lives in one place: brightness, ComfortLight, Auto and
+  Bedtime behind the sun button, and the reading panel's eye-protection rows are
+  gone. The reading settings button is a hamburger (it was a gear, the same shape
+  the light button used) and sits next to the pin.

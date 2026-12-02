@@ -77,4 +77,23 @@ The band appears only because the blue light filter does not covers the gap left
 --- 
 1. An option to review the master Vocabulary too.
 2. The listen function is not working.
-3. And can we have a nice Icons instead of Note, Card, Define, Listen, Translate, Copy , they already have tooltips? (Use Nice elegant icons please)  
+3. And can we have a nice Icons instead of Note, Card, Define, Listen, Translate, Copy , they already have tooltips? (Use Nice elegant icons please) 
+4. Option of right-clicking(or a long-pressing) the fold and changing the color. I should choose different colors for different folds.
+
+---
+1. Can we implement this 
+	https://help.kobo.com/hc/en-us/articles/360017481174-Adjust-ComfortLight-PRO-on-your-Kobo-eReader
+	https://help.kobo.com/hc/en-us/articles/360017481234-Adjust-your-Kobo-eReader-s-screen-brightness
+
+
+---
+Hope you are updating the documentations.
+Implement order should be whichever is faster.
+
+1. Can we connect to Obsidian, Joplin, Notion have option to export highlight highlights/notes/Vocab book wise to these apps?
+2. I have downloaded KOreader source in myResources/ check and see what can we implement?
+3. Also add that rainbow color picker option for highlights too.
+4. move the eye-protection menu from reader setting to Screen light menu.
+5. Also change the Reader setting button to a hamburger-menu as Screen light button also uses the same icon and move the button just before the pin menu button.
+
+---
