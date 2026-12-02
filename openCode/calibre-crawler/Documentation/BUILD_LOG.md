@@ -322,3 +322,11 @@
   Bedtime behind the sun button, and the reading panel's eye-protection rows are
   gone. The reading settings button is a hamburger (it was a gear, the same shape
   the light button used) and sits next to the pin.
+- The speed-read and quote buttons in the header are drawn, not glyphs: the
+  two-triangle arrow from SVGrepo's "triangle double arrow right", both
+  paths filled `#B40101`, and the circled quote from "double quote round",
+  filled `#FFD700`. They carry their own size and fill (the shared toolbar
+  rule would give every button svg a 16px box and a white 1.8px stroke,
+  which put a halo round these), and they keep the toolbar's own box - the
+  border and wash their neighbours have - so the coloured symbol sits in the
+  row instead of floating above it.

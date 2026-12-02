@@ -179,8 +179,9 @@
   .htools .ibtn{min-width:36px;padding:0 8px;display:inline-flex;
     align-items:center;justify-content:center}
   .ibtn .ti{font:600 17px/1 var(--serif);transform:translateY(.5px)}
-  .ibtn .ti-q{font-size:26px;line-height:1;transform:none;color:#FFD700}
-  .ibtn .ti-s{font:700 22px/1 var(--ui);color:#AF0514}
+  /* Drawn icons stay their own size and colour; the shared toolbar rule gives
+     every button svg a 16px box and a white stroke, which would halo these. */
+  .htools .ibtn .isvg{width:19px;height:19px;stroke:none;display:block}
   .nav{display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.06);
     border-radius:8px;border:1px solid rgba(255,255,255,.14);padding:0 2px}
   .nav button{border:none;background:none;font-size:17px;padding:0 9px}
@@ -1127,9 +1128,15 @@
     </div>
     <button id="quotebtn" class="ibtn" title="Turn the selection into a quote card"
             aria-label="Quote card">
-      <span class="ti ti-q">“</span></button>
+      <svg class="isvg" viewBox="-1 0 19 19" aria-hidden="true">
+        <path d="M16.417 9.583A7.917 7.917 0 1 1 8.5 1.666a7.917 7.917 0 0 1 7.917 7.917zm-8.758.15a3.333 3.333 0 0 0-.362-2.507 2.543 2.543 0 0 0-.908-.851 2.504 2.504 0 0 0-1.364-.278 2.259 2.259 0 0 0-1.297 3.99 2.23 2.23 0 0 0 2.515.211 3.335 3.335 0 0 1-1.655 1.403 3.942 3.942 0 0 1-.485.164 1.84 1.84 0 0 0-.445.128.567.567 0 0 0 .32 1.059 2.496 2.496 0 0 0 .5-.113 5.2 5.2 0 0 0 .475-.161A4.37 4.37 0 0 0 7.57 10.07q.053-.167.09-.337zm6.34 0a3.331 3.331 0 0 0-.362-2.507 2.54 2.54 0 0 0-.908-.851 2.502 2.502 0 0 0-1.364-.278 2.259 2.259 0 0 0-1.297 3.99 2.229 2.229 0 0 0 2.515.211 3.334 3.334 0 0 1-1.654 1.403 3.96 3.96 0 0 1-.486.164 1.847 1.847 0 0 0-.445.128.568.568 0 0 0 .32 1.059 2.496 2.496 0 0 0 .5-.113q.241-.07.475-.161a4.37 4.37 0 0 0 2.617-2.708q.052-.167.089-.337z" fill="#FFD700"/>
+      </svg></button>
     <button id="spritzbtn" class="ibtn" title="Speed-read this chapter (Spritz)"
-            aria-label="Speed read"><span class="ti ti-s">»</span></button>
+            aria-label="Speed read">
+      <svg class="isvg" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M9.113,15.495 C8.531,16.076 7.01,16.395 7.01,14.494 L7.01,1.506 C7.01,-0.333 8.531,-0.076 9.113,0.506 L15.557,6.948 C16.137,7.529 16.137,8.47 15.557,9.052 L9.113,15.495 L9.113,15.495 Z" fill="#B40101"/>
+        <path d="M2.113,15.495 C1.531,16.076 0.01,16.395 0.01,14.494 L0.01,1.506 C0.01,-0.333 1.531,-0.076 2.113,0.506 L8.557,6.948 C9.137,7.529 9.137,8.47 8.557,9.052 L2.113,15.495 L2.113,15.495 Z" fill="#B40101"/>
+      </svg></button>
     <div id="setwrap">
       <button id="setbtn" title="Reading settings — text, spacing, motion (S)"
               aria-expanded="false" aria-label="Reading settings">
