@@ -2448,17 +2448,27 @@ class Handler(BaseHTTPRequestHandler):
         """The master vocabulary list across all books."""
         op = str(payload.get("op") or "list")
         card = None
+        copied = None
         try:
             if op == "add":
                 card = book_reader.add_master_vocab(
                     payload.get("card") or {}, payload.get("source") or "")
+            elif op == "from-book":
+                # A word picked in the book (or the whole book's list) is
+                # copied over only when the reader asks for it.
+                key = str(payload.get("key", ""))
+                if not valid_key(key):
+                    return self._error(404, "unknown book")
+                copied = book_reader.add_master_from_book(
+                    key, str(payload.get("id") or ""),
+                    str(payload.get("book") or ""))
             elif op == "delete":
                 book_reader.delete_master_vocab(str(payload.get("id", "")))
             elif op != "list":
                 return self._error(400, "unknown operation")
         except book_reader.Unsupported as exc:
             return self._error(400, str(exc))
-        return self._json({"ok": True, "card": card,
+        return self._json({"ok": True, "card": card, "copied": copied,
                            "vocab": book_reader.master_vocab()})
 
     def _reader_note(self, payload):

@@ -283,6 +283,15 @@
     padding:10px 6px 6px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;
     color:var(--muted);font-family:var(--ui);
   }
+  /* The master list is a drawer: its heading carries a caret to open it, so
+     every book's words are only fetched when the reader asks for them. */
+  .sidehead .sideacts{display:flex;align-items:center;gap:4px}
+  .sidehead .accbtn{display:inline-flex;align-items:center;padding:0 2px;
+    background:none;border:0;color:var(--muted);cursor:pointer;line-height:1}
+  .sidehead .accbtn svg{width:11px;height:11px;stroke:currentColor;fill:none;
+    stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;display:block;
+    transition:transform .15s}
+  .sidehead .accbtn[aria-expanded="true"] svg{transform:rotate(90deg)}
   .sidehead button{
     padding:4px 8px;border-radius:7px;background:var(--accent-soft);
     border:1px solid var(--accent-line);color:var(--text);font-size:12px;
@@ -329,6 +338,7 @@
   .markcard .foot{display:flex;align-items:center;justify-content:space-between;gap:6px;
     margin-top:7px;color:var(--dim);font-size:11px}
   .markcard .foot a,.markcard .foot button{color:var(--link);font-size:11px;padding:0}
+  .markcard .foot .acts{display:flex;align-items:center;gap:8px}
   .markcard .foot button.rm{color:var(--err,#B12704)}
   .swatch{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
   .sw-yellow{background:#F5C518}.sw-green{background:#5FB85F}
@@ -1186,8 +1196,16 @@
           <a data-vocab="vocab-json" download title="JSON for other tools">JSON</a>
         </div>
         <div class="sidehead"><span>Master vocabulary (all books)</span>
-          <button id="mvstudybtn" title="Review every saved word, from every book">Review</button>
-          <span id="mastervocabcount"></span></div>
+          <div class="sideacts">
+            <span id="mastervocabcount"></span>
+            <button id="mastertoggle" class="accbtn" aria-expanded="false"
+                    aria-controls="masterwrap" title="Show the master list">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6l6 6-6 6"/></svg></button>
+            <button id="addallmaster" title="Copy every word in this book into the master list">+ All</button>
+            <button id="mvstudybtn" title="Review every saved word, from every book">Review</button>
+          </div></div>
+        <div id="masterwrap" hidden>
         <div id="mastervocablist"></div>
         <div class="sidehead"><span>Export master</span></div>
         <div class="exportrow">
@@ -1195,6 +1213,7 @@
           <a data-mastervocab="csv" download title="CSV for a spreadsheet">CSV</a>
           <a data-mastervocab="json" download title="JSON for other tools">JSON</a>
           <a data-mastervocab="md" download title="Markdown list">Markdown</a>
+        </div>
         </div>
       </div>
       <div class="pane" id="markspane" hidden>
@@ -3687,6 +3706,8 @@
     if (rmCardBtn) { removeCard(rmCardBtn.dataset.rmcard); return; }
     const rmVocabBtn = e.target.closest("[data-rmvocab]");
     if (rmVocabBtn) { removeVocab(rmVocabBtn.dataset.rmvocab); return; }
+    const toMasterBtn = e.target.closest("[data-tomaster]");
+    if (toMasterBtn) { copyToMaster(toMasterBtn.dataset.tomaster); return; }
     const rmNote = e.target.closest("[data-rmnote]");
     if (rmNote) { removeNote(rmNote.dataset.rmnote); return; }
 
@@ -4284,15 +4305,19 @@
     const list = vocab();
     $("vocabcount").textContent = list.length ? "(" + list.length + ")" : "";
     $("vstudybtn").disabled = !list.length;
+    // Newest first: the word just saved is the one at the top.
     $("vocablist").innerHTML = list.length
-      ? list.map((v) => `<div class="markcard">
+      ? list.slice().reverse().map((v) => `<div class="markcard">
           <div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div>
           <div class="n">${esc(v.meaning)}</div>
           <div class="foot">
             <span class="kind">${v.kind === "translation"
               ? "translation" + (v.lang ? " · " + esc(langName(v.lang)) : "")
               : "definition"}</span>
-            <button class="rm" data-rmvocab="${esc(v.id)}" title="Delete this word">Delete</button>
+            <span class="acts">
+              <button class="add" data-tomaster="${esc(v.id)}" title="Copy this word into the master list">+ Master</button>
+              <button class="rm" data-rmvocab="${esc(v.id)}" title="Delete this word">Delete</button>
+            </span>
           </div>
         </div>`).join("")
       : '<div class="noteempty">Double-click a word in the book, then press “+ Vocabulary” in its definition. Or translate a selection and save that.</div>';
@@ -4313,7 +4338,7 @@
     const box = $("mastervocablist");
     if (!box) return;
     box.innerHTML = arr.length
-      ? arr.map((v) => `<div class="markcard">
+      ? arr.slice().reverse().map((v) => `<div class="markcard">
           <div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div>
           <div class="n">${esc(v.meaning)}</div>
           <div class="foot">
@@ -4329,11 +4354,54 @@
     });
   }
 
+  let masterLoaded = false, masterOpen = false;
+
+  // The master list is only fetched the first time it is opened.
+  function toggleMaster() {
+    masterOpen = !masterOpen;
+    $("masterwrap").hidden = !masterOpen;
+    $("mastertoggle").setAttribute("aria-expanded", String(masterOpen));
+    if (masterOpen && !masterLoaded) {
+      masterLoaded = true;
+      loadMasterVocab();
+    }
+  }
+
   async function loadMasterVocab() {
     try {
       const data = await fetch("/api/reader/master-vocab").then((r) => r.json());
       renderMasterVocab(data.vocab || []);
     } catch (e) {}
+  }
+
+  // Copying, not moving: the book keeps its word either way.
+  async function copyToMaster(id) {
+    try {
+      const data = await api("/api/reader/master-vocab", { op: "from-book",
+        key: KEY, id: id,
+        book: (typeof M !== "undefined" && M && M.title) ? M.title : "" });
+      masterLoaded = true;
+      renderMasterVocab(data.vocab || []);
+      const copied = data.copied || {};
+      toast(copied.added ? "Copied to the master list."
+        : "Already in the master list.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function copyAllToMaster() {
+    if (!vocab().length) { toast("This book has no words yet."); return; }
+    try {
+      const data = await api("/api/reader/master-vocab", { op: "from-book",
+        key: KEY,
+        book: (typeof M !== "undefined" && M && M.title) ? M.title : "" });
+      masterLoaded = true;
+      renderMasterVocab(data.vocab || []);
+      const copied = data.copied || {};
+      toast(copied.added
+        ? copied.added + " word" + (copied.added === 1 ? "" : "s") +
+          " copied to the master list."
+        : "Every word is already in the master list.");
+    } catch (err) { toast(err.message); }
   }
 
   async function removeMasterVocab(id) {
@@ -4358,7 +4426,6 @@
         chapter: cur, chapter_title: currentTitle() } });
       st = data.state;
       renderMarks();
-      loadMasterVocab();
       toast(data.card && data.card.duplicate
         ? "Already in Vocabulary - meaning updated."
         : "Saved to Vocabulary.");
@@ -4595,7 +4662,6 @@
   async function start() {
     applyPrefs();
     renderMarks();
-    loadMasterVocab();
     if (!KEY) { showShelf(); return; }
     let data;
     try {
@@ -5076,6 +5142,8 @@
   }
   if ($("vstudybtn")) $("vstudybtn").onclick = openVocabStudy;
   if ($("mvstudybtn")) $("mvstudybtn").onclick = openMasterVocabStudy;
+  if ($("mastertoggle")) $("mastertoggle").onclick = toggleMaster;
+  if ($("addallmaster")) $("addallmaster").onclick = copyAllToMaster;
   // Read aloud had a key (L) but no click: the toolbar button did nothing.
   if ($("listen")) $("listen").onclick = toggleListen;
   if ($("autobtn")) $("autobtn").onclick = () => setAuto(!autoOn);

@@ -370,7 +370,7 @@ def add_vocab(key: str, raw: dict) -> dict:
         raise Unsupported("a vocabulary card needs a meaning")
 
     def work(ent: dict) -> dict:
-        for old in ent["vocab"]:
+        for i, old in enumerate(ent["vocab"]):
             if (str(old.get("word", "")).lower() == card["word"].lower()
                     and old.get("kind") == card["kind"]
                     and (old.get("lang") or "") == card["lang"]):
@@ -379,6 +379,10 @@ def add_vocab(key: str, raw: dict) -> dict:
                     old["pos"] = card["pos"]
                 if card["phonetic"]:
                     old["phonetic"] = card["phonetic"]
+                # Saving a word again makes it the newest entry again, so it
+                # returns to the top of the list.
+                ent["vocab"].pop(i)
+                ent["vocab"].append(old)
                 out = dict(old)
                 out["duplicate"] = True
                 return out
@@ -389,17 +393,9 @@ def add_vocab(key: str, raw: dict) -> dict:
         return dict(card)
 
     try:
-        result = _mutate(key, work)
+        return _mutate(key, work)
     except ValueError as exc:
         raise Unsupported(str(exc))
-    # Keep the master vocabulary list in sync: every word saved to a book is
-    # also appended to the master list (deduped by word/kind/language).
-    try:
-        add_master_vocab(result if isinstance(result, dict) else card,
-                         source=key)
-    except Exception:
-        pass
-    return result
 
 
 def delete_vocab(key: str, card_id: str) -> bool:
@@ -439,9 +435,8 @@ def add_master_vocab(raw, source: str = "") -> dict:
         raise Unsupported("a vocabulary card needs a word")
     if not card["meaning"]:
         raise Unsupported("a vocabulary card needs a meaning")
-
     def work(lst: list) -> dict:
-        for old in lst:
+        for i, old in enumerate(lst):
             if (str(old.get("word", "")).lower() == card["word"].lower()
                     and old.get("kind") == card["kind"]
                     and (old.get("lang") or "") == card["lang"]):
@@ -452,6 +447,8 @@ def add_master_vocab(raw, source: str = "") -> dict:
                     old["phonetic"] = card["phonetic"]
                 if card.get("book"):
                     old["book"] = card["book"]
+                lst.pop(i)
+                lst.append(old)
                 out = dict(old)
                 out["duplicate"] = True
                 return out
@@ -465,6 +462,32 @@ def add_master_vocab(raw, source: str = "") -> dict:
         return _mutate_master(work)
     except ValueError as exc:
         raise Unsupported(str(exc))
+
+
+def add_master_from_book(key: str, card_id: str = "",
+                         book_title: str = "") -> dict:
+    """Copy one of the book's words - or all of them - into the master list.
+
+    Copying, not linking: each master entry is a card of its own, so deleting
+    the word from the book leaves the master copy alone - and deleting the
+    master copy leaves the book alone.
+    """
+    words = [v for v in book_state(key)["vocab"] if v.get("word")]
+    if card_id:
+        words = [v for v in words if str(v.get("id")) == str(card_id)]
+        if not words:
+            raise Unsupported("that word is no longer in this book")
+    added = 0
+    for v in words:
+        card = {k: v.get(k) for k in ("word", "meaning", "kind", "lang",
+                                      "pos", "phonetic", "chapter",
+                                      "chapter_title")}
+        if book_title:
+            card["book"] = book_title
+        saved = add_master_vocab(card, source=book_title or key)
+        if not saved.get("duplicate"):
+            added += 1
+    return {"added": added, "total": len(words)}
 
 
 def delete_master_vocab(card_id: str) -> bool:

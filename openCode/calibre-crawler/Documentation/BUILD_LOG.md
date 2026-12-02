@@ -333,6 +333,18 @@
   sunset, lighter by day), and the strength slider locks while the switch is on,
   exactly as that row did. The filter is the same amber `#FFB468` layer in
   multiply, so nothing about it changed but the name.
+- Vocabulary is newest first in both lists, and saving a word again moves it back
+  to the top (`add_vocab`/`add_master_vocab` re-append on update).
+- The master list is no longer fed by every save: `add_vocab` stopped copying into
+  it, and `add_master_from_book(key, id?)` copies one word - the **+ Master**
+  button on a card - or the whole book's vocabulary - **+ All** in the heading.
+  The list is a drawer now (`#mastertoggle` over `#masterwrap`) fetched on first
+  open, never at startup. A copy carries its own id, so deleting from the book or
+  from the master list leaves the other one alone.
+
+  The master list already held the two words that the old automatic sync had
+  copied in before this change; they were left in place rather than dropped, since
+  they are the reader's own words.
 - The speed-read and quote buttons in the header are drawn, not glyphs: the
   two-triangle arrow from SVGrepo's "triangle double arrow right", both
   paths filled `#B40101`, and the circled quote from "double quote round",
