@@ -592,6 +592,8 @@
     border-radius:9px;background:var(--panel2);padding:8px 11px}
   .librow.empty{color:var(--dim);font-size:12.5px;border-style:dashed;line-height:1.5}
   .librow .lhead{display:flex;align-items:center;gap:9px;min-width:0}
+  .librow .lcheck{display:inline-flex;align-items:center;gap:6px;cursor:pointer;
+    font-size:13px;font-weight:600;white-space:nowrap}
   .librow .ln{font-size:13px;font-weight:600;white-space:nowrap}
   .librow .lc{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;
     white-space:nowrap}
@@ -1998,16 +2000,24 @@
 
   // the Libraries page: one row per library with its path and where it came from
   function renderLibraryCard() {
-    const rows = state.libraries.map((l) =>
+    const total = state.libraries.reduce((n, l) => n + (l.books || 0), 0);
+    const rows = [];
+    rows.push(`<div class="librow liball">` +
+      `<label class="lcheck"><input type="checkbox" class="libtoggle" data-key="*"` +
+        ` ${state.active === "*" ? "checked" : ""}> All libraries</label>` +
+      `<span class="lc">${num(total)} books</span>` +
+    `</div>`);
+    state.libraries.forEach((l) => rows.push(
       `<div class="librow">` +
         `<div class="lhead">` +
-          `<span class="ln">${esc(l.name)}</span>` +
+          `<label class="lcheck"><input type="checkbox" class="libtoggle" data-key="${esc(l.key)}"` +
+            ` ${state.active === l.key ? "checked" : ""}> ${esc(l.name)}</label>` +
           `<span class="lc">${num(l.books)} books</span>` +
           `<span class="src" data-src="${esc(l.source)}" title="Found in ${esc(srcLong(l.source))}">` +
             `${esc(srcLong(l.source))}</span>` +
         `</div>` +
         `<div class="lp" title="${esc(l.path)}">${esc(l.path)}</div>` +
-      `</div>`);
+      `</div>`));
     if (!rows.length) {
       rows.push(`<div class="librow empty">No library found yet. Add one below, or put a
         Calibre library folder under one of the searched folders.</div>`);
@@ -2016,6 +2026,27 @@
     $("calibrecfg").textContent = state.calibreConfig || "not found";
     $("roots").textContent = (state.roots || []).join("   ·   ") || "—";
   }
+
+  // Select/deselect a library from the list via its checkbox.
+  $("liblist").addEventListener("change", async (e) => {
+    const cb = e.target && e.target.classList && e.target.classList.contains("libtoggle")
+      ? e.target : null;
+    if (!cb) return;
+    const key = cb.dataset.key;
+    if (key === "*") {
+      if (cb.checked) await setActiveLib("*");
+      else cb.checked = true; // "All" cannot be deselected
+      renderLibraryCard();
+      return;
+    }
+    if (cb.checked) {
+      await setActiveLib(key);
+    } else if (state.active === key) {
+      await setActiveLib("*");
+    }
+    renderLibraryCard();
+    renderLibraries(state);
+  });
 
   async function setActiveLib(key) {
     if (key === state.active) return;
