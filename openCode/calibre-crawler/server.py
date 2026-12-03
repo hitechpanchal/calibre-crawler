@@ -364,10 +364,16 @@ def counts_for(libs: list[dict]) -> None:
 def active_libraries() -> list[dict]:
     """Libraries to search right now, skipping any whose folder vanished."""
     live = [lib for lib in LIBRARIES if is_library(lib["path"])]
-    if ACTIVE != "*":
-        chosen = [lib for lib in live if lib["key"] == ACTIVE]
-        if chosen:
-            return chosen
+    if ACTIVE == "*":
+        return live
+    if isinstance(ACTIVE, list):
+        if not ACTIVE:
+            return []
+        chosen = [lib for lib in live if lib["key"] in ACTIVE]
+        return chosen
+    chosen = [lib for lib in live if lib["key"] == ACTIVE]
+    if chosen:
+        return chosen
     return live
 
 
@@ -378,7 +384,15 @@ def prune_missing() -> None:
     if len(live) == len(LIBRARIES):
         return
     LIBRARIES[:] = live  # one in-place write: threads never see a half list
-    if ACTIVE != "*" and not lib_by_key(ACTIVE):
+    if ACTIVE == "*":
+        return
+    if isinstance(ACTIVE, list):
+        if not ACTIVE:
+            return  # keep an explicit empty selection
+        ACTIVE = [k for k in ACTIVE if lib_by_key(k)]
+        if not ACTIVE or set(ACTIVE) >= {lib["key"] for lib in live}:
+            ACTIVE = "*"
+    elif ACTIVE != "*" and not lib_by_key(ACTIVE):
         ACTIVE = "*"
 
 
@@ -2084,7 +2098,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/settings":
             return self._set_settings(payload)
         if path == "/api/active":
-            return self._set_active(str(payload.get("key", "*")))
+            return self._set_active(payload)
         if path == "/api/libraries":
             return self._add_library(str(payload.get("path", "")))
         if path == "/api/rescan":
@@ -2153,13 +2167,36 @@ class Handler(BaseHTTPRequestHandler):
             **instance_info(self.server.server_address[1]),
         })
 
-    def _set_active(self, key: str):
+    def _set_active(self, payload: dict):
         global ACTIVE
-        if key != "*" and not lib_by_key(key):
-            return self._error(400, "unknown library")
-        ACTIVE = key
+        keys = payload.get("keys", None)
+        if keys is None:
+            raw = payload.get("key", payload.get("active", "*"))
+            if isinstance(raw, list):
+                keys = raw
+            else:
+                keys = raw
+        if keys == "*" or keys == ["*"]:
+            ACTIVE = "*"
+        elif isinstance(keys, list):
+            valid = [k for k in keys if k != "*" and lib_by_key(k)]
+            live_keys = [lib["key"] for lib in LIBRARIES if is_library(lib["path"])]
+            if not keys:
+                ACTIVE = []
+            elif not valid:
+                ACTIVE = []
+            elif set(valid) >= set(live_keys):
+                ACTIVE = "*"
+            elif len(valid) == 1:
+                ACTIVE = valid[0]
+            else:
+                ACTIVE = valid
+        else:
+            if keys != "*" and not lib_by_key(keys):
+                return self._error(400, "unknown library")
+            ACTIVE = keys
         cfg = load_config()
-        cfg["active"] = key
+        cfg["active"] = ACTIVE
         save_config(cfg)
         return self._json({"ok": True, "active": ACTIVE})
 
@@ -3120,8 +3157,13 @@ def main() -> int:
     counts_for(LIBRARIES)
 
     ACTIVE = cfg.get("active") or "*"
-    if ACTIVE != "*" and not lib_by_key(ACTIVE):
-        ACTIVE = "*"
+    if isinstance(ACTIVE, str):
+        if ACTIVE != "*" and not lib_by_key(ACTIVE):
+            ACTIVE = "*"
+    elif isinstance(ACTIVE, list):
+        ACTIVE = [k for k in ACTIVE if lib_by_key(k)]
+        if ACTIVE and set(ACTIVE) >= {lib["key"] for lib in LIBRARIES}:
+            ACTIVE = "*"
     TOOLS = resolve_tools(cfg)
 
     save_config(cfg)  # remember what we found (save_config writes LIBRARIES)

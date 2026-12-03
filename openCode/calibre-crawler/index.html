@@ -572,7 +572,8 @@
   #toast.err{border-color:var(--err-text);color:var(--err-text)}
   #setup{position:fixed;inset:0;background:var(--overlay);display:grid;place-items:center;
     z-index:70}
-  #setup .card{width:min(560px,92vw);background:var(--panel);border:1px solid var(--line);
+  #setup .card{width:min(560px,92vw);max-height:86vh;overflow:auto;
+    background:var(--panel);border:1px solid var(--line);
     border-radius:14px;padding:26px;box-shadow:0 24px 60px rgba(0,0,0,.4)}
   #setup h2{font:400 20px var(--serif);margin:0 0 8px}
   #setup p{color:var(--muted);font-size:13px;margin:0 0 14px;line-height:1.55}
@@ -1183,8 +1184,10 @@
     if (b.publisher) bits.push(esc(b.publisher));
     const tags = b.tags.slice(0, 3).map((t) => `<span class="tagp">${esc(t)}</span>`).join("");
     const fmts = b.formats.map((f) => `<span class="fmt">${esc(f)}</span>`).join("");
-    const libBadge = state.active === "*"
-      ? `<span class="libbadge">${esc(b.libname)}</span>` : "";
+    const singleLib = Array.isArray(state.active) ? state.active.length === 1
+      : state.active !== "*";
+    const libBadge = singleLib ? ""
+      : `<span class="libbadge">${esc(b.libname)}</span>`;
     const prog = b.progress > 0.002
       ? `<span class="prog" title="Calibre's reading position">
            <b>${Math.round(b.progress * 100)}%</b></span>` : "";
@@ -1339,8 +1342,10 @@
   // Calibre's own virtual libraries, as one-click filters
   function renderVlibs() {
     const names = new Map();
+    const selectedKeys = state.active === "*" ? state.libraries.map((l) => l.key)
+      : (Array.isArray(state.active) ? state.active : [state.active]);
     state.libraries
-      .filter((l) => state.active === "*" || l.key === state.active)
+      .filter((l) => selectedKeys.includes(l.key))
       .forEach((l) => (l.virtual || []).forEach((v) => {
         names.set(v.name, (names.get(v.name) || false) || !!v.ok);
       }));
@@ -1398,9 +1403,11 @@
     if (p.get("undated") === "1") bits.push("no date");
     const sort = p.get("sort");
     if (sort && sort !== "title") bits.push("by " + sort);
-    if (s.lib && s.lib !== "*") {
+    if (s.lib && s.lib !== "*" && !Array.isArray(s.lib)) {
       const lib = state.libraries.find((l) => l.key === s.lib);
       bits.push(lib ? lib.name : "another library");
+    } else if (Array.isArray(s.lib) && s.lib.length && s.lib.length < state.libraries.length) {
+      bits.push(s.lib.length + " libraries");
     }
     return bits.join("  ·  ") || "everything";
   }
@@ -1990,8 +1997,9 @@
       `<option value="${esc(l.key)}">${esc(l.name)} · ${num(l.books)} · ${esc(srcShort(l.source))}</option>`));
     const sel = $("libsel");
     sel.innerHTML = opts.join("");
-    sel.value = state.active;
-    if (sel.value !== state.active) sel.value = "*";
+    const selVal = Array.isArray(state.active) ? "*" : state.active;
+    sel.value = selVal;
+    if (sel.value !== selVal) sel.value = "*";
     renderVlibs();
     sel.title = state.libraries
       .map((l) => `${l.name} — ${l.path}  (from ${srcLong(l.source)})`).join("\n");
@@ -2002,16 +2010,19 @@
   function renderLibraryCard() {
     const total = state.libraries.reduce((n, l) => n + (l.books || 0), 0);
     const rows = [];
+    const selectedKeys = state.active === "*" ? state.libraries.map((l) => l.key)
+      : (Array.isArray(state.active) ? state.active : [state.active]);
+    const allChecked = selectedKeys.length === state.libraries.length;
     rows.push(`<div class="librow liball">` +
       `<label class="lcheck"><input type="checkbox" class="libtoggle" data-key="*"` +
-        ` ${state.active === "*" ? "checked" : ""}> All libraries</label>` +
+        ` ${allChecked ? "checked" : ""}> All libraries</label>` +
       `<span class="lc">${num(total)} books</span>` +
     `</div>`);
     state.libraries.forEach((l) => rows.push(
       `<div class="librow">` +
         `<div class="lhead">` +
           `<label class="lcheck"><input type="checkbox" class="libtoggle" data-key="${esc(l.key)}"` +
-            ` ${state.active === l.key ? "checked" : ""}> ${esc(l.name)}</label>` +
+            ` ${selectedKeys.includes(l.key) ? "checked" : ""}> ${esc(l.name)}</label>` +
           `<span class="lc">${num(l.books)} books</span>` +
           `<span class="src" data-src="${esc(l.source)}" title="Found in ${esc(srcLong(l.source))}">` +
             `${esc(srcLong(l.source))}</span>` +
@@ -2027,34 +2038,60 @@
     $("roots").textContent = (state.roots || []).join("   ·   ") || "—";
   }
 
-  // Select/deselect a library from the list via its checkbox.
+  // Select/deselect libraries from the list via their checkboxes (multi-select).
   $("liblist").addEventListener("change", async (e) => {
     const cb = e.target && e.target.classList && e.target.classList.contains("libtoggle")
       ? e.target : null;
     if (!cb) return;
-    const key = cb.dataset.key;
-    if (key === "*") {
-      if (cb.checked) await setActiveLib("*");
-      else cb.checked = true; // "All" cannot be deselected
-      renderLibraryCard();
-      return;
+    const allCb = $("liblist").querySelector('input.libtoggle[data-key="*"]');
+    const indiv = [...$("liblist").querySelectorAll('input.libtoggle[data-key]:not([data-key="*"])')];
+    if (cb.dataset.key === "*") {
+      if (cb.checked) { indiv.forEach((c) => { c.checked = true; }); if (allCb) allCb.checked = true; }
+      else { indiv.forEach((c) => { c.checked = false; }); if (allCb) allCb.checked = false; }
+    } else {
+      // keep "All" checkbox in sync with the individual ones
+      if (allCb) allCb.checked = indiv.every((c) => c.checked);
     }
-    if (cb.checked) {
-      await setActiveLib(key);
-    } else if (state.active === key) {
-      await setActiveLib("*");
+    const checked = indiv.filter((c) => c.checked).map((c) => c.dataset.key);
+    const allChecked = indiv.length > 0 && checked.length === indiv.length;
+    if (allChecked) {
+      if (allCb) allCb.checked = true;
+      indiv.forEach((c) => { c.checked = true; });
     }
+    let newActive;
+    if (allChecked) {
+      newActive = "*";
+    } else if (checked.length === 0) {
+      newActive = [];
+    } else if (checked.length === 1) {
+      newActive = checked[0];
+    } else {
+      newActive = checked;
+    }
+    try {
+
+      await setActiveLib(newActive);
+      state.expanded.clear();
+      runSearch(true);
+    } catch (err) { toast(err.message, true); }
     renderLibraryCard();
     renderLibraries(state);
   });
 
-  async function setActiveLib(key) {
-    if (key === state.active) return;
-    await post("/api/active", { key });
-    state.active = key;
+  async function setActiveLib(keyOrKeys) {
+    const val = keyOrKeys;
+
+    const same = Array.isArray(val) && Array.isArray(state.active)
+      ? val.length === state.active.length && val.every((v) => state.active.includes(v))
+      : val === state.active;
+    if (same) return;
+    await post("/api/active", Array.isArray(val) ? { keys: val } : { key: val });
+    state.active = val;
     state.selected = null;
     $("detail").classList.remove("on");
-    $("libsel").value = key;
+    const selVal = Array.isArray(val) ? "*" : val;
+    $("libsel").value = selVal;
+    if ($("libsel").value !== selVal) $("libsel").value = "*";
   }
 
   async function boot() {
