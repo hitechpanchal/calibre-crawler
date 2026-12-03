@@ -91,13 +91,15 @@ Per book key (`libid:bookid` or `ext:<path>`):
     Entries with children fold by a caret (a Part heading row folds whole); the
     folded paths live in `crawler.toc.<key>` in localStorage, and a part opens
     itself when the chapter being read is inside it.
-- Page turns: `turn()` is the fallback (slide/fade). The curl runs through
-  `flipSwap()`, which wraps the change that makes the next page in
-  `document.startViewTransition` so the browser snapshots the real page, then
-  styles `::view-transition-old/new(pageflip)` from `html[data-turn="next|back"]`
-  (`#scroller` carries `view-transition-name:pageflip`). The change itself is
-  always applied — never behind a feature check — and a 140ms timer covers a
-  browser that holds the snapshot (hidden tab).
+- Page turns (`prefs.anim`): `curl` (Apple's curl) and `flip` (Google's flip)
+  are sheets of `#page`, copied, placed in a fixed `.turnleaves` host and swung
+  about a hinge in 3D (`addLeaf`); a copied page carries its own text, so no
+  snapshot or View Transition is needed. `leafTurn` decides the slices (one
+  whole page, the spine, or every column), the hinge and the back face, and
+  reports that it took the turn so `goPage` skips its fallback. Apple's curl is
+  slower, with 2000px perspective and a `.turncurl` specular band that fades
+  in; Google's flip is quicker and flatter (3400px) with a straight fold band.
+  `slide`, `fade` and `off` stay on `turn()`, a CSS animation class on `#page`.
 - Book files are borrowed, never held: `EpubBook` opens its zip for the life of
   the parsed copy, so the cache keeps only a few books, closes whatever it drops
   or replaces (`_shut`), and the reader page calls `forget_book()` through
@@ -146,13 +148,18 @@ Per book key (`libid:bookid` or `ext:<path>`):
 - Keyboard: rebindable shortcuts (bigger/smaller/theme), default Shift+= / Shift+- / Shift+D.
 
 ### Preferences (`localStorage` key `crawlerReaderPrefs`)
-size, theme, face, feel, align, cols, flow, autospeed, lh, ps, indent, hyphen,
-blue, blueauto, wstep, anim, foldcolor, side, keys.
+size, theme, face, feel, align, cols, flow, width, padx, pady, padb, autospeed,
+lh, ps, indent, hyphen, blue, blueauto, wstep, anim, foldcolor, side, keys.
 
 ### Features
-- Spread paging: CSS multi-column; page padding 0 in spread; side margins on
-  `main.spread`; turns use `behavior:"instant"`; `step` advances
-  `columns × (columnWidth + gap)`.
+- Spread paging: CSS multi-column; the side padding is the page's own margin
+  (`#page.spread` padding), so a large value insets the open book without
+  squeezing its columns, and `main.spread` carries only the A4 sheet's
+  centring, set inline by `applyWidth`; turns use `behavior:"instant"`;
+  `step` advances `columns × (columnWidth + gap)`. Every paged layout takes
+  the padding, the open book included (30 px by default); the slider is
+  locked at 0 only on a continuous page (`sidePadLocked`). The empty shelf
+  (`#page.spread.empty`) is one plain column.
 - Sepia: sticky `#veil` overlay (multiply blend) over the whole reading area;
   paper stays white.
 - Blue-light filter: `#blue` overlay, opacity from slider or auto time-of-day.

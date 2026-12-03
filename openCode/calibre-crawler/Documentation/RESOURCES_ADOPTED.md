@@ -81,11 +81,37 @@ pipeline").
   that putting the menu line back is all it takes to restore it.
 - Not adopted: **progress sync** over FTP/WebDAV/Dropbox/Drive (there is no
   server to sync with; `CHECKLIST.md` records it as *partial*: import only).
-- Studied, nothing lifted: its **page-turn animations**. The APK's native
-  libraries are format decoders only (`librdpdf`, `libmydjvu`, the image
-  pipeline), so the turns are Java/Canvas drawing with no shader or asset to
-  take. The reader's `leafTurn` already turns a copied page about its hinge
-  with `rotateY`, a real back face and a gutter shade — the same model.
+- Studied, nothing lifted, then rebuilt as its two named turns: its
+  **page-turn animations**. The APK's native libraries are format decoders only
+  (`librdpdf`, `libmydjvu`, the image pipeline), so the turns are Java/Canvas
+  drawing with no shader or asset to take. `com.flyersoft.views.NewCurl3D` and
+  `FlipImageView` turn a page about a hinge with `rotateY`, a back face and a
+  gutter shade — the model the reader's `leafTurn` already had. What was taken
+  is the pair of *named* presets, Apple's curl and Google's flip: the Curl and
+  Flip choices in the Page turn setting, the curl softer and slower with a
+  specular band at its lifted edge, the flip flatter and crisper with a
+  straight fold band.
+
+## Flippy — its page-curl lab, and StPageFlip
+
+`myResources/Flippy_+AI+PDF+&+EPUB+Reader_5.4_APKPure.xapk` is a split bundle
+of five APKs. Its WebView carries `assets/flipbook/curl-lab.html` and
+`assets/flipbook/curl-v2.js`, a WebGL1 curl renderer (Apple = one quad with a
+cylindrical curl in the fragment shader, Naver = a hinged mesh) built on the
+Xerox PARC "page curl shader" maths, and its parameter names are the ones used
+here: lift, snapMs, threshold, shadowW/A, backDim, specA, edgeBend.
+
+- Read, nothing vendored: `curl-v2.js` samples the page as a texture, so it
+  needs a rendered page per turn; this reader's page is live reflowing HTML,
+  which a WebGL quad cannot sample. Its *look* is what was taken: the fold's
+  specular band, the shadow ahead of the fold, and its two speeds.
+- Checked as asked: [StPageFlip](https://nodlik.github.io/StPageFlip/)
+  (`page-flip`) flips fixed-width/height pages that are already DOM elements
+  (or images), `data-density="soft|hard"` picking the fold. It paginates
+  nothing: every column of a reflowed chapter would have to be rebuilt into its
+  own fixed page on every resize, font or padding change, so the reader keeps
+  CSS multi-column pagination and the library was not added. Its hard flip is
+  what the Google preset does here.
 
 ## KOReader — surveyed, nothing adopted yet
 

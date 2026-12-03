@@ -553,7 +553,8 @@ def clear_progress(key: str) -> None:
 def save_prefs(key: str, raw) -> dict:
     """Remember this book's font/text settings so they are restored on reopen."""
     allowed = {"font", "face", "size", "lh", "ps", "indent", "hyphen",
-               "align", "width", "feel", "theme", "padx", "pady", "padb"}
+               "align", "width", "feel", "theme", "padx", "pady", "padb",
+               "cols", "flow"}
     prefs = {}
     if isinstance(raw, dict):
         for k, v in raw.items():
@@ -584,6 +585,14 @@ def save_prefs(key: str, raw) -> dict:
                     pass
             elif k in ("hyphen",):
                 prefs[k] = bool(v)
+            elif k in ("cols",):
+                try:
+                    prefs[k] = min(3, max(1, int(v)))
+                except (TypeError, ValueError):
+                    pass
+            elif k in ("flow",):
+                if v in ("pages", "scroll"):
+                    prefs[k] = v
             else:
                 prefs[k] = v
 

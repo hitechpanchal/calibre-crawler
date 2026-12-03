@@ -443,3 +443,92 @@
   turns, nothing to lift), KOReader surveyed but not yet ported, the Goodreads
   quote maker copied verbatim, the fold and page-turn pens, Kobo's ComfortLight
   and the Spritz reader.
+- The page turn is now two named sheets, the pair Moon+ Reader calls Apple's
+  curl and Google's flip (its `NewCurl3D`/`FlipImageView` were studied; the
+  FLIPPY bundle's WebGL `curl-v2.js` and StPageFlip were read for their look,
+  neither vendored: `curl-v2.js` samples a rendered page as a texture and
+  StPageFlip needs pre-built fixed pages, while this page is live reflowing
+  HTML in CSS columns). "Page turn" reads Curl / Flip / Slide / Fade / None.
+  Both sheets are the existing `leafTurn` engine: Apple's curl turns slower
+  (470 ms) with 2000px perspective and a `.turncurl` specular band that fades
+  in with the sheet, Google's flip turns quicker (380 ms, 280 ms over three
+  columns) and flatter (3400px) with a straight double fold band. A chapter
+  change takes the same sheet with the same timing. Nothing was added to
+  `reader.py` or `server.py` — this is `reader.html` alone.
+- The left rail keeps its five turned labels and gains the marker from
+  ceramicSoda's pure-CSS pen (codepen.io/ceramicSoda/pen/WNgybXN): one plate
+  slides down the rail and stops under the tab in use, instead of every tab
+  painting its own background. The rail is a shade off the panel (`--panel2`),
+  the plate is `--sel` with its hairline, its height and offset come from the
+  chosen button (`placeTabMark`, on a click, a resize and at start), and the
+  labels that are not in use sit at 55% and come up on hover. Nothing moves:
+  the rail is still 40px wide with the text turned along the edge.
+- The open book no longer takes the side padding. It was set as borders on
+  `main.spread`, so a large value inset the whole spread and squeezed every
+  column to a few characters (seen in the reader with 400 px on the slider).
+  The padding is now the page's own margin, on `#page.spread`, so it only
+  applies where one page owns the pane — the A4 sheet and the reader's default
+  sheet — and the open book sits flush, filling the window. `main.spread`
+  keeps only what `applyWidth` sets inline, the A4 sheet's centring. The open
+  book was left with no side padding at all for a moment, which also locked
+  the slider at 0 with two or three pages abreast; that was wrong, so the
+  padding now lives on `#page.spread` for every paged layout (the open book
+  included, 30 px by default) and `sidePadLocked` locks only a continuous
+  page. The shelf shown with no book open was also drawn as a multi-column
+  sheet, so it is one plain column now.
+- The rail's tabs are drawn pictograms, not words: a bulleted list for Contents,
+  a pen for Marks and notes, a ribbon for Folds, two cards for Flashcards and
+  an open book for Vocabulary. Each is a 21 px stroked SVG in a 34x44 button
+  (dim ink, rising to the page's ink and a `--hover` wash on hover and when in
+  use), and its tooltip - `title`, with the same `aria-label` - names it, so
+  the turned type of the rail is gone while the 2 px accent rule still slides
+  to the tab in use (`placeTabMark`). The counts sit as 9 px figures in the
+  icon's corner instead of after a word.
+- The tab rail read as a control dropped into the panel: its own `--panel2`
+  ground with a `--sel` plate and dimmed labels. It is the panel's own margin
+  again — no ground of its own, one hairline against the pane — with the labels
+  as small tracked capitals of the reading serif (10px, .18em, uppercase; the
+  turn along the edge is unchanged), dim ink rising to the page's ink for the
+  tab in use, and the plate reduced to a 2px accent rule that slides down the
+  rail (`placeTabMark` still sets its height and offset). The panes, the counts
+  and the click behaviour are untouched.
+- Page turns: the curl's front face now clones the page before the scroll
+  (was cloning the already-scrolled page), fixing the ghosted/distorted text;
+  added a Turn speed setting (slow/normal/fast, default slow) and a
+  Fade/slide-from setting (side/top), plus slower base durations.
+- The reserved 318 px left margin (which stays empty when the side panel is
+  hidden) now takes the reading paper's colour instead of the app background,
+  so no contrasting band shows beside the page.
+- applyCols now skips the paged spread on the shelf (empty page), so changing a
+  setting while the shelf is open cannot re-enable column flow or horizontal
+  scroll there; applyWidth's A4 borders are measured inside the same rAF that
+  now also re-places the tint overlays.
+- The side panel now floats over the reading pane instead of sharing its row,
+  so showing or hiding it (button, S, hover or pin) no longer reflows the
+  page or changes the column count; the reading layout stays put. The hover
+  strip is shown/hidden via the `hidden` property (not a class) so it
+  actually appears, and the A4 centring is measured on the next frame so it
+  is right on first open.
+- The shelf - the screen the library's open book leads to, with its drop zone
+  and path box - was taking the reading layout: side padding, the measure,
+  page columns and sheet height (it was drawn inside a spread), and with
+  `!important` the alignment, indent, hyphenation and text size as well. It
+  is the interface that opens a book, not the book, so `#page.empty` and
+  `#page.empty.spread` now drop the padding, measure, columns and height,
+  and its paragraphs and headings are left-aligned, unindented and
+  unhyphenated whatever the book settings say. `.shelf` keeps its own type
+  and width; a real chapter is unaffected.
+
+## Phase 3 — Cylindrical curl + keyboard (2026-12-03)
+- `cylindricalCurl()` now paints a blank back face behind each rotating strip
+  (inner content gets `backface-visibility:hidden` + identity transform), so
+  the page's ink no longer ghosts as mirrored text mid-turn; strips gain a
+  1 px overlap to close sub-pixel gaps. Easing smoothed to
+  `cubic-bezier(.4,0,.2,1)`. Durations honour `turnSpeedMul()` in chapter
+  turns too.
+- Keyboard paging: ArrowLeft = previous page, ArrowRight = next page, Space =
+  next page, and at a chapter boundary they cross to the adjacent chapter
+  (previous chapter lands at its end) instead of toasting "End/Start of
+  chapter." (book boundaries still toast). `step()` guarded by the `turning`
+  flag; `openChapter()` sets/clears it across the animation.
+- Removed stray `console.log` debugging in `goPage`/`step`.
