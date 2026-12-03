@@ -2016,6 +2016,8 @@ class Handler(BaseHTTPRequestHandler):
             fmt = (qs.get("fmt") or ["anki"])[0]
             body, ctype, name = book_reader.export_master_vocab(fmt)
             return self._send_download(body.encode("utf-8"), ctype, name)
+        if path == "/api/reader/imports":
+            return self._json(book_reader.imports_summary())
         if path.startswith("/api/reader/"):
             return self._reader(path[len("/api/reader/"):], qs)
         if path == "/reader":
@@ -2109,6 +2111,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_close(payload)
         if path == "/api/reader/external":
             return self._reader_external(payload)
+        if path == "/api/reader/clear-imports":
+            return self._json({"ok": True, **book_reader.clear_imports()})
         if path == "/api/reader/browse":
             return self._reader_browse()
         if path == "/api/reader/moonimport":

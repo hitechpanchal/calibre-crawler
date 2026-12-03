@@ -2,6 +2,10 @@
 
 Status key: ✅ done · 🔄 in progress · ⏳ planned · ❌ dropped
 
+Source by source, what each resource in `myResources/` gave (and what it did
+not) is in `RESOURCES_ADOPTED.md`; the chronology is `BUILD_LOG.md` and the
+request list `CHECKLIST.md`.
+
 ## Reader experience
 - ✅ Full-text search inside the open book (find in page + jump to location)
 - ⏳ Bookmarks + notes persisted in `reader-state.json` (extend schema)
@@ -55,6 +59,48 @@ Not worth porting: SSH, terminal, systemstat, batterystat, keepalive, timesync
 kosync (needs a sync server, this app is one machine); autodim and autostandby
 (the OS and our own screen light cover it); docsettingtweak, externalkeyboard,
 qrclipboard, texteditor, bookshortcuts, japanese, hello.
+
+## Surveyed against Kairo and BookShelves (`myResources/`, 2026-12-03)
+Both `.apks` bundles were opened with Python's `zipfile` only (splits, resource
+and asset names, symbol strings) — `tools/inspect_apks.py`. What each one is
+worth, most useful first.
+
+**Kairo 1.4.0** (an RSVP reader over EPUB/MOBI/PDF, Room database):
+1. **Word frequency for the speed reader** — it ships a compressed English
+   frequency list (`/reading/english-frequency.tsv.gz`) and a `frequencyScore`
+   per word, so the flash timing follows how rare a word is. Port: a small
+   bundled list, a score per word, a longer dwell on the rare ones.
+2. **Word-level resume** — `rsvpResumeCursor` and `wordIndex` per reading
+   position, so a re-flow or font change still lands on the same word. Port:
+   keep the word index beside the character offset.
+3. **Per-book speed** — `estimatedWpmOverride`, `maxSpeedupFactor` and
+   `unlockExtremeSpeed`: a WPM per book, with a cap, not one global. Port:
+   store it on the book's state.
+4. **Saved themes** — `savedThemes`/`readerTheme` are named bundles of the
+   look. That is the profiles idea already ranked under the KOReader survey.
+5. **Annotations you can search** — `saved_annotations(kind, color, note,
+   selectedText, startTokenIndex, endTokenIndex)`, searched with
+   `LIKE ? ESCAPE '\\'`. Port: a search box over notes and highlighted text
+   in the Marks panel.
+6. **Bookmarks that point at a word** — `bookmarks(chapterIndex, tokenIndex,
+   previewText)`. Port: the fold list keeps its word position, not a page.
+Not taken: PDFBox-Android (the reflow is already the ReaderML pipeline).
+
+**BookShelves 1.0.44** (Flutter shell around a local HTML/JS reader):
+1. **Accessibility fonts** — it bundles OpenDyslexic (4 faces), AccessibleDfA,
+   Atkinson Hyperlegible and iA Writer Duospace beside Literata, Lora,
+   Merriweather, Lexend and Noto (OFL/CC, the licences ship in the bundle).
+   Port: an accessibility face choice in the Text panel.
+2. **Tap a highlight to open it** — `handleHighlightClicked`,
+   `updateHighlightClickability` and a per-chapter `buildHighlightsContent`
+   menu. Port: tap a mark in the page and its card opens.
+3. **Streak and total read** — its dashboard ships `dashboard-streak.png`
+   and `dashboard-total-read.png`: the two numbers the planned stats sheet
+   should show.
+4. **Bookmarks added while reading** — `addBookmarksWhileReadingTo`, the list
+   filled from the open book and not only from the library.
+Not taken: ML Kit on-device translation (Android only; we link to Google
+Translate), `PagedEpubReaderView.animatePageTurn` (the leaf turn is ours).
 
 ## Already shipped (see BUILD_LOG.md)
 - Faceted search, reader core, annotations, flashcards, quote maker, page-turn animations, font menu, etc.

@@ -1,6 +1,6 @@
 # Calibre Crawler — Build Log (living document)
 
-> Last amended: 2026-12-02. Append a dated entry whenever a feature ships.
+> Last amended: 2026-12-03. Append a dated entry whenever a feature ships.
 
 ## Phase 0 — Foundation
 - Python-stdlib-only HTTP server over Calibre `metadata.db` (read-only).
@@ -238,6 +238,14 @@
 - 2026-12-01: side panel tabs converted to an Opera/Bootstrap-style vertical rail on the left (tab labels rotated -90°, sans-serif, darker text; the active tab's accent bar on the rail's outer edge, clear of the panel divider - the 180° label rotation puts a border-left on the visual right, so it is a border-right); a separate Folds panel (was merged into Marks) with its own tab and count; chapter indications removed from status bar and fold listings in favour of percentages; blue-light filter now re-covers the reading area on header hide/show so no untinted band remains.
 - 2026-12-01: fonts — tab labels, menu/toolbar/panel text switched to sans-serif (var(--ui)) with darker colours; status bar speaks only percentages.
 
+- 2026-12-03: the four docs now point at each other. `Documentation/`
+  `RESOURCES_ADOPTED.md` is named from `CHECKLIST.md` (its line 4),
+  `FEATURE_ROADMAP.md` (its header) and `MASTER_PROMPT.md` (Files, which now
+  also lists `CHECKLIST.md` and `FEATURE_ROADMAP.md`). Kairo 1.4.0 and
+  BookShelves 1.0.44 were opened with Python's `zipfile` only
+  (`tools/inspect_apks.py`) and written up in `RESOURCES_ADOPTED.md` and the
+  roadmap's new survey section. Nothing was adopted from either yet.
+
 ## Phase 12 — reading tools (2026-12-02)
 - Master vocabulary can be reviewed on its own: the Master list gets a Review
   button, which fills the same review deck from every book's words (the book
@@ -250,6 +258,82 @@
   queued a tick after `cancel()` (Chrome drops one queued in the same task),
   `resume()` wakes the engine, every chunk reports done (not only the last, so a
   dropped chunk cannot leave the button stuck "on"), and `onerror` resets it too.
+- Read aloud marks the word it is speaking: the page's text nodes are indexed
+  with every run of whitespace flattened to one space (`pageWords`), so a speech
+  boundary's `charIndex` maps back to the node holding that word, which is
+  painted through the Custom Highlight API (`::highlight(crawler-speaking)`, so the
+  page's own text and its saved highlights are untouched). Word boundaries are
+  not dependable in every engine, so each sentence also drives a word ticker as
+  its fallback; both stop on `onend`/`onerror`, and the mark clears on stop and
+  on page change.
+- PDF text reflow, after reading ReaderML's APK. It is a Flutter app over
+  PDFium (`libpdfium.so` in its arm64 split), and its Dart symbols name the
+  pipeline it uses: `_lineEndHyphen`/`_settleLineEndHyphens`,
+  `_ColumnPage`/`_inColumnGroupPhase`/`_flowColumnFrom`, `_paragraphBlock`, and
+  `setContinuousReflow`/`reflow_continuous_scroll`. The reader cannot call
+  PDFium, but its own extractor can carry the same information: `_pdf_runs` now
+  reads the text matrix, so every shown string comes back with the position it
+  starts at, and a line break, a space, a column gutter and a paragraph gap are
+  measured instead of guessed. `_pdf_lines` groups those runs by baseline;
+  `_pdf_columns` splits a two-column page on the empty band between the columns
+  *before* lines are grouped (the columns share baselines, so grouping first
+  would read across the gutter); `_pdf_furniture` drops running heads and page
+  numbers that repeat at a page edge; and `_pdf_reflow` ends a paragraph at a
+  short line, an indent or a wider gap, settling a hyphenated line end by
+  joining the word.
+- PDF pages are stitched into chapters of `PDF_CHAPTER_CHARS` (24,000) instead
+  of one chapter per page: a PDF page is a page of paper, not a chapter. A
+  paragraph that runs off the bottom of a page carries on at the top of the
+  next, because the extraction knows the line that was cut was full and ended
+  without closing punctuation; a hyphen at the break joins the word.
+- Heading markup was tried and dropped: the text layer of a real book sets a
+  size per glyph (Munger's pages run 10.5 to 17 within one paragraph, and the
+  Agatha Christie large-print edition sets a whole paragraph at 66 against a
+  page body of 48), so a size test marks body lines as headings - the
+  Christie book came out with 70 `<h3>` on its first 15 pages. Paragraphs
+  only is honest, and the reader's own type sizes still apply.
+- Word spaces on real books: each run now uses its own size to judge the gap,
+  so a line set in mixed sizes keeps its spaces, and Windows-1252 bytes in the
+  0x80-0x9f range become the quotes and dashes they stand for.
+- Side padding now applies to every paged layout, not only edge to edge: A4
+  and the reader default take it too, 30 px by default with the slider
+  reaching 400 px and going down to 0. The A4 sheet keeps its 794 px width
+  (`#page` is `box-sizing:border-box`), so the padding sits inside the sheet
+  instead of widening it and pushing the centred sheet off the pane; a spread
+  still keeps its margins on the scroll box's borders so the turn lands
+  column-aligned. The slider only stays locked on continuous scroll, which
+  owns the whole pane. `padx`, `pady` and `padb` now survive a reopen: they
+  are in the book's saved prefs, clamped server-side to 400/120/200.
+  Real book note from the reflow pass: "rathersizable" in the Lovell PDF has
+  no space in its own text layer, so that one is the source, not the join.
+- Page layout has its own dropdown behind a new **Page layout settings** button
+  in the find bar: Layout, Pages side by side, Page width, Side/Top/Bottom
+  padding and Alignment. The settings panel keeps what the book looks like
+  (Feel and Theme), so neither panel is one long list. Opening one dropdown
+  closes the other two - they all open on the right edge and would overlap.
+- Book alignment now reaches PDFs as well: their text layer carries no
+  alignment, so a reflowed PDF lost every centred line (a chapter title, a
+  page of poetry) and showed it flush left. The reflow now reads a line's
+  alignment from where it sits - short, inset from both edges of the measure
+  by the same share of it, so the test holds at any scan scale. Only lines
+  of one paragraph that all share that place are marked centred; ordinary
+  prose has a first-line indent (inset on the left only) or reaches both
+  edges, and stays as it was. A PDF that really does centre a stray line
+  (one Christie page has a centred half-sentence) is shown that way: it is
+  the book's alignment, odd or not.
+- Sorting by date added now reads as a date list: the field brings its own
+  direction (newest first, as Calibre does on a column's first click) instead
+  of inheriting the title order's oldest first, and the row's date column
+  shows the date the list is sorted by (the added date, "Date added" on
+  hover) rather than a published year that made the order look scrambled. A
+  link with an explicit order still wins; a link with none takes the field's
+  own.
+- Moon+ Reader's APK was opened for its page turns. Its native libraries are
+  format decoders only (`librdpdf`, `libmydjvu`, the image pipeline), so the
+  turns are Java/Canvas drawing with no shader or asset to lift. The reader's
+  own `leafTurn` already turns a copied page about its hinge with `rotateY`, a
+  real back face and a gutter shade - the same model - so nothing was adopted
+  there.
 - The selection bar is icons only (Note, Card, Define, Listen, Translate, Copy):
   six words crowded the passage they act on. Elegant stroked icons, 19px, in 34px
   buttons; each keeps its tooltip and gains an aria-label. The highlight popover's
@@ -353,3 +437,9 @@
   which put a halo round these), and they keep the toolbar's own box - the
   border and wash their neighbours have - so the coloured symbol sits in the
   row instead of floating above it.
+- `Documentation/RESOURCES_ADOPTED.md` now gathers, by source, what each
+  resource in `myResources/` and each named link gave this reader - and what it
+  did not: ReaderML's reflow model, Moon+'s `.mrexpt` import (and its page
+  turns, nothing to lift), KOReader surveyed but not yet ported, the Goodreads
+  quote maker copied verbatim, the fold and page-turn pens, Kobo's ComfortLight
+  and the Spritz reader.

@@ -360,7 +360,7 @@
   #bluetint{background:#FFB468;opacity:0}
   #veil.on,#bluetint.on{display:block}
   #page{
-    max-width:var(--measure);margin:0 auto;
+    max-width:var(--measure);margin:0 auto;box-sizing:border-box;
     padding:var(--pady,44px) var(--padx,30px) var(--padb,140px);
     color:var(--ink);font-size:var(--fs);
     line-height:var(--lh,1.78);position:relative;
@@ -399,8 +399,8 @@
      them, and the page slots still line up to the last page. */
   main.spread{overflow-x:auto;overflow-y:hidden;
     padding:var(--pady,22px) 0 0;
-    border-left:var(--padx,26px) solid var(--paper);
-    border-right:var(--padx,26px) solid var(--paper)}
+    border-left:var(--padx,30px) solid var(--paper);
+    border-right:var(--padx,30px) solid var(--paper)}
 
   /* ---- translation panel ---- */
   #dict .dhead select{background:var(--panel2);border:1px solid var(--line);
@@ -633,7 +633,9 @@
   ::highlight(crawler-green){background-color:rgba(143,221,143,.5);color:inherit}
   ::highlight(crawler-blue){background-color:rgba(143,192,245,.5);color:inherit}
   ::highlight(crawler-pink){background-color:rgba(245,166,200,.55);color:inherit}
+  ::highlight(crawler-speaking){background-color:rgba(255,204,0,.5);color:inherit}
   html[data-theme="dark"] ::highlight(crawler-yellow){background-color:rgba(255,216,77,.32)}
+  html[data-theme="dark"] ::highlight(crawler-speaking){background-color:rgba(255,204,0,.35)}
   html[data-theme="dark"] ::highlight(crawler-green){background-color:rgba(143,221,143,.28)}
   html[data-theme="dark"] ::highlight(crawler-blue){background-color:rgba(143,192,245,.3)}
   html[data-theme="dark"] ::highlight(crawler-pink){background-color:rgba(245,166,200,.3)}
@@ -793,6 +795,16 @@
     border-radius:7px;background:var(--panel2);border:1px solid var(--line);
     color:var(--text);cursor:pointer}
   #textsetmenu .sizebtn:hover{background:var(--hover)}
+
+  /* ---- page layout settings dropdown ---- */
+  #pageset{position:relative;display:inline-block}
+  #pagesetmenu{position:absolute;right:0;top:38px;width:322px;max-width:calc(100vw - 24px);
+    background:var(--panel);
+    border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
+    padding:8px 6px 10px;z-index:40;text-align:left;font-family:var(--ui)}
+  #pagesetmenu[hidden]{display:none}
+  #pagesetmenu select{color:var(--text);background:var(--panel2);border:1px solid var(--line);
+    border-radius:6px}
 
   /* ---- spritz stage: red optimum-recognition letter, fixed pivot ---- */
   /* The word is set in Literata, the book face the card maker already ships:
@@ -1050,6 +1062,15 @@
       <button id="textbtn" class="ibtn" title="Text settings"
               aria-label="Text settings" aria-expanded="false"><span class="ti">T</span></button>
       <div id="textsetmenu" hidden></div>
+    </div>
+    <div id="pageset">
+      <button id="pagebtn" class="ibtn" title="Page layout settings"
+              aria-label="Page layout settings" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M6 3h12v18H6z"/><path d="M9 8h6M9 12h6M9 16h4"/>
+        </svg>
+      </button>
+      <div id="pagesetmenu" hidden></div>
     </div>
     <button id="listen" title="Read this page aloud (L)" aria-label="Read aloud"
             aria-pressed="false">
@@ -1470,7 +1491,7 @@
     _prefsSyncTimer = setTimeout(() => {
       const subset = {};
       const keys = ["font", "face", "size", "lh", "ps", "indent", "hyphen",
-                    "align", "width", "feel", "theme"];
+                    "align", "width", "feel", "theme", "padx", "pady", "padb"];
       keys.forEach((k) => { if (p && p[k] !== undefined) subset[k] = p[k]; });
       if (!Object.keys(subset).length) return;
       api("/api/reader/prefs", { key: KEY, prefs: subset }).catch(() => {});
@@ -1709,17 +1730,13 @@
     placeTints();
   }
 
-  // A single page is positioned by the layout itself (a centred measure, or
-  // the A4 sheet), and a continuous page owns the whole pane: in those modes
-  // there is no side margin to set, so the slider reads 0 and stays locked.
+  // A continuous page owns the whole pane and has no side margin to set, so
+  // the slider reads 0 there. A4, the reader default and the spread layouts
+  // all take side padding: the A4 sheet keeps its 794 px width and the
+  // padding sits inside it, and a spread keeps its margins on the scroll
+  // box's borders, so the turn still lands column-aligned.
   function sidePadLocked(p) {
-    const flow = p.flow === "scroll" ? "scroll" : "pages";
-    if (flow === "scroll") return true;
-    const cols = Math.min(3, Math.max(1, Number(p.cols) || 1));
-    if (cols !== 1) return false;
-    const width = p.width === "fill" ? "fill"
-      : p.width === "comfort" ? "comfort" : "a4";
-    return width !== "fill";
+    return (p.flow === "scroll" ? "scroll" : "pages") === "scroll";
   }
 
   function applyLook(p) {
@@ -1756,6 +1773,21 @@
     paintFold();
   }
 
+  // One dropdown at a time: the settings, text and page layout panels all
+  // open on the right edge, so opening one closes the others.
+  function closeOtherPanels(keep) {
+    [["#settings", "settings", "setbtn"],
+     ["#textset", "textsetmenu", "textbtn"],
+     ["#pageset", "pagesetmenu", "pagebtn"]].forEach(([wrap, menu, btn]) => {
+      if (keep === wrap) return;
+      const box = $(menu);
+      if (box && !box.hidden) {
+        box.hidden = true;
+        $(btn).setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
   function syncSetPanel(p) {
     const live = (id) => $(id) && document.activeElement !== $(id);
     const set = (id, value) => { if (live(id)) $(id).value = value; };
@@ -1787,8 +1819,7 @@
     // a paged sheet keeps its margins on the scroll box.
     const spreadNow = page.classList.contains("spread");
     const dxLock = sidePadLocked(p);
-    const dx = dxLock ? 0
-      : (p.padx === undefined ? (spreadNow ? 26 : 30) : p.padx);
+    const dx = dxLock ? 0 : (p.padx === undefined ? 30 : p.padx);
     const dy = p.pady === undefined ? (spreadNow ? 22 : 44) : p.pady;
     const db = p.padb === undefined ? (spreadNow ? 22 : 140) : p.padb;
     set("padx", String(dx));
@@ -1852,26 +1883,34 @@
     box.dataset.built = "1";
     const add = (n) => box.append(n);
 
-    add(heading("Page layout", true));
-    add(setRow("Layout", $("flow"), "Page by page, or one long scroll"));
-    add(setRow("Pages side by side", $("cols"), "How many pages sit next to each other"));
-    const widthRow = pickRow("Page width", "width", [["a4", "A4 sheet"],
-      ["comfort", "Reader default"], ["fill", "Edge to edge"]],
-      "Width of a single page: a centred sheet or the whole pane");
-    widthRow.id = "widthrow";
-    add(widthRow);
-    const padxRow = rangeRow("Side padding", "padx", 0, 90, 2,
-      "Blank space left and right of the page");
-    padxRow.id = "padxrow";
-    add(padxRow);
-    add(rangeRow("Top padding", "pady", 0, 120, 2,
-      "Blank space above the page"));
-    add(rangeRow("Bottom padding", "padb", 0, 200, 2,
-      "Blank space below the page"));
+    // The page's own layout lives behind its own button, so this panel holds
+    // the book's look (feel and theme) and not one long list of everything.
     add(setRow("Feel", $("feel"),
       "Classic, Play Books, iBooks or Paper (grey pictures on a warm sheet)"));
-    add(setRow("Alignment", $("align"), "Text alignment"));
     add(setRow("Theme", $("theme"), "Light, sepia or dark page"));
+
+    const pagemenu = $("pagesetmenu");
+    const addPage = (n) => { if (pagemenu) pagemenu.append(n); };
+    if (pagemenu) {
+      addPage(heading("Page layout", true));
+      addPage(setRow("Layout", $("flow"), "Page by page, or one long scroll"));
+      addPage(setRow("Pages side by side", $("cols"),
+        "How many pages sit next to each other"));
+      const widthRow = pickRow("Page width", "width", [["a4", "A4 sheet"],
+        ["comfort", "Reader default"], ["fill", "Edge to edge"]],
+        "Width of a single page: a centred sheet or the whole pane");
+      widthRow.id = "widthrow";
+      addPage(widthRow);
+      const padxRow = rangeRow("Side padding", "padx", 0, 400, 2,
+        "Blank space left and right of the page (0–400 px, 30 px by default)");
+      padxRow.id = "padxrow";
+      addPage(padxRow);
+      addPage(rangeRow("Top padding", "pady", 0, 120, 2,
+        "Blank space above the page"));
+      addPage(rangeRow("Bottom padding", "padb", 0, 200, 2,
+        "Blank space below the page"));
+      addPage(setRow("Alignment", $("align"), "Text alignment"));
+    }
 
     const textmenu = $("textsetmenu");
     const addText = (n) => { if (textmenu) textmenu.append(n); };
@@ -4103,12 +4142,60 @@
   function stopSpeak() {
     speakSeq++;
     speaking = 0;
+    clearSpoken();
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     markToggle($("listen"), false, "Read this page aloud (L)",
       "Read this page aloud (L)");
   }
 
-  function speakText(text, onDone) {
+  // The page's words flattened with every run of whitespace as one space, so a
+  // character offset in the spoken text points back at the text node that holds
+  // it - which is how the spoken word gets its Range.
+  function pageWords() {
+    const chars = [];
+    const out = [];
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+    let node, space = true;
+    while ((node = walker.nextNode())) {
+      const data = node.data;
+      for (let i = 0; i < data.length; i++) {
+        if (/\s/.test(data.charAt(i))) {
+          if (space) continue;
+          out.push(" ");
+          chars.push({ node: node, offset: i });
+          space = true;
+        } else {
+          out.push(data.charAt(i));
+          chars.push({ node: node, offset: i });
+          space = false;
+        }
+      }
+    }
+    if (out.length && out[out.length - 1] === " ") { out.pop(); chars.pop(); }
+    return { text: out.join(""), chars: chars };
+  }
+
+  // The spoken word is painted with the Custom Highlight API: the page's own
+  // text stays untouched, so highlights and notes keep their places.
+  function paintSpoken(index, start, end) {
+    if (!window.CSS || !CSS.highlights || typeof Highlight !== "function") return;
+    const a = index.chars[start], b = index.chars[end - 1];
+    if (!a || !b) return;
+    const range = document.createRange();
+    range.setStart(a.node, a.offset);
+    range.setEnd(b.node, b.offset + 1);
+    CSS.highlights.set("crawler-speaking", new Highlight(range));
+  }
+
+  function clearSpoken() {
+    try {
+      if (window.CSS && CSS.highlights) CSS.highlights.delete("crawler-speaking");
+    } catch (e) {}
+  }
+
+  // `spoken(start, end)` paints the word being read; -1 clears it. Dictionary
+  // pronunciations pass no `spoken`, so only read-aloud marks the page.
+  function speakText(text, onDone, spoken) {
     if (!("speechSynthesis" in window)) { toast("This browser cannot read aloud."); return; }
     const clean = String(text || "").replace(/\s+/g, " ").trim();
     if (!clean) { toast("Select some text first."); return; }
@@ -4116,24 +4203,67 @@
     try { speechSynthesis.cancel(); } catch (e) {}
     const voice = voiceFor();
     const parts = clean.match(/[^.!?]{1,220}([.!?]+|$)/g) || [clean.slice(0, 220)];
+    const words = [];
+    for (const m of clean.matchAll(/\S+/g)) words.push([m.index, m.index + m[0].length]);
+    const wordAt = (pos) => {
+      let lo = 0, hi = words.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (pos < words[mid][0]) hi = mid - 1;
+        else if (pos >= words[mid][1]) lo = mid + 1;
+        else return words[mid];
+      }
+      return null;
+    };
     speaking = 1;
     const finish = () => {
       if (seq !== speakSeq) return;
       speaking = 0;
+      if (typeof spoken === "function") spoken(-1, -1);
       if (typeof onDone === "function") onDone();
     };
     // Chrome drops an utterance queued in the same task as cancel(), so the
     // speech starts on the next tick and the engine is woken first.
     setTimeout(() => {
       if (seq !== speakSeq) return;
+      let at = 0;
       parts.forEach((part, i) => {
         const phrase = part.trim();
         if (!phrase) return;
+        const from = clean.indexOf(phrase, at);
+        if (from >= 0) at = from + phrase.length;
+        const last = i === parts.length - 1;
         const u = new SpeechSynthesisUtterance(phrase);
         u.lang = voice ? voice.lang : "en-US";
         if (voice) u.voice = voice;
         u.rate = 0.98;
-        if (i === parts.length - 1) { u.onend = finish; u.onerror = finish; }
+        let ticks = [];
+        const clear = () => { ticks.forEach(clearTimeout); ticks = []; };
+        u.onend = () => { clear(); if (last) finish(); };
+        if (last) u.onerror = u.onend;
+        if (typeof spoken === "function" && from >= 0) {
+          // Word boundaries are not dependable in every engine, so the sentence
+          // drives a ticker until - or unless - its own boundaries arrive.
+          let edged = false;
+          const mark = (s, e) => { if (seq === speakSeq) spoken(s, e); };
+          u.onstart = () => {
+            let wait = 0;
+            for (let k = 0; k < words.length; k++) {
+              const [s, e] = words[k];
+              if (s < from) continue;
+              if (s >= from + phrase.length) break;
+              ticks.push(setTimeout(() => { if (!edged) mark(s, e); }, wait));
+              wait += Math.max(220, (e - s + 1) * 55);
+            }
+          };
+          u.onboundary = (ev) => {
+            if (ev.charIndex === undefined) return;
+            edged = true;
+            clear();
+            const hit = wordAt(from + ev.charIndex);
+            if (hit) mark(hit[0], hit[1]);
+          };
+        }
         speechSynthesis.speak(u);
       });
       try { speechSynthesis.resume(); } catch (e) {}
@@ -4143,10 +4273,14 @@
   function toggleListen() {
     if (speaking) { stopSpeak(); return; }
     if (!M || M.native) { toast("Open a book first."); return; }
-    const text = (page.innerText || page.textContent || "").replace(/\s+/g, " ").trim();
+    const index = pageWords();
+    const text = index.text.slice(0, 20000);
     if (!text) { toast("Nothing to read on this page."); return; }
     markToggle($("listen"), true, "Stop reading aloud (L)", "Read this page aloud (L)");
-    speakText(text.slice(0, 20000), stopSpeak);
+    speakText(text, stopSpeak, (start, end) => {
+      if (start < 0) { clearSpoken(); return; }
+      paintSpoken(index, start, end);
+    });
   }
 
   /* ------------------------------ auto-scroll ------------------------- */
@@ -4542,6 +4676,10 @@
         <button id="extopen">Open this path</button>
       </div>
       <p class="msg" id="extmsg"></p>
+      <div class="extacts" style="align-items:center;gap:8px">
+        <button id="clearimports">Clear imported books</button>
+        <span class="msg" id="importmsg"></span>
+      </div>
       <p><a href="/">Back to the library</a> · built by
         <a href="https://hitechpanchal.github.io/Profile/" target="_blank"
            rel="noopener">@hitechpanchal</a></p>
@@ -4552,6 +4690,8 @@
       if (e.key === "Enter") { e.preventDefault(); openExtPath(); }
     });
     $("extfile").onchange = uploadExt;
+    $("clearimports").onclick = clearImports;
+    showImports();
     $("extpath").focus();
     wireDropZone();
   }
@@ -4590,6 +4730,48 @@
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || "That upload failed.");
       location.href = "/reader?key=" + encodeURIComponent(data.key);
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  }
+
+  // Uploads are the only copies the reader keeps; a book opened by path is
+  // read where it lives. Both are offered in one place, so the copies made
+  // by the first are shown and can be thrown away without touching originals.
+  async function showImports() {
+    const msg = $("importmsg");
+    if (!msg) return;
+    try {
+      const res = await fetch("/api/reader/imports");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not read the cache.");
+      const mb = (data.bytes / (1024 * 1024)).toFixed(1);
+      msg.textContent = data.files
+        ? data.files + (data.files === 1 ? " uploaded copy cached" : " uploaded copies cached")
+          + " (" + mb + " MB)"
+        : "No uploaded copies are cached.";
+      $("clearimports").disabled = !data.files;
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  }
+
+  async function clearImports() {
+    const msg = $("importmsg");
+    const asked = "Delete the cached copies of the books you uploaded? " +
+      "Your own files are not touched.";
+    if (!confirm(asked)) return;
+    msg.textContent = "Clearing…";
+    try {
+      const res = await fetch("/api/reader/clear-imports", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not clear the cache.");
+      toast("Cleared " + (data.files || 0) +
+            ((data.files || 0) === 1 ? " imported book." : " imported books."));
+      showImports();
     } catch (e) {
       msg.textContent = e.message;
     }
@@ -4760,7 +4942,12 @@
     setbtn.addEventListener("click", () => {
       box.hidden = !box.hidden;
       setbtn.setAttribute("aria-expanded", String(!box.hidden));
-      if (!box.hidden) syncSetPanel(prefs());
+      if (!box.hidden) {
+        [["textsetmenu", "textbtn"], ["pagesetmenu", "pagebtn"]].forEach(([m, b]) => {
+          if ($(m)) { $(m).hidden = true; $(b).setAttribute("aria-expanded", "false"); }
+        });
+        syncSetPanel(prefs());
+      }
     });
 
     const textbtn = $("textbtn");
@@ -4770,11 +4957,32 @@
         e.stopPropagation();
         textsetmenu.hidden = !textsetmenu.hidden;
         textbtn.setAttribute("aria-expanded", String(!textsetmenu.hidden));
+        if (!textsetmenu.hidden) closeOtherPanels("#textset");
       });
       document.addEventListener("mousedown", (e) => {
         if (!e.target.closest("#textset")) {
           textsetmenu.hidden = true;
           textbtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    const pagebtn = $("pagebtn");
+    const pagesetmenu = $("pagesetmenu");
+    if (pagebtn && pagesetmenu) {
+      pagebtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        pagesetmenu.hidden = !pagesetmenu.hidden;
+        pagebtn.setAttribute("aria-expanded", String(!pagesetmenu.hidden));
+        if (!pagesetmenu.hidden) {
+          closeOtherPanels("#pageset");
+          syncSetPanel(prefs());
+        }
+      });
+      document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest("#pageset")) {
+          pagesetmenu.hidden = true;
+          pagebtn.setAttribute("aria-expanded", "false");
         }
       });
     }

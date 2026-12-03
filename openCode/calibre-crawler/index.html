@@ -935,6 +935,12 @@
                     : Math.max(1, Math.round(b / 1024)) + " KB";
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
   const yearOf = (iso) => (iso ? iso.slice(0, 4) : "");
+
+  // Sorting by a date or a size reads newest/biggest first, as Calibre does
+  // when a column is first clicked; a name, series or rating reads A first.
+  // The arrow follows the field with it.
+  const NEWEST_FIRST = new Set(["added", "pubdate", "size", "lastread"]);
+  const naturalOrder = (sort) => (NEWEST_FIRST.has(sort) ? "desc" : "asc");
   function dateOf(iso) {
     if (!iso) return "";
     const [y, m, d] = iso.split("-");
@@ -1065,7 +1071,10 @@
     state.vlib = p.get("vlib") || "";
     state.dateField = p.get("date_field") === "timestamp" ? "timestamp" : "pubdate";
     state.sort = p.get("sort") || "title";
-    state.order = p.get("order") === "desc" ? "desc" : "asc";
+    // No order in the link means the field's own: "date added" opens newest
+    // first, and an explicit order in a saved search or link still wins.
+    state.order = p.get("order") === "desc" ? "desc"
+      : p.get("order") === "asc" ? "asc" : naturalOrder(state.sort);
     if (!["title","author","pubdate","added","series","rating","size","lastread"].includes(state.sort))
       state.sort = "title";
     $("q").value = state.q;
@@ -1159,6 +1168,12 @@
 
   // ---------------- results ----------------
   function rowHTML(b) {
+    // The date column shows the date the list is sorted by, so the order is
+    // visible: sorting by date added while the column reads published years
+    // looks like a scrambled list. Anything else keeps the published year.
+    const when = state.sort === "added" && b.added
+      ? { text: dateOf(b.added), hint: "Date added" }
+      : { text: yearOf(b.pubdate), hint: "Published" };
     const bits = [];
     if (b.authors.length) bits.push(`<b>${esc(b.authors.slice(0, 2).join(" · "))}</b>`
       + (b.authors.length > 2 ? esc(", " + b.authors.slice(2).join(", ")) : ""));
@@ -1190,7 +1205,7 @@
         ${matches ? `<div class="m" title="Which field and text matched">${matches}</div>` : ""}
       </div>
       <div>
-        <div class="when">${esc(yearOf(b.pubdate))}</div>
+        <div class="when" title="${when.hint}">${esc(when.text)}</div>
         <div class="acts">
           <button data-open="viewer" title="Open in Calibre viewer (Enter)">Read</button>
           <button data-reader="1" title="Read here in the browser: highlights, notes, dictionary">Reader</button>
@@ -2060,7 +2075,14 @@
   $("dateField").addEventListener("change", (e) => {
     state.dateField = e.target.value; runSearch(true);
   });
-  $("sort").addEventListener("change", (e) => { state.sort = e.target.value; runSearch(true); });
+  $("sort").addEventListener("change", (e) => {
+    state.sort = e.target.value;
+    // Each field brings its own direction, so "date added" starts newest
+    // first instead of inheriting the title order's oldest first.
+    state.order = naturalOrder(state.sort);
+    $("order").textContent = state.order === "desc" ? "↓" : "↑";
+    runSearch(true);
+  });
   $("order").addEventListener("click", () => {
     state.order = state.order === "asc" ? "desc" : "asc";
     $("order").textContent = state.order === "desc" ? "↓" : "↑";

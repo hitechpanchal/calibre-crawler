@@ -204,6 +204,9 @@ an "Open in a new tab" link.
 - `manifest.webmanifest`, `sw.js`, `offline.html` — PWA offline app shell.
 - `MASTER_PROMPT.md` — this file.
 - `BUILD_LOG.md` — chronological feature history.
+- `CHECKLIST.md` — every request so far and its status.
+- `FEATURE_ROADMAP.md` — planned features and the surveys behind them.
+- `RESOURCES_ADOPTED.md` — what each resource in `myResources/` gave, by source.
 
 ## 8. Verification checklist
 

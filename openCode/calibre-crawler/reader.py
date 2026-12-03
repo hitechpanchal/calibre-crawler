@@ -553,7 +553,7 @@ def clear_progress(key: str) -> None:
 def save_prefs(key: str, raw) -> dict:
     """Remember this book's font/text settings so they are restored on reopen."""
     allowed = {"font", "face", "size", "lh", "ps", "indent", "hyphen",
-               "align", "width", "feel", "theme"}
+               "align", "width", "feel", "theme", "padx", "pady", "padb"}
     prefs = {}
     if isinstance(raw, dict):
         for k, v in raw.items():
@@ -572,6 +572,14 @@ def save_prefs(key: str, raw) -> dict:
             elif k in ("indent",):
                 try:
                     prefs[k] = float(v)
+                except (TypeError, ValueError):
+                    pass
+            elif k in ("padx", "pady", "padb"):
+                # The panel's own limits: side padding reaches 180 px, the
+                # top and bottom pads keep theirs.
+                top = {"padx": 400, "pady": 120, "padb": 200}[k]
+                try:
+                    prefs[k] = max(0, min(top, int(round(float(v)))))
                 except (TypeError, ValueError):
                     pass
             elif k in ("hyphen",):
@@ -2149,53 +2157,102 @@ def _join_glyphs(line: str) -> str:
     return out.strip()
 
 
-def _pdf_stream_text(content: bytes, cmaps: dict | None = None) -> str:
+_PDF_IDENT = (1.0, 0.0, 0.0, 1.0, 0.0, 0.0)
+
+# How much reflowed text one chapter carries: a PDF page is a page of paper,
+# not a chapter, so the pages are stitched into chapters of readable length.
+PDF_CHAPTER_CHARS = 24000
+
+
+def _pdf_mul(m, n):
+    """Matrix product m x n, for PDF's [a b c d e f] text matrices."""
+    a, b, c, d, e, f = m
+    a2, b2, c2, d2, e2, f2 = n
+    return (a * a2 + b * c2, a * b2 + b * d2,
+            c * a2 + d * c2, c * b2 + d * d2,
+            e * a2 + f * c2 + e2, e * b2 + f * d2 + f2)
+
+
+def _pdf_punctuation(text: str) -> str:
+    """Windows-1252 bytes in the 0x80-0x9f range are quotes and dashes.
+
+    Fonts that use their own encoding leave these control characters in the
+    text; a reader turns them into the punctuation they stand for, because a
+    bare \\x93 is not a quote and some pages cannot be written at all.
+    """
+    if not re.search(r"[\x80-\x9f]", text):
+        return text
+
+    def fix(m):
+        ch = bytes([ord(m.group())]).decode("cp1252", "replace")
+        return ch if ch.isprintable() and ch != "\ufffd" else "\u2019"
+
+    return re.sub(r"[\x80-\x9f]", fix, text)
+
+
+def _pdf_runs(content: bytes, cmaps: dict | None = None) -> list[dict]:
+    """Every shown string with the page position it starts at.
+
+    The old extractor only knew how far apart two pieces of text were, which is
+    enough to guess a line break but not enough to rebuild a paragraph. Reflow
+    needs the position itself: that is what tells a line break from a space, a
+    paragraph from a second column, and a running head from body text. The
+    positions come from the text matrix the content stream already carries.
+    """
     if b"BT" not in content:
-        return ""
+        return []
     cmaps = cmaps or {}
-    lines: list[str] = []
+    runs: list[dict] = []
     cur: list[str] = []
+    start: tuple[float, float] | None = None
     in_array = False
     gap = False
     font = ""
     cmap = None
+    size = 10.0
+    lead = 0.0
     nums: list[float] = []
-    last_x: float | None = None
-    last_y: float | None = None
-
-    def space():
-        if cur and not cur[-1].endswith(" "):
-            cur.append(" ")
+    tm = _PDF_IDENT
+    tlm = _PDF_IDENT
 
     def flush():
-        text = "".join(cur).strip()
-        if text:
-            lines.append(_join_glyphs(text))
-        cur.clear()
+        nonlocal cur, start
+        if cur and start is not None:
+            # Spaces are kept as they were shown: a word gap inside a
+            # glyph-by-glyph PDF arrives as two, and _join_glyphs needs that.
+            text = re.sub(r"\s+", " ", "".join(cur))
+            text = _pdf_punctuation(text)
+            if text.strip():
+                runs.append({"x": start[0], "y": start[1],
+                             "size": size, "text": text})
+        cur = []
+        start = None
+
+    def show(decoded: str):
+        nonlocal start, gap
+        if start is None:
+            start = (tm[4], tm[5])
+        if gap and cur:
+            cur.append(" ")
+        gap = False
+        cur.append(decoded)
 
     for m in _PDF_TOKEN.finditer(content):
         tok = m.group(0)
         if tok.startswith(b"("):
-            if gap and cur:
-                cur.append(" ")
-            gap = False
             raw = tok[1:-1]
             decoded = _cmap_decode(_pdf_unescape_bytes(raw), cmap)
-            cur.append(decoded if decoded is not None else _pdf_unescape(raw))
+            show(decoded if decoded is not None else _pdf_unescape(raw))
         elif tok.startswith(b"<"):
-            if gap and cur:
-                cur.append(" ")
-            gap = False
             raw = tok[1:-1]
             decoded = _cmap_decode(_pdf_hex_bytes(raw), cmap)
-            cur.append(decoded if decoded is not None else _pdf_hex(raw))
+            show(decoded if decoded is not None else _pdf_hex(raw))
         elif tok == b"[":
             in_array = True
         elif tok == b"]":
             in_array = False
         elif tok.startswith(b"/"):
             font = tok[1:].decode("latin-1")
-            continue
         elif tok[:1].isdigit() or tok[:1] in (b"-", b"."):
             try:
                 nums.append(float(tok))
@@ -2209,30 +2266,33 @@ def _pdf_stream_text(content: bytes, cmaps: dict | None = None) -> str:
             op = tok.decode("latin-1")
             if op == "Tf":
                 cmap = cmaps.get(font)
+                if nums:
+                    size = abs(nums[-1]) or 10.0
+            elif op == "TL" and nums:
+                lead = nums[-1]
             elif op in ("Td", "TD") and len(nums) >= 2:
-                # Glyph-by-glyph PDFs move a character at a time; only a vertical
-                # move starts a new line, a wide horizontal one starts a word.
                 tx, ty = nums[-2], nums[-1]
-                if abs(ty) > 1:
-                    flush()
-                    last_x = last_y = None
-                elif tx > 2.0:
-                    space()
-            elif op == "Tm" and len(nums) >= 6:
-                x, y = nums[-2], nums[-1]
-                if last_y is not None and abs(y - last_y) > 1:
-                    flush()
-                elif last_x is not None and x - last_x > 2.0:
-                    space()
-                last_x, last_y = x, y
-            elif op in ("T*", "ET", "BT", "'", '"'):
+                if op == "TD":
+                    lead = -ty
                 flush()
-                last_x = last_y = None
+                tlm = _pdf_mul((1.0, 0.0, 0.0, 1.0, tx, ty), tlm)
+                tm = tlm
+            elif op == "Tm" and len(nums) >= 6:
+                flush()
+                tlm = tm = tuple(nums[-6:])
+            elif op in ("T*", "'", '"'):
+                # Up to here the shown string belongs to the previous line.
+                flush()
+                tlm = _pdf_mul((1.0, 0.0, 0.0, 1.0, 0.0, -lead), tlm)
+                tm = tlm
+            elif op == "BT":
+                flush()
+                tm = tlm = _PDF_IDENT
+            elif op in ("ET", "Tj", "TJ"):
+                flush()
             nums.clear()
     flush()
-    text = "\n".join(lines)
-    # Custom font encodings leave control codes behind; they are never text.
-    return re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", text)
+    return runs
 
 
 def _pdf_objects(data: bytes) -> dict[int, bytes]:
@@ -2339,10 +2399,11 @@ def _pdf_font_maps_by_stream(data: bytes, objs: dict[int, bytes] | None = None) 
     return maps
 
 
-def _pdf_pages(data: bytes, limit: int = 2000) -> list[str]:
+def _pdf_pages(data: bytes, limit: int = 2000) -> list[list[dict]]:
+    """Each page's text as positioned runs, in content-stream order."""
     objs = _pdf_objects(data)
     by_stream = _pdf_font_maps_by_stream(data, objs)
-    pages: list[str] = []
+    pages: list[list[dict]] = []
     for num, body in objs.items():
         head = body[:body.find(b"stream")] if b"stream" in body else body
         if re.search(rb"/Subtype\s*/Image|/Type\s*/Font|/FontFile|/Type\s*/ObjStm|/Type\s*/XRef",
@@ -2351,12 +2412,114 @@ def _pdf_pages(data: bytes, limit: int = 2000) -> list[str]:
         raw = _pdf_body_stream(body)
         if not raw:
             continue
-        text = _pdf_stream_text(raw, by_stream.get(num))
-        if len(text.strip()) >= 20:
-            pages.append(text)
+        runs = _pdf_runs(raw, by_stream.get(num))
+        if len("".join(r["text"] for r in runs).strip()) >= 20:
+            pages.append(runs)
         if len(pages) >= limit:
             break
     return pages
+
+
+def _pdf_lines(runs: list[dict]) -> list[dict]:
+    """Runs grouped into lines by their baseline, then read left to right."""
+    runs = sorted(runs, key=lambda r: (-r["y"], r["x"]))
+    lines: list[dict] = []
+    for run in runs:
+        last = lines[-1] if lines else None
+        if last and abs(last["y"] - run["y"]) <= max(
+                1.2, 0.4 * max(run["size"], last["size"])):
+            last["runs"].append(run)
+        else:
+            lines.append({"y": run["y"], "size": run["size"],
+                          "runs": [run]})
+    for line in lines:
+        line["runs"].sort(key=lambda r: r["x"])
+        text = ""
+        right: float | None = None
+        for run in line["runs"]:
+            # Each run carries its own size: big print sets one word larger
+            # than the next, so a gap compared against a neighbour's size
+            # says the wrong thing about the space.
+            if right is not None and run["x"] - right > max(
+                    1.2, min(2.0, 0.22 * run["size"])):
+                text += " "
+            text += run["text"]
+            # 0.42 of an em is under a font's average letter width, so the
+            # estimate leaves the word gap showing ("rather sizable" rather
+            # than "rathersizable") instead of eating it.
+            right = run["x"] + len(run["text"]) * run["size"] * 0.42
+        line["text"] = re.sub(r"\s+", " ", _join_glyphs(text.strip())).strip()
+        line["x0"] = line["runs"][0]["x"]
+        line["x1"] = max(r["x"] + len(r["text"]) * r["size"] * 0.42
+                         for r in line["runs"])
+    return lines
+
+
+def _pdf_body_size(pages: list[list[dict]]) -> float:
+    """The size most of the text is set in, which is what a heading stands out of."""
+    counts: dict[float, int] = {}
+    for page in pages:
+        for run in page:
+            key = round(run["size"], 1)
+            counts[key] = counts.get(key, 0) + len(run["text"])
+    return max(counts, key=counts.get) if counts else 10.0
+
+
+def _pdf_columns(runs: list[dict]) -> list[list[dict]]:
+    """Split a page's runs into columns by the empty band between them.
+
+    Columns share baselines, so this has to happen before lines are grouped:
+    grouping first would read across the gutter and interleave the two columns.
+    A gap only counts as a gutter when both sides carry most of a column.
+    """
+    if not runs:
+        return [runs]
+    ordered = sorted(runs, key=lambda r: r["x"])
+    width = max(r["x"] + len(r["text"]) * r["size"] * 0.5 for r in ordered)
+    groups: list[list[dict]] = []
+    end = 0.0
+    for run in ordered:
+        run_end = run["x"] + len(run["text"]) * run["size"] * 0.5
+        if groups and run["x"] <= end + width * 0.05:
+            groups[-1].append(run)
+            end = max(end, run_end)
+        else:
+            groups.append([run])
+            end = run_end
+    if len(groups) == 2:
+        weights = [sum(len(r["text"]) for r in g) for g in groups]
+        if min(weights) > 80:
+            return groups
+    return [runs]
+
+
+def _pdf_furniture(pages: list[list[dict]]) -> set[str]:
+    """Running heads and feet: short lines at a page edge that repeat."""
+    counts: dict[str, int] = {}
+    for lines in pages:
+        if not lines:
+            continue
+        top = max(l["y"] for l in lines)
+        foot = min(l["y"] for l in lines)
+        span = max(1.0, top - foot)
+        for line in lines:
+            if not (line["y"] > top - span * 0.08
+                    or line["y"] < foot + span * 0.08):
+                continue
+            key = re.sub(r"\d+", "#", line["text"].strip().lower())
+            if key:
+                counts[key] = counts.get(key, 0) + 1
+    return {key for key, n in counts.items() if n >= 3}
+
+
+def _pdf_is_furniture(line: dict, furniture: set[str]) -> bool:
+    text = line["text"].strip()
+    if not text:
+        return True
+    if re.fullmatch(r"[ivxlcdm]{1,7}|\d{1,4}|[-\u2013\u2014\u00b7\u2022]\s*\d{1,4}"
+                    r"|\d{1,4}\s*[-\u2013\u2014\u00b7\u2022]", text, re.I):
+        return True
+    return re.sub(r"\d+", "#", text.lower()) in furniture
 
 
 def _looks_readable(text: str) -> bool:
@@ -2383,24 +2546,87 @@ def _looks_readable(text: str) -> bool:
     return True
 
 
-def _reflow(text: str) -> list[str]:
-    """Join the hard line breaks of extracted PDF text into paragraphs."""
-    paras: list[str] = []
-    buf: list[str] = []
-    for raw in text.replace("\r", "\n").split("\n"):
-        line = raw.strip()
-        if not line:
-            if buf:
-                paras.append(" ".join(buf))
-                buf = []
-            continue
-        if buf and buf[-1].endswith("-") and not buf[-1].endswith("--"):
-            buf[-1] = buf[-1][:-1] + line
-        else:
-            buf.append(line)
-    if buf:
-        paras.append(" ".join(buf))
-    return [p for p in paras if p.strip()]
+def _pdf_reflow(lines: list[dict], body: float) -> list[dict]:
+    """Lines into paragraphs, settling hyphenated line ends on the way.
+
+    A line ends its paragraph when it stops short of the measure, when the next
+    line is indented, or when the gap between them is wider than the leading.
+    A line ending in a hyphen joins the next one without it, as a reflow engine
+    does, because that hyphen was only ever a line break.
+
+    There is no heading markup: the text layer of a real book sets a size per
+    glyph, so a heading does not stand out by size (Munger's book runs 10.5 to
+    17 on one page of body text), and guessing marks body lines as headings.
+    """
+    lines = [l for l in lines if l["text"].strip()]
+    if not lines:
+        return []
+    typical = max((l["x1"] - l["x0"] for l in lines), default=0.0)
+    steps = sorted(a["y"] - b["y"] for a, b in zip(lines, lines[1:])
+                   if a["y"] - b["y"] > 0)
+    step = steps[len(steps) // 2] if steps else body * 1.4
+
+    # The book's own alignment, read from where each line sits: a centred line
+    # is short and stands in from both edges by the same amount. The test is a
+    # share of the measure, not a font size, because the same page is scanned
+    # at any scale (one Christie page runs 48 pt body on 1746 pt of measure)
+    # and a body-size tolerance would only hold at one of them. A first-line
+    # indent sits in from the left only, and a justified line reaches both
+    # edges, so neither can pass.
+    lefts = min(l["x0"] for l in lines)
+    rights = max(l["x1"] for l in lines)
+    measure = rights - lefts
+    inset = measure * 0.06
+    slack = measure * 0.06
+
+    def line_align(line: dict) -> str:
+        width = line["x1"] - line["x0"]
+        if measure <= 0 or width > measure * 0.75:
+            return ""
+        gap_l = line["x0"] - lefts
+        gap_r = rights - line["x1"]
+        if gap_l >= inset and gap_r >= inset and abs(gap_l - gap_r) <= slack:
+            return "center"
+        return ""
+
+    paras: list[dict] = []
+    cur: dict | None = None
+    for i, line in enumerate(lines):
+        text = line["text"].strip()
+        align = line_align(line)
+        joined = False
+        if cur is not None and i:
+            prev = lines[i - 1]
+            gap = prev["y"] - line["y"]
+            short = (prev["x1"] - prev["x0"]) < typical * 0.78
+            indented = line["x0"] > prev["x0"] + line["size"] * 0.6
+            if not short and not indented and gap <= step * 1.6:
+                if (cur["text"].endswith("-") and len(cur["text"]) > 2
+                        and text[:1].islower()):
+                    cur["text"] = cur["text"][:-1] + text
+                else:
+                    cur["text"] += " " + text
+                joined = True
+                # One line that does not share the paragraph's alignment
+                # (the centred title above body text) settles it to none.
+                if cur["align"] != align:
+                    cur["align"] = ""
+        if not joined:
+            if cur is not None:
+                cut = lines[i - 1]
+                cur["full"] = (cut["x1"] - cut["x0"]) >= typical * 0.78
+            cur = {"text": text, "full": False, "align": align}
+            paras.append(cur)
+    if cur is not None:
+        cut = lines[-1]
+        cur["full"] = (cut["x1"] - cut["x0"]) >= typical * 0.78
+    return paras
+
+
+def _pdf_para_html(para: dict) -> str:
+    """A paragraph as HTML, keeping the alignment the book set it in."""
+    style = ' style="text-align:center"' if para.get("align") == "center" else ""
+    return f"<p{style}>{html.escape(para['text'])}</p>"
 
 
 class PdfBook:
@@ -2410,23 +2636,81 @@ class PdfBook:
         self.native = False
         self._pages: list[str] = []
         try:
-            text_pages = _pdf_pages(path.read_bytes())
+            page_runs = _pdf_pages(path.read_bytes())
         except OSError:
-            text_pages = []
-        readable = [p for p in text_pages if _looks_readable(p) and len(p.strip()) >= 40]
-        enough = (len(readable) >= max(2, int(len(text_pages) * 0.6))
-                  and sum(len(p) for p in readable) >= 400)
+            page_runs = []
+        texts = ["\n".join(r["text"] for r in runs) for runs in page_runs]
+        readable = [t for t in texts if _looks_readable(t) and len(t.strip()) >= 40]
+        enough = (len(readable) >= max(2, int(len(texts) * 0.6))
+                  and sum(len(t) for t in readable) >= 400)
         if enough:
-            for i, text in enumerate(text_pages):
-                if not _looks_readable(text):
-                    self._pages.append("<p><em>This page could not be read as text.</em></p>")
+            lines_by_page = [_pdf_lines(runs) for runs in page_runs]
+            furniture = _pdf_furniture(lines_by_page)
+            body = _pdf_body_size(page_runs)
+            chapters: list[dict] = []
+            cur = {"parts": [], "chars": 0, "from": 1, "to": 0}
+            pending: dict | None = None
+
+            def close_chapter():
+                nonlocal cur
+                if cur["parts"]:
+                    title = (f"Page {cur['from']}" if cur["to"] <= cur["from"]
+                             else f"Pages {cur['from']}\u2013{cur['to']}")
+                    chapters.append({"html": "".join(cur["parts"]),
+                                     "title": title, "chars": cur["chars"]})
+                last = max(cur["to"], cur["from"])
+                cur = {"parts": [], "chars": 0, "from": last + 1, "to": last}
+
+            for i in range(len(page_runs)):
+                page_no = i + 1
+                if not _looks_readable(texts[i]):
+                    if pending:
+                        cur["parts"].append(_pdf_para_html(pending))
+                        cur["chars"] += len(pending["text"])
+                        pending = None
+                    cur["parts"].append(f"<p><em>Page {page_no} could not be "
+                                        f"read as text.</em></p>")
+                    cur["to"] = page_no
                     continue
-                paras = _reflow(text)
-                self._pages.append("".join(f"<p>{html.escape(p)}</p>" for p in paras)
-                                   or "<p></p>")
-            self.chapters = [{"n": i + 1, "title": f"Page {i + 1}",
-                               "chars": len(self._pages[i])}
-                             for i in range(len(self._pages))]
+                paras = []
+                for column in _pdf_columns(page_runs[i]):
+                    kept = [l for l in _pdf_lines(column)
+                            if not _pdf_is_furniture(l, furniture)]
+                    paras.extend(_pdf_reflow(kept, body))
+                if pending and paras:
+                    first = paras[0]
+                    if pending["text"].endswith("-") and first["text"][:1].islower():
+                        merged = pending["text"][:-1] + first["text"]
+                    else:
+                        merged = pending["text"] + " " + first["text"]
+                    paras[0] = {"text": merged, "full": first.get("full", False),
+                                "align": first.get("align", "")}
+                    pending = None
+                elif pending:
+                    paras.append(pending)
+                    pending = None
+                # A paragraph cut by the page break carries on to the next
+                # page: it ended on a full line with nothing to close it.
+                if (paras and paras[-1].get("full")
+                        and not re.search(r"[.?!:;\"')\\]]$", paras[-1]["text"])):
+                    pending = paras.pop()
+                if not cur["parts"] and not cur["to"]:
+                    cur["from"] = page_no
+                cur["to"] = page_no
+                for para in paras:
+                    piece = _pdf_para_html(para)
+                    if cur["parts"] and cur["chars"] + len(piece) > PDF_CHAPTER_CHARS:
+                        close_chapter()
+                        cur["from"] = page_no
+                    cur["parts"].append(piece)
+                    cur["chars"] += len(piece)
+            if pending:
+                cur["parts"].append(_pdf_para_html(pending))
+                cur["chars"] += len(pending["text"])
+            close_chapter()
+            self._pages = [c["html"] for c in chapters] or ["<p></p>"]
+            self.chapters = [{"n": i + 1, "title": c["title"], "chars": c["chars"]}
+                             for i, c in enumerate(chapters)]
         else:
             self.native = True
             self.chapters = []
@@ -2583,6 +2867,52 @@ def external_target(key: str) -> dict | None:
     return {"title": title, "authors": authors, "library": "This computer",
             "fmt": fmt, "path": path, "formats": [fmt],
             "paths": {fmt: path}, "readable": [fmt]}
+
+
+def imports_summary() -> dict:
+    """The uploaded copies: books opened from this computer by upload.
+
+    Books opened by path are read where they live and never copied, so this
+    is only the reader's own cache of files handed to it.
+    """
+    count = size = 0
+    if UPLOAD_DIR.exists():
+        for item in UPLOAD_DIR.iterdir():
+            if not item.is_file() or item.suffix.lower() not in EXTERNAL_SUFFIXES:
+                continue
+            count += 1
+            try:
+                size += item.stat().st_size
+            except OSError:
+                pass
+    return {"files": count, "bytes": size}
+
+
+def clear_imports() -> dict:
+    """Delete the uploaded copies, releasing any copy the reader holds open.
+
+    The originals on this computer are never touched: a path book has no
+    copy here at all, and an upload is a duplicate the reader made.
+    """
+    place = str(UPLOAD_DIR)
+    with _BOOKS_LOCK:
+        keys = [k for k in _BOOKS if str(k[0]).startswith(place)]
+        dropped = [_BOOKS.pop(k)[1] for k in keys]
+    for book in dropped:
+        _shut(book)
+    count = freed = 0
+    if UPLOAD_DIR.exists():
+        for item in UPLOAD_DIR.iterdir():
+            if not item.is_file():
+                continue
+            try:
+                size = item.stat().st_size
+                item.unlink()
+            except OSError:
+                continue
+            count += 1
+            freed += size
+    return {"files": count, "bytes": freed}
 
 
 def manifest(book, key: str, meta: dict) -> dict:
