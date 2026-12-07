@@ -48,7 +48,7 @@ INCLUDE_FILES = {
 }
 # ...and these folders, whole. vendor/ is the quote-card maker plus the fonts its
 # cards are drawn in, so every file under it is needed.
-INCLUDE_DIRS = {"vendor"}
+INCLUDE_DIRS = {"vendor", "js"}
 # Never worth shipping even inside an included folder.
 SKIP_DIRS = {"__pycache__", ".freebuff", ".reader-cache"}
 SKIP_SUFFIXES = (".pyc", ".log", ".lnk")
@@ -70,6 +70,7 @@ REQUIRED = (
     "sw.js",
     "offline.html",
     "favicon.png",
+    "js/reader-main.js",
     "vendor/quotecard/cardmaker.css",
     "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js",

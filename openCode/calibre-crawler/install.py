@@ -43,7 +43,7 @@ COPY_FILES = {
     "config.example.json", "manifest.webmanifest", "sw.js", "offline.html",
     "favicon.png",
 }
-COPY_DIRS = {"vendor"}
+COPY_DIRS = {"vendor", "js"}
 SKIP_DIRS = {"__pycache__", ".reader-cache", ".freebuff", "myResources",
              "Documentation", "tools"}
 SKIP_SUFFIXES = (".pyc", ".log", ".lnk")
@@ -56,6 +56,7 @@ REQUIRED = (
     "server.py", "reader.py", "reader.html", "index.html", "favicon.svg",
     "CC.bat", "open-browser.bat", "choose-browser.bat",
     "manifest.webmanifest", "sw.js", "offline.html", "favicon.png",
+    "js/reader-main.js",
     "vendor/quotecard/cardmaker.css", "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js", "vendor/quotecard/cardfonts.js",
 )
