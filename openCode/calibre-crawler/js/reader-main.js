@@ -1,0 +1,8112 @@
+
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const page = $("page");
+  const scroller = $("scroller");
+  const QS = new URLSearchParams(location.search);
+  const KEY = QS.get("key") || "";
+  const ENC = encodeURIComponent(KEY);
+  const BFMT = (QS.get("bfmt") || "").toUpperCase();
+  const FQ = ENC + (BFMT ? "&bfmt=" + encodeURIComponent(BFMT) : "");
+  const PREFS = "crawlerReaderPrefs";
+  const HL = ["yellow", "green", "blue", "pink"];
+
+  // The reader restores its own place from reader-state.json; the browser's own
+  // scroll restoration would land on top of it and leave the status bar lying.
+  if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
+  let M = null;
+  let st = { annotations: [], notes: [], cards: [], last: {} };
+  let cur = 1;
+  let spread = false, turning = false;
+  // Focus mode's auto-read pace, shared because a chapter change re-arms it.
+  let autoWpm = 0;
+  let live = [];             // [{ann, range}] for the current chapter
+  let pending = null;        // Range waiting for a highlight / note
+  let annPopup = null;       // annotation shown in #annpop
+  let saveTimer = 0;
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
+  }
+
+  function markToggle(el, on, onTitle, offTitle) {
+    el.classList.toggle("on", on);
+    el.setAttribute("aria-pressed", on ? "true" : "false");
+    el.title = on ? onTitle : offTitle;
+  }
+
+  function toast(msg) {
+    const t = $("toast");
+    t.textContent = msg;
+    t.classList.add("on");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => t.classList.remove("on"), 2600);
+  }
+
+  async function api(url, body) {
+    const opt = body === undefined ? {} : {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    };
+    const res = await fetch(url, opt);
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) throw new Error(data.error || ("request failed (" + res.status + ")"));
+    return data;
+  }
+
+  /* ------------------------------ preferences ------------------------ */
+    function prefs() {
+    try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { return {}; }
+  }
+  const APP_THEMES = {
+    light: { name: "Light", glyph: "☀", group: "Classic", colors: ["#EAEDED", "#FF9900", "#0F1111"] },
+    dark: { name: "Dark", glyph: "☾", group: "Classic", colors: ["#0F1111", "#FF9900", "#E7E9EC"] },
+    hitech: { name: "Hitech", glyph: "◐", group: "Classic", colors: ["#F6F3EC", "#4C648D", "#252A30"] },
+    "hitech-dark": { name: "Hitech Night", glyph: "◑", group: "Classic", colors: ["#15191F", "#B5C6E7", "#F0EEE7"] },
+    "pure-white": { name: "Pure White", glyph: "☀", group: "Light", colors: ["#EEEEEE", "#010203", "#010203"] },
+    zen: { name: "Zen", glyph: "☀", group: "Light", colors: ["#F4F1EA", "#8FA3A3", "#4A4A4A"] },
+    "solarized-light": { name: "Solarized Light", glyph: "☀", group: "Light", colors: ["#FDF6E3", "#268BD2", "#586E75"] },
+    "forest-light": { name: "Forest", glyph: "☀", group: "Light", colors: ["#F1F3F0", "#7BA28A", "#2D3E30"] },
+    "github-light": { name: "GitHub Light", glyph: "☀", group: "Light", colors: ["#DDDDDD", "#0366D6", "#24292E"] },
+    "quiet-light": { name: "Quiet", glyph: "☀", group: "Light", colors: ["#F5F5F5", "#705697", "#333333"] },
+    "kimbie-light": { name: "Kimbie", glyph: "☀", group: "Light", colors: ["#FBEBD4", "#F06431", "#84613D"] },
+    "monokai-light": { name: "Monokai Light", glyph: "☀", group: "Light", colors: ["#FAFAFA", "#66D9EF", "#272822"] },
+    "red-light": { name: "Red Light", glyph: "☀", group: "Light", colors: ["#FFFAFA", "#FF4500", "#7D0000"] },
+    "earthy-forest-light": { name: "Forest Mist", glyph: "☀", group: "Light", colors: ["#F4F3EF", "#588157", "#344E41"] },
+    coffee: { name: "Coffee", glyph: "☀", group: "Light", colors: ["#F5EBE0", "#7F5539", "#503A2B"] },
+    "pure-black": { name: "Pure Black", glyph: "☾", group: "Dark", colors: ["#010203", "#EEEEEE", "#EEEEEE"] },
+    monokai: { name: "Monokai Dark", glyph: "☾", group: "Dark", colors: ["#272822", "#A6E22E", "#F8F8F2"] },
+    "solarized-dark": { name: "Solarized Dark", glyph: "☾", group: "Dark", colors: ["#002B36", "#268BD2", "#839496"] },
+    cyberpunk: { name: "Cyberneon", glyph: "☾", group: "Dark", colors: ["#0D0221", "#00F0FF", "#00F0FF"] },
+    "github-dark": { name: "GitHub Dark", glyph: "☾", group: "Dark", colors: ["#0D1117", "#58A6FF", "#C9D1D9"] },
+    "one-dark-pro": { name: "One Dark", glyph: "☾", group: "Dark", colors: ["#282C34", "#61AFEF", "#ABB2BF"] },
+    dracula: { name: "Dracula", glyph: "☾", group: "Dark", colors: ["#282A36", "#BD93F9", "#F8F8F2"] },
+    "night-owl": { name: "Night Owl", glyph: "☾", group: "Dark", colors: ["#011627", "#82AAFF", "#D6DEEB"] },
+    cobalt2: { name: "Cobalt2", glyph: "☾", group: "Dark", colors: ["#193549", "#0088FF", "#DDDDDD"] },
+    "molten-lava": { name: "Molten Lava", glyph: "☾", group: "Dark", colors: ["#003049", "#669BBC", "#FDF0D5"] },
+    "earthy-forest": { name: "Earthy Forest", glyph: "☾", group: "Dark", colors: ["#344E41", "#A3B18A", "#DAD7CD"] },
+      "nord": { name: "Nord Dark", glyph: "☾", group: "Dark", colors: ["#2E3440", "#81A1C1", "#D8DEE9"], font: "Roboto, \"Segoe UI\", Arial, sans-serif" },
+    "tokyo-night": { name: "Tokyo Night", glyph: "☾", group: "Dark", colors: ["#1A1B26", "#7DCFFF", "#C0CAF5"], font: "Noto Sans, \"Segoe UI\", Arial, sans-serif" },
+    "gruvbox": { name: "Gruvbox Dark", glyph: "☾", group: "Dark", colors: ["#282828", "#83A598", "#EBDBB2"], font: "Georgia, serif" },
+    "catppuccin-mocha": { name: "Catppuccin Dark", glyph: "☾", group: "Dark", colors: ["#1E1E2E", "#89DCEB", "#CDD6F4"], font: "Inter, \"Segoe UI\", Arial, sans-serif" },
+    "rose-pine": { name: "Rose Pine Dark", glyph: "☾", group: "Dark", colors: ["#191724", "#9CCFD8", "#E0DEF4"], font: "\"Playfair Display\", Georgia, serif" },
+    "material-dark": { name: "Material", glyph: "☾", group: "Dark", colors: ["#263238", "#80CBC4", "#ECEFF1"], font: "Roboto, \"Segoe UI\", Arial, sans-serif" },
+    "catppuccin-latte": { name: "Catppuccin Light", glyph: "☀", group: "Light", colors: ["#EFF1F5", "#179299", "#4C4F69"], font: "Inter, \"Segoe UI\", Arial, sans-serif" },
+    "rose-pine-dawn": { name: "Rose Pine Light", glyph: "☀", group: "Light", colors: ["#FAF4ED", "#56949F", "#575279"], font: "\"Playfair Display\", Georgia, serif" },
+    "gruvbox-light": { name: "Gruvbox Light", glyph: "☀", group: "Light", colors: ["#FBF1C7", "#076678", "#3C3836"], font: "Georgia, serif" },
+    "ayu-light": { name: "Ayu", glyph: "☀", group: "Light", colors: ["#FAFAFA", "#55B4D4", "#575F66"], font: "Roboto, \"Segoe UI\", Arial, sans-serif" },
+    "nord-light": { name: "Nord Light", glyph: "☀", group: "Light", colors: ["#ECEFF4", "#81A1C1", "#2E3440"], font: "Noto Sans, \"Segoe UI\", Arial, sans-serif" },
+    "apricot-avalanche-light": { name: "Apricot Avalanche", glyph: "☀", group: "Light", colors: ['#DCC7AA', '#F7882F', '#6B7A8F'], font: "\"Source Serif 4\",Georgia,serif" },
+    "apricot-avalanche-dark": { name: "Apricot Avalanche Dark", glyph: "☾", group: "Dark", colors: ['#6B7A8F', '#F7C331', '#DCC7AA'], font: "\"Roboto\",sans-serif" },
+    "photographic-memory-light": { name: "Photographic Memory", glyph: "☀", group: "Light", colors: ['#F7F7F7', '#09868B', '#3D7C47'], font: "\"Merriweather\",Georgia,serif" },
+    "photographic-memory-dark": { name: "Photographic Memory Dark", glyph: "☾", group: "Dark", colors: ['#3D7C47', '#76C1D4', '#F7F7F7'], font: "\"Noto Sans\",sans-serif" },
+    "extra-snug-light": { name: "Extra Snug", glyph: "☀", group: "Light", colors: ['#C9AF98', '#ED8A63', '#3A4660'], font: "\"Cormorant Garamond\",Georgia,serif" },
+    "extra-snug-dark": { name: "Extra Snug Dark", glyph: "☾", group: "Dark", colors: ['#3A4660', '#ED8A63', '#C9AF98'], font: "\"Ubuntu\",sans-serif" },
+
+    "deep-blue-tan-light": { name: "Deep Blue Tan", glyph: "☀", group: "Light", colors: ['#e1b382', '#2d545e', '#12343b'], font: "Georgia, serif" },
+    "deep-blue-tan-dark": { name: "Deep Blue Tan Dark", glyph: "☾", group: "Dark", colors: ['#12343b', '#e1b382', '#e1b382'], font: "Roboto, sans-serif" },
+    "tan-pink-red-light": { name: "Tan Pink Red", glyph: "☀", group: "Light", colors: ['#fff5d7', '#ff5e6c', '#301008'], font: "Georgia, serif" },
+    "tan-pink-red-dark": { name: "Tan Pink Red Dark", glyph: "☾", group: "Dark", colors: ['#301008', '#ff5e6c', '#fff5d7'], font: "Roboto, sans-serif" },
+    "intellectual-nonchalance-light": { name: "Intellectual Nonchalance", glyph: "☀", group: "Light", colors: ['#e1e8f0', '#9068be', '#333333'], font: "Georgia, serif" },
+    "intellectual-nonchalance-dark": { name: "Intellectual Nonchalance Dark", glyph: "☾", group: "Dark", colors: ['#333333', '#9068be', '#e1e8f0'], font: "Roboto, sans-serif" },
+    "dark-horse-light": { name: "Dark Horse", glyph: "☀", group: "Light", colors: ['#d4d4dc', '#feda6a', '#1d1e22'], font: "Georgia, serif" },
+    "dark-horse-dark": { name: "Dark Horse Dark", glyph: "☾", group: "Dark", colors: ['#1d1e22', '#feda6a', '#d4d4dc'], font: "Roboto, sans-serif" },
+    "precious-metals-light": { name: "Precious Metals", glyph: "☀", group: "Light", colors: ['#d1bfa7', '#bd8c7d', '#49494b'], font: "Georgia, serif" },
+    "precious-metals-dark": { name: "Precious Metals Dark", glyph: "☾", group: "Dark", colors: ['#49494b', '#bd8c7d', '#d1bfa7'], font: "Roboto, sans-serif" },
+    "electric-blue-cleo-light": { name: "Electric Blue Cleo", glyph: "☀", group: "Light", colors: ['#fee36e', '#373e98', '#2a2a2a'], font: "Georgia, serif" },
+    "electric-blue-cleo-dark": { name: "Electric Blue Cleo Dark", glyph: "☾", group: "Dark", colors: ['#2a2a2a', '#373e98', '#fee36e'], font: "Roboto, sans-serif" },
+    "sorbet-mamma-light": { name: "Sorbet Mamma", glyph: "☀", group: "Light", colors: ['#f4d8ae', '#dc7027', '#301008'], font: "Georgia, serif" },
+    "sorbet-mamma-dark": { name: "Sorbet Mamma Dark", glyph: "☾", group: "Dark", colors: ['#301008', '#dc7027', '#f4d8ae'], font: "Roboto, sans-serif" },
+    "jewel-tones-light": { name: "Jewel Tones", glyph: "☀", group: "Light", colors: ['#b999be', '#2F5C8F', '#14365d'], font: "Georgia, serif" },
+    "jewel-tones-dark": { name: "Jewel Tones Dark", glyph: "☾", group: "Dark", colors: ['#14365d', '#d85c27', '#b999be'], font: "Roboto, sans-serif" },
+    "bright-power-light": { name: "Bright Power", glyph: "☀", group: "Light", colors: ['#fff685', '#ff1d58', '#0049B7'], font: "Georgia, serif" },
+    "bright-power-dark": { name: "Bright Power Dark", glyph: "☾", group: "Dark", colors: ['#0049B7', '#ff1d58', '#fff685'], font: "Roboto, sans-serif" },
+    "strong-contrast-light": { name: "Strong Contrast", glyph: "☀", group: "Light", colors: ['#fbe3e8', '#1561ad', '#333333'], font: "Georgia, serif" },
+    "strong-contrast-dark": { name: "Strong Contrast Dark", glyph: "☾", group: "Dark", colors: ['#1561ad', '#fc5226', '#fbe3e8'], font: "Roboto, sans-serif" },
+    "classic-red-gold-light": { name: "Classic Red Gold", glyph: "☀", group: "Light", colors: ['#c7af6b', '#ff3a22', '#a4893d'], font: "Georgia, serif" },
+    "classic-red-gold-dark": { name: "Classic Red Gold Dark", glyph: "☾", group: "Dark", colors: ['#a4893d', '#ff3a22', '#c7af6b'], font: "Roboto, sans-serif" },
+    "metallic-blue-light": { name: "Metallic Blue", glyph: "☀", group: "Light", colors: ['#d9d9d9', '#0f2862', '#091f36'], font: "Georgia, serif" },
+    "metallic-blue-dark": { name: "Metallic Blue Dark", glyph: "☾", group: "Dark", colors: ['#091f36', '#9e363a', '#4f5f76'], font: "Roboto, sans-serif" },
+
+  };
+  const THEME_GROUPS = ["Classic", "Light", "Dark"];
+  const APP_THEME_KEY = "crawlerReaderTheme";
+  function applyAppTheme(id, store) {
+    id = String(id || "").replace(/^kairo-dark$/, "hitech-dark")
+      .replace(/^kairo$/, "hitech");
+    if (!APP_THEMES[id]) id = "light";
+    document.documentElement.dataset.apptheme = id;
+    const tf = APP_THEMES[id] && APP_THEMES[id].font;
+    if (tf) document.documentElement.style.setProperty("--app-ui", tf);
+    else document.documentElement.style.removeProperty("--app-ui");
+    if (store) { try { localStorage.setItem(APP_THEME_KEY, id); } catch (e) {} }
+    const grid = $("appthemegrid");
+    if (grid) {
+      grid.querySelectorAll("[data-apptheme]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.apptheme === id)));
+    }
+  }
+  function applyAppThemeFromStore() {
+    let t = "";
+    try { t = localStorage.getItem(APP_THEME_KEY) || ""; } catch (e) {}
+    applyAppTheme(t || "light");
+  }
+  const THEMES_KEY = "crawlerReaderThemes";
+  function savedThemes() {
+    try { return JSON.parse(localStorage.getItem(THEMES_KEY)) || []; } catch (e) { return []; }
+  }
+  function persistThemes(list) {
+    try { localStorage.setItem(THEMES_KEY, JSON.stringify(list || [])); } catch (e) {}
+  }
+
+  function savePrefs(p) {
+    try { localStorage.setItem(PREFS, JSON.stringify(p)); } catch (e) {}
+    scheduleBookPrefsSync(p);
+  }
+  let _prefsSyncTimer = 0;
+  let bookPrefsReady = false;
+  function scheduleBookPrefsSync(p) {
+    // Before the manifest arrives the browser copy is global; writing it now
+    // would overwrite this book's saved settings with another book's look.
+    if (!KEY || !bookPrefsReady) return;
+    clearTimeout(_prefsSyncTimer);
+    _prefsSyncTimer = setTimeout(() => {
+      if (!p || !Object.keys(p).length) return;
+      api("/api/reader/prefs", { key: KEY, prefs: p }).catch(() => {});
+    }, 600);
+  }
+
+  /* ------------------------------ reading font ----------------------- */
+  // Everything the Font menu offers. "book" hands the typography back to the
+  // book itself - the face its own CSS asks for, or the browser default when
+  // it asks for none - and every other entry overrides it. The first block of
+  // these ships in vendor/, so they render on any computer; Bookerly, Calibre
+  // and Minion are proprietary, so those stacks use an installed copy and fall
+  // back to the closest bundled face.
+  const FONTS = [
+    { id: "book", label: "Book's own font", stack: "inherit" },
+    { id: "literata", label: "Literata",
+      stack: "Literata, Georgia, serif" },
+    { id: "bookerly", label: "Bookerly",
+      stack: "Bookerly, Literata, Georgia, serif" },
+    { id: "merriweather", label: "Merriweather",
+      stack: "Merriweather, Georgia, serif" },
+    { id: "garamond", label: "Garamond",
+      stack: "Garamond, 'EB Garamond', 'Adobe Garamond Pro', Georgia, serif" },
+    { id: "caslon", label: "Libre Caslon Text",
+      stack: "'Libre Caslon Text', 'Adobe Caslon Pro', Georgia, serif" },
+    { id: "minion", label: "Minion",
+      stack: "'Minion Pro', Minion, 'Palatino Linotype', Georgia, serif" },
+    { id: "source-serif", label: "Source Serif",
+      stack: "'Source Serif 4', 'Source Serif Pro', Georgia, serif" },
+    { id: "noto-serif", label: "Noto Serif",
+      stack: "'Noto Serif', Georgia, serif" },
+    { id: "cormorant", label: "Cormorant",
+      stack: "'Cormorant Garamond', Cormorant, Garamond, serif" },
+    { id: "spectral", label: "Spectral",
+      stack: "Spectral, Georgia, serif" },
+    { id: "newsreader", label: "Newsreader",
+      stack: "Newsreader, Georgia, serif" },
+    { id: "libre-baskerville", label: "Libre Baskerville",
+      stack: "'Libre Baskerville', Georgia, serif" },
+    { id: "instrument", label: "Instrument Serif",
+      stack: "'Instrument Serif', Georgia, serif" },
+    { id: "georgia", label: "Georgia",
+      stack: "Georgia, 'Iowan Old Style', serif" },
+    { id: "palatino", label: "Palatino",
+      stack: "'Palatino Linotype', 'Book Antiqua', Palatino, serif" },
+    { id: "roboto", label: "Roboto",
+      stack: "Roboto, 'Segoe UI', Arial, sans-serif" },
+    { id: "noto-sans", label: "Noto Sans",
+      stack: "'Noto Sans', 'Segoe UI', Arial, sans-serif" },
+    { id: "inter", label: "Inter",
+      stack: "Inter, 'Segoe UI', Arial, sans-serif" },
+    { id: "poppins", label: "Poppins",
+      stack: "Poppins, 'Segoe UI', Arial, sans-serif" },
+    { id: "ubuntu", label: "Ubuntu",
+      stack: "Ubuntu, 'Trebuchet MS', Arial, sans-serif" },
+    { id: "calibre", label: "Calibre",
+      stack: "Calibre, 'Segoe UI', Arial, sans-serif" },
+    { id: "montserrat", label: "Montserrat",
+      stack: "Montserrat, 'Segoe UI', Arial, sans-serif" },
+    { id: "source-mono", label: "Source Mono",
+      stack: "'Source Code Pro', Consolas, monospace" },
+    { id: "plex-mono", label: "IBM Plex Mono",
+      stack: "'IBM Plex Mono', Consolas, monospace" },
+    { id: "space-mono", label: "Space Mono",
+      stack: "'Space Mono', Consolas, monospace" },
+    { id: "jetbrains-mono", label: "JetBrains Mono",
+      stack: "'JetBrains Mono', Consolas, monospace" },
+        { id: "courier", label: "Courier Prime",
+      stack: "'Courier Prime', 'Courier New', monospace" },
+    { id: "opendyslexic", label: "OpenDyslexic (accessibility)",
+      stack: "'OpenDyslexic', sans-serif" },
+    { id: "atkinson", label: "Atkinson Hyperlegible (accessibility)",
+      stack: "'Atkinson Hyperlegible', sans-serif" },
+    { id: "accessible-dfa", label: "AccessibleDfA (accessibility)",
+      stack: "'AccessibleDfA', sans-serif" },
+    { id: "ia-writer-duo", label: "iA Writer Duo (accessibility)",
+      stack: "'iA Writer Duo', 'iA Writer Duospace', monospace" },
+    { id: "lexend", label: "Lexend (accessibility)",
+      stack: "'Lexend', sans-serif" },
+  ];
+  // Readers saved before the menu existed chose serif or sans.
+  const FONT_ALIAS = { serif: "georgia", sans: "inter" };
+     const FONT_DEFAULT = "book";
+
+  function fontId(v) {
+    if (typeof v === "string" && FONTS.some((f) => f.id === v)) return v;
+    if (FONT_ALIAS[v]) return FONT_ALIAS[v];
+    return FONT_DEFAULT;
+  }
+  function fontStack(id) {
+    const f = FONTS.find((x) => x.id === id) || FONTS[0];
+    return f.stack;
+  }
+  (function buildFontSelect() {
+    const sel = $("face");
+    if (!sel) return;
+    sel.textContent = "";
+    FONTS.forEach((f) => {
+      const o = document.createElement("option");
+      o.value = f.id;
+      o.textContent = f.label;
+      sel.append(o);
+    });
+  })();
+
+  // Page background: a texture (a light CSS pattern) or an image the reader
+  // uploads, plus an overlay colour with its own transparency. The tint sits
+  // under the text and blends into the image, so the words stay legible.
+  const TEXTURES = {
+    paper: "repeating-linear-gradient(0deg, rgba(0,0,0,.035) 0 1px, transparent 1px 3px)," +
+      "repeating-linear-gradient(90deg, rgba(0,0,0,.02) 0 1px, transparent 1px 3px)",
+    linen: "repeating-linear-gradient(45deg, rgba(0,0,0,.045) 0 2px, transparent 2px 4px)," +
+      "repeating-linear-gradient(-45deg, rgba(0,0,0,.045) 0 2px, transparent 2px 4px)",
+    grain: "radial-gradient(rgba(0,0,0,.05) 1px, transparent 1px)",
+    leather: "radial-gradient(circle at 30% 20%, rgba(255,255,255,.06), transparent 60%)," +
+      "repeating-radial-gradient(circle at 70% 60%, rgba(0,0,0,.05) 0 2px, transparent 2px 6px)",
+    fiber: "repeating-linear-gradient(115deg, rgba(0,0,0,.03) 0 1px, transparent 1px 5px)",
+  };
+  function pageBgRgb() {
+    // The texture fades toward the reading page, not the chrome, so a page
+    // colour chosen under Page colours still shows through the texture.
+    const cs = getComputedStyle(document.documentElement);
+    const v = (cs.getPropertyValue("--paper") || cs.getPropertyValue("--bg")).trim();
+    const m = /^#([0-9a-f]{6})$/i.exec(v);
+    if (!m) return [255, 255, 255];
+    return [parseInt(m[1].slice(0, 2), 16), parseInt(m[1].slice(2, 4), 16),
+            parseInt(m[1].slice(4, 6), 16)];
+  }
+  // Paint only the overlay tint. The colour input fires continuously while the
+  // system picker is open, and a full applyPrefs() (layout, panels, side bar,
+  // texture) on every event made the picker crawl.
+  function paintOverlayTint(p) {
+    const op = Math.min(100, Math.max(0, Number(p.overlayOpacity) || 0));
+    const hex = p.overlayColor;
+    const tint = $("textint");
+    if (!tint) return;
+    if (hex && /^#[0-9a-f]{6}$/i.test(hex) && op > 0) {
+      tint.style.background = hex;
+      tint.style.opacity = String(op / 100);
+      tint.style.mixBlendMode = p.overlayBlend || "overlay";
+      tint.classList.add("on");
+    } else {
+      tint.classList.remove("on");
+      tint.style.background = "";
+      tint.style.opacity = "0";
+    }
+  }
+  // The colour input and opacity slider are dragged, so keep their events
+  // cheap: repaint the tint now, coalesce writes to storage until the drag
+  // pauses. change (picker closed / slider released) flushes immediately.
+  let overlayPending = null;
+  let overlayTimer = 0;
+  // Keep the three overlay values in memory while dragging: prefs() parses
+  // the whole preference blob, which can include a large uploaded background
+  // image data URL, and doing that on every colour tick was the slow part.
+  let overlayState = null;
+  function overlayLiveState() {
+    if (!overlayState) {
+      const p = prefs();
+      overlayState = { overlayColor: p.overlayColor,
+        overlayOpacity: p.overlayOpacity, overlayBlend: p.overlayBlend };
+    }
+    return overlayState;
+  }
+  function queueOverlayPrefs(patch) {
+    Object.assign(overlayLiveState(), patch);
+    paintOverlayTint(overlayState);
+    overlayPending = Object.assign(overlayPending || {}, patch);
+    clearTimeout(overlayTimer);
+    overlayTimer = setTimeout(flushOverlayPrefs, 300);
+  }
+  function flushOverlayPrefs() {
+    clearTimeout(overlayTimer);
+    overlayTimer = 0;
+    if (!overlayPending) return;
+    const patch = overlayPending;
+    overlayPending = null;
+    const q = prefs();
+    Object.assign(q, patch);
+    savePrefs(q);
+  }
+
+  // Page colours are an optional override on top of the theme and feel: an
+  // empty value removes the inline property so the theme's own --paper/--ink
+  // apply again.
+  function applyPageColors(p) {
+    const root = document.documentElement.style;
+    const bg = isHex(p.pageBgColor) ? p.pageBgColor : "";
+    const ink = isHex(p.pageTextColor) ? p.pageTextColor : "";
+    if (bg) root.setProperty("--paper", bg); else root.removeProperty("--paper");
+    if (ink) root.setProperty("--ink", ink); else root.removeProperty("--ink");
+  }
+  // The texture is painted on the reading pane, not on #page, so every page
+  // of the book (and the gutters between two pages) shows it. Transparency
+  // fades it toward the theme background, and the overlay tint sits on top.
+  function applyThemeBackground(p) {
+    overlayState = { overlayColor: p.overlayColor,
+      overlayOpacity: p.overlayOpacity, overlayBlend: p.overlayBlend };
+    const sc = $("scroller");
+    if (!sc) return;
+    const custom = p.bgTexture === "custom";
+    const key = p.bgTexture && TEXTURES[p.bgTexture] ? p.bgTexture : "";
+    const img = custom ? (p.bgImage || "") : "";
+    const pattern = key ? TEXTURES[key] : "";
+    let src = "";
+    if (img) src = 'url("' + img.replace(/"/g, "%22") + '")';
+    else if (pattern) src = pattern;
+    const fade = Math.min(100, Math.max(0,
+      p.bgOpacity === undefined ? 100 : Number(p.bgOpacity) || 0)) / 100;
+    const layers = [];
+    const [r, g, b] = pageBgRgb();
+    if (src) {
+      const a = 1 - fade;
+      layers.push("linear-gradient(rgba(" + r + "," + g + "," + b + "," + a +
+        "),rgba(" + r + "," + g + "," + b + "," + a + "))");
+      layers.push(src);
+      sc.style.backgroundImage = layers.join(", ");
+      // An image is tiled at its own size, never stretched, so it covers
+      // the whole pane seamlessly and every page shows the same pattern.
+      sc.style.backgroundSize = (img || key !== "grain") ? "auto" : "4px 4px";
+      sc.style.backgroundRepeat = "repeat";
+      sc.style.backgroundPosition = "center";
+      // Blend the texture with the page colour instead of covering it. The
+      // first value belongs to the fade layer, the rest to the texture's own
+      // gradients (extra values are ignored).
+      const blend = p.bgBlend || "overlay";
+      sc.style.backgroundBlendMode = ["normal", blend, blend, blend, blend, blend].join(", ");
+    } else {
+      sc.style.backgroundImage = "";
+      sc.style.backgroundSize = "";
+      sc.style.backgroundRepeat = "";
+      sc.style.backgroundPosition = "";
+      sc.style.backgroundBlendMode = "";
+    }
+    sc.classList.toggle("hastx", !!src);
+    // Colour overlay: a tint laid over the whole pane, blended with the
+    // CSS mix-blend-mode the reader picks (overlay by default).
+    paintOverlayTint(p);
+  }
+
+  function applyPrefs() {
+    const p = prefs();
+    // Curl is written as an explicit choice, so "has the reader picked a turn
+    // style?" is true and reduced motion no longer skips the flip by default.
+         if (!("anim" in p)) { p.anim = "off"; savePrefs(p); }
+    if (!("fw" in p)) { p.fw = "400"; savePrefs(p); }
+    if (!("antialias" in p)) { p.antialias = true; savePrefs(p); }
+    if (!("glyphs" in p)) { p.glyphs = false; savePrefs(p); }
+    if (!("turnspeed" in p)) { p.turnspeed = "slow"; savePrefs(p); }
+    if (!("fadedir" in p)) { p.fadedir = "side"; savePrefs(p); }
+    const size = Math.min(32, Math.max(14, p.size || 19));
+    const theme = ["light", "sepia", "dark"].includes(p.theme) ? p.theme : "light";
+    const font = fontId(p.font || p.face);
+    document.documentElement.dataset.theme = theme;
+    applyAppThemeFromStore();
+    document.documentElement.style.setProperty("--fs", size + "px");
+    document.documentElement.style.setProperty("--reading-font", fontStack(font));
+    // "book" hands the page back to the book's own typography: the override
+    // is gated on this attribute, so set it to "book" for that choice and to
+    // the chosen id otherwise (any value other than "book" enables it).
+    document.documentElement.dataset.font = font;
+    $("theme").value = theme;
+    $("face").value = font;
+    const feel = ["classic", "play", "ibooks", "paper", "eink"].includes(p.feel)
+      ? p.feel : "classic";
+    // Older saves had the feel name but kept their old inline leading, which
+    // made every feel look the same. Adopt the preset once.
+    if (bookPrefsReady && p.feelApplied !== feel) {
+      applyFeelPreset(p, feel);
+      savePrefs(p);
+    }
+    document.documentElement.dataset.feel = feel;
+    $("feel").value = feel;
+    applyPageColors(p);
+    const align = ["default", "left", "center", "justify", "right"].includes(p.align)
+      ? p.align : "default";
+    document.documentElement.dataset.align = align;
+    $("align").value = align;
+    applyCols();
+    document.documentElement.dataset.sidepos = p.sidePos === "right" ? "right" : "left";
+    // The pin outranks the remembered "was it shown" flag: changing a colour,
+    // the font or the theme must not close a panel the reader pinned open.
+    if (!isPinned()) setSide(p.side !== false);
+    applyPin();
+    syncSideHover();
+    applyLook(p);
+    applyThemeBackground(p);
+    applyWidth();
+    applySpritzStyle();
+    syncSetPanel(p);
+    if (window.__applyHeaderPin) window.__applyHeaderPin();
+    if (window.__focusModeOn) {
+      if (window.__clearFocusMarks) window.__clearFocusMarks();
+      if (window.__updateFocusMarks) window.__updateFocusMarks();
+    }
+    const ub = window.__focusUnitBtn;
+    if (ub) ub.textContent = "Unit: " + (prefs().focusUnit || "paragraph");
+  }
+
+  /* ------------------------------ look: spacing, light, fold --------- */
+  const FOLDCOLORS = { red: "#C8452F", gold: "#C48A2E", teal: "#2F8A87",
+                       plum: "#7B4B94" };
+  const FOLD_DEFAULT = "#C8452F";
+  function isHex(v) {
+    return typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
+  }
+  // A stored fold colour is a preset key or any #rrggbb from the picker.
+  function foldColor(v) {
+    if (isHex(v)) return v;
+    return FOLDCOLORS[v] || FOLD_DEFAULT;
+  }
+  const DEFAULT_SIZE = 19;
+  // Every reading action is rebindable. `help` ships with both forms of `?`:
+  // on most layouts it needs Shift, on some it does not.
+  const DEFAULT_KEYS = {
+    up: ["Shift+="], down: ["Shift+-"], theme: ["Shift+D"],
+    auto: ["A"], listen: ["L"], side: ["S"], focus: ["F"],
+    fold: ["B"], unit: ["U"], nextUnit: ["N"], prevUnit: ["P"],
+    slow: ["["], fast: ["]"], help: ["?", "Shift+?"],
+    hl: ["H"], note: ["Shift+N"], card: ["C"], define: ["D"],
+  };
+
+  // A shortcut can hold several combinations. Older builds stored one string,
+  // so anything that is not an array is wrapped on the way out.
+  function keyList(value) {
+    if (Array.isArray(value)) return value.filter(Boolean);
+    return value ? [value] : [];
+  }
+
+  function keyMap() {
+    const saved = prefs().keys || {};
+    const out = {};
+    Object.keys(DEFAULT_KEYS).forEach((k) => {
+      out[k] = saved[k] === undefined ? keyList(DEFAULT_KEYS[k])
+                                      : keyList(saved[k]);
+    });
+    return out;
+  }
+
+  // Does this keydown match one of an action's saved combinations?
+  function hit(action, e) {
+    const list = keyMap()[action] || [];
+    return list.length ? list.includes(keyCombo(e)) : false;
+  }
+
+  function cssVar(name, value) {
+    if (value === undefined || value === null || value === "") {
+      document.documentElement.style.removeProperty(name);
+    } else {
+      document.documentElement.style.setProperty(name, value);
+    }
+  }
+
+  // ComfortLight PRO. Manual is the slider. Auto is the reader's older stepped
+  // curve, restored as it was: gentle by day, warmer through the late afternoon
+  // and early morning, candlelight from 7 pm to 7 am.
+  function blueLevel(p) {
+    if (p.blueauto) {
+      const h = new Date().getHours();
+      return h >= 19 || h < 7 ? 55 : h >= 16 || h < 9 ? 30 : 10;
+    }
+    return Math.min(100, Math.max(0, Number(p.blue) || 0));
+  }
+  function brightLevel(p) {
+    const v = p.bright === undefined ? 100 : Number(p.bright);
+    return Math.min(100, Math.max(20, Number.isFinite(v) ? v : 100));
+  }
+  // The header popover and the reading panel are two doors to the same prefs,
+  // so whichever one changed, both show the same numbers.
+  function syncLightPop(p) {
+    const bright = brightLevel(p), warm = blueLevel(p);
+    const b = $("pbright"), w = $("pwarmth"), auto = $("pauto");
+    if (b && document.activeElement !== b) b.value = String(bright);
+    if (w) {
+      if (document.activeElement !== w) w.value = String(warm);
+      w.disabled = !!p.blueauto;
+      w.title = p.blueauto ? "Locked: the filter follows the time of day"
+        : "Warm tint over the page, easier on the eyes at night";
+    }
+    if ($("pbrightval")) $("pbrightval").textContent = bright + "%";
+    if ($("pwarmthval")) {
+      $("pwarmthval").textContent = warm + "%" + (p.blueauto ? " auto" : "");
+    }
+    if (auto) auto.checked = !!p.blueauto;
+  }
+
+  function placeTints() {
+    const sc = $("scroller");
+    if (!sc) return;
+    const r = sc.getBoundingClientRect();
+    ["veil", "bluetint", "textint", "dimtint"].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.style.left = r.left + "px";
+      el.style.top = r.top + "px";
+      el.style.width = Math.max(0, r.width) + "px";
+      el.style.height = Math.max(0, r.height) + "px";
+    });
+  }
+
+  // In pages mode the columns live on the scroll box, so a fixed sheet width
+  // becomes side padding there and the turn stays column-aligned.
+  function applyWidth() {
+    const p = prefs();
+    const one = (Number(p.cols) || 1) === 1;
+    // A4 is the default sheet, and a page width only describes a single page:
+    // two or three abreast share the pane evenly.
+    const width = !one ? "comfort"
+      : p.width === "fill" ? "fill" : p.width === "comfort" ? "comfort" : "a4";
+    cssVar("--measure", width === "a4" ? "794px"
+      : width === "fill" ? "none" : "");
+    const sc = $("scroller");
+    if (sc) {
+      // The shelf is not a sheet, so the A4 centring never insets it.
+      const sheet = width === "a4" && page.classList.contains("spread") &&
+        !page.classList.contains("empty");
+      // The pane's width is only known after layout, so measure it on the
+      // next frame; otherwise the first open shows no centring until a toggle
+      // forces a re-measure.
+      requestAnimationFrame(() => {
+        const wide = sc.getBoundingClientRect().width;
+        const side = sheet ? Math.max(26, Math.round((wide - 794) / 2)) : 0;
+        sc.style.borderLeftWidth = side ? side + "px" : "";
+        sc.style.borderRightWidth = side ? side + "px" : "";
+        placeTints();
+      });
+    }
+    const wsel = $("width");
+    if (wsel) wsel.disabled = !one;
+    const wrow = $("widthrow");
+    if (wrow) wrow.classList.toggle("off", !one);
+    placeTints();
+  }
+
+  // The side padding is the page's own margin and every paged layout takes
+  // it, the open book included: the A4 sheet keeps it inside its 794 px, and
+  // two or three pages abreast keep it as the book's own margin, 30 px by
+  // default. It has nowhere to go on a continuous page, which owns the whole
+  // pane and scrolls, so the slider reads 0 and is locked there alone.
+  function sidePadLocked(p) {
+    return (p.flow === "scroll" ? "scroll" : "pages") === "scroll";
+  }
+
+  // A feel is a reading preset, not just a palette: its leading, paragraph
+  // spacing and measure have to reach the page too. The inline --lh/--ps
+  // values otherwise beat the feel stylesheet.
+  const FEEL_PRESETS = {
+    classic: { lh: 1.78, ps: 1.0 },
+    play: { lh: 1.95, ps: 1.15 },
+    ibooks: { lh: 1.88, ps: 1.05 },
+    paper: { lh: 1.88, ps: 1.1 },
+    eink: { lh: 1.78, ps: 1.05 },
+  };
+  function applyFeelPreset(p, feel) {
+    const preset = FEEL_PRESETS[feel] || FEEL_PRESETS.classic;
+    p.feel = feel in FEEL_PRESETS ? feel : "classic";
+    p.lh = preset.lh;
+    p.ps = preset.ps;
+    p.width = "comfort";
+    p.feelApplied = p.feel;
+  }
+  function applyLook(p) {
+    cssVar("--lh", p.lh ? String(p.lh) : "");
+    cssVar("--ps", p.ps === undefined || p.ps === null ? "" : p.ps + "em");
+    cssVar("--indent", p.indent ? p.indent + "em" : "");
+    cssVar("--foldc", foldColor(p.foldcolor));
+    // Pane padding: blank means the stylesheet's own comfortable default;
+    // an explicit 0 is honoured, so the slider never lies.
+    cssVar("--padx", sidePadLocked(p) ? "0px"
+      : (p.padx === undefined ? "" : p.padx + "px"));
+    cssVar("--pady", p.pady === undefined ? "" : p.pady + "px");
+    cssVar("--padb", p.padb === undefined ? "" : p.padb + "px");
+    // Auto mode owns the filter, so the strength slider is locked.
+    document.documentElement.dataset.hyphen = p.hyphen ? "on" : "off";
+    cssVar("--fw", (p.fw === "700" ? "700" : "400"));
+    document.documentElement.dataset.antialias = p.antialias ? "on" : "off";
+    document.documentElement.dataset.glyphs = p.glyphs ? "on" : "off";
+    const lvl = blueLevel(p);
+    const tint = $("bluetint");
+    if (tint) {
+      tint.classList.toggle("on", lvl > 0);
+      tint.style.opacity = String(Math.round(lvl / 100 * 0.6 * 100) / 100);
+    }
+    // Brightness darkens the reading pane; 100% is the page as it is.
+    const dim = $("dimtint");
+    if (dim) {
+      const bright = brightLevel(p);
+      dim.style.opacity = String(Math.round((100 - bright) * 0.85) / 100);
+    }
+    syncLightPop(p);
+    const veil = $("veil");
+    if (veil) veil.classList.toggle("on",
+      document.documentElement.dataset.theme === "sepia");
+    placeTints();
+    paintKeys();
+    paintFold();
+  }
+
+  // One dropdown at a time: the settings, text and page layout panels all
+  // open on the right edge, so opening one closes the others.
+  function closeOtherPanels(keep) {
+    [["#settings", "settings", "setbtn"],
+     ["#themewrap", "themepanel", "themebtn"],
+     ["#appthemewrap", "appthemepanel", "appthemebtn"],
+     ["#textset", "textsetmenu", "textbtn"],
+     ["#pageset", "pagesetmenu", "pagebtn"],
+     ["#findwrap", "findpanel", "findbtn"],
+     ["#lightwrap", "lightpop", "lightbtn"]].forEach(([wrap, menu, btn]) => {
+      if (keep === wrap) return;
+      const box = $(menu);
+      if (box && !box.hidden) {
+        box.hidden = true;
+        $(btn).setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+
+  function syncSetPanel(p) {
+    const live = (id) => $(id) && document.activeElement !== $(id);
+    const set = (id, value) => { if (live(id)) $(id).value = value; };
+    const chk = (id, value) => { if ($(id)) $(id).checked = !!value; };
+    const txt = (id, value) => { if ($(id)) $(id).textContent = value; };
+    const size = Math.min(32, Math.max(14, p.size || 19));
+    const lh = Number(p.lh || 1.8);
+    const ps = p.ps === undefined || p.ps === null ? 1 : Number(p.ps);
+    const indent = Number(p.indent || 0);
+    set("size", String(size));
+    set("lh", String(lh));
+    set("ps", String(ps));
+    set("indent", String(indent));
+    set("wstep", p.wstep || "line");
+    set("anim", (p.anim === "slide" || p.anim === "fade") ? p.anim : "off");
+    set("fadedir", p.fadedir || "side");
+    set("turnspeed", p.turnspeed || "normal");
+    set("speedstyle", p.speedstyle === "swift" ? "swift" : "spritz");
+    set("swiftbg", swiftBG(p));
+    set("bgTexture", p.bgTexture === "custom" ? "custom"
+      : (TEXTURES[p.bgTexture] ? p.bgTexture : ""));
+    if ($("bgimagerow")) $("bgimagerow").hidden = p.bgTexture !== "custom";
+    if ($("bgimagegalleryrow"))
+      $("bgimagegalleryrow").hidden = p.bgTexture !== "custom";
+    const gal = $("bgimagegallery");
+    if (gal) gal.querySelectorAll(".bgthumb").forEach((b) =>
+      b.classList.toggle("on", b.dataset.url === (p.bgImage || "")));
+    set("bgOpacity", String(p.bgOpacity === undefined ? 100
+      : Math.min(100, Math.max(0, Number(p.bgOpacity) || 0))));
+    txt("bgOpacityval", (p.bgOpacity === undefined ? 100
+      : Math.min(100, Math.max(0, Number(p.bgOpacity) || 0))) + "%");
+    set("bgBlend", p.bgBlend || "overlay");
+    set("sidePos", p.sidePos === "right" ? "right" : "left");
+    chk("sideHover", p.sideHover !== false);
+    const ovop = Math.min(100, Math.max(0, Number(p.overlayOpacity) || 0));
+    set("overlayOpacity", String(ovop));
+    txt("overlayOpacityval", ovop + "%");
+    set("overlayBlend", p.overlayBlend || "overlay");
+    if ($("overlaycolor") && document.activeElement !== $("overlaycolor")) {
+      $("overlaycolor").value = isHex(p.overlayColor) ? p.overlayColor : "#000000";
+    }
+    const paper = getComputedStyle(document.documentElement)
+      .getPropertyValue("--paper").trim();
+    const ink = getComputedStyle(document.documentElement)
+      .getPropertyValue("--ink").trim();
+    if ($("pagebgcolor") && document.activeElement !== $("pagebgcolor")) {
+      $("pagebgcolor").value = isHex(p.pageBgColor) ? p.pageBgColor
+        : (isHex(paper) ? paper : "#ffffff");
+    }
+    if ($("pagetextcolor") && document.activeElement !== $("pagetextcolor")) {
+      $("pagetextcolor").value = isHex(p.pageTextColor) ? p.pageTextColor
+        : (isHex(ink) ? ink : "#1a1a1a");
+    }
+    const fc = p.foldcolor || "red";
+    const foldCustom = !FOLDCOLORS[fc];
+    set("foldcolor", foldCustom ? "custom" : fc);
+    if ($("foldcrow")) $("foldcrow").hidden = !foldCustom;
+    if ($("foldc") && document.activeElement !== $("foldc")) {
+      $("foldc").value = foldColor(foldCustom ? fc : p.foldc);
+    }
+    chk("hyphen", p.hyphen);
+    set("fw", String(p.fw || "400"));
+    chk("antialias", p.antialias);
+    chk("glyphs", p.glyphs);
+    set("width", p.width === "fill" ? "fill" : p.width === "comfort"
+      ? "comfort" : "a4");
+    // Untouched sliders show the padding this layout uses, not a bare 0:
+    // every paged layout keeps its 30 px margins (the open book too), and
+    // only a continuous page shows 0, because it has none.
+    const spreadNow = page.classList.contains("spread");
+    const dxLock = sidePadLocked(p);
+    const dx = dxLock ? 0 : (p.padx === undefined ? 30 : p.padx);
+    const dy = p.pady === undefined ? (spreadNow ? 22 : 44) : p.pady;
+    const db = p.padb === undefined ? (spreadNow ? 22 : 140) : p.padb;
+    set("padx", String(dx));
+    set("pady", String(dy));
+    set("padb", String(db));
+    if ($("padx")) $("padx").disabled = dxLock;
+    if ($("padxrow")) $("padxrow").classList.toggle("off", dxLock);
+    txt("padxval", dx + "px");
+    txt("padyval", dy + "px");
+    txt("padbval", db + "px");
+    txt("sizeval", size + "px");
+    txt("lhval", lh.toFixed(2));
+    txt("psval", ps === 0 ? "none" : ps.toFixed(1) + "em");
+    txt("indentval", indent === 0 ? "none" : indent.toFixed(2) + "em");
+    document.querySelectorAll("[data-fmtrow]").forEach((r) => {
+      r.hidden = !($("bookfmt") && $("bookfmt").options.length);
+    });
+  }
+
+  /* ------------------------------ settings panel --------------------- */
+  function mk(tag, props, kids) {
+    const n = document.createElement(tag);
+    if (props) Object.assign(n, props);
+    (kids || []).forEach((k) => n.append(k));
+    return n;
+  }
+
+  function setRow(label, control, hint) {
+    const sp = mk("span", null, [document.createTextNode(label)]);
+    const n = mk("label", { className: "setrow", title: hint || "" }, [sp, control]);
+    return n;
+  }
+
+  function rangeRow(label, id, min, max, step, hint) {
+    const sp = mk("span");
+    sp.append(document.createTextNode(label), mk("b", { id: id + "val" }));
+    const inp = mk("input", { type: "range", id, min: String(min),
+                              max: String(max), step: String(step) });
+    inp.title = hint || "";
+    return mk("label", { className: "setrow", title: hint || "" }, [sp, inp]);
+  }
+
+  function checkRow(label, id, hint) {
+    return setRow(label, mk("input", { type: "checkbox", id, title: hint || "" }), hint);
+  }
+
+  function pickRow(label, id, options, hint) {
+    const s = mk("select", { id, title: hint || "" },
+      options.map(([v, t]) => mk("option", { value: v, textContent: t })));
+    return setRow(label, s, hint);
+  }
+
+  function heading(text, first) {
+    return mk("div", { className: "setsec" + (first ? " first" : ""),
+                       textContent: text });
+  }
+
+  function buildAppThemePanel() {
+    const box = $("appthemepanel");
+    if (!box || box.dataset.built) return;
+    box.dataset.built = "1";
+    box.append(heading("UI theme", true));
+    const groupFilter = mk("div", { className: "themegroupfilter", id: "appthemegroupfilter" });
+    let activeGroup = (APP_THEMES[document.documentElement.dataset.apptheme] || {}).group || THEME_GROUPS[0];
+    const search = mk("input", { type: "search", id: "appthemesearch",
+      className: "themesearch", placeholder: "Search UI themes",
+      autocomplete: "off", "aria-label": "Search UI themes" });
+    const grid = mk("div", { id: "appthemegrid", className: "themegrid" });
+    box.append(groupFilter, search, grid);
+    function renderGroupFilter() {
+      groupFilter.textContent = "";
+      THEME_GROUPS.forEach((g) => {
+        const b = mk("button", { type: "button", className: "themegroupbtn" + (g === activeGroup ? " active" : ""),
+          textContent: g });
+        b.addEventListener("click", () => { activeGroup = g; renderGroupFilter(); render(search.value); });
+        groupFilter.appendChild(b);
+      });
+    }
+    const render = (filter) => {
+      filter = String(filter || "").trim().toLowerCase();
+      grid.textContent = "";
+      THEME_GROUPS.forEach((group) => {
+        if (group !== activeGroup) return;
+        const ids = Object.keys(APP_THEMES).filter((id) =>
+          APP_THEMES[id].group === group &&
+          (!filter || APP_THEMES[id].name.toLowerCase().includes(filter)));
+        if (!ids.length) return;
+        grid.appendChild(mk("div", { className: "themegroup", textContent: group }));
+        ids.forEach((id) => {
+          const t = APP_THEMES[id];
+          const btn = mk("button", { type: "button", className: "themebtn", title: t.name });
+          btn.dataset.apptheme = id;
+          btn.setAttribute("aria-pressed",
+            String(document.documentElement.dataset.apptheme === id));
+          const sw = mk("span", { className: "themeswatch" });
+          t.colors.forEach((c) => {
+            const i = mk("i");
+            i.style.background = c;
+            sw.appendChild(i);
+          });
+          btn.append(sw, mk("span", { className: "themename", textContent: t.name }));
+          btn.addEventListener("click", () => {
+            applyAppTheme(id, true);
+            try {
+              const q = prefs();
+              q.appTheme = id;
+              savePrefs(q);
+            } catch (e) {}
+            toast("UI theme: " + t.name);
+          });
+          grid.appendChild(btn);
+        });
+      });
+      if (!grid.children.length) {
+        grid.appendChild(mk("div", { className: "themeempty",
+          textContent: "No theme matches that search." }));
+      }
+    };
+    renderGroupFilter();
+    search.addEventListener("input", () => render(search.value));
+    render("");
+  }
+
+  function buildSettings() {
+    const box = $("settings");
+    if (!box || box.dataset.built) return;
+    box.dataset.built = "1";
+    const add = (n) => box.append(n);
+    // The book's look (feel, page colour and the whole page background) lives
+    // behind its own Theme button, so this panel keeps to the reading text.
+    const themeBox = $("themepanel");
+    const addTheme = (n) => { if (themeBox) themeBox.append(n); };
+    addTheme(heading("Theme", true));
+    addTheme(setRow("Feel", $("feel"),
+      "Classic, Play Books, iBooks or Paper (grey pictures on a warm sheet)"));
+    addTheme(setRow("Theme", $("theme"), "Light, sepia or dark page"));
+    // Optional page colours on top of the theme. Empty values mean "use the
+    // theme's own paper and ink", so Reset removes the overrides.
+    addTheme(heading("Page colours"));
+    const p0 = prefs();
+    const paperNow = getComputedStyle(document.documentElement)
+      .getPropertyValue("--paper").trim();
+    const inkNow = getComputedStyle(document.documentElement)
+      .getPropertyValue("--ink").trim();
+    const bgColor = mk("input", { type: "color", id: "pagebgcolor",
+      value: isHex(p0.pageBgColor) ? p0.pageBgColor
+        : (isHex(paperNow) ? paperNow : "#ffffff"),
+      title: "Background colour of the reading page" });
+    const inkColor = mk("input", { type: "color", id: "pagetextcolor",
+      value: isHex(p0.pageTextColor) ? p0.pageTextColor
+        : (isHex(inkNow) ? inkNow : "#1a1a1a"),
+      title: "Font colour of the reading page" });
+    const colourRow = (label, input, hint) => setRow(label, input, hint);
+    addTheme(colourRow("Background colour", bgColor,
+      "Overrides the theme's page background"));
+    addTheme(colourRow("Text colour", inkColor,
+      "Overrides the theme's reading text colour"));
+    bgColor.addEventListener("input", () => {
+      const p = prefs(); p.pageBgColor = bgColor.value;
+      savePrefs(p); applyPageColors(p); applyThemeBackground(p);
+    });
+    inkColor.addEventListener("input", () => {
+      const p = prefs(); p.pageTextColor = inkColor.value;
+      savePrefs(p); applyPageColors(p);
+    });
+    const resetColours = mk("button", { type: "button", className: "keybtn",
+      textContent: "Reset colours" });
+    resetColours.dataset.reset = "1";
+    resetColours.addEventListener("click", () => {
+      const p = prefs();
+      p.pageBgColor = ""; p.pageTextColor = "";
+      savePrefs(p); applyPrefs();
+    });
+    const colourResetRow = mk("div", { className: "setrow",
+      style: "justify-content:flex-end" }, [resetColours]);
+    addTheme(colourResetRow);
+
+    const pagemenu = $("pagesetmenu");
+    const addPage = (n) => { if (pagemenu) pagemenu.append(n); };
+    if (pagemenu) {
+      addPage(heading("Page layout", true));
+      addPage(setRow("Layout", $("flow"), "Page by page, or one long scroll"));
+      addPage(setRow("Pages side by side", $("cols"),
+        "How many pages sit next to each other"));
+      addPage(pickRow("Side panel", "sidePos", [["left", "Left"],
+        ["right", "Right"]], "Which edge the contents and marks panel uses"));
+      addPage(checkRow("Reopen side panel on edge hover", "sideHover",
+        "When off, hiding the panel keeps it hidden until the toolbar button"));
+      const widthRow = pickRow("Page width", "width", [["a4", "A4 sheet"],
+        ["comfort", "Reader default"], ["fill", "Edge to edge"]],
+        "Width of a single page: a centred sheet or the whole pane");
+      widthRow.id = "widthrow";
+      addPage(widthRow);
+      const padxRow = rangeRow("Side padding", "padx", 0, 400, 2,
+        "Blank space left and right of a single page (0–400 px, 30 px by " +
+        "default); the open book and a scrolling page have none");
+      padxRow.id = "padxrow";
+      addPage(padxRow);
+      addPage(rangeRow("Top padding", "pady", 0, 120, 2,
+        "Blank space above the page"));
+      addPage(rangeRow("Bottom padding", "padb", 0, 200, 2,
+        "Blank space below the page"));
+      addPage(setRow("Alignment", $("align"), "Text alignment"));
+    }
+
+    const textmenu = $("textsetmenu");
+    const addText = (n) => { if (textmenu) textmenu.append(n); };
+    if (textmenu) {
+      addText(heading("Text", true));
+      addText(setRow("Font", $("face"), "Reading font"));
+      addText(rangeRow("Size", "size", 14, 32, 1, "Text size (Shift + / -)"));
+      // A− / A+ live with the other text controls, not in the header: they do
+      // the same thing as the Size slider and belong beside it.
+      const sizerow = mk("div", { className: "sizerow" });
+      [["smaller", "A−", "Smaller text (Shift + −)", -1],
+       ["bigger", "A+", "Bigger text (Shift + =)", 1]].forEach(([id, face, tip, delta]) => {
+        const b = mk("button", { type: "button", id, className: "sizebtn",
+                                 title: tip, textContent: face });
+        b.addEventListener("click", () => bump(delta));
+        sizerow.append(b);
+      });
+      addText(sizerow);
+      addText(rangeRow("Line spacing", "lh", 1.3, 2.4, 0.05, "Space between lines"));
+      addText(rangeRow("Paragraph spacing", "ps", 0, 2, 0.1, "Space between paragraphs"));
+      addText(rangeRow("First-line indent", "indent", 0, 3, 0.25, "Indent the first line"));
+      addText(checkRow("Hyphenation", "hyphen", "Break long words at the line end"));
+      addText(pickRow("Font weight", "fw", [["400", "Normal"], ["700", "Bold"]], "Weight of the reading text"));
+      addText(checkRow("Smooth text (antialiasing)", "antialias", "Softer letter edges on screen"));
+      addText(checkRow("Ligatures & glyphs", "glyphs", "Join letters like fi, fl and use fancy glyphs"));
+      const rr = document.createElement("div");
+      rr.className = "setrow"; rr.style.justifyContent = "flex-end";
+      const rb = document.createElement("button");
+      rb.className = "keybtn"; rb.type = "button"; rb.textContent = "Reset size";
+      rb.dataset.reset = "1";
+      rb.addEventListener("click", () => resetSize());
+      // One button for the whole panel: font, size and every spacing control.
+      const rall = document.createElement("button");
+      rall.className = "keybtn"; rall.type = "button"; rall.textContent = "Reset text";
+      rall.dataset.reset = "1";
+      rall.title = "Font, size, spacing, indent and hyphenation back to defaults";
+      rall.addEventListener("click", () => resetText());
+      rr.append(rb, rall); textmenu.append(rr);
+    }
+
+    // Light lives behind the sun in the header (brightness, ComfortLight,
+    // Auto and Bedtime), not in here: one place for the screen itself.
+
+        // Named bundles of the whole look: font, size, spacing, feel, theme, etc.
+    // Stored locally so a reader can switch between "day", "night", "focus"...
+    addTheme(heading("Themes"));
+    const themeSel = mk("select", { id: "themesel" });
+        const refreshThemes = () => {
+      themeSel.textContent = "";
+      themeSel.append(mk("option", { value: "", textContent: "— saved themes —" }));
+      savedThemes().forEach((t, i) => {
+        if (!t || !t.name) return;
+        themeSel.append(mk("option", { value: String(i), textContent: t.name }));
+      });
+      updateThemeButtons();
+    };
+    const updateThemeButtons = () => {
+      const has = themeSel.value !== "" &&
+        savedThemes().some((_, i) => String(i) === themeSel.value);
+      applyThemeBtn.disabled = !has;
+      delThemeBtn.disabled = !has;
+    };
+        themeSel.addEventListener("change", updateThemeButtons);
+
+    addTheme(setRow("Saved theme", themeSel, "Apply a named bundle of the look"));
+    const themeBtns = mk("div", { className: "sizerow" });
+    const applyThemeBtn = mk("button", { type: "button", className: "keybtn",
+      textContent: "Apply" });
+    const saveThemeBtn = mk("button", { type: "button", className: "keybtn",
+      textContent: "Save current" });
+    const delThemeBtn = mk("button", { type: "button", className: "keybtn",
+      textContent: "Delete" });
+    [applyThemeBtn, saveThemeBtn, delThemeBtn].forEach((b) => { b.dataset.reset = "1"; });
+        applyThemeBtn.addEventListener("click", () => {
+      const idx = themeSel.value;
+      if (idx === "") { toast("Choose a saved theme."); return; }
+      const i = Number(idx);
+      const list = savedThemes();
+      if (!Number.isInteger(i) || i < 0 || i >= list.length) {
+        toast("Choose a saved theme.");
+        refreshThemes(); themeSel.value = ""; return;
+      }
+      const t = list[i];
+      if (!t || !t.prefs || typeof t.prefs !== "object") {
+        toast("That theme has no settings."); return;
+      }
+      try {
+        const p = Object.assign({}, prefs(), t.prefs);
+        savePrefs(p);
+        applyPrefs();
+        toast("Theme applied: " + (t.name || ""));
+      } catch (e) { toast("Could not apply theme."); }
+    });
+        saveThemeBtn.addEventListener("click", () => {
+      const name = (prompt("Name this theme:") || "").trim();
+      if (!name) { toast("Theme name is required."); return; }
+      if (name.length > 40) { toast("Theme name is too long."); return; }
+      const list = savedThemes();
+      const existing = list.findIndex((t) => t && t.name === name);
+      const snapshot = prefs();
+      if (existing >= 0) {
+        list[existing].prefs = snapshot;
+        persistThemes(list);
+        refreshThemes();
+        themeSel.value = String(existing);
+        updateThemeButtons();
+        toast("Updated theme: " + name);
+      } else {
+        list.push({ name: name, prefs: snapshot });
+        persistThemes(list);
+        refreshThemes();
+        themeSel.value = String(list.length - 1);
+        updateThemeButtons();
+        toast("Saved theme: " + name);
+      }
+    });
+        delThemeBtn.addEventListener("click", () => {
+      const idx = themeSel.value;
+      if (idx === "") { toast("Choose a saved theme."); return; }
+      const i = Number(idx);
+      const list = savedThemes();
+      if (!Number.isInteger(i) || i < 0 || i >= list.length) {
+        toast("Choose a saved theme.");
+        refreshThemes(); themeSel.value = ""; return;
+      }
+      const name = (list[i] || {}).name;
+      list.splice(i, 1);
+      persistThemes(list);
+      refreshThemes();
+      themeSel.value = "";
+      updateThemeButtons();
+      toast("Deleted theme: " + (name || ""));
+    });
+    refreshThemes();
+    themeBtns.append(applyThemeBtn, saveThemeBtn, delThemeBtn);
+    addTheme(themeBtns);
+
+    // Page background, as the Moon+ theme maker has: a texture behind the
+    // text, an uploaded image, and an overlay colour with its own transparency.
+    addTheme(heading("Page background"));
+    addTheme(pickRow("Texture", "bgTexture", [["", "None"], ["paper", "Paper"],
+      ["linen", "Linen"], ["grain", "Grain"], ["leather", "Leather"],
+      ["fiber", "Fibre"], ["custom", "Custom image…"]],
+      "A light texture behind the reading text"));
+    addTheme(rangeRow("Texture transparency", "bgOpacity", 0, 100, 1,
+      "How much of the theme background shows through the texture (0–100%)"));
+    addTheme(pickRow("Texture blend", "bgBlend", [["overlay", "Overlay"],
+      ["multiply", "Multiply"], ["soft-light", "Soft light"], ["screen", "Screen"],
+      ["luminosity", "Luminosity"], ["normal", "Normal"]],
+      "How the texture mixes with the page colour"));
+    const bgRow = mk("div", { className: "setrow", id: "bgimagerow",
+      style: "flex-wrap:wrap;gap:6px" });
+    bgRow.append(mk("span", { textContent: "Image" }));
+    const bgFile = mk("input", { type: "file", id: "bgfile", accept: "image/*",
+      title: "Upload a background image", style: "max-width:150px" });
+    const bgUrl = mk("input", { type: "url", id: "bgurl", placeholder: "Image URL",
+      style: "width:110px" });
+    const bgSet = mk("button", { type: "button", className: "keybtn", textContent: "Set" });
+    const bgClear = mk("button", { type: "button", className: "keybtn", textContent: "Clear" });
+    bgSet.dataset.reset = "1";
+    bgClear.dataset.reset = "1";
+    bgRow.append(bgFile, bgUrl, bgSet, bgClear);
+    addTheme(bgRow);
+    // Existing images live in user/theme-images; show them instead of making
+    // the reader remember opaque hashed filenames.
+    const bgGalleryRow = mk("div", { className: "setrow", id: "bgimagegalleryrow",
+      style: "flex-direction:column;align-items:stretch;gap:6px" });
+    bgGalleryRow.append(mk("span", { textContent: "Saved images" }));
+    const bgGallery = mk("div", { id: "bgimagegallery" });
+    bgGalleryRow.append(bgGallery);
+    addTheme(bgGalleryRow);
+    async function loadBgGallery() {
+      if (!bgGallery) return;
+      bgGallery.textContent = "";
+      try {
+        const res = await fetch("/api/reader/theme-images");
+        const data = await res.json().catch(() => ({}));
+        const images = Array.isArray(data.images) ? data.images : [];
+        if (!images.length) {
+          bgGallery.append(mk("div", { className: "noteempty",
+            textContent: "No saved images yet — upload one above." }));
+          return;
+        }
+        const current = prefs().bgImage || "";
+        images.forEach((img) => {
+          const b = mk("button", { type: "button", className: "bgthumb",
+            title: img.name });
+          b.setAttribute("aria-label", "Use saved background image");
+          b.dataset.url = img.url;
+          b.classList.toggle("on", img.url === current);
+          b.append(mk("img", { src: img.url, alt: "Saved background",
+            loading: "lazy" }));
+          b.addEventListener("click", () => {
+            const p = prefs();
+            p.bgImage = img.url;
+            p.bgTexture = "custom";
+            savePrefs(p); applyPrefs();
+            bgUrl.value = img.url;
+            bgGallery.querySelectorAll(".bgthumb").forEach((x) =>
+              x.classList.toggle("on", x === b));
+            toast("Background image selected.");
+          });
+          const del = mk("button", { type: "button", className: "bgthumbdel",
+            textContent: "×", title: "Delete " + img.name });
+          del.setAttribute("aria-label", "Delete saved background image");
+          del.addEventListener("click", async (ev) => {
+            ev.stopPropagation();
+            if (!confirm("Delete this saved background image?")) return;
+            try {
+              const res = await fetch("/api/reader/theme-image-delete", {
+                method: "POST", headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: img.name })
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.error || "delete failed");
+              const p = prefs();
+              if (p.bgImage === img.url) {
+                p.bgImage = ""; p.bgTexture = "";
+                bgUrl.value = ""; savePrefs(p); applyPrefs();
+              }
+              toast("Background image deleted.");
+              loadBgGallery();
+            } catch (e) {
+              toast("Could not delete the image: " + (e.message || e));
+            }
+          });
+          const wrap = mk("div", { className: "bgthumbwrap" });
+          wrap.append(b, del);
+          bgGallery.append(wrap);
+        });
+      } catch (e) {
+        bgGallery.append(mk("div", { className: "noteempty",
+          textContent: "Could not read saved images." }));
+      }
+    }
+    loadBgGallery();
+    bgFile.addEventListener("change", async () => {
+      const f = bgFile.files && bgFile.files[0];
+      if (!f) return;
+      // The chosen file is copied into the user folder, so moving or deleting
+      // the original picture later does not break the theme.
+      try {
+        const ext = (/\.([a-z0-9]+)$/i.exec(f.name) || [])[1] || "img";
+        const res = await fetch("/api/reader/theme-image?ext=" +
+          encodeURIComponent(ext), { method: "POST",
+          headers: { "Content-Type": f.type || "application/octet-stream" },
+          body: await f.arrayBuffer() });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data.url) throw new Error(data.error || "upload failed");
+        const p = prefs();
+        p.bgImage = data.url;
+        p.bgTexture = "custom";
+        savePrefs(p); applyPrefs();
+        bgUrl.value = data.url;
+        loadBgGallery();
+        toast("Background image copied to the user folder.");
+      } catch (e) {
+        toast("Could not copy the image: " + (e.message || e));
+      }
+      bgFile.value = "";
+    });
+    bgSet.addEventListener("click", () => {
+      const v = (bgUrl.value || "").trim();
+      const p = prefs();
+      p.bgImage = v;
+      if (v) p.bgTexture = "custom";
+      savePrefs(p); applyPrefs();
+      toast(v ? "Background image set." : "Background image cleared.");
+    });
+    bgClear.addEventListener("click", () => {
+      const p = prefs();
+      p.bgImage = ""; p.bgTexture = "";
+      savePrefs(p); applyPrefs();
+      toast("Background cleared.");
+    });
+    const ovRow = mk("div", { className: "setrow" });
+    ovRow.append(mk("span", { textContent: "Overlay colour" }));
+    const ovColor = mk("input", { type: "color", id: "overlaycolor",
+      value: prefs().overlayColor || "#000000", title: "Tint laid over the page" });
+    ovColor.addEventListener("input", () => {
+      queueOverlayPrefs({ overlayColor: ovColor.value });
+    });
+    ovColor.addEventListener("change", flushOverlayPrefs);
+    ovRow.append(ovColor);
+    addTheme(ovRow);
+    addTheme(rangeRow("Overlay opacity", "overlayOpacity", 0, 100, 1,
+      "How strong the overlay tint is (0–100%)"));
+    addTheme(pickRow("Overlay blend", "overlayBlend", [["normal", "Normal"],
+      ["multiply", "Multiply"], ["screen", "Screen"], ["overlay", "Overlay"],
+      ["darken", "Darken"], ["lighten", "Lighten"],
+      ["color-dodge", "Color dodge"], ["color-burn", "Color burn"],
+      ["hard-light", "Hard light"], ["soft-light", "Soft light"],
+      ["difference", "Difference"], ["exclusion", "Exclusion"],
+      ["hue", "Hue"], ["saturation", "Saturation"], ["color", "Colour"],
+      ["luminosity", "Luminosity"]],
+      "How the tint blends into the page (CSS mix-blend-mode)"));
+
+    add(heading("Motion & scrolling"));
+    add(pickRow("Page turn", "anim", [["slide", "Slide"], ["fade", "Fade"], ["off", "None"]],
+      "A slide, a fade or no movement"));
+    add(pickRow("Fade/slide from", "fadedir", [["side", "Side"], ["top", "Top"]],
+      "Direction the page fades or slides from"));
+    add(pickRow("Turn speed", "turnspeed", [["slow", "Slow"], ["normal", "Normal"],
+      ["fast", "Fast"]], "Speed of page turns"));
+    add(setRow("Auto-scroll speed", $("autospeed"), "How fast the page creeps along"));
+    add(pickRow("Wheel moves by", "wstep", [["line", "Line"], ["page", "Page"],
+      ["pixel", "Pixels"]], "What one wheel notch scrolls"));
+
+    add(heading("Speed reading"));
+    add(pickRow("Speed reader", "speedstyle", [["spritz", "Spritz"],
+      ["swift", "Swift"]], "The look of the one-word speed reader"));
+    add(pickRow("Swift background", "swiftbg", [["dark", "Dark"],
+      ["light", "Light"], ["hitech", "Hi-tech"],
+      ["hitechblack", "Hi-tech black"]],
+      "The surface the Swift speed reader sits on"));
+
+    add(heading("Bookmark fold"));
+    add(pickRow("Fold colour", "foldcolor", [["red", "Red"], ["gold", "Gold"],
+      ["teal", "Teal"], ["plum", "Plum"], ["custom", "Custom…"]],
+      "Colour of the folded page corner"));
+    const fcrow = setRow("Custom colour",
+      mk("input", { type: "color", id: "foldc", title: "Pick any colour" }),
+      "Pick any colour for the fold");
+    fcrow.id = "foldcrow";
+    fcrow.hidden = true;
+    add(fcrow);
+    const fmt = setRow("Format", $("bookfmt"), "Which file of this book you are reading");
+    fmt.dataset.fmtrow = "1";
+    fmt.hidden = true;
+    add(heading("This book"));
+    add(fmt);
+
+    add(heading("Keyboard"));
+    // One compact row per action: the current combinations sit next to the
+    // label and a small + adds another.
+    Object.keys(DEFAULT_KEYS).forEach((k) => {
+      const row = mk("div", { className: "keyrow" });
+      row.append(mk("span", { className: "keylabel", textContent: keyLabel(k) }));
+      const chips = mk("div", { className: "keychips" });
+      chips.dataset.keychips = k;
+      const b = mk("button", { className: "keybtn keyadd", type: "button",
+        title: "Click, then press the keys you want" });
+      b.dataset.key = k;
+      b.addEventListener("click", () => startCapture(b));
+      row.append(chips, b);
+      add(row);
+    });
+    const krow = mk("div", { className: "setrow" });
+    krow.style.justifyContent = "flex-end";
+    const krst = mk("button", { className: "keybtn", type: "button",
+      textContent: "Reset shortcuts" });
+    krst.dataset.reset = "1";
+    krst.addEventListener("click", resetKeys);
+    krow.append(krst);
+    add(krow);
+
+    const live = (id, key, cast) => {
+      const node = $(id);
+      if (!node) return;
+      node.addEventListener("input", () => {
+        const q = prefs();
+        q[key] = cast(node.value);
+        savePrefs(q);
+        applyPrefs();
+      });
+    };
+    live("size", "size", Number);
+    live("lh", "lh", Number);
+    live("ps", "ps", Number);
+    live("indent", "indent", Number);
+    live("padx", "padx", Number);
+    live("pady", "pady", Number);
+    live("padb", "padb", Number);
+    const flag = (id, key) => {
+      const node = $(id);
+      if (!node) return;
+      node.addEventListener("change", () => {
+        const q = prefs();
+        q[key] = node.checked;
+        savePrefs(q);
+        applyPrefs();
+      });
+    };
+    flag("hyphen", "hyphen");
+    flag("antialias", "antialias");
+    flag("glyphs", "glyphs");
+    const pick = (id, key) => {
+      const node = $(id);
+      if (!node) return;
+      node.addEventListener("change", () => {
+        const save = () => {
+          const q = prefs();
+          q[key] = node.value;
+          savePrefs(q);
+          applyPrefs();
+        };
+        // A page width reflows the chapter, so the place is kept across it.
+        if (id === "width") keepPlaceThrough(save); else save();
+      });
+    };
+    pick("anim", "anim");
+    pick("fw", "fw");
+    pick("fadedir", "fadedir");
+    pick("turnspeed", "turnspeed");
+    pick("wstep", "wstep");
+    pick("width", "width");
+    pick("speedstyle", "speedstyle");
+    pick("swiftbg", "swiftbg");
+    pick("bgTexture", "bgTexture");
+    pick("bgBlend", "bgBlend");
+    pick("sidePos", "sidePos");
+    flag("sideHover", "sideHover");
+    live("bgOpacity", "bgOpacity", Number);
+    if ($("bgTexture")) $("bgTexture").addEventListener("change", () => {
+      if ($("bgimagerow")) $("bgimagerow").hidden = $("bgTexture").value !== "custom";
+      if ($("bgimagegalleryrow"))
+        $("bgimagegalleryrow").hidden = $("bgTexture").value !== "custom";
+    });
+    if ($("overlayOpacity")) {
+      const ov = $("overlayOpacity");
+      ov.addEventListener("input", () => {
+        const v = $("overlayOpacityval");
+        if (v) v.textContent = ov.value + "%";
+        queueOverlayPrefs({ overlayOpacity: Number(ov.value) });
+      });
+      ov.addEventListener("change", flushOverlayPrefs);
+    }
+    pick("overlayBlend", "overlayBlend");
+    const fsel = $("foldcolor"), fpick = $("foldc");
+    if (fsel) fsel.addEventListener("change", () => {
+      const q = prefs();
+      q.foldcolor = fsel.value === "custom" ? (q.foldc || FOLD_DEFAULT)
+                                             : fsel.value;
+      savePrefs(q);
+      applyPrefs();
+      if (fsel.value === "custom" && fpick) fpick.focus();
+    });
+    if (fpick) fpick.addEventListener("input", () => {
+      const q = prefs();
+      q.foldc = fpick.value;
+      q.foldcolor = fpick.value;
+      savePrefs(q);
+      applyPrefs();
+    });
+    paintKeys();
+  }
+
+  /* ------------------------------ keyboard map ----------------------- */
+  let capBtn = null;
+
+  function keyCombo(e) {
+    let k = e.key;
+    if (k === "+") k = "=";
+    // Shift and the minus key report "_" on most layouts, so the saved
+    // "Shift+-" combination only ever matched a synthetic event without them.
+    if (k === "_") k = "-";
+    if (k === " ") k = "Space";
+    if (k.length === 1) k = k.toUpperCase();
+    const mods = [];
+    if (e.ctrlKey) mods.push("Ctrl");
+    if (e.altKey) mods.push("Alt");
+    if (e.shiftKey) mods.push("Shift");
+    if (e.metaKey) mods.push("Meta");
+    return mods.length ? mods.join("+") + "+" + k : k;
+  }
+
+  function keyPretty(combo) {
+    return String(combo || "").replace(/\bShift\+/, "Shift + ")
+      .replace(/\bCtrl\+/, "Ctrl + ").replace(/\bAlt\+/, "Alt + ")
+      .replace(/\bMeta\+/, "Meta + ");
+  }
+
+  function paintKeys() {
+    const kb = keyMap();
+    document.querySelectorAll(".keybtn").forEach((b) => {
+      if (b.dataset.reset !== undefined) return;
+      const list = kb[b.dataset.key] || [];
+      b.textContent = b === capBtn ? "press keys…" : "+";
+      b.title = list.length ? list.join(", ") + "\nClick to add another combination"
+                            : "Click, then press the keys you want";
+      b.classList.toggle("live", b === capBtn);
+    });
+    paintKeyChips();
+  }
+
+  // The removable list of combinations under each shortcut button.
+  function paintKeyChips() {
+    const kb = keyMap();
+    document.querySelectorAll("[data-keychips]").forEach((box) => {
+      const key = box.dataset.keychips;
+      const list = kb[key] || [];
+      box.innerHTML = "";
+      if (!list.length) {
+        const none = document.createElement("span");
+        none.className = "keynone";
+        none.textContent = "no shortcut";
+        box.append(none);
+        return;
+      }
+      list.forEach((combo, i) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "keychip";
+        chip.title = "Remove " + combo;
+        chip.textContent = keyPretty(combo) + "  ×";
+        chip.addEventListener("click", () => removeKey(key, i));
+        box.append(chip);
+      });
+    });
+  }
+
+  function addKey(key, combo) {
+    const q = prefs();
+    const kb = keyMap();
+    const list = kb[key] || [];
+    if (list.includes(combo)) { toast("That combination is already set"); return; }
+    const clash = Object.keys(kb).find((k) => k !== key && kb[k].includes(combo));
+    if (clash) { toast("Already used for " + keyLabel(clash)); return; }
+    q.keys = Object.assign({}, q.keys || {}, { [key]: list.concat([combo]) });
+    savePrefs(q);
+    paintKeys();
+    toast("Shortcut added");
+  }
+
+  function removeKey(key, index) {
+    const q = prefs();
+    const list = keyMap()[key] || [];
+    list.splice(index, 1);
+    q.keys = Object.assign({}, q.keys || {}, { [key]: list });
+    savePrefs(q);
+    paintKeys();
+  }
+
+  function resetKeys() {
+    const q = prefs();
+    delete q.keys;
+    savePrefs(q);
+    paintKeys();
+    toast("Shortcuts reset");
+  }
+
+  function keyLabel(key) {
+    return {
+      up: "Bigger text", down: "Smaller text", theme: "Dark / light",
+      auto: "Auto-read", listen: "Listen", side: "Side panel",
+      focus: "Focus mode", fold: "Add a fold", unit: "Cycle focus unit",
+      nextUnit: "Next focus unit", prevUnit: "Previous focus unit",
+      slow: "Auto-read slower", fast: "Auto-read faster", help: "Help overlay",
+      hl: "Highlight selection", note: "Note on selection",
+      card: "Card from selection", define: "Define selection",
+    }[key] || key;
+  }
+
+  function resetSize() {
+    const p = prefs();
+    p.size = DEFAULT_SIZE;
+    savePrefs(p);
+    applyPrefs();
+    toast("Text size back to " + DEFAULT_SIZE + " px");
+  }
+
+  // The master reset of the Text panel: every control in it goes back to the
+  // values the reader ships with (Literata 19 px, 1.8 line spacing, 1 em
+  // paragraph spacing, no indent, hyphenation on).
+  function resetText() {
+    const p = prefs();
+    p.font = FONT_DEFAULT;
+    delete p.face;
+    p.size = DEFAULT_SIZE;
+    p.lh = 1.8;
+    p.ps = 1;
+    p.indent = 0;
+    p.hyphen = true;
+    p.fw = "400";
+    p.antialias = true;
+    p.glyphs = false;
+    savePrefs(p);
+    applyPrefs();
+    toast("Text settings reset");
+  }
+
+  function startCapture(btn) {
+    capBtn = capBtn === btn ? null : btn;
+    paintKeys();
+  }
+
+  function toggleTheme() {
+    const p = prefs();
+    p.theme = p.theme === "dark" ? "light" : "dark";
+    savePrefs(p);
+    applyPrefs();
+    toast(p.theme === "dark" ? "Dark theme" : "Light theme");
+  }
+
+    /* ------------------------------ rabbit-ear folds (bookmarks) ------- */
+  const FOLDS_KEY = "crawler.folds." + ENC;
+  function loadFolds() {
+    try {
+      const v = JSON.parse(localStorage.getItem(FOLDS_KEY));
+      if (Array.isArray(v)) return v;
+    } catch (e) {}
+    try {
+      const old = JSON.parse(localStorage.getItem("crawler.fold." + ENC));
+      if (old) { const arr = [old]; saveFolds(arr);
+        localStorage.removeItem("crawler.fold." + ENC); return arr; }
+    } catch (e) {}
+    return [];
+  }
+  function saveFolds(arr) { try { localStorage.setItem(FOLDS_KEY,
+    JSON.stringify(arr || [])); } catch (e) {} }
+
+  function foldPage() {
+    const g = colGeom();
+    const span = Math.max(1, g.pitch * g.count);
+    return Math.floor((scroller.scrollLeft - g.pad) / span + 0.5) + 1;
+  }
+  // The words at the top of the page on screen, as a fold names itself. The
+  // preview and the fold's anchor come from the same spot, so the entry in the
+  // panel always describes the page the reader actually folded.
+  function pageSnippet() {
+    try {
+      const vis = firstVisibleTextNode();
+      if (vis && vis.node && vis.node.data) {
+        const words = vis.node.data.slice(vis.off).trim()
+          .split(/\s+/).filter(Boolean);
+        if (words.length) return words.slice(0, 6).join(" ");
+      }
+    } catch (e) {}
+    try {
+      const t = (page && page.innerText ? page.innerText : (page.textContent || ""))
+        .replace(/\s+/g, " ").trim();
+      return t.split(" ").filter(Boolean).slice(0, 6).join(" ");
+    } catch (e) { return ""; }
+  }
+
+  /* ------------------------------ fold colour ------------------------ */
+  // A fold can take its own colour, so two folds in one book can be told apart
+  // (a red one for a passage, a gold one for a quote). Right-click the ear to
+  // choose; a touch screen has no right button, so a long press does the same.
+  function foldHere() {
+    return loadFolds().find((f) => foldIsHere(f)) || null;
+  }
+
+  function openFoldMenu() {
+    const menu = $("foldmenu");
+    if (!menu) return;
+    // Colouring a page that is not folded yet folds it too, so the colour has
+    // something to sit on.
+    if (!foldHere()) addFold();
+    const f = foldHere();
+    const now = f ? f.color : (prefs().foldcolor || "red");
+    menu.querySelectorAll(".fm[data-fc]").forEach((b) =>
+      b.classList.toggle("on", b.dataset.fc === now));
+    // The picker shares its slot with the four presets: it lights up when the
+    // fold already wears a colour of its own, so the palette shows which of the
+    // five the fold is using.
+    const custom = menu.querySelector(".fmcustom");
+    if (custom) custom.classList.toggle("on", !FOLDCOLORS[now] && isHex(now));
+    const pick = $("fmcustom");
+    if (pick) pick.value = isHex(now) ? now : foldColor(now);
+    menu.classList.add("on");
+  }
+
+  function closeFoldMenu() {
+    const menu = $("foldmenu");
+    if (menu) menu.classList.remove("on");
+  }
+
+  // `quiet` is for the picker's live preview: it repaints the ear on every
+  // colour the native dialog reports, without a toast for each one.
+  function setFoldColor(value, quiet) {
+    const f = foldHere();
+    const p = prefs();
+    p.foldcolor = value;
+    savePrefs(p);
+    if (f) {
+      const list = loadFolds();
+      const hit = list.find((x) => x.id === f.id);
+      if (hit) { hit.color = value; saveFolds(list); }
+      if (!quiet) toast("Fold colour changed.");
+    } else if (!quiet) {
+      toast("New folds will use this colour.");
+    }
+    applyPrefs();
+    paintFold();
+  }
+
+  function paintFold() {
+    const btn = $("fold"); if (!btn) return;
+    const usable = !!M && !M.native;
+    btn.classList.toggle("show", usable);
+    const list = loadFolds();
+    // Which fold (if any) is under the reader is decided by the words it was
+    // made on, not by a scroll fraction: a panel, a font size or a column
+    // change moves every fraction in the chapter, but not the text.
+    const at = list.find((f) => foldIsHere(f));
+    const here = !!at;
+    // The ear is painted in the colour of the fold under it, falling back to
+    // the colour new folds are given.
+    cssVar("--foldc", foldColor(at ? at.color : prefs().foldcolor));
+    btn.classList.toggle("here", here);
+    btn.classList.toggle("away", usable && list.length > 0 && !here);
+    btn.hidden = !usable;
+    // Sit on the page's own top-right corner, not the scroller's: the column
+    // is inset from the scroller on every side, and an ear floating in the grey
+    // gutter does not read as a folded page.
+    const pr = page.getBoundingClientRect();
+    const sr = scroller.getBoundingClientRect();
+    const shell = document.querySelector(".shell");
+    const shr = shell ? shell.getBoundingClientRect() : sr;
+    // In a paged spread the sheet is many screens wide, so its own right edge
+    // runs off-screen after the first turn and the ear went with it — leaving
+    // it foldable only at the chapter's first page. The ear belongs on the
+    // corner of the page on screen, wherever in the chapter the reader paused.
+    // Measure to the shell, not the scroller: a right-side panel insets the
+    // scroller, and the ear has to stay on the page's corner in front of it.
+    let right = shr.right - pr.right;
+    if (spread) {
+      right = (shr.right - sr.right) +
+        (parseFloat(getComputedStyle(scroller).paddingRight) || 0);
+    }
+    btn.style.right = Math.max(0, Math.round(right)) + "px";
+    // Keep the ear flush with the top of the reading area rather than inset by
+    // the scroller's top padding, so it sits on the corner itself.
+    btn.style.top = "0px";
+    btn.title = here ? "Folded here — click to unfold"
+      : "Click the corner to fold this page";
+    const chip = $("foldinfo");
+    if (chip) {
+      chip.hidden = list.length === 0;
+      chip.textContent = list.length ? "folds · " + list.length : "";
+    }
+    renderBookmarks();
+  }
+
+  function addFold() {
+    const list = loadFolds();
+    // Record the page exactly as the reader sees it: the words at the top of
+    // the visible page become the fold's anchor. The anchor is what lets the
+    // fold be found again after a change of font, columns or panel width, so
+    // the view is not moved here.
+    const ratio = scrollRatio();
+    const idx = list.findIndex((f) => foldIsHere(f));
+    if (idx >= 0) {
+      list.splice(idx, 1);
+      saveFolds(list);
+      toast("Fold removed");
+    } else {
+      list.push({ id: Date.now(), c: cur, r: ratio,
+        p: spread ? foldPage() : 1, sl: scroller.scrollLeft,
+        color: prefs().foldcolor || "red",
+        created: Date.now(), preview: pageSnippet(), anchor: positionAnchor() });
+      saveFolds(list);
+      toast("Corner folded · " + bookPct() + "% of the book");
+    }
+    paintFold();
+  }
+
+  function removeFold(id) {
+    saveFolds(loadFolds().filter((f) => f.id !== id));
+    paintFold(); toast("Bookmark removed");
+  }
+
+    function findFoldScroll(f) {
+    // Only try to land on the saved word in paged (spread) mode; in scroll
+    // mode the chapter scrolls vertically and the horizontal math does not apply.
+    if (!spread) return null;
+    // A fold should land on its word, not just its page: try to find the
+    // saved preview phrase in the rendered chapter and scroll to it.
+    const preview = (f.preview || "").trim();
+    const word = preview.split(/\s+/).filter(Boolean)[0];
+    if (word) {
+      try {
+        const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode())) {
+          const idx = (node.nodeValue || "").indexOf(word);
+          if (idx >= 0) {
+            const range = document.createRange();
+            range.setStart(node, idx);
+            range.setEnd(node, Math.min((node.nodeValue || "").length,
+              idx + word.length));
+            const r = range.getBoundingClientRect();
+            const sr = scroller.getBoundingClientRect();
+            const target = scroller.scrollLeft + (r.left - sr.left);
+            const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+            let snapped = Math.max(0, Math.min(max, target));
+            // Land on the page that holds the word, not between two pages.
+            if (spread) {
+              try {
+                const g = colGeom();
+                const span = Math.max(1, g.pitch * g.count);
+                snapped = Math.min(max, Math.max(0,
+                  Math.round((snapped - g.pad) / span) * span + g.pad));
+              } catch (e) {}
+            }
+            return snapped;
+          }
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  // The page a fold's words sit on now, counted the same way the reader counts
+  // pages, so it can be compared with the page on screen. -1 when the anchor
+  // cannot be resolved (another chapter, or the words have gone).
+  function foldPageIndex(f) {
+    const a = f && f.anchor;
+    if (!a || !Array.isArray(a.path) || !a.path.length) return -1;
+    const node = nodeAt(a.path);
+    if (!node || node.nodeType !== 3) return -1;
+    const at = Math.max(0, Math.min(Number(a.offset) || 0, node.data.length));
+    const probe = String(a.text || "");
+    if (probe && node.data.slice(at, at + probe.length) !== probe) return -1;
+    try {
+      const rr = charRect(node, at);
+      if (!rr) return -1;
+      if (spread) {
+        const g = colGeom();
+        const span = Math.max(1, g.pitch * g.count);
+        const pr = page.getBoundingClientRect();
+        // The same arithmetic applyRestore uses to choose the page, so the
+        // answer here and the page Go lands on can never disagree.
+        return Math.floor((rr.left - pr.left - g.pad) / span + 0.01);
+      }
+      // Continuous mode has no pages: the fold is "here" while its words are
+      // on screen.
+      const sc = scroller.getBoundingClientRect();
+      return (rr.bottom > sc.top + 1 && rr.top < sc.bottom - 1) ? 0 : -1;
+    } catch (e) { return -1; }
+  }
+
+  // Is this fold the one under the reader right now?
+  function foldIsHere(f) {
+    if (!M || PDF || f.c !== cur) return false;
+    const k = foldPageIndex(f);
+    if (k >= 0) return spread ? k === pageIndex() : true;
+    // A fold from an older build carries no anchor: fall back to the fraction
+    // it was saved with so it can still be coloured or removed.
+    const cur0 = scrollRatio();
+    if (!spread) return Math.abs(f.r - cur0) < 0.02;
+    let snap = cur0;
+    try {
+      const g = colGeom();
+      const span = Math.max(1, g.pitch * g.count);
+      const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      const k2 = Math.round((scroller.scrollLeft - g.pad) / span);
+      snap = (g.pad + k2 * span) / Math.max(1, max);
+    } catch (e) {}
+    return Math.abs(f.r - snap) < 0.02;
+  }
+
+  // The first 5-6 words a fold is anchored on, read live from the book so an
+  // entry saved before the offset fix still describes the right page.
+  function anchorWords(f) {
+    const a = f && f.anchor;
+    if (!a || !Array.isArray(a.path) || !a.path.length) return "";
+    const node = nodeAt(a.path);
+    if (!node || node.nodeType !== 3) return "";
+    const at = Math.max(0, Math.min(Number(a.offset) || 0, node.data.length));
+    const probe = String(a.text || "");
+    if (probe && node.data.slice(at, at + probe.length) !== probe) return "";
+    return node.data.slice(at).trim().split(/\s+/).filter(Boolean)
+      .slice(0, 6).join(" ");
+  }
+
+  function previewOf(f) {
+    // The live words win over the stored preview: a fold saved before the
+    // offset fix would otherwise keep naming the page before its own.
+    const live = f.c === cur ? anchorWords(f) : "";
+    return live || f.preview || "";
+  }
+
+  // A fold pins the exact words on the page it was made on (a text anchor),
+  // not a scroll offset. Returning to it re-reads those words wherever they
+  // now sit, so a change of font size, column count, page layout or panel
+  // width cannot move it.
+  function restoreFoldAt(f) {
+    beginRestore(f.anchor, f.r, true);
+    applyCols();
+    applyRestore();
+    requestAnimationFrame(() => { applyCols(); applyRestore(); });
+    setTimeout(settleRestore, 300);
+    setTimeout(settleRestore, 800);
+    setTimeout(settleRestore, 1500);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(settleRestore).catch(() => {});
+    }
+    page.querySelectorAll("img").forEach((img) => {
+      if (img.complete) return;
+      img.addEventListener("load", settleRestore, { once: true });
+      img.addEventListener("error", settleRestore, { once: true });
+    });
+    updatePos();
+  }
+
+  // The fold panel names a place in words; Go shows it. The words the entry
+  // previews blink in the eye's own colour for ten seconds, so the reader can
+  // see the exact spot instead of taking a page boundary on trust.
+  const FLASH_NAME = "crawler-foldflash";
+  let flashTimer = 0;
+  function stopFoldFlash() {
+    clearInterval(flashTimer); flashTimer = 0;
+    try {
+      if (window.CSS && CSS.highlights) CSS.highlights.delete(FLASH_NAME);
+    } catch (e) {}
+  }
+  function flashFold(f) {
+    if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+    stopFoldFlash();
+    const a = f && f.anchor;
+    if (!a || !Array.isArray(a.path) || !a.path.length) return;
+    const node = nodeAt(a.path);
+    if (!node || node.nodeType !== 3) return;
+    const start = Math.max(0, Math.min(Number(a.offset) || 0, node.data.length));
+    // The same 5-6 words the panel prints for this fold, so the flash marks
+    // exactly what the entry names.
+    const rest = node.data.slice(start);
+    const m = rest.match(/^(?:\s*\S+){1,6}/);
+    let end = start + (m ? m[0].length : Math.min(32, rest.length));
+    if (end <= start) end = Math.min(node.data.length, start + 1);
+    let range;
+    try {
+      range = document.createRange();
+      range.setStart(node, start);
+      range.setEnd(node, end);
+    } catch (e) { return; }
+    // Half a second lit, half a second dark, for ten seconds.
+    const began = Date.now();
+    let lit = true;
+    const paint = () => {
+      try {
+        if (lit) CSS.highlights.set(FLASH_NAME, new Highlight(range));
+        else CSS.highlights.delete(FLASH_NAME);
+      } catch (e) { stopFoldFlash(); }
+    };
+    paint();
+    flashTimer = setInterval(() => {
+      if (Date.now() - began >= 10000) { stopFoldFlash(); return; }
+      lit = !lit;
+      paint();
+    }, 500);
+  }
+
+  function gotoFold(id) {
+    const f = loadFolds().find((x) => x.id === id);
+    if (!f) return;
+    const runGo = () => {
+      if (f.c !== cur) {
+        openChapter(f.c, false);
+        setTimeout(() => {
+          restoreFoldAt(f);
+          setTimeout(() => flashFold(f), 450);
+        }, 400);
+      } else {
+        restoreFoldAt(f);
+        setTimeout(() => flashFold(f), 200);
+      }
+    };
+    // Locating the words re-measures the page, so the anchor is right at any
+    // pane width. An unpinned panel closes first so the reading area is clean;
+    // a pinned one stays where the reader put it.
+    if (!isPinned() && document.documentElement.dataset.side === "shown") {
+      try { setSide(false); } catch (e) {}
+      setTimeout(runGo, 220);
+    } else {
+      runGo();
+    }
+    toast("Back to your fold");
+  }
+
+  function renderBookmarks() {
+    const el = $("bookmarklist");
+    if (!el) return;
+    const list = loadFolds();
+    const fc = $("foldcount");
+    if (fc) fc.textContent = list.length ? "(" + list.length + ")" : "";
+    if (!list.length) {
+      el.innerHTML = '<div class="noteempty">No folds yet — hover a page corner.</div>';
+      return;
+    }
+    el.innerHTML = list.map((f, i) =>
+      '<div class="markcard"><div class="head"><span class="swatch" style="background:' +
+      foldColor(f.color) + '"></span>' +
+      '<b><button class="foldnum" data-foldgo="' + f.id + '" title="Go to this fold">#' +
+      (i + 1) + '</button> Fold · ' + bookPct(f.c, f.r) + '% of the book' +
+      '</b></div>' +
+      (previewOf(f) ? '<div class="foldpreview">' + esc(previewOf(f)) + '</div>' : '') +
+      '<div class="foot"><button class="rm" data-foldgo="' + f.id +
+      '">Go</button><button class="rm" data-rmfold="' + f.id +
+      '">remove</button></div></div>').join("");
+    // Not data-goto: that name belongs to the contents list, and the document
+    // handler read a fold's timestamp id as a chapter number, so "Go" on a
+    // bookmark opened the last chapter instead of the fold.
+    el.querySelectorAll("[data-foldgo]").forEach((b) =>
+      b.addEventListener("click", () => gotoFold(Number(b.dataset.foldgo))));
+    el.querySelectorAll("[data-rmfold]").forEach((b) =>
+      b.addEventListener("click", () => removeFold(Number(b.dataset.rmfold))));
+  }
+  function bump(delta) {
+    const p = prefs();
+    p.size = Math.min(32, Math.max(14, (p.size || 19) + delta));
+    savePrefs(p);
+    const keepPlace = holdPlace();
+    applyPrefs();
+    if (keepPlace) releasePlace();
+  }
+
+  /* ------------------------------ contents --------------------------- */
+  function currentTitle() {
+    if (!M) return "";
+    if (PDF) return "Page " + PDF.num;
+    const hit = M.chapters.find((c) => c.n === cur);
+    return hit ? hit.title : "";
+  }
+
+  // How much of the contents is open. "auto" keeps the part being read open
+  // and the rest folded away; "all" and "collapse" are the two buttons; a
+  // number is "open down to this level". A branch folded by hand wins over the
+  // mode until it is unfolded again.
+  const TOC_KEY = "crawler.toc." + ENC;
+  let tocState = null;
+  function tocLoad() {
+    if (tocState) return tocState;
+    tocState = { mode: "auto", paths: {} };
+    try {
+      const v = JSON.parse(localStorage.getItem(TOC_KEY));
+      if (Array.isArray(v)) {
+        // Older builds stored only the parts that had been folded away.
+        v.forEach((p) => { tocState.paths[String(p)] = 0; });
+      } else if (v && typeof v === "object") {
+        if (typeof v.mode === "string") tocState.mode = v.mode;
+        if (v.paths && typeof v.paths === "object") {
+          Object.keys(v.paths).forEach((p) => {
+            tocState.paths[p] = v.paths[p] ? 1 : 0;
+          });
+        }
+      }
+    } catch (e) {}
+    return tocState;
+  }
+  function tocSave() {
+    try { localStorage.setItem(TOC_KEY, JSON.stringify(tocLoad())); } catch (e) {}
+  }
+  function tocDepth(path) {
+    return String(path).split(".").length - 1;
+  }
+  // The caret position for one branch: the reader's own choice first, then the
+  // mode, and in "auto" only the branch that holds the chapter on screen.
+  function tocOpen(path, holdsKids) {
+    const s = tocLoad();
+    const known = s.paths[path];
+    if (known === 1) return true;
+    if (known === 0) return false;
+    if (s.mode === "all") return true;
+    if (s.mode === "collapse") return false;
+    if (/^\d+$/.test(s.mode)) return tocDepth(path) < Number(s.mode);
+    return !!holdsKids;
+  }
+  function tocSetMode(mode) {
+    const s = tocLoad();
+    s.mode = mode;
+    s.paths = {};            // the mode now speaks for every branch
+    tocSave();
+    tocApply();
+  }
+  // Apply the mode to the tree already on screen, so the pane does not jump
+  // back to the top on every button press.
+  function tocApply() {
+    const pane = $("tocpane");
+    if (!pane) return;
+    pane.querySelectorAll(".tocnode[data-node]").forEach((node) => {
+      node.classList.toggle("closed",
+        !tocOpen(node.dataset.node, node.dataset.holds === "1"));
+    });
+    const sel = pane.querySelector("[data-toclevel]");
+    if (sel) sel.value = tocLoad().mode;
+  }
+  // The toolbar only earns its row when the book nests its contents.
+  function tocFinish(box) {
+    const tools = box.querySelector(".toctools");
+    if (tools) tools.hidden = !box.querySelector(".tocnode");
+    // Most of the list is folded away now, so bring the branch that holds the
+    // chapter on screen into view — once the new rows have a size.
+    requestAnimationFrame(tocReveal);
+    setTimeout(tocReveal, 80);
+  }
+
+  // Scroll the contents so the current chapter sits in the middle of the pane.
+  // Reads rather than scrollIntoView: that would also scroll the page behind.
+  function tocReveal() {
+    const pane = $("tocpane");
+    if (!pane || pane.hidden) return;
+    const on = pane.querySelector(".tocitem.on");
+    if (!on) return;
+    let box = pane;
+    while (box && box !== document.body) {
+      const oy = getComputedStyle(box).overflowY;
+      if ((oy === "auto" || oy === "scroll") &&
+          box.scrollHeight > box.clientHeight + 4) break;
+      box = box.parentElement;
+    }
+    if (!box || box === document.body) return;
+    const br = box.getBoundingClientRect();
+    const rr = on.getBoundingClientRect();
+    if (!rr.height) return;
+    const top = box.scrollTop + (rr.top - br.top) -
+      (box.clientHeight - rr.height) / 2;
+    box.scrollTop = Math.max(0,
+      Math.min(box.scrollHeight - box.clientHeight, Math.round(top)));
+  }
+  function tocTools() {
+    const mode = tocLoad().mode;
+    const opt = (v, label) =>
+      `<option value="${v}"${mode === v ? " selected" : ""}>${label}</option>`;
+    return '<div class="toctools">' +
+      '<button type="button" data-toc="collapse" title="Fold every part away">Collapse</button>' +
+      '<button type="button" data-toc="expand" title="Open every part">Expand</button>' +
+      '<select data-toclevel title="How deep the contents open">' +
+      opt("auto", "Current only") + opt("collapse", "Collapsed") +
+      opt("1", "Level 1") + opt("2", "Level 2") + opt("3", "Level 3") +
+      opt("all", "All levels") +
+      '</select></div>';
+  }
+
+  // One row per entry in the book's own contents. Only entries with something
+  // inside them get a caret, and only the caret folds: the number still jumps.
+  function tocRow(n, label, depth, path, kids) {
+    const caret = path && kids
+      ? `<span class="twist" data-twist="${path}" aria-hidden="true"></span>`
+      : `<span class="twist off"></span>`;
+    return `<button class="tocitem d${Math.min(depth, 2)}` +
+      `${n === cur ? " on" : ""}" data-goto="${n}">` +
+      `${caret}<span class="no">${n}</span><span>${esc(label)}</span></button>`;
+  }
+
+  // A part heading has no page of its own, so the whole row folds it.
+  function tocHead(label, depth, path, kids) {
+    const caret = kids ? `<span class="twist"></span>` : `<span class="twist off"></span>`;
+    const tw = kids ? ` data-twist="${path}"` : "";
+    return `<div class="tochead d${Math.min(depth, 2)}"${tw}>` +
+      `${caret}<span>${esc(label)}</span></div>`;
+  }
+
+  function toggleTocNode(path) {
+    const node = $("tocpane").querySelector(`.tocnode[data-node="${path}"]`);
+    if (!node) return;
+    const shut = !node.classList.contains("closed");
+    node.classList.toggle("closed", shut);
+    const s = tocLoad();
+    s.paths[path] = shut ? 0 : 1;
+    tocSave();
+  }
+
+  function renderToc() {
+    const box = $("tocpane");
+    if (!M || !M.chapters.length) {
+      box.innerHTML = tocTools() +
+        '<div class="noteempty">No chapter list for this book.</div>';
+      tocFinish(box);
+      return;
+    }
+    const toc = Array.isArray(M.toc) ? M.toc : [];
+    // No nav and no NCX: the book wrote no contents, so list the spine files.
+    if (!toc.length) {
+      box.innerHTML = tocTools() +
+        M.chapters.map((c) => tocRow(c.n, c.title, 0)).join("");
+      tocFinish(box);
+      return;
+    }
+    // The book's own entries, in its own order and nesting. Entries with no
+    // spine file of their own (a Part heading, a link into another file) are
+    // printed as headings rather than turned into jumps that cannot land.
+    const covered = new Set();
+    const holds = (items) => items.some((it) => it.n === cur || holds(it.children || []));
+    const walk = (items, depth, prefix) => items.map((it, i) => {
+      const path = prefix ? prefix + "." + i : String(i);
+      const kids = it.children || [];
+      if (it.n) covered.add(it.n);
+      const row = it.n
+        ? tocRow(it.n, it.label || ("Chapter " + it.n), depth, path, kids.length)
+        : (it.label ? tocHead(it.label, depth, path, kids.length) : "");
+      if (!kids.length) return row;
+      // Only where the reader is opens by itself — the part that holds the
+      // chapter, the chapter itself (so its own sections show) — and every
+      // other part stays folded away until they ask for it.
+      const mine = it.n === cur || holds(kids);
+      const open = tocOpen(path, mine);
+      return `<div class="tocnode${open ? "" : " closed"}" data-node="${path}"` +
+        `${mine ? ' data-holds="1"' : ""}>` + row +
+        `<div class="tocchildren">${walk(kids, depth + 1, path)}</div></div>`;
+    }).join("");
+    // Walk first: it is what fills `covered`, so the leftovers can only be
+    // known once the tree has been read.
+    const tree = walk(toc, 0, "");
+    // Whatever the book's contents skip stays reachable behind one heading.
+    const rest = M.chapters.filter((c) => !covered.has(c.n));
+    box.innerHTML = tocTools() + tree + (rest.length
+      ? `<div class="tocmore">Not in the contents</div>` +
+        rest.map((c) => tocRow(c.n, c.title, 0)).join("")
+      : "");
+    tocFinish(box);
+  }
+
+  function renderMarks() {
+    renderBookmarks();
+    renderCards();
+    renderVocab();
+    const anns = st.annotations;
+    $("markcount").textContent = anns.length ? "(" + anns.length + ")" : "";
+    const list = $("annlist");
+    if (!anns.length) {
+      list.innerHTML = '<div class="noteempty">Select text to highlight it, add a note, ' +
+        "or look a word up.</div>";
+    } else {
+      list.innerHTML = anns.map((a) => `
+        <div class="markcard" data-ann="${esc(a.id)}">
+          <div class="q">${a.quote ? esc(a.quote) : "<em>no quote</em>"}</div>
+          ${a.note ? `<div class="n">${esc(a.note)}</div>` : ""}
+          <div class="foot">
+            <span><i class="swatch${isHex(a.color) ? "" : " sw-" + esc(a.color || "yellow")}"${isHex(a.color) ? ` style="background:${esc(a.color)}"` : ""}></i>${esc(a.chapter_title || ("Chapter " + a.chapter))}</span>
+            <span>
+              <button data-jump="${esc(a.id)}" title="Go to this highlight">open</button>
+              <button class="rm" data-rmann="${esc(a.id)}" title="Delete this highlight">delete</button>
+            </span>
+          </div>
+        </div>`).join("");
+    }
+    const notes = st.notes;
+    const nb = $("notelist");
+    nb.innerHTML = notes.length ? notes.map((n) => `
+      <div class="markcard">
+        <div class="n" style="color:var(--text)">${esc(n.text)}</div>
+        <div class="foot">
+          <span>${esc(n.chapter_title || "")}</span>
+          <button class="rm" data-rmnote="${esc(n.id)}">delete</button>
+        </div>
+      </div>`).join("") : '<div class="noteempty">No book notes yet.</div>';
+    document.querySelectorAll("[data-exp]").forEach((a) => {
+      a.href = "/api/reader/export?key=" + ENC + "&fmt=" + a.dataset.exp;
+    });
+    document.querySelectorAll("[data-cards]").forEach((a) => {
+      a.href = "/api/reader/export?key=" + ENC + "&fmt=" + a.dataset.cards;
+    });
+  }
+
+  /* ------------------------------ spread / scrolling ----------------- */
+  function scrollRatio() {
+    if (spread) {
+      const span = Math.max(1, scroller.scrollWidth - scroller.clientWidth);
+      return Math.min(1, Math.max(0, scroller.scrollLeft / span));
+    }
+    const span = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+    return Math.min(1, Math.max(0, scroller.scrollTop / span));
+  }
+
+  function setScroll(ratio) {
+    const r = Math.min(1, Math.max(0, ratio || 0));
+    if (spread) {
+      const g = colGeom();
+      const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      const span = Math.max(1, g.pitch * g.count);
+      const k = Math.round((r * max - pageOriginX() - g.pad) / span);
+      scroller.scrollLeft = Math.min(max, Math.max(0,
+        pageOriginX() + g.pad + k * span));
+    } else {
+      const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      scroller.scrollTop = r * max;
+    }
+  }
+
+  function applyCols() {
+    const p = prefs();
+    const cols = Math.min(3, Math.max(1, Number(p.cols) || 1));
+    const mode = p.flow === "scroll" ? "scroll" : "pages";
+    const focusOn = !!(window.__focusModeOn || p.focusMode);
+    // Focus mode is always single-column.
+    spread = !focusOn && !page.classList.contains("empty") && mode === "pages" && scroller.clientWidth >= 320;
+    document.documentElement.style.setProperty("--cols", spread ? cols : 1);
+    page.classList.toggle("spread", spread);
+    scroller.classList.toggle("spread", spread);
+    // After a layout change the horizontal scroll can land between two pages
+    // (half of one, half of the next). Snap back to the nearest page edge once
+    // the new column geometry has been laid out.
+    if (spread) {
+      requestAnimationFrame(() => {
+        try {
+          const g = colGeom();
+          const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+          const span = Math.max(1, g.pitch * g.count);
+          const k = Math.round((scroller.scrollLeft - pageOriginX() - g.pad) / span);
+          scroller.scrollLeft = Math.min(max, Math.max(0,
+            pageOriginX() + g.pad + k * span));
+          updatePos();
+        } catch (e) {}
+      });
+    }
+    $("cols").value = String(cols);
+    $("cols").disabled = mode !== "pages" || !!(M && M.native);
+    $("flow").value = mode;
+    // The pane's padding and a sheet's width both depend on this mode, and the
+    // panel shows the padding the current layout really uses.
+    applyWidth();
+    syncSetPanel(prefs());
+  }
+
+  function setCols(value) {
+    const keep = holdPlace(true);
+    const p = prefs();
+    p.cols = Math.min(3, Math.max(1, Number(value) || 1));
+    savePrefs(p);
+    // Full pass, not just the columns: the padding and page width controls
+    // depend on how many pages are abreast.
+    applyPrefs();
+    if (keep) releasePlace();
+  }
+
+  function setFlow(value) {
+    const keep = holdPlace(true);
+    const p = prefs();
+    p.flow = value === "scroll" ? "scroll" : "pages";
+    savePrefs(p);
+    // Full pass: the side-padding lock is decided by the layout, so its CSS
+    // variable has to be recomputed too.
+    applyPrefs();
+    if (keep) releasePlace();
+  }
+
+  /* Column geometry, so a screen holds exactly the pages chosen. */
+  function colGeom() {
+    const cs = getComputedStyle(page);
+    const gap = parseFloat(cs.columnGap) || 46;
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const count = Math.max(1, Number(getComputedStyle(document.documentElement)
+      .getPropertyValue("--cols")) || 1);
+    // The page turns by one screen, so the columns have to fill the box the
+    // reader can see: the content box, not the border box.
+    const inner = Math.max(140, page.clientWidth - padL - padR);
+    const colW = Math.max(60, (inner - gap * (count - 1)) / count);
+    // The sheet carries half a column gap of padding on each side, which is
+    // margin *inside* a page: pages still begin at the sheet's own edges, so
+    // every scroll landmark is a whole number of screens and `pad` is 0. The
+    // padding only narrows the columns, which keeps the two margins equal.
+    return { gap, pad: 0, count, colW, pitch: colW + gap };
+  }
+
+  // The sheet is inset in the pane, so the page box's left edge is not the
+  // scroll box's zero (and the inset moves when a panel shows). Every page
+  // index and every page jump has to work from that edge, or it is off by the
+  // inset — which is a whole page once the columns get wide.
+  function pageOriginX() {
+    const pr = page.getBoundingClientRect();
+    const sc = scroller.getBoundingClientRect();
+    const cs = getComputedStyle(scroller);
+    // The paper margins are borders on the scroll box: they shift the pane but
+    // not the scroll content, so the origin is the padding box's left edge.
+    const edge = sc.left + (parseFloat(cs.borderLeftWidth) || 0) +
+      (parseFloat(cs.paddingLeft) || 0);
+    return pr.left - edge + scroller.scrollLeft;
+  }
+
+  function pageIndex() {
+    const g = colGeom();
+    return Math.max(0, Math.round((scroller.scrollLeft - pageOriginX() - g.pad) /
+      (g.pitch * g.count)));
+  }
+
+  function goPage(k) {
+
+    const dir = k >= pageIndex() ? 1 : -1;
+    const g = colGeom();
+    const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+    const left = Math.max(0, Math.min(max,
+      pageOriginX() + g.pad + k * g.pitch * g.count));
+    scroller.scrollTo({ left: left, behavior: "instant" });
+    updatePos();
+    turn(dir, left);
+    savePosition();
+  }
+
+  /* ------------------------------ turning the page --------------------
+     The new page scrolls in first, then copies of the old one lie on top in
+     slices, each swinging about its own hinge and carrying its back over to
+     land where it belongs:
+       one column  - the page turns at the reading pane's outer edge;
+       two columns - the right page turns over the spine onto the left one,
+                     which stays put until the turning sheet's back lands;
+       three       - the rightmost page turns onto the middle, the middle
+                     follows onto the left, and the left page curls away
+                     last (the reverse order for a backward turn).
+     Returns true when it is doing the turn, so goPage can skip the fallback. */
+
+  // Multiplier applied to every page-turn duration (curl/flip/slide/fade).
+  function turnSpeedMul() {
+    const s = prefs().turnspeed || "normal";
+    return s === "slow" ? 1.8 : s === "fast" ? 0.7 : 1;
+  }
+
+  function turn(dir, restoreLeft) {
+    const raw = prefs().anim;
+    const anim = (raw === "slide" || raw === "fade") ? raw : "off";
+    if (anim === "off") { turning = false; return; }
+    const top = (prefs().fadedir || "side") === "top";
+    const mul = turnSpeedMul();
+    turning = true;
+    let cls;
+    if (anim === "slide") {
+      cls = dir < 0 ? (top ? "turn-back-top" : "turn-back")
+                    : (top ? "turn-in-top" : "turn-in");
+    } else {
+      cls = top ? "fade-top" : "fade-side";
+    }
+    page.classList.remove("turn-in", "turn-back", "turn-in-top", "turn-back-top",
+      "fade", "fade-side", "fade-top");
+    void page.offsetWidth;
+    const base = (anim === "slide" ? 0.4 : 0.55);
+    page.style.animationDuration = (base * mul) + "s";
+    page.classList.add(cls);
+    setTimeout(() => { page.classList.remove(cls); page.style.animationDuration = "";
+      void page.offsetWidth;
+      if (restoreLeft != null) { try { scroller.scrollTo({ left: restoreLeft, behavior: "instant" }); } catch (e) {} }
+      turning = false; },
+      Math.round(base * mul * 1000) + 60);
+  }
+
+  function pageStep(dir) {
+    if (spread) step(dir);
+    else scroller.scrollBy({ top: dir * scroller.clientHeight * 0.9,
+                             behavior: "smooth" });
+  }
+
+  // The plate on the tab rail follows the tab in use, so a switch slides one
+  // highlight rather than painting a new one under each tab.
+  function placeTabMark() {
+    const rail = document.querySelector(".tabs");
+    const mark = $("tabmark");
+    if (!rail || !mark) return;
+    const on = rail.querySelector("button[data-tab].on");
+    if (!on) { mark.style.opacity = "0"; return; }
+    mark.style.opacity = "1";
+    mark.style.height = on.offsetHeight + "px";
+    mark.style.transform = "translateY(" + on.offsetTop + "px)";
+  }
+
+  /* A layout change must not move the reader's place -------------------
+     The panel's width, the font size and the column count all reflow the
+     chapter, and a scroll position means nothing after a reflow. The words at
+     the top of the visible page are remembered and put back afterwards, with
+     the same anchor machinery a refresh restore uses. */
+  let keepAnchor = null, keepRatio = 0, keepTimers = [];
+  function holdPlace(force) {
+    keepTimers.forEach(clearTimeout);
+    keepTimers = [];
+    keepAnchor = null;
+    if (!M || PDF || !scroller || !page) return false;
+    if (page.classList.contains("empty")) return false;
+    // A fresh capture outranks a restore still in flight: dragging a layout
+    // control fires many changes and each has to start from what is on screen.
+    if (restoringPos) {
+      if (!force) return false;
+      restoringPos = false;
+      clearTimeout(restoreEndTimer);
+    }
+    keepAnchor = positionAnchor();
+    keepRatio = scrollRatio();
+    return !!keepAnchor;
+  }
+  function releasePlace() {
+    if (!keepAnchor) return false;
+    beginRestore(keepAnchor, keepRatio, true);
+    applyRestore();
+    requestAnimationFrame(applyRestore);
+    // The panel's own animation and the browser's reflow both finish late, so
+    // the place is re-applied for a moment rather than once.
+    keepTimers = [140, 420, 900, 1600].map((ms) => setTimeout(settleRestore, ms));
+    keepTimers.push(setTimeout(() => { keepAnchor = null; keepTimers = []; }, 2400));
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(settleRestore).catch(() => {});
+    }
+    return true;
+  }
+
+  // A page setting reflows the chapter, and a scroll offset means nothing after
+  // that. Remember the words on screen, apply the setting, then put them back:
+  // this is what keeps a fold made in one page setting open in the next.
+  function keepPlaceThrough(fn) {
+    const keep = holdPlace(true);
+    fn();
+    if (keep) releasePlace();
+  }
+
+  let sideHideTimer = null;
+  function clearSideTimer() { if (sideHideTimer) { clearTimeout(sideHideTimer); sideHideTimer = null; } }
+  function isPinned() { return !!(prefs().sidePinned); }
+  function scheduleSideHide() {
+    clearSideTimer();
+    if (isPinned()) return;
+    sideHideTimer = setTimeout(() => { if (!isPinned()) setSide(false); }, 5000);
+  }
+  function syncSideHover() {
+    const strip = $("sidehover");
+    if (!strip) return;
+    // The pin stops the panel from closing on its own; it must not take away
+    // the only way back when it is closed anyway (S, or Go on a fold), so the
+    // strip follows what is on screen rather than the pin.
+    strip.hidden = !$("side").hidden || prefs().sideHover === false;
+  }
+  function applyPin() {
+    const btn = $("sidepin");
+    if (!btn) return;
+    const pinned = isPinned();
+    btn.classList.toggle("on", pinned);
+    btn.setAttribute("aria-pressed", pinned ? "true" : "false");
+    btn.title = pinned ? "Unpin side panel" : "Pin side panel";
+    if (pinned) { clearSideTimer(); setSide(true); }
+    syncSideHover();
+  }
+  function setSide(show) {
+    // Showing or hiding the panel changes the pane's width, which reflows the
+    // whole chapter: every page boundary moves, so the first line on screen
+    // would change under the reader. Remember the words at the top of the page
+    // first, and put the reader back on them once the layout has settled.
+    const sideChanged =
+      (document.documentElement.dataset.side === "shown") !== !!show;
+    const keepPlace = sideChanged && holdPlace();
+    document.documentElement.dataset.side = show ? "shown" : "hidden";
+    $("side").hidden = !show;
+    $("side").classList.remove("open");
+    const p = prefs();
+    p.side = show;
+    savePrefs(p);
+    const _sb = $("sidebtn");
+    if (_sb) {
+      _sb.title = show ? "Hide contents and marks (S)" : "Show contents and marks (S)";
+      _sb.setAttribute("aria-pressed", show ? "true" : "false");
+    }
+    placeTints();
+    // The pane's width changes when the panel shows/hides, so the A4 sheet
+    // and the column count have to be recomputed or they stay stale. Layout
+    // settles a frame or two later, so recompute (and re-snap) again.
+    applyCols();
+    requestAnimationFrame(() => { applyCols(); paintFold(); tocReveal(); });
+    setTimeout(() => { applyCols(); paintFold(); tocReveal(); }, 80);
+    paintFold();
+    if (!isPinned() && show) scheduleSideHide(); else clearSideTimer();
+    syncSideHover();
+    if (keepPlace) releasePlace();
+  }
+
+  function step(dir) {
+    if (!M) return;
+    if (PDF) { pdfStep(dir); return; }
+    if (turning) return;
+    if (spread) {
+      const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      if (dir > 0) {
+        if (scroller.scrollLeft < max - 2) { goPage(pageIndex() + 1); return; }
+        if (M && cur < M.chapters.length) { openChapter(cur + 1, false); return; }
+        toast("End of book."); return;
+      }
+      if (dir < 0) {
+        if (scroller.scrollLeft > 2) { goPage(pageIndex() - 1); return; }
+        if (M && cur > 1) { openChapter(cur - 1, { atEnd: true }); return; }
+        toast("Start of book."); return;
+      }
+      return;
+    }
+    // Continuous (scroll) mode: page by screenful.
+    const stepPx = Math.max(120, scroller.clientHeight * 0.9);
+    if (dir > 0) {
+      const m = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+      if (scroller.scrollTop < m - 4) { scroller.scrollBy({ top: stepPx, behavior: "smooth" }); return; }
+      if (M && cur < M.chapters.length) { openChapter(cur + 1, false); return; }
+      toast("End of book."); return;
+    }
+    if (dir < 0) {
+      if (scroller.scrollTop > 4) { scroller.scrollBy({ top: -stepPx, behavior: "smooth" }); return; }
+      if (M && cur > 1) { openChapter(cur - 1, { atEnd: true }); return; }
+      toast("Start of book."); return;
+    }
+  }
+
+  /* ------------------------------ the book's CSS --------------------- */
+  let bookCss = "", bookCssEl = null, chapCssEl = null, linkCssEl = null;
+
+  async function loadBookCss() {
+    if (!M || !M.style_url) return;
+    try {
+      const res = await fetch(M.style_url +
+        (BFMT ? "&bfmt=" + encodeURIComponent(BFMT) : ""));
+      bookCss = await res.text();
+      if (!bookCss.trim()) return;
+      if (!bookCssEl) {
+        bookCssEl = document.createElement("style");
+        bookCssEl.id = "bookcss";
+        document.head.insertBefore(bookCssEl, document.head.firstChild);
+      }
+      bookCssEl.textContent = bookCss;
+    } catch (e) {}
+  }
+
+  function applyChapterCss(css) {
+    if (!chapCssEl) {
+      chapCssEl = document.createElement("style");
+      chapCssEl.id = "chapcss";
+      document.head.insertBefore(chapCssEl, document.head.firstChild);
+    }
+    chapCssEl.textContent = css || "";
+  }
+
+  /* ------------------------------ chapters --------------------------- */
+  let loadingChapter = false;
+  let pendingChapter = null;
+  let pendingChapterTimer = 0;
+  let pendingChapterTries = 0;
+  // A click during a turn is a real request, so it waits for the current
+  // turn to settle and then opens instead of being dropped.
+  function schedulePendingChapter() {
+    clearTimeout(pendingChapterTimer);
+    pendingChapterTimer = setTimeout(flushPendingChapter, 160);
+  }
+  function flushPendingChapter() {
+    if (!pendingChapter) return;
+    if (!M) { pendingChapter = null; return; }
+    if (turning || loadingChapter) {
+      if (++pendingChapterTries > 20) {
+        pendingChapter = null; pendingChapterTries = 0; return;
+      }
+      schedulePendingChapter();
+      return;
+    }
+    const q = pendingChapter;
+    pendingChapter = null;
+    pendingChapterTries = 0;
+    openChapter(q.n, q.opts);
+  }
+  async function openChapter(n, opts) {
+    if (!M) return;
+    if (turning || loadingChapter) {
+      pendingChapter = { n: n, opts: opts };
+      schedulePendingChapter();
+      return;
+    }
+    loadingChapter = true;
+    clearFind();
+    const restore = typeof opts === "boolean" ? opts : !!(opts && opts.restore);
+    const toEnd = !!(opts && typeof opts === "object" && opts.atEnd);
+    n = Math.max(1, Math.min(M.chapters.length, n));
+    closeBars();
+    const res = await fetch("/api/reader/chapter?key=" + FQ + "&n=" + n);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { toast(data.error || "Could not load that chapter."); return; }
+    const from = cur;
+    cur = n;
+    const savedLast = restore && st.last && Number(st.last.chapter) === n &&
+      Number(st.last.offset) > 0 ? st.last : null;
+    const saved = savedLast ? Number(savedLast.offset) : 0;
+    // Everything that makes the new page, so the flip can snapshot it.
+    let _focusEdge = null;
+    const paint = () => {
+      _focusEdge = window.__focusPendingEdge;
+      page.classList.remove("empty");
+      [...page.classList].forEach((c) => { if (c !== "spread") page.classList.remove(c); });
+      if (data.body_class) {
+        data.body_class.split(" ").filter(Boolean).forEach((c) => page.classList.add(c));
+      }
+      page.innerHTML = data.html;
+      page.classList.toggle("coverpage", /(^|\b)cover(\b|$)/i.test(String(data.title || "").trim()));
+      applyChapterCss(data.css);
+      page.querySelectorAll("img[data-epub]").forEach((img) => {
+        img.src = "/api/reader/asset?key=" + FQ + "&p=" +
+          encodeURIComponent(img.dataset.epub);
+        img.removeAttribute("data-epub");
+        img.onerror = () => img.remove();
+      });
+      page.querySelectorAll("a[href^='#c']").forEach((a) => {
+        a.dataset.jumpChapter = a.getAttribute("href").slice(2);
+      });
+            applyHighlights();
+      try { if (window.__applyFocusBookmark) window.__applyFocusBookmark(); } catch (e) {}
+      renderToc();
+      updatePos();
+      if (window.__focusModeOn && window.__wrapFocusWords) window.__wrapFocusWords();
+      if (window.__focusModeOn && window.__updateFocusMarks) window.__updateFocusMarks();
+      if (window.__focusModeOn && !page.querySelector(".focus-current") && window.__focusFirst) window.__focusFirst();
+      if (window.__focusModeOn && window.__focusPendingEdge) {
+        const edge = window.__focusPendingEdge;
+        window.__focusPendingEdge = null;
+        _focusEdge = edge;
+        if (edge === "first") { if (window.__focusFirst) window.__focusFirst(); }
+        else { if (window.__focusLast) window.__focusLast(); }
+        if (window.__focusModeOn && autoWpm && window.__scheduleAuto) window.__scheduleAuto();
+      }
+      try {
+        history.replaceState(null, "", "?key=" + ENC + "&c=" + n +
+          (BFMT ? "&bfmt=" + encodeURIComponent(BFMT) : ""));
+      } catch (e) {}
+    };
+    paint();
+    const target = (_focusEdge === "first") ? 0
+      : (_focusEdge === "last") ? 1
+      : (toEnd ? 1 : saved);
+    // Restore from the saved text, not only from a fraction of the chapter:
+    // half a chapter before its images and webfonts load is not the same
+    // place once they do, which is what made a refresh drift. Re-apply for a
+    // moment while the page settles, and stop as soon as the reader moves.
+    beginRestore(savedLast && savedLast.anchor, target, target > 0);
+    if (restoringPos) {
+      requestAnimationFrame(() => { applyCols(); applyRestore(); });
+      setTimeout(settleRestore, 300);
+      setTimeout(settleRestore, 800);
+      setTimeout(settleRestore, 1500);
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(settleRestore).catch(() => {});
+      }
+      // An image above the saved line pushes it down as it decodes.
+      page.querySelectorAll("img").forEach((img) => {
+        if (img.complete) return;
+        img.addEventListener("load", settleRestore, { once: true });
+        img.addEventListener("error", settleRestore, { once: true });
+      });
+    }
+    // A change of chapter is the same turn engine: in a spread the page at the
+    // spine swings over and the other half stays; in one column the whole
+    // sheet swings at the outer edge. The sheet carries the old chapter.
+    // Flip/blinds removed: just the plain turn (or none).
+    turn(n >= from ? 1 : -1);
+    setTimeout(() => { loadingChapter = false; flushPendingChapter(); }, 120);
+  }
+
+  // How far through the whole book, not through the chapter and not per page.
+  // Every chapter is weighted by its own size, so the 5% a title page takes up
+  // is 5% of a title page and not 5% of the book.
+  function bookPct(c, r) {
+    const ch = (M && M.chapters) || [];
+    if (!ch.length) return 0;
+    const curCh = (c == null ? cur : c);
+    const ratio = (r == null ? scrollRatio() : r);
+    const sizes = ch.map((cc) => Number(cc.chars) || 0);
+    const all = sizes.reduce((a, b) => a + b, 0);
+    if (!all) return Math.round(((curCh - 1 + ratio) / ch.length) * 100);
+    let before = 0;
+    for (let i = 0; i < curCh - 1 && i < sizes.length; i++) before += sizes[i];
+    const here = sizes[curCh - 1] || 0;
+    return Math.min(100, Math.round(((before + here * ratio) / all) * 100));
+  }
+
+  function updatePos() {
+    const total = M && M.chapters.length ? M.chapters.length : 0;
+    const ratio = total ? scrollRatio() : 0;
+    const pct = total ? Math.min(100, bookPct()) : 0;
+    if ($("pos")) $("pos").textContent = total ? cur + " / " + total + " · " + pct + "%" : "—";
+    if ($("sfill")) $("sfill").style.width = pct + "%";
+    // The status bar speaks about the book: the percentage is the whole book,
+    // and the second number is how far through this chapter, not a page count
+    // that means nothing in a reflowed EPUB.
+    if ($("stpage")) $("stpage").textContent = total
+      ? pct + "% of the book · " + Math.round(ratio * 100) + "% of this chapter"
+      : "";
+    paintFold();
+  }
+
+  /* ------------------------------ restoring the place ----------------
+     The place used to be only a fraction of the chapter's height. That
+     fraction points at different words as soon as images, webfonts or a
+     change of columns make the chapter taller, which is why a refresh or a
+     reopen landed a little away from where the reader left it. The position
+     now carries the text it was saved on, and the restore follows that text
+     while the page is still settling. */
+  let restoringPos = false;
+  let restoreAnchor = null;
+  let restoreRatio = 0;
+  let restoreEndTimer = 0;
+
+  function beginRestore(anchor, ratio, active) {
+    restoreAnchor = active && anchor && Array.isArray(anchor.path) &&
+      anchor.path.length ? anchor : null;
+    restoreRatio = Math.min(1, Math.max(0, Number(ratio) || 0));
+    restoringPos = !!active;
+    clearTimeout(restoreEndTimer);
+    if (!restoringPos) {
+      // Not restoring a saved place: just put a new chapter at its start.
+      requestAnimationFrame(() => { applyCols(); applyRestore(); });
+      return;
+    }
+    restoreEndTimer = setTimeout(endRestore, 4000);
+  }
+
+  function settleRestore() {
+    if (!restoringPos) return;
+    applyCols();
+    applyRestore();
+  }
+
+  function endRestore() {
+    clearTimeout(restoreEndTimer);
+    if (!restoringPos) return;
+    restoringPos = false;
+    applyRestore();
+    savePosition(true);
+  }
+
+  function caretSpot(x, y) {
+    try {
+      if (document.caretPositionFromPoint) {
+        const p = document.caretPositionFromPoint(x, y);
+        if (p && p.offsetNode) return { node: p.offsetNode, off: p.offset };
+      } else if (document.caretRangeFromPoint) {
+        const r = document.caretRangeFromPoint(x, y);
+        if (r && r.startContainer) {
+          return { node: r.startContainer, off: r.startOffset };
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  // The first line of text still visible at the top edge. The caret API
+  // answers at once over text; the walk only covers the padding between the
+  // pane and the first line, or a browser without the caret API.
+  function visibleLineSpot() {
+    const sc = readingBox();
+    const pr = page.getBoundingClientRect();
+    const xs = [pr.left + 8, pr.left + 46, (pr.left + pr.right) / 2];
+    const ys = [sc.top + 2, sc.top + 12, sc.top + 28, sc.top + 48];
+    for (let i = 0; i < ys.length; i++) {
+      for (let j = 0; j < xs.length; j++) {
+        const x = Math.min(Math.max(xs[j], sc.left + 1), sc.right - 2);
+        const y = Math.min(Math.max(ys[i], sc.top + 1), sc.bottom - 2);
+        const spot = caretSpot(x, y);
+        if (spot && page.contains(spot.node)) return spot;
+      }
+    }
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, null);
+    let node, seen = 0;
+    while ((node = walker.nextNode()) && seen++ < 4000) {
+      if (!node.data || !node.data.trim()) continue;
+      const r = document.createRange();
+      r.selectNodeContents(node);
+      const rects = r.getClientRects();
+      for (let k = 0; k < rects.length; k++) {
+        const rr = rects[k];
+        if (rr.width < 1 || rr.height < 1) continue;
+        if (rr.bottom <= sc.top + 1) continue;
+        if (rr.top > sc.bottom) return null;
+        const spot = caretSpot(Math.min(rr.left + 2, sc.right - 2),
+          Math.min(rr.top + Math.min(4, rr.height / 2), sc.bottom - 2));
+        if (spot && page.contains(spot.node)) return spot;
+        return { node: node, off: 0 };
+      }
+    }
+    return null;
+  }
+
+  // The box the reader can actually see: the scroll box's content area. Its
+  // paper margins are borders, so the border box is wider than the page and a
+  // column sitting under a margin used to count as visible — which anchored
+  // folds on the page before the one on screen.
+  function readingBox() {
+    const r = scroller.getBoundingClientRect();
+    const cs = getComputedStyle(scroller);
+    const left = r.left + (parseFloat(cs.borderLeftWidth) || 0) +
+      (parseFloat(cs.paddingLeft) || 0);
+    const top = r.top + (parseFloat(cs.borderTopWidth) || 0) +
+      (parseFloat(cs.paddingTop) || 0);
+    return { left: left, top: top, right: left + scroller.clientWidth,
+             bottom: top + scroller.clientHeight };
+  }
+
+  // The text at the top of the reading pane: what the place is pinned to.
+  // Find the first text node whose rect actually intersects the scroller's
+  // viewport. caretRangeFromPoint can snap to off-screen text (e.g. the
+  // chapter heading) in spread mode, which made folds/anchors land on the wrong
+  // page.
+  function firstVisibleTextNode() {
+    try {
+      const sc = readingBox();
+      const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        if (!node.data || !node.data.trim()) continue;
+        const r = document.createRange();
+        r.selectNodeContents(node);
+        const rects = r.getClientRects();
+        for (let k = 0; k < rects.length; k++) {
+          const rr = rects[k];
+          if (rr.width < 1 || rr.height < 1) continue;
+          if (rr.right <= sc.left || rr.left >= sc.right) continue;
+          if (rr.bottom <= sc.top || rr.top >= sc.bottom) continue;
+          // A paragraph broken over a page boundary has its rects starting on
+          // the page before: offset 0 of that text is words the reader has
+          // already turned past. Anchor the words at the start of this line.
+          return { node, off: offsetOfLine(node, rects, k), rect: rr };
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  function positionAnchor() {
+    if (!page || !scroller) return null;
+    const vis = firstVisibleTextNode();
+    let node = vis ? vis.node : null;
+    let off = vis ? vis.off : 0;
+    if (!node) {
+      const spot = visibleLineSpot();
+      if (!spot) return null;
+      node = spot.node; off = spot.off;
+    }
+    if (!node || !page.contains(node)) return null;
+    if (node.nodeType !== 3) {
+      const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
+      node = w.nextNode();
+      off = 0;
+      if (!node) return null;
+    }
+    const sc = readingBox();
+    const at = Math.max(0, Math.min(Number(off) || 0, node.data.length));
+    const pos = posOf(node, at);
+    if (!pos) return null;
+    pos.text = node.data.slice(at, at + 32);
+    let dy = 0;
+    try {
+      const rr = (vis && vis.rect) || charRect(node, at);
+      if (rr) dy = rr.top - sc.top;
+    } catch (e) {}
+    pos.dy = dy;
+    return pos;
+  }
+
+  function applyRestore() {
+    if (!M || PDF || !scroller) return;
+    if (restoreAnchor) {
+      const node = nodeAt(restoreAnchor.path);
+      if (node && node.nodeType === 3) {
+        try {
+          const at = Math.max(0,
+            Math.min(Number(restoreAnchor.offset) || 0, node.data.length));
+          // The text is the check that this path still points at the same
+          // words; if the chapter or layout changed, use the fraction.
+          const probe = String(restoreAnchor.text || "");
+          if (!probe || node.data.slice(at, at + probe.length) === probe) {
+            const rr = charRect(node, at);
+            const sc = readingBox();
+            if (rr && (rr.top || rr.left || rr.width)) {
+              if (spread) {
+                // The saved place was the first column of a page. Reflow can
+                // change how many columns the chapter has, so find the page
+                // that now holds that text instead of trusting a fraction.
+                const g = colGeom();
+                const span = Math.max(1, g.pitch * g.count);
+                const pr = page.getBoundingClientRect();
+                const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+                const k = Math.floor((rr.left - pr.left - g.pad) / span + 0.01);
+                scroller.scrollLeft = Math.min(max, Math.max(0,
+                  pageOriginX() + g.pad + k * span));
+              } else {
+                scroller.scrollTop += rr.top - sc.top - (Number(restoreAnchor.dy) || 0);
+              }
+              updatePos();
+              return;
+            }
+          }
+        } catch (e) {}
+      }
+    }
+    setScroll(restoreRatio);
+    updatePos();
+  }
+
+  function savePosition(now) {
+    if (!M) return;
+    if (PDF) { pdfSavePage(); return; }
+    if (M.native) return;
+    // Never write the place back while it is still being restored.
+    if (restoringPos) return;
+    clearTimeout(saveTimer);
+    const send = () => {
+      if (restoringPos) return;
+      const offset = scrollRatio();
+      const anchor = positionAnchor();
+      const last = { chapter: cur, offset: offset };
+      if (anchor) last.anchor = anchor;
+      st.last = last;
+      try {
+        fetch("/api/reader/position", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key: KEY, chapter: cur, offset: offset,
+                                 total: M.chapters.length, anchor: anchor }),
+          keepalive: true,
+        });
+      } catch (e) {}
+    };
+    if (now) send(); else saveTimer = setTimeout(send, 900);
+  }
+
+  /* ------------------------------ links in the book ------------------ */
+  let linkN = 0;
+
+  function closeLink() { $("linkpop").classList.remove("on"); }
+
+  async function openLink(n, frag) {
+    if (!n) return;
+    const pop = $("linkpop");
+    const body = $("linkpage");
+    linkN = n;
+    $("ltitle").textContent = "Chapter " + n;
+    body.innerHTML = '<p class="msg">Loading…</p>';
+    pop.classList.add("on");
+    try {
+      const res = await fetch("/api/reader/chapter?key=" + FQ + "&n=" + n);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not open that link.");
+      $("ltitle").textContent = data.title || ("Chapter " + n);
+      body.innerHTML = data.html;
+      body.querySelectorAll("img[data-epub]").forEach((img) => {
+        img.src = "/api/reader/asset?key=" + ENC + "&p=" +
+          encodeURIComponent(img.dataset.epub);
+        img.removeAttribute("data-epub");
+        img.onerror = () => img.remove();
+      });
+      body.querySelectorAll("a[href^='#c']").forEach((a) => {
+        a.dataset.jumpChapter = a.getAttribute("href").slice(2);
+      });
+      if (!linkCssEl) {
+        linkCssEl = document.createElement("style");
+        linkCssEl.id = "linkcss";
+        document.head.insertBefore(linkCssEl, document.head.firstChild);
+      }
+      // our generated CSS is scoped to #page; retarget it at the popup
+      linkCssEl.textContent = (bookCss + "\n" + (data.css || ""))
+        .replace(/#page\b/g, "#linkpage");
+      if (frag) {
+        const target = body.querySelector('[id="' + CSS.escape(frag) + '"]') ||
+          body.querySelector('[name="' + CSS.escape(frag) + '"]');
+        if (target) target.scrollIntoView({ block: "start" });
+      }
+    } catch (e) {
+      body.innerHTML = '<p class="msg">' + esc(e.message) + "</p>";
+    }
+  }
+
+  /* ------------------------------ translation ------------------------ */
+  const LANGS = [["hi", "Hindi"], ["mr", "Marathi"], ["gu", "Gujarati"],
+    ["bn", "Bengali"], ["ta", "Tamil"], ["te", "Telugu"], ["kn", "Kannada"],
+    ["ml", "Malayalam"], ["pa", "Punjabi"], ["ur", "Urdu"], ["es", "Spanish"],
+    ["fr", "French"], ["de", "German"], ["pt", "Portuguese"], ["ar", "Arabic"],
+    ["zh-CN", "Chinese"], ["ja", "Japanese"], ["ru", "Russian"], ["en", "English"]];
+
+  function googleUrl(text, lang) {
+    return "https://translate.google.com/?sl=auto&tl=" + encodeURIComponent(lang) +
+      "&text=" + encodeURIComponent(text.slice(0, 1500)) + "&op=translate";
+  }
+
+  async function showTranslate(text) {
+    const box = $("dict");
+    const p = prefs();
+    const lang = LANGS.some((l) => l[0] === p.lang) ? p.lang : "hi";
+    const opts = LANGS.map(([v, label]) =>
+      `<option value="${v}"${v === lang ? " selected" : ""}>${label}</option>`).join("");
+    box.innerHTML = `<div class="dhead"><b>Translate</b>
+        <select id="tlang" title="Translate into">${opts}</select>
+        <button id="dclose" title="Close">×</button></div>
+      <div id="dbody"><div class="tr-src">${esc(text)}</div>
+        <p class="msg">Translating…</p></div>`;
+    box.classList.add("on");
+    $("dclose").onclick = hideDict;
+    $("tlang").onchange = (e) => {
+      const q = prefs(); q.lang = e.target.value; savePrefs(q);
+      showTranslate(text);
+    };
+    try {
+      const res = await fetch("/api/reader/translate?q=" +
+        encodeURIComponent(text.slice(0, 1800)) + "&tl=" + encodeURIComponent(lang));
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Google Translate did not answer.");
+      const body = $("dbody");
+      if (!body) return;
+      body.innerHTML = `<div class="tr-src">${esc(text)}</div>
+        <div class="tr-out">${esc(data.text)}</div>
+        <a class="wd" target="_blank" rel="noopener"
+          href="${esc(googleUrl(text, lang))}">Open in Google Translate ↗</a>`;
+      // The word asks, the translation answers - a language card, not a
+      // dictionary one.
+      dictSaveButton(String(text).replace(/\s+/g, " ").trim(), data.text,
+        { kind: "translation", lang: lang });
+    } catch (e) {
+      const body = $("dbody");
+      if (!body) return;
+      body.innerHTML = `<p class="msg">${esc(e.message)}</p>
+        <a class="wd" target="_blank" rel="noopener"
+          href="${esc(googleUrl(text, lang))}">Try Google Translate in a new tab ↗</a>`;
+    }
+  }
+
+  /* ------------------------------ highlights ------------------------- */
+  // The character offset where line `k` of a text node begins. The node's rects
+  // are its lines in reading order, so "this character is at or after line k"
+  // rises once and can be searched by halves. No caret API: a caret at the top
+  // of a line snaps to the end of the line above it, which put a fold a line
+  // (and sometimes a page) away from the words it was made on.
+  function offsetOfLine(node, rects, k) {
+    const n = node.data.length;
+    if (!n) return 0;
+    const lineOf = (at) => {
+      let q = null;
+      try {
+        const r = document.createRange();
+        r.setStart(node, at);
+        r.setEnd(node, Math.min(n, at + 1));
+        q = r.getBoundingClientRect();
+      } catch (e) { return -1; }
+      if (!q || (!q.width && !q.top && !q.left)) return -1;
+      for (let i = 0; i < rects.length; i++) {
+        const f = rects[i];
+        if (q.top >= f.top - 1 && q.bottom <= f.bottom + 1 && q.left >= f.left - 2) {
+          return i;
+        }
+      }
+      // A space at a line break sits between the two lines: treat it as the
+      // line it was written on.
+      for (let i = rects.length - 1; i >= 0; i--) {
+        if (rects[i].top <= q.top + 1) return i;
+      }
+      return 0;
+    };
+    let lo = 0, hi = n;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (lineOf(mid) < k) lo = mid + 1; else hi = mid;
+    }
+    return Math.min(lo, n);
+  }
+
+  // A caret (collapsed range) at the start of a text fragment reports the end
+  // of the fragment before it — in a multi-column page that is a whole column
+  // away, which is how a fold used to land on the page before its own. Measure
+  // the first character of the fragment instead: that is the box on screen.
+  function charRect(node, at) {
+    if (!node || node.nodeType !== 3) return null;
+    const n = node.data.length;
+    if (!n) return null;
+    const a = Math.max(0, Math.min(Number(at) || 0, n - 1));
+    try {
+      const r = document.createRange();
+      r.setStart(node, a);
+      r.setEnd(node, Math.min(n, a + 1));
+      const rr = r.getBoundingClientRect();
+      if (rr && (rr.width || rr.top || rr.left)) return rr;
+    } catch (e) {}
+    return null;
+  }
+
+  function nodeAt(path) {
+    let n = page;
+    for (let i = 0; i < path.length; i++) {
+      if (!n) return null;
+      n = n.childNodes[path[i]];
+    }
+    return n;
+  }
+
+  function pathOf(node) {
+    const path = [];
+    let n = node;
+    while (n && n !== page) {
+      const parent = n.parentNode;
+      if (!parent) return null;
+      path.unshift(Array.prototype.indexOf.call(parent.childNodes, n));
+      n = parent;
+    }
+    return n === page ? path : null;
+  }
+
+  function posOf(node, offset) {
+    const path = node === page ? [] : pathOf(node);
+    if (!path) return null;
+    return { path: path, offset: offset };
+  }
+
+  function resolveRange(start, end) {
+    try {
+      const a = nodeAt(start.path);
+      const b = nodeAt(end.path);
+      if (!a || !b) return null;
+      const aMax = a.nodeType === 3 ? a.data.length : a.childNodes.length;
+      const bMax = b.nodeType === 3 ? b.data.length : b.childNodes.length;
+      const r = document.createRange();
+      r.setStart(a, Math.min(start.offset, aMax));
+      r.setEnd(b, Math.min(end.offset, bMax));
+      return r;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  // A highlight's colour is one of the four presets or any #rrggbb the reader
+  // picked. The presets are stylesheet rules; a colour of their own gets a rule
+  // written here, because ::highlight() names cannot be made up on the fly.
+  function hlName(color) {
+    if (HL.includes(color)) return "crawler-" + color;
+    return isHex(color) ? "crawler-hl-" + color.slice(1).toLowerCase() : null;
+  }
+  function hexToRgba(hex, a) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+  let hlCustomUsed = [];
+  function applyHighlights() {
+    // PDF page highlights do not use CSS ::highlight ranges; they are boxes
+    // painted over each page, so they are refreshed here as well.
+    pdfPaintHighlights();
+    live = [];
+    if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+    HL.forEach((c) => CSS.highlights.delete("crawler-" + c));
+    hlCustomUsed.forEach((n) => CSS.highlights.delete(n));
+    hlCustomUsed = [];
+    const groups = {};
+    st.annotations.forEach((a) => {
+      if (a.kind !== "highlight" || a.chapter !== cur || !a.start || !a.end) return;
+      const range = resolveRange(a.start, a.end);
+      if (!range || range.collapsed) return;
+      live.push({ ann: a, range: range });
+      const name = hlName(a.color);
+      if (!name) return;
+      (groups[name] || (groups[name] = [])).push(range);
+    });
+    const presetNames = HL.map((c) => "crawler-" + c);
+    const custom = Object.keys(groups).filter((n) => !presetNames.includes(n));
+    let sheet = document.getElementById("hlcustomcss");
+    if (custom.length) {
+      if (!sheet) {
+        sheet = document.createElement("style");
+        sheet.id = "hlcustomcss";
+        document.head.appendChild(sheet);
+      }
+      sheet.textContent = custom.map((n) => {
+        const hex = "#" + n.slice("crawler-hl-".length);
+        return `::highlight(${n}){background-color:${hexToRgba(hex, 0.5)};color:inherit}`;
+      }).join("\n");
+    } else if (sheet) {
+      sheet.textContent = "";
+    }
+    Object.keys(groups).forEach((n) => {
+      CSS.highlights.set(n, new Highlight(...groups[n]));
+    });
+    hlCustomUsed = custom;
+  }
+
+  let findState = { q: "", results: [], curMark: -1 };
+  let savedFindPos = null;
+  function findMode() { return ($("findmode") && $("findmode").value) || "contains"; }
+  function findCase() { const el = $("findcase"); return !!(el && el.checked); }
+  function findScope() { return ($("findscope") && $("findscope").value) || "book"; }
+  function previewNode(text, q, mode, cs) {
+    const box = document.createElement("span");
+    box.className = "fpsnippet";
+    const ranges = findRanges(text, q, mode, cs)
+      .sort((a, b) => a.start - b.start);
+    let pos = 0;
+    for (const r of ranges) {
+      if (r.start < pos) continue;
+      if (r.start > pos) box.appendChild(document.createTextNode(text.slice(pos, r.start)));
+      const mark = document.createElement("mark");
+      mark.className = "find-hit";
+      mark.textContent = text.slice(r.start, r.end);
+      box.appendChild(mark);
+      pos = r.end;
+    }
+    box.appendChild(document.createTextNode(text.slice(pos)));
+    return box;
+  }
+
+  async function openFindResult(n, idx, q) {
+    await openChapter(n, false);
+    await new Promise((r) => setTimeout(r, 120));
+    highlightFind(q || findState.q);
+    const marks = findMarks();
+    if (!marks.length) return;
+    const at = Math.max(0, Math.min(Number(idx) || 0, marks.length - 1));
+    marks.forEach((m) => m.classList.remove("cur"));
+    marks[at].classList.add("cur");
+    marks[at].scrollIntoView({ block: "center" });
+    if ($("findstatus")) $("findstatus").textContent = (at + 1) + "/" + marks.length;
+  }
+
+  function renderSearchResults(results, q) {
+    const list = $("searchlist");
+    const fp = $("findlist");
+    if (!list && !fp) return;
+    if (list) list.innerHTML = "";
+    if (fp) fp.innerHTML = "";
+    const sc = $("searchcount");
+    const fc = $("findcount");
+    if (!results || !results.length) {
+      if (list) list.innerHTML = '<div class="noteempty">No matches.</div>';
+      if (fp) fp.innerHTML = '<div class="fpempty">No matches.</div>';
+      if (sc) sc.textContent = "";
+      if (fc) fc.textContent = "";
+      return;
+    }
+    const total = results.reduce((a, r) => a + (r.count || 0), 0);
+    if (sc) sc.textContent = total;
+    if (fc) fc.textContent = total ? total + (total === 1 ? " match" : " matches") : "";
+    const mode = findState.mode || findMode();
+    const cs = findState.cs === undefined ? findCase() : findState.cs;
+    for (const r of results) {
+      const title = r.title || ("Chapter " + r.n);
+      if (list) {
+        const row = document.createElement("div");
+        row.className = "searchrow";
+        row.style.cssText = "padding:8px 10px;border-bottom:1px solid var(--line);cursor:pointer";
+        row.innerHTML = '<div style="font-weight:600;font-size:13px">' + esc(title) +
+          ' <span style="color:var(--dim);font-weight:400">(' + (r.count || 0) + ')</span></div>' +
+          '<div style="font-size:12px;color:var(--muted);margin-top:2px">' + esc(r.snippet || "") + '</div>';
+        row.addEventListener("click", () => openFindResult(r.n, 0, q));
+        list.appendChild(row);
+      }
+      if (!fp) continue;
+      const snippets = Array.isArray(r.snippets) && r.snippets.length
+        ? r.snippets : (r.snippet ? [r.snippet] : []);
+      if (!snippets.length) continue;
+      const group = document.createElement("div");
+      group.className = "fpgroup";
+      group.textContent = title + "  ·  " + (r.count || snippets.length);
+      fp.appendChild(group);
+      snippets.forEach((snippet, idx) => {
+        const row = document.createElement("div");
+        row.className = "fprow";
+        const num = document.createElement("span");
+        num.className = "fpidx";
+        num.textContent = String(idx + 1);
+        row.appendChild(num);
+        row.appendChild(previewNode(snippet, q, mode, cs));
+        row.addEventListener("click", () => openFindResult(r.n, idx, q));
+        fp.appendChild(row);
+      });
+    }
+  }
+
+  function clearFind() {
+    page.querySelectorAll("mark.find-hit").forEach((m) => {
+      m.replaceWith(document.createTextNode(m.textContent));
+    });
+    findState.curMark = -1;
+  }
+
+  function escapeRegex(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+  function normMap(s, caseSensitive) {
+    const map = [];
+    let out = "";
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (/\s/.test(ch)) continue;
+      if (/[^\p{L}\p{N}]/u.test(ch)) continue;
+      let c = ch;
+      if (!caseSensitive) {
+        c = c.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+      }
+      out += c;
+      map.push(i);
+    }
+    return { out, map };
+  }
+  function findRanges(text, q, mode, caseSensitive) {
+    const ranges = [];
+    if (!q) return ranges;
+    if (mode === "regex") {
+      let re;
+      try { re = new RegExp(q, (caseSensitive ? "" : "i") + "g"); } catch (e) { return ranges; }
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        ranges.push({ start: m.index, end: m.index + m[0].length });
+      }
+      return ranges;
+    }
+    if (caseSensitive && (mode === "contains" || mode === "words")) {
+      // exact matching
+      if (mode === "contains") {
+        let idx = text.indexOf(q);
+        while (idx !== -1) { ranges.push({ start: idx, end: idx + q.length }); idx = text.indexOf(q, idx + 1); }
+        return ranges;
+      }
+      // whole words via regex boundaries
+      let re = new RegExp("(?<![\\p{L}\\p{N}])" + escapeRegex(q) + "(?![\\p{L}\\p{N}])", "gu");
+      // case-sensitive: no i flag
+      re = new RegExp("(?<![\\p{L}\\p{N}])" + escapeRegex(q) + "(?![\\p{L}\\p{N}])", "g");
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        if (m[0].length === 0) { re.lastIndex++; continue; }
+        ranges.push({ start: m.index, end: m.index + m[0].length });
+      }
+      return ranges;
+    }
+    // non-case-sensitive normalized matching
+    const H = normMap(text, false);
+    const N = normMap(q, false);
+    const needle = N.out;
+    if (!needle) return ranges;
+    if (mode === "contains") {
+      let pos = 0;
+      while (true) {
+        const i = H.out.indexOf(needle, pos);
+        if (i === -1) break;
+        const startOrig = H.map[i];
+        const endOrig = H.map[i + needle.length - 1] + 1;
+        ranges.push({ start: startOrig, end: endOrig });
+        pos = i + 1;
+      }
+      return ranges;
+    }
+    if (mode === "words") {
+      let pos = 0;
+      while (true) {
+        const i = H.out.indexOf(needle, pos);
+        if (i === -1) break;
+        const startOrig = H.map[i];
+        const endOrig = H.map[i + needle.length - 1];
+        const beforeOk = (startOrig === 0) || !/[\p{L}\p{N}]/u.test(text[startOrig - 1]);
+        const afterOk = (endOrig === text.length - 1) || !/[\p{L}\p{N}]/u.test(text[endOrig + 1]);
+        if (beforeOk && afterOk) {
+          ranges.push({ start: startOrig, end: endOrig + 1 });
+        }
+        pos = i + 1;
+      }
+      return ranges;
+    }
+    if (mode === "nearby") {
+      // split query into words + optional trailing number distance
+      const parts = q.trim().split(/\s+/);
+      let dist = 60;
+      let words = parts.slice();
+      if (parts.length > 1 && /^\d+$/.test(parts[parts.length - 1])) {
+        dist = parseInt(parts[parts.length - 1], 10);
+        words = parts.slice(0, -1);
+      }
+      if (words.length < 2) {
+        // fall back to contains for single word
+        return findRanges(text, q, "contains", caseSensitive);
+      }
+      // find ranges for each word (normalized, case-insensitive)
+      const wordRanges = words.map((w) => findRanges(text, w, "words", false));
+      // flatten all ranges
+      const all = [];
+      wordRanges.forEach((rs, wi) => rs.forEach((r) => all.push({ ...r, word: wi })));
+      // cluster: for each range, if any other word range within dist, keep
+      const kept = new Set();
+      for (let i = 0; i < all.length; i++) {
+        for (let j = 0; j < all.length; j++) {
+          if (i === j) continue;
+          if (all[i].word === all[j].word) continue;
+          const a = (all[i].start + all[i].end) / 2;
+          const b = (all[j].start + all[j].end) / 2;
+          if (Math.abs(a - b) <= dist) { kept.add(i); kept.add(j); }
+        }
+      }
+      kept.forEach((i) => ranges.push({ start: all[i].start, end: all[i].end }));
+      // dedup
+      const seen = new Set();
+      const uniq = [];
+      for (const r of ranges) { const k = r.start + ":" + r.end; if (seen.has(k)) continue; seen.add(k); uniq.push(r); }
+      return uniq;
+    }
+    return ranges;
+  }
+  function highlightFind(q) {
+    clearFind();
+    if (!q) return 0;
+    const mode = findMode();
+    const cs = findCase();
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let count = 0;
+    for (const node of nodes) {
+      const text = node.nodeValue;
+      const rs = findRanges(text, q, mode, cs);
+      if (!rs.length) continue;
+      // sort & merge
+      rs.sort((a,b) => a.start - b.start);
+      const frag = document.createDocumentFragment();
+      let pos = 0;
+      for (const r of rs) {
+        if (r.start < pos) continue;
+        frag.appendChild(document.createTextNode(text.slice(pos, r.start)));
+        const mark = document.createElement("mark");
+        mark.className = "find-hit";
+        mark.textContent = text.slice(r.start, r.end);
+        frag.appendChild(mark);
+        pos = r.end;
+        count++;
+      }
+      frag.appendChild(document.createTextNode(text.slice(pos)));
+      if (node.parentNode) node.parentNode.replaceChild(frag, node);
+    }
+    return count;
+  }
+
+  function findMarks() { return Array.from(page.querySelectorAll("mark.find-hit")); }
+
+  async function findStep(dir) {
+    if (PDF) return pdfFindStep(dir);
+    const q = (($("findq").value || "")).trim();
+    if (!q) { clearFind(); return; }
+    const mode = findMode();
+    const cs = findCase();
+    const scope = findScope();
+    // save reading position on first search
+    if (!savedFindPos) savedFindPos = { chapter: cur, scroll: scrollRatio() };
+    if (findState.q !== q || findState.mode !== mode || findState.cs !== cs || findState.scope !== scope) {
+      if (scope === "chapter") {
+        findState = { q, mode, cs, scope, results: [{ n: cur, title: "", count: 0 }], curMark: -1 };
+      } else {
+        const res = await fetch("/api/reader/search?key=" + FQ + "&q=" + encodeURIComponent(q) +
+          "&mode=" + encodeURIComponent(mode) + "&case=" + (cs ? "1" : "0"));
+                const data = await res.json().catch(() => ({ results: [] }));
+        findState = { q, mode, cs, scope, results: data.results || [], curMark: -1 };
+        renderSearchResults(findState.results, q);
+      }
+      if (scope === "chapter") renderSearchResults([{ n: cur, title: "Current chapter", count: findMarks().length || 0, snippet: "" }], q);
+      if (!findState.results.length) { toast("No matches in this book."); $("findstatus").textContent = "0"; return; }
+    }
+    const results = findState.results;
+    const marks = findMarks();
+    if (marks.length) {
+      // mark current
+      let curIdx = -1;
+      const top = scroller.scrollTop;
+      for (let i = 0; i < marks.length; i++) {
+        if (marks[i].offsetTop <= top + 8) curIdx = i;
+        else break;
+      }
+      const nextIdx = curIdx + dir;
+      if (nextIdx >= 0 && nextIdx < marks.length) {
+        marks.forEach((m) => m.classList.remove("cur"));
+        marks[nextIdx].classList.add("cur");
+        marks[nextIdx].scrollIntoView({ block: "center" });
+        $("findstatus").textContent = (nextIdx + 1) + "/" + marks.length;
+        return;
+      }
+    }
+    // move to another chapter (or re-highlight current)
+    let targetChapter = null;
+    if (scope === "chapter") {
+      targetChapter = cur;
+    } else if (dir > 0) {
+      const next = results.find((r) => r.n > cur);
+      targetChapter = next ? next.n : results[0].n;
+    } else {
+      const prev = [...results].reverse().find((r) => r.n < cur);
+      targetChapter = prev ? prev.n : results[results.length - 1].n;
+    }
+    if (targetChapter !== cur) await openChapter(targetChapter, false);
+    // wait for paint
+    await new Promise((r) => setTimeout(r, 60));
+    const c = highlightFind(q);
+    const m2 = findMarks();
+    if (m2.length) {
+      const idx = dir > 0 ? 0 : m2.length - 1;
+      m2.forEach((m) => m.classList.remove("cur"));
+      m2[idx].classList.add("cur");
+      m2[idx].scrollIntoView({ block: "center" });
+      $("findstatus").textContent = (idx + 1) + "/" + m2.length;
+    } else {
+      $("findstatus").textContent = "0";
+    }
+    // total matches across book
+    const total = results.reduce((a, r) => a + (r.count || 0), 0);
+    if (total) $("findstatus").textContent = $("findstatus").textContent + "  (" + total + " total)";
+  }
+
+  function hitTest(x, y) {
+    let caret = null;
+    try {
+      if (document.caretRangeFromPoint) {
+        caret = document.caretRangeFromPoint(x, y);
+      } else if (document.caretPositionFromPoint) {
+        const p = document.caretPositionFromPoint(x, y);
+        if (p) {
+          caret = document.createRange();
+          caret.setStart(p.offsetNode, p.offset);
+        }
+      }
+    } catch (e) { return null; }
+    if (!caret) return null;
+    for (const item of live) {
+      try {
+        if (item.range.compareBoundaryPoints(Range.START_TO_START, caret) <= 0 &&
+            item.range.compareBoundaryPoints(Range.END_TO_END, caret) >= 0) {
+          return item;
+        }
+      } catch (e) {}
+    }
+    return null;
+  }
+
+  async function addHighlight(color, note) {
+    if (pendingPdf) return pdfAddHighlight(color, note);
+    if (!pending) return;
+    const quote = pending.toString().replace(/\s+/g, " ").trim();
+    if (!quote) { toast("Select some text first."); return; }
+    const ann = {
+      kind: "highlight", color: color, chapter: cur, chapter_title: currentTitle(),
+      quote: quote.slice(0, 2000), note: note || "",
+      start: posOf(pending.startContainer, pending.startOffset),
+      end: posOf(pending.endContainer, pending.endOffset),
+    };
+    if (!ann.start || !ann.end) { toast("That selection cannot be anchored."); return; }
+    try {
+      const data = await api("/api/reader/annotation", { key: KEY, op: "add", ann: ann });
+      st = data.state;
+      applyHighlights();
+      renderMarks();
+      window.getSelection().removeAllRanges();
+      closeBars();
+      toast(note ? "Highlight and note saved." : "Highlight saved.");
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  async function updateAnn(id, patch) {
+    try {
+      const data = await api("/api/reader/annotation", { key: KEY, op: "update", id: id, patch: patch });
+      st = data.state;
+      applyHighlights();
+      renderMarks();
+      closeBars();
+    } catch (e) { toast(e.message); }
+  }
+
+  async function removeAnn(id) {
+    try {
+      const data = await api("/api/reader/annotation", { key: KEY, op: "delete", id: id });
+      st = data.state;
+      applyHighlights();
+      renderMarks();
+      closeBars();
+      toast("Highlight removed.");
+    } catch (e) { toast(e.message); }
+  }
+
+  async function removeNote(id) {
+    try {
+      const data = await api("/api/reader/note", { key: KEY, op: "delete", id: id });
+      st = data.state;
+      renderMarks();
+      toast("Note removed.");
+    } catch (e) { toast(e.message); }
+  }
+
+  /* ------------------------------ popovers --------------------------- */
+  function place(el, x, y, above) {
+    el.classList.add("on");
+    const r = el.getBoundingClientRect();
+    let left = Math.min(window.innerWidth - r.width - 10, Math.max(10, x - r.width / 2));
+    let top = above ? y - r.height - 12 : y + 16;
+    if (top < 64) top = y + 18;
+    if (top + r.height > window.innerHeight - 10) top = Math.max(64, window.innerHeight - r.height - 12);
+    el.style.left = left + "px";
+    el.style.top = top + "px";
+  }
+
+  function closeBars() {
+    $("selbar").classList.remove("on");
+    $("annpop").classList.remove("on");
+    annPopup = null;
+    pending = null;
+    pendingPdf = null;
+  }
+
+  function showSelBar(range) {
+    pending = range.cloneRange();
+    const rect = range.getBoundingClientRect();
+    const bar = $("selbar");
+    bar.innerHTML = HL.map((c) => `<button class="dot" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
+      '<label class="dot custom" title="Highlight in any colour">' +
+        '<input type="color" id="hlcustom" value="#FFD84D" ' +
+          'aria-label="Pick a highlight colour"></label>' +
+      '<button class="abtn" data-do="note" title="Highlight and write a note" aria-label="Note">' +
+        '<svg viewBox="0 0 24 24"><path d="M12 20h8"/>' +
+        '<path d="M16.8 3.7a2 2 0 012.8 2.8L7.5 18.6 3 20l1.4-4.5L16.8 3.7z"/></svg></button>' +
+      '<button class="abtn" data-do="card" title="Make a flashcard from this passage" aria-label="Card">' +
+        '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="12" rx="2"/>' +
+        '<path d="M7 5h11a2 2 0 012 2v10"/></svg></button>' +
+      '<button class="abtn" data-do="define" title="Look this word up" aria-label="Define">' +
+        '<svg viewBox="0 0 24 24"><path d="M12 6.5C10.4 5 8.3 4.4 6 4.4v14.2c2.3 0 4.4.6 6 2.1 1.6-1.5 3.7-2.1 6-2.1V4.4c-2.3 0-4.4.6-6 2.1z"/>' +
+        '<path d="M12 6.5v14.2"/></svg></button>' +
+      '<button class="abtn" data-do="speak" title="Hear how this is pronounced" aria-label="Listen">' +
+        '<svg viewBox="0 0 24 24"><path d="M11 5L6 9H3v6h3l5 4V5z"/>' +
+        '<path d="M15.5 8.6a4.6 4.6 0 010 6.8"/>' +
+        '<path d="M18.4 6a8.4 8.4 0 010 12"/></svg></button>' +
+      '<button class="abtn" data-do="translate" title="Translate with Google" aria-label="Translate">' +
+        '<svg viewBox="0 0 24 24"><path d="M3.5 5.5h8"/><path d="M7.5 3.5v2"/>' +
+        '<path d="M4 5.5c.6 4.6 3.6 7.6 7 9"/>' +
+        '<path d="M11.5 5.5c-.6 4.6-3.4 7.8-7.5 9.6"/>' +
+        '<path d="M13 20.5l4.2-10 4.2 10"/><path d="M14.6 16.8h5.3"/></svg></button>' +
+      '<button class="abtn" data-do="copy" title="Copy the text" aria-label="Copy">' +
+        '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/>' +
+        '<path d="M5 15V6a2 2 0 012-2h8"/></svg></button>';
+    place(bar, rect.left + rect.width / 2, rect.top, true);
+    // The picker reports the colour when it closes; that is the highlight.
+    const hp = $("hlcustom");
+    if (hp) hp.addEventListener("change", () => addHighlight(hp.value, ""));
+  }
+
+  function showAnnPop(item, x, y) {
+    // The popover's buttons look the annotation up by id; keeping the whole
+    // object here made Remove/Edit note silently do nothing.
+    annPopup = item.ann && item.ann.id;
+    const pop = $("annpop");
+    pop.innerHTML = `
+      <div class="q">${esc(item.ann.quote || "")}</div>
+      ${item.ann.note ? `<div class="n">${esc(item.ann.note)}</div>` : ""}
+      <div class="row">
+        <button class="abtn primary" data-ado="note">${item.ann.note ? "Edit note" : "Add note"}</button>
+        <button class="abtn" data-ado="define" title="Look this word up">
+          <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M12 6.5C10.4 5 8.3 4.4 6 4.4v14.2c2.3 0 4.4.6 6 2.1 1.6-1.5 3.7-2.1 6-2.1V4.4c-2.3 0-4.4.6-6 2.1z"/><path d="M12 6.5v14.2"/></svg>Define</button>
+        <button class="abtn" data-ado="delete" title="Remove this highlight">
+          <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2"/><path d="M6 7l1 13h10l1-13"/></svg>Remove</button>
+      </div>`;
+    $("selbar").classList.remove("on");
+    place(pop, x, y, false);
+  }
+
+  function hideDict() { $("dict").classList.remove("on"); }
+
+  // A definition or a translation, kept as a vocabulary card: the word is the
+  // question and this text is the answer. The card goes to the Words section,
+  // which is its own deck - the book's flashcards are something else.
+  function dictSaveButton(word, meaning, extra) {
+    const box = $("dict");
+    if (!box || !word || !meaning) return;
+    const btn = document.createElement("button");
+    btn.id = "dsave";
+    btn.className = "abtn";
+    btn.title = "Save this word and its meaning to Vocabulary";
+    btn.textContent = "+ Vocabulary";
+    btn.onclick = () => saveVocab({
+      word: word, meaning: meaning,
+      kind: (extra && extra.kind) || "definition",
+      lang: (extra && extra.lang) || "",
+      pos: (extra && extra.pos) || "",
+      phonetic: (extra && extra.phonetic) || "",
+    });
+    box.append(btn);
+  }
+
+  /* ------------------------------ notes modal ------------------------ */
+  function askNote(title, value, subtitle, placeholder) {
+    return new Promise((resolve) => {
+      const modal = $("modal");
+      $("mtitle").textContent = title;
+      const sub = $("msub");
+      sub.textContent = subtitle || "";
+      sub.style.display = subtitle ? "block" : "none";
+      const ta = $("mtext");
+      ta.value = value || "";
+      ta.placeholder = placeholder || "Write a note…";
+      modal.classList.add("on");
+      setTimeout(() => ta.focus(), 30);
+      const done = (val) => {
+        modal.classList.remove("on");
+        $("msave").onclick = null;
+        $("mcancel").onclick = null;
+        modal.onclick = null;
+        document.removeEventListener("keydown", onKey);
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); done(null); }
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); done(ta.value); }
+      };
+      $("msave").onclick = () => done(ta.value);
+      $("mcancel").onclick = () => done(null);
+      modal.onclick = (e) => { if (e.target === modal) done(null); };
+      document.addEventListener("keydown", onKey);
+    });
+  }
+
+  /* ------------------------------ dictionary ------------------------- */
+  const dictCache = new Map();
+
+  // The selection bar owns every action on a selection; the keyboard presses
+  // its buttons rather than re-implementing highlight, note, card and lookup.
+  function selAction(what) {
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return false;
+    const r = sel.getRangeAt(0);
+    if (!page || !page.contains(r.commonAncestorContainer)) return false;
+    if (!String(sel).trim()) return false;
+    showSelBar(r);
+    const bar = $("selbar");
+    const btn = what === "highlight"
+      ? bar.querySelector('.dot[data-c="yellow"]')
+      : bar.querySelector('[data-do="' + what + '"]');
+    if (!btn) { closeBars(); return false; }
+    btn.click();
+    return true;
+  }
+
+  async function lookup(word) {
+    const clean = String(word || "").replace(/^[^A-Za-z]+|[^A-Za-z'’-]+$/g, "")
+      .replace(/[’]/g, "'").slice(0, 60);
+    if (!clean) { toast("Select a word to look up."); return; }
+    const box = $("dict");
+    box.innerHTML = `<div class="dhead"><b>${esc(clean)}</b>
+      <button id="dclose" title="Close">×</button></div>
+      <div id="dbody"><p class="msg">Looking it up…</p></div>`;
+    box.classList.add("on");
+    $("dclose").onclick = hideDict;
+
+    let entries = dictCache.get(clean.toLowerCase());
+    if (!entries) {
+      try {
+        // The server keeps a cache on this machine, so a word looked up once
+        // works offline and the browser never talks to a dictionary site.
+        const res = await fetch("/api/dict?word=" + encodeURIComponent(clean));
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && Array.isArray(data.entries)) {
+          entries = data.entries;
+          dictCache.set(clean.toLowerCase(), entries);
+        } else if (res.status === 404) {
+          entries = [];
+        } else {
+          entries = null;
+        }
+      } catch (e) {
+        entries = null;
+      }
+    }
+    const body = $("dbody");
+    if (!body) return;
+    if (entries === null) {
+      body.innerHTML = `<p class="msg">Could not reach the dictionary (no internet?).</p>
+        <a class="wd" target="_blank" rel="noopener"
+          href="https://en.wiktionary.org/wiki/${encodeURIComponent(clean)}">Look “${esc(clean)}” up on Wiktionary ↗</a>`;
+      return;
+    }
+    if (!entries.length) {
+      body.innerHTML = `<p class="msg">No English entry for “${esc(clean)}”.</p>
+        <a class="wd" target="_blank" rel="noopener"
+          href="https://en.wiktionary.org/wiki/${encodeURIComponent(clean)}">Try Wiktionary ↗</a>`;
+      return;
+    }
+    const first = entries[0] || {};
+    const parts = [];
+    const phon = first.phonetic || (first.phonetics || []).map((p) => p.text).filter(Boolean)[0] || "";
+    if (phon) parts.push(`<div class="word">${esc(phon)}</div>`);
+    let count = 0;
+    // What the vocabulary card's answer will be: the first sense or two.
+    const senses = [];
+    let pos = "";
+    for (const entry of entries.slice(0, 3)) {
+      for (const m of (entry.meanings || []).slice(0, 4)) {
+        if (count++ > 12) break;
+        if (m.partOfSpeech && !pos) pos = m.partOfSpeech;
+        for (const d of (m.definitions || []).slice(0, 4)) {
+          if (senses.length < 2 && d.definition) senses.push(d.definition);
+        }
+        parts.push(`<div class="pos">${esc(m.partOfSpeech || "")}</div>`);
+        parts.push("<ol>" + (m.definitions || []).slice(0, 4).map((d) =>
+          `<li>${esc(d.definition)}${d.example ? `<div class="eg">“${esc(d.example)}”</div>` : ""}</li>`
+        ).join("") + "</ol>");
+      }
+    }
+    parts.push(`<a class="wd" target="_blank" rel="noopener"
+      href="https://www.merriam-webster.com/dictionary/${encodeURIComponent(clean)}">More on Merriam-Webster ↗</a>`);
+    body.innerHTML = parts.join("");
+    dictSaveButton(clean, senses.join(" / "), { pos: pos, phonetic: phon });
+  }
+
+  /* ------------------------------ events ----------------------------- */
+  document.addEventListener("mouseup", (e) => {
+    if (e.target.closest("#selbar") || e.target.closest("#annpop") ||
+        e.target.closest("#dict") || e.target.closest("#modal") ||
+        e.target.closest("header") || e.target.closest("aside")) return;
+    setTimeout(() => {
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed && sel.rangeCount) {
+        const r = sel.getRangeAt(0);
+        if (!page.contains(r.commonAncestorContainer)) return;
+        const hit = hitTest(e.clientX, e.clientY);
+        if (hit && r.collapsed) { showAnnPop(hit, e.clientX, e.clientY); return; }
+        if (!String(sel).trim()) return;
+        showSelBar(r);
+        return;
+      }
+      if (page.contains(e.target)) {
+        const hit = hitTest(e.clientX, e.clientY);
+        if (hit) { showAnnPop(hit, e.clientX, e.clientY); return; }
+        closeBars();
+      }
+    }, 0);
+  });
+
+  document.addEventListener("dblclick", (e) => {
+    if (!page.contains(e.target)) return;
+    const sel = window.getSelection();
+    const word = sel ? String(sel).trim() : "";
+    if (word && /^[A-Za-z][A-Za-z'’-]*$/.test(word)) {
+      setTimeout(() => lookup(word), 10);
+    }
+  });
+
+  $("selbar").addEventListener("click", async (e) => {
+    const dot = e.target.closest("[data-c]");
+    if (dot) { await addHighlight(dot.dataset.c, ""); return; }
+    const btn = e.target.closest("[data-do]");
+    if (!btn) return;
+    const what = btn.dataset.do;
+    if (what === "copy") {
+      try { await navigator.clipboard.writeText(pending ? pending.toString() : ""); toast("Copied."); }
+      catch (err) { toast("Could not copy."); }
+      return;
+    }
+    if (what === "speak") {
+      const text = pending ? pending.toString() : "";
+      closeBars();
+      speakText(text, stopSpeak);
+      return;
+    }
+    if (what === "define") {
+      const text = pending ? pending.toString() : "";
+      closeBars();
+      lookup(text);
+      return;
+    }
+    if (what === "translate") {
+      const text = pending ? pending.toString() : "";
+      closeBars();
+      showTranslate(text);
+      return;
+    }
+    if (what === "note") {
+      const quote = pending ? pending.toString().replace(/\s+/g, " ").trim() : "";
+      const note = await askNote("Highlight note", "", quote, "What do you want to remember?");
+      if (note && note.trim()) await addHighlight("yellow", note.trim());
+      return;
+    }
+    if (what === "card") {
+      const front = pending ? pending.toString().replace(/\s+/g, " ").trim() : "";
+      closeBars();
+      makeCard(front);
+    }
+  });
+
+  $("annpop").addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-ado]");
+    if (!btn || !annPopup) return;
+    const ann = st.annotations.find((a) => a.id === annPopup);
+    if (!ann) { closeBars(); return; }
+    if (btn.dataset.ado === "define") {
+      lookup(ann.quote || "");
+      return;
+    }
+    if (btn.dataset.ado === "delete") {
+      await removeAnn(ann.id);
+      return;
+    }
+    const note = await askNote(ann.note ? "Edit note" : "Add note", ann.note || "",
+      ann.quote || "", "What do you want to remember?");
+    if (note !== null) await updateAnn(ann.id, { note: note.trim() });
+  });
+
+  $("modal").addEventListener("click", (e) => {
+    if (e.target === $("modal")) $("modal").classList.remove("on");
+  });
+  $("mcancel").addEventListener("click", () => $("modal").classList.remove("on"));
+
+  document.addEventListener("click", async (e) => {
+    const pickFmt = e.target.closest("[data-bfmt]");
+    if (pickFmt) {
+      location.href = "/reader?key=" + ENC + "&bfmt=" +
+        encodeURIComponent(pickFmt.dataset.bfmt);
+      return;
+    }
+    if (!e.target.closest("#expwrap") && $("expmenu")) {
+      $("expmenu").hidden = true;
+      $("expbtn").setAttribute("aria-expanded", "false");
+    }
+    if (!e.target.closest("#lightwrap") && $("lightpop")) {
+      $("lightpop").hidden = true;
+      $("lightbtn").setAttribute("aria-expanded", "false");
+    }
+    // A Define click lives in #selbar/#annpop; do not close the panel that
+    // click just opened.
+    if (!e.target.closest("#dict") && !e.target.closest("#selbar") &&
+        !e.target.closest("#annpop")) hideDict();
+
+    // The caret in the contents folds a part away; the number still jumps.
+    const twist = e.target.closest("[data-twist]");
+    if (twist) {
+      toggleTocNode(twist.dataset.twist);
+      return;
+    }
+    const goto = e.target.closest("[data-goto]");
+    if (goto) {
+      const n = Number(goto.dataset.goto);
+      const wantRestore = n === cur;
+      openChapter(n, wantRestore);
+      if (window.innerWidth <= 820) $("side").classList.remove("open");
+      return;
+    }
+    const jump = e.target.closest("[data-jump]");
+    if (jump) {
+      const ann = st.annotations.find((a) => a.id === jump.dataset.jump);
+      if (!ann) return;
+      if (PDF) { await pdfGoto(Number(ann.page) || 1, ann.id); return; }
+      if (ann.chapter !== cur) await openChapter(ann.chapter, false);
+      setTimeout(() => {
+        const item = live.find((x) => x.ann.id === ann.id);
+        if (item) {
+          const rect = item.range.getBoundingClientRect();
+          scroller.scrollBy({ top: rect.top - 130, behavior: "smooth" });
+          showAnnPop(item, Math.min(window.innerWidth - 40, rect.left + 60),
+            Math.max(120, rect.top));
+        }
+      }, 120);
+      return;
+    }
+    const rmAnn = e.target.closest("[data-rmann]");
+    if (rmAnn) { removeAnn(rmAnn.dataset.rmann); return; }
+    const editCardQ = e.target.closest("[data-cardq]");
+    if (editCardQ) { editCardFront(editCardQ.dataset.cardq); return; }
+    const editCardBtn = e.target.closest("[data-card]");
+    if (editCardBtn) { editCard(editCardBtn.dataset.card); return; }
+    const rmCardBtn = e.target.closest("[data-rmcard]");
+    if (rmCardBtn) { removeCard(rmCardBtn.dataset.rmcard); return; }
+    const rmVocabBtn = e.target.closest("[data-rmvocab]");
+    if (rmVocabBtn) { removeVocab(rmVocabBtn.dataset.rmvocab); return; }
+    const toMasterBtn = e.target.closest("[data-tomaster]");
+    if (toMasterBtn) { copyToMaster(toMasterBtn.dataset.tomaster); return; }
+    const rmNote = e.target.closest("[data-rmnote]");
+    if (rmNote) { removeNote(rmNote.dataset.rmnote); return; }
+
+    const tab = e.target.closest("[data-tab]");
+    if (tab) {
+      document.querySelectorAll("[data-tab]").forEach((b) =>
+        b.classList.toggle("on", b === tab));
+            $("tocpane").hidden = tab.dataset.tab !== "toc";
+      if (!$("tocpane").hidden) { requestAnimationFrame(tocReveal); setTimeout(tocReveal, 60); }
+      $("searchpane").hidden = tab.dataset.tab !== "search";
+      $("markspane").hidden = tab.dataset.tab !== "marks";
+      $("foldspane").hidden = tab.dataset.tab !== "folds";
+      $("cardspane").hidden = tab.dataset.tab !== "cards";
+      $("vocabpane").hidden = tab.dataset.tab !== "vocab";
+      placeTabMark();
+      return;
+    }
+    if (e.target.closest("#addnote")) {
+      const text = await askNote("Book note", "", currentTitle(),
+        "A thought, a question, a page to return to…");
+      if (!text || !text.trim()) return;
+      try {
+        const data = await api("/api/reader/note", {
+          key: KEY, op: "add",
+          note: { text: text.trim(), chapter: cur, chapter_title: currentTitle() },
+        });
+        st = data.state;
+        renderMarks();
+        document.querySelector('[data-tab="marks"]').click();
+        toast("Note saved.");
+      } catch (err) { toast(err.message); }
+      return;
+    }
+    if (e.target.closest("#expbtn") && $("expmenu")) {
+      const menu = $("expmenu");
+      menu.hidden = !menu.hidden;
+      $("expbtn").setAttribute("aria-expanded", menu.hidden ? "false" : "true");
+      return;
+    }
+    if (e.target.closest("#lightbtn") && $("lightpop")) {
+      const pop = $("lightpop");
+      const opening = pop.hidden;
+      pop.hidden = !pop.hidden;
+      $("lightbtn").setAttribute("aria-expanded", pop.hidden ? "false" : "true");
+      if (!pop.hidden) {
+        syncLightPop(prefs());
+        closeOtherPanels("#lightwrap");
+      }
+      return;
+    }
+    if (e.target.closest("#dclose")) { hideDict(); return; }
+
+    const a = e.target.closest("#page a[href^='#c'], #linkpage a[href^='#c']");
+    if (a) {
+      e.preventDefault();
+      const n = Number(a.dataset.jumpChapter || a.getAttribute("href").slice(2));
+      if (n) openLink(n, a.dataset.frag || "");
+      return;
+    }
+  });
+
+  $("prev").onclick = () => step(-1);
+  $("next").onclick = () => step(1);
+  const findInputs = ["findq","findmode","findcase","findscope"];
+  const onFindChange = () => { findState.q = ""; findState.results = []; findState.curMark = -1; };
+  $("findq").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      findStep(e.shiftKey ? -1 : 1);
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      clearFind();
+      $("findq").value = "";
+      $("findstatus").textContent = "";
+    }
+  });
+  findInputs.forEach((id) => { const el = $(id); if (el) el.addEventListener("change", onFindChange); });
+  $("findnext").onclick = () => findStep(1);
+  $("findprev").onclick = () => findStep(-1);
+  $("findclear").onclick = () => { clearFind(); $("findq").value = ""; $("findstatus").textContent = ""; savedFindPos = null; };
+  const scb = $("searchclearbtn"); if (scb) scb.onclick = () => { const sl = $("searchlist"); if (sl) sl.innerHTML = ""; const scc = $("searchcount"); if (scc) scc.textContent = ""; };
+  $("findhome").onclick = () => { if (savedFindPos) { openChapter(savedFindPos.chapter, true); setTimeout(() => setScroll(savedFindPos.scroll), 400); savedFindPos = null; toast("Returned to reading position."); } };
+  // Re-run highlight when mode/case changes while a query is active
+  ["findmode","findcase"].forEach((id) => { const el = $(id); if (el) el.addEventListener("change", () => { const q = ($( "findq").value||"").trim(); if (q) { clearFind(); highlightFind(q); const m = findMarks(); if (m.length) m[0].scrollIntoView({block:"center"}); } }); });
+  $("theme").onchange = (e) => {
+    const p = prefs(); p.theme = e.target.value; savePrefs(p); applyPrefs();
+  };
+  $("face").onchange = (e) => {
+    const p = prefs(); p.font = e.target.value; delete p.face;
+    savePrefs(p); applyPrefs();
+  };
+  $("cols").onchange = (e) => setCols(e.target.value);
+  $("align").onchange = (e) => {
+    const p = prefs(); p.align = e.target.value; savePrefs(p); applyPrefs();
+  };
+  $("flow").onchange = (e) => setFlow(e.target.value);
+  $("autobtn").onclick = () => setAuto(!autoOn);
+  $("listen").onclick = () => toggleListen();
+  ["wheel", "mousedown", "touchstart"].forEach((ev) =>
+    scroller.addEventListener(ev, () => { if (autoOn) setAuto(false); }, { passive: true }));
+  $("scard").onclick = () => flipCard();
+  $("snext").onclick = () => studyStep(1);
+  $("sprev").onclick = () => studyStep(-1);
+  $("sshuffle").onclick = () => {
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    idx = 0; showCard();
+  };
+  $("sclose").onclick = () => $("study").classList.remove("on");
+  $("studybtn").onclick = () => openStudy();
+  $("newcard").onclick = () => makeCard("");
+  $("bookfmt").onchange = (e) => {
+    location.href = "/reader?key=" + ENC + "&bfmt=" +
+      encodeURIComponent(e.target.value);
+  };
+  $("feel").onchange = (e) => {
+    const p = prefs();
+    applyFeelPreset(p, e.target.value);
+    savePrefs(p);
+    applyPrefs();
+  };
+  // Screen light. Brightness repaints the overlay only; the ComfortLight
+  // slider takes the wheel from Auto, exactly as the e-reader's does.
+  $("pbright").oninput = (e) => {
+    const p = prefs();
+    p.bright = Number(e.target.value);
+    savePrefs(p);
+    applyLook(p);
+  };
+  $("pwarmth").oninput = (e) => {
+    const p = prefs();
+    p.blue = Number(e.target.value);
+    p.blueauto = false;
+    savePrefs(p);
+    applyPrefs();
+  };
+  $("pauto").onchange = (e) => {
+    const p = prefs();
+    p.blueauto = e.target.checked;
+    savePrefs(p);
+    applyPrefs();
+  };
+  // A contents row navigates from the row itself: the click opens the entry
+  // on the first press and never reaches the page-wide click handler.
+  const tocPane = $("tocpane");
+  if (tocPane) {
+    tocPane.addEventListener("click", (e) => {
+      const tool = e.target.closest("[data-toc]");
+      if (tool) {
+        e.stopPropagation();
+        tocSetMode(tool.dataset.toc === "expand" ? "all" : "collapse");
+        return;
+      }
+      const tw = e.target.closest("[data-twist]");
+      if (tw) {
+        e.stopPropagation();
+        toggleTocNode(tw.dataset.twist);
+        return;
+      }
+      const go = e.target.closest("[data-goto]");
+      if (!go) return;
+      e.stopPropagation();
+      const n = Number(go.dataset.goto);
+      openChapter(n, n === cur);
+      if (window.innerWidth <= 820) $("side").classList.remove("open");
+    });
+  }
+  if (tocPane) {
+    tocPane.addEventListener("change", (e) => {
+      const sel = e.target.closest("[data-toclevel]");
+      if (!sel) return;
+      e.stopPropagation();
+      tocSetMode(sel.value);
+    });
+  }
+  const sidepin = $("sidepin");
+  if (sidepin) sidepin.onclick = () => {
+    const p = prefs(); p.sidePinned = !p.sidePinned; savePrefs(p);
+    applyPin();
+    if (!p.sidePinned) scheduleSideHide();
+  };
+  const sidehover = $("sidehover");
+  if (sidehover) sidehover.addEventListener("mouseenter", () => {
+    if (window.__focusModeOn || prefs().sideHover === false) return;
+    if (!isPinned() && $("side").hidden) setSide(true);
+  });
+  const sidebtn = $("sidebtn");
+  if (sidebtn) sidebtn.onclick = () => setSide($("side").hidden);
+  const sideEl = $("side");
+  if (sideEl) {
+    sideEl.addEventListener("mouseenter", () => {
+      if (window.__focusModeOn) return;
+      if (!isPinned() && !sideEl.hidden) { clearSideTimer(); scheduleSideHide(); }
+    });
+    sideEl.addEventListener("mousemove", () => {
+      if (window.__focusModeOn) return;
+      if (!isPinned() && !sideEl.hidden) { clearSideTimer(); scheduleSideHide(); }
+    });
+    sideEl.addEventListener("mouseleave", () => {
+      if (!isPinned() && !sideEl.hidden) scheduleSideHide();
+    });
+  }
+  $("lclose").onclick = closeLink;
+  $("lgoto").onclick = () => {
+    const n = linkN;
+    closeLink();
+    openChapter(n, false);
+  };
+  $("linkpop").addEventListener("mousedown", (e) => {
+    if (e.target === $("linkpop")) closeLink();
+  });
+
+  scroller.addEventListener("scroll", () => {
+    if (M && M.chapters.length) updatePos();
+    closeBars();
+    savePosition(false);
+  }, { passive: true });
+
+  // The reader moving is what ends a restore: the restore's own scrolls must
+  // not count, or the place would be saved before it was put back.
+  function stopRestore() {
+    clearTimeout(restoreEndTimer);
+    restoringPos = false;
+  }
+  ["wheel", "pointerdown", "touchstart"].forEach((ev) => {
+    scroller.addEventListener(ev, stopRestore, { passive: true });
+  });
+  document.addEventListener("keydown", stopRestore, true);
+
+  // the wheel scrolls the text; at the end of a chapter it moves on
+  let wheelLock = 0;
+  scroller.addEventListener("wheel", (e) => {
+    if (!M || M.native) return;
+    const now = Date.now();
+    const down = (e.deltaY || e.deltaX) > 0;
+    const wstep = prefs().wstep || "line";
+    if (!spread && wstep !== "line") {
+      e.preventDefault();
+      scroller.scrollTop += (down ? 1 : -1) *
+        (wstep === "page" ? scroller.clientHeight * 0.92 : 110);
+      return;
+    }
+    if (spread) {
+      if (now < wheelLock) { e.preventDefault(); return; }
+      const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      if (down && scroller.scrollLeft >= max - 2 && cur < M.chapters.length) {
+        e.preventDefault(); wheelLock = now + 750;
+        openChapter(cur + 1, false);
+        return;
+      }
+      if (!down && scroller.scrollLeft <= 2 && cur > 1) {
+        e.preventDefault(); wheelLock = now + 750;
+        openChapter(cur - 1, { atEnd: true });
+        return;
+      }
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        if (!e.deltaY) return;
+        wheelLock = now + 420;
+        goPage(pageIndex() + (e.deltaY > 0 ? 1 : -1));
+      }
+      return;
+    }
+    if (now < wheelLock) return;
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    if (down && scroller.scrollTop >= max - 2 && cur < M.chapters.length) {
+      e.preventDefault(); wheelLock = now + 700;
+      openChapter(cur + 1, false);
+    } else if (!down && scroller.scrollTop <= 2 && cur > 1) {
+      e.preventDefault(); wheelLock = now + 700;
+      openChapter(cur - 1, { atEnd: true });
+    }
+  }, { passive: false });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) savePosition(true);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    const hm = $("helpmodal");
+    if (hm && hm.classList.contains("on") && e.key === "Escape") {
+      if (window.__helpClose) window.__helpClose();
+      else { hm.classList.remove("on"); hm.hidden = true; }
+      return;
+    }
+    if (e.key === "Escape" && window.__focusModeOn) {
+      if (window.__toggleFocusMode) window.__toggleFocusMode(false);
+      return;
+    }
+    if (e.key === "Escape") {
+      closeBars();
+      hideDict();
+      closeLink();
+      closeFoldMenu();
+      if ($("expmenu")) $("expmenu").hidden = true;
+      $("study").classList.remove("on");
+      if (speaking) stopSpeak();
+      if (autoOn) setAuto(false);
+    }
+    const studyOpen = $("study").classList.contains("on");
+    if (studyOpen) {
+      if (e.key === "Escape") { $("study").classList.remove("on"); return; }
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipCard(); return; }
+      if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); studyStep(1); return; }
+      if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); studyStep(-1); return; }
+      return;
+    }
+    const vocabOpen = $("vstudy").classList.contains("on");
+    if (vocabOpen) {
+      if (e.key === "Escape") { $("vstudy").classList.remove("on"); return; }
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipVocab(); return; }
+            if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); vocabStep(1); return; }
+      if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); vocabStep(-1); return; }
+      const gk = e.key.toLowerCase();
+      if (gk === "1" || gk === "a") { e.preventDefault(); gradeVocab("again"); return; }
+      if (gk === "2" || gk === "h") { e.preventDefault(); gradeVocab("hard"); return; }
+      if (gk === "3" || gk === "g") { e.preventDefault(); gradeVocab("good"); return; }
+      return;
+    }
+    // An overlay owns the keyboard while it is up. The speed reader is the
+    // reason this is explicit: it listens for Space to play and pause, and both
+    // handlers sit on document, so without this the page turned underneath
+    // first and Space did two things at once.
+    const overlay = ["spritzmodal", "moonmodal", "vstudy", "helpmodal"].some((id) => {
+      const el = $(id);
+      return el && el.classList.contains("on");
+    }) || !!document.querySelector(".qm:not([hidden])");
+    const typing = overlay ||
+      /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) ||
+      $("modal").classList.contains("on") ||
+      $("linkpop").classList.contains("on") ||
+      $("fmtpick").classList.contains("on");
+    // `?` (Shift+/ on most layouts) opens the Help overlay, and closes it again
+    // when it is already up. The combination is rebindable like the rest.
+    const editing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
+    if (!editing && hit("help", e)) {
+      const help = $("helpmodal");
+      if (help) {
+        e.preventDefault();
+        const open = help.classList.contains("on");
+        if (open) {
+          if (window.__helpClose) window.__helpClose();
+          else { help.classList.remove("on"); help.hidden = true; }
+        } else if (window.__helpOpen) window.__helpOpen();
+        else { help.hidden = false; help.classList.add("on"); }
+      }
+      return;
+    }
+    if (typing) return;
+    if (window.__focusModeOn) {
+      if (hit("fold", e)) {
+        e.preventDefault();
+        if (window.__addFold) window.__addFold();
+        return;
+      }
+      if (hit("unit", e)) {
+        e.preventDefault();
+        const order = ["paragraph", "sentence", "line", "word"];
+        const cur = prefs().focusUnit || "paragraph";
+        const next = order[(order.indexOf(cur) + 1) % order.length];
+        if (window.__setFocusUnit) window.__setFocusUnit(next);
+        return;
+      }
+            // Space (with or without Shift) pauses/resumes focus reading.
+      if (e.key === " " && !e.altKey && !e.ctrlKey) {
+        e.preventDefault();
+        if (window.__toggleFocusPause) window.__toggleFocusPause();
+        return;
+      }
+      // Ctrl+Up / Ctrl+Down adjust the number of words grouped in focus mode.
+      if (e.ctrlKey && !e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        e.preventDefault();
+        try {
+        const cur = (window.__focusWordCount ? window.__focusWordCount() : 1);
+        const next = (e.key === "ArrowUp") ? Math.min(10, cur + 1) : Math.max(1, cur - 1);
+        const q = prefs();
+        q.focusWordCount = next;
+        savePrefs(q);
+        try { window.__focusPinUntil = 0; } catch (e) {}
+        applyPrefs();
+        if (window.__syncWcBtn) window.__syncWcBtn();
+        try {
+          if (window.__focusModeOn && window.__updateFocusMarks) window.__updateFocusMarks();
+          const curEl = page && page.querySelector('.fw.focus-current');
+          if (curEl && window.__applyFocusHighlight && window.__focusUnit) window.__applyFocusHighlight(curEl, window.__focusUnit());
+        } catch (e) {}
+        toast("Words grouped: " + next);
+        return;
+        } catch (e) {}
+      }
+      // Shift+Up / Shift+Down adjust the auto-read WPM in focus mode.
+      if (e.shiftKey && !e.altKey && !e.ctrlKey && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
+        e.preventDefault();
+        if (window.__adjustAutoWpm) window.__adjustAutoWpm(e.key === "ArrowUp" ? 5 : -5);
+        return;
+      }
+      if (hit("nextUnit", e)) {
+        e.preventDefault(); if (window.__focusStep) window.__focusStep(1); return;
+      }
+      if (hit("prevUnit", e)) {
+        e.preventDefault(); if (window.__focusStep) window.__focusStep(-1); return;
+      }
+      if (hit("slow", e)) {
+        e.preventDefault();
+        const cb = window.__autoEnableCheckbox;
+        const sl = window.__autoWpmSlider;
+        if (cb && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); }
+        if (sl) { sl.value = Math.max(0, Number(sl.value) - 5); sl.dispatchEvent(new Event("input")); }
+        return;
+      }
+      if (hit("fast", e)) {
+        e.preventDefault();
+        const cb = window.__autoEnableCheckbox;
+        const sl = window.__autoWpmSlider;
+        if (cb && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event("change")); }
+        if (sl) { sl.value = Math.min(100, Number(sl.value) + 5); sl.dispatchEvent(new Event("input")); }
+        return;
+      }
+      if ((e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " " || e.key === "PageDown") && !e.altKey && !e.ctrlKey) {
+        e.preventDefault();
+        if (window.__focusStep) window.__focusStep(1);
+        return;
+      }
+      if ((e.key === "ArrowLeft" || e.key === "ArrowUp" || e.key === "PageUp") && !e.altKey && !e.ctrlKey) {
+        e.preventDefault();
+        if (window.__focusStep) window.__focusStep(-1);
+        return;
+      }
+    }
+    if (e.key === "ArrowLeft" && !e.altKey && !e.ctrlKey) { e.preventDefault(); step(-1); return; }
+    if (e.key === "ArrowRight" && !e.altKey && !e.ctrlKey) { e.preventDefault(); step(1); return; }
+    if (e.key === "ArrowUp" && !e.altKey && !e.ctrlKey) {
+      e.preventDefault();
+      if (PDF) pdfStep(-1);
+      else if (M && M.chapters && M.chapters.length > 1) openChapter(cur - 1, false);
+      else step(-1);
+      return;
+    }
+    if (e.key === "ArrowDown" && !e.altKey && !e.ctrlKey) {
+      e.preventDefault();
+      if (PDF) pdfStep(1);
+      else if (M && M.chapters && M.chapters.length > 1) openChapter(cur + 1, false);
+      else step(1);
+      return;
+    }
+    if (e.key === "PageUp" && !e.altKey && !e.ctrlKey) { e.preventDefault(); step(-1); return; }
+    if (e.key === "PageDown" && !e.altKey && !e.ctrlKey) { e.preventDefault(); step(1); return; }
+    if (e.key === "Home" && !e.altKey && !e.ctrlKey) {
+      e.preventDefault(); openChapter(1, false); return;
+    }
+    if (e.key === "End" && !e.altKey && !e.ctrlKey) {
+      e.preventDefault();
+      if (M && M.chapters.length) openChapter(M.chapters.length, { atEnd: true });
+      return;
+    }
+    if (e.key === " " && !e.altKey && !e.ctrlKey) {
+      if (window.getSelection().toString().trim()) return;
+      e.preventDefault(); step(1); return;
+    }
+    // Bare letters only: with Ctrl held these are browser commands (Ctrl+F is
+    // the browser's find, Ctrl+A selects the page), and they must not fire the
+    // reading shortcuts listed in Help.
+    const plain = !e.altKey && !e.ctrlKey && !e.metaKey;
+    // Keys for the selection. They come after the focus-mode block, so N/P keep
+    // their focus meaning while focus reading is on.
+    if (plain) {
+      if (hit("hl", e) && selAction("highlight")) { e.preventDefault(); return; }
+      if (hit("note", e) && selAction("note")) { e.preventDefault(); return; }
+      if (hit("card", e) && selAction("card")) { e.preventDefault(); return; }
+      if (hit("define", e) && selAction("define")) { e.preventDefault(); return; }
+    }
+    if (plain && hit("auto", e)) { setAuto(!autoOn); return; }
+    if (plain && hit("listen", e)) { toggleListen(); return; }
+    if (plain && hit("side", e)) { setSide($("side").hidden); return; }
+    if (plain && hit("focus", e)) { if (window.__toggleFocusMode) window.__toggleFocusMode(); return; }
+  });
+
+  window.addEventListener("beforeunload", () => savePosition(true));
+
+  // Let the book file go when this page goes: a held EPUB cannot be edited or
+  // replaced in Calibre until this process closes it.
+  window.addEventListener("pagehide", () => {
+    if (!KEY) return;
+    try {
+      fetch("/api/reader/close", {
+        method: "POST", keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: KEY }),
+      });
+    } catch (e) {}
+  });
+
+  /* ------------------------------ auto-hide cursor ---------------------- */
+  (function () {
+    let cursorTimer = null;
+    function showCursor() {
+      document.body.classList.remove("cursor-hidden");
+      if (cursorTimer) clearTimeout(cursorTimer);
+      cursorTimer = setTimeout(() => {
+        const ae = document.activeElement;
+        if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+        document.body.classList.add("cursor-hidden");
+      }, 3000);
+    }
+    document.addEventListener("mousemove", showCursor, { passive: true });
+    document.addEventListener("mousedown", showCursor, { passive: true });
+    document.addEventListener("keydown", showCursor, { passive: true });
+    document.addEventListener("touchstart", showCursor, { passive: true });
+    showCursor();
+  })();
+
+  /* ------------------------------ header auto-hide / pin --------------- */
+  (function () {
+    let headerHideTimer = null;
+    let headerHovering = false;
+    const header = () => document.querySelector("header");
+    function headerPinnedNow() { return !!(prefs().pinbar); }
+    function applyGone() {
+      const h = header(); if (!h) return;
+      if (h.classList.contains("faded") && !headerPinnedNow()) {
+        h.classList.add("gone");
+        if (typeof placeTints === "function") placeTints();
+      }
+    }
+    function applyHeaderPin() {
+      const pinned = headerPinnedNow();
+      const btn = $("pinbarbtn");
+      if (btn) { btn.classList.toggle("on", pinned);
+        btn.setAttribute("aria-pressed", pinned ? "true" : "false"); }
+      const h = header(); if (!h) return;
+      if (pinned) {
+        h.classList.remove("gone"); h.classList.remove("faded");
+        if (headerHideTimer) { clearTimeout(headerHideTimer); headerHideTimer = null; }
+            } else {
+        scheduleHide();
+      }
+    }
+
+    // Focus mode (iA Writer style): hide the chrome and dim everything but
+    // the passage currently in the centre of the page.
+    let focusModeOn = false;
+    window.__focusModeOn = false;
+    let focusPaused = false;
+    let focusPinUntil = 0;
+    let autoTimer = null;
+    let currentFocusEl = null;
+    let autoCountdownTimer = null;
+    let autoCountdownEnd = 0;
+    let cursorHideTimer = null;
+    let focusRaf = 0;
+    window.__focusRaf = () => focusRaf;
+    function clearFocusMarks() {
+      if (!page) return;
+      page.querySelectorAll(".focus-current,.focus-dim").forEach((el) => {
+        el.classList.remove("focus-current", "focus-dim");
+      });
+    }
+    function focusUnit() { return (prefs().focusUnit || "paragraph"); }
+    function focusWordCount() {
+      const n = Number(prefs().focusWordCount || 1);
+      return Math.max(1, Math.min(10, isNaN(n) ? 1 : n));
+    }
+    // Group consecutive Word-unit tokens into chunks of up to N words, but never
+    // crossing a sentence boundary (sid changes after . ! ?). Each group is a
+    // {start, end} index range into the spans array.
+    function wordGroups(spans) {
+      const N = focusWordCount();
+      const groups = [];
+      let i = 0;
+      while (i < spans.length) {
+        const startSid = spans[i].dataset.sid;
+        let end = i;
+        const maxEnd = Math.min(spans.length - 1, i + N - 1);
+        for (let j = i; j <= maxEnd; j++) {
+          end = j;
+          if (spans[j].dataset.sid !== startSid) { end = j - 1; break; }
+          if (/[.!?]["')\]]*$/.test(spans[j].textContent || "")) break;
+        }
+        if (end < i) end = i;
+        groups.push({ start: i, end: end });
+        i = end + 1;
+      }
+      return groups;
+    }
+    function wrapFocusWords() {
+      if (!page) return;
+      if (page.dataset.focusWrapped && !page.querySelector(".fw")) delete page.dataset.focusWrapped;
+      if (page.dataset.focusWrapped) return;
+      const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, null);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      let sid = 0;
+      nodes.forEach((textNode) => {
+        const text = textNode.nodeValue;
+        if (!text || !text.trim()) return;
+        const frag = document.createDocumentFragment();
+        const tokens = text.split(/(\s+)/);
+        tokens.forEach((tok) => {
+          if (!tok) return;
+          if (/^\s+$/.test(tok)) {
+            frag.appendChild(document.createTextNode(tok));
+            return;
+          }
+          const span = document.createElement("span");
+          span.className = "fw";
+          span.dataset.sid = String(sid);
+          span.textContent = tok;
+          frag.appendChild(span);
+          if (/[.!?]["')\]]*$/.test(tok)) sid++;
+        });
+        if (textNode.parentNode) textNode.parentNode.replaceChild(frag, textNode);
+      });
+      page.dataset.focusWrapped = "1";
+    }
+    function updateFocusMarks() {
+      if (!window.__focusModeOn || !page || !scroller) return;
+      if (Date.now() < focusPinUntil) return;
+      const unit = focusUnit();
+      const sr = scroller.getBoundingClientRect();
+      const center = sr.top + sr.height / 2;
+      if (unit === "paragraph") {
+        const blocks = Array.from(page.querySelectorAll(
+          "p,h1,h2,h3,h4,h5,h6,li,blockquote,div"));
+        const textBlocks = blocks.filter((el) =>
+          (el.textContent || "").trim().length > 0);
+        let best = null, bestDist = Infinity;
+        textBlocks.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 || r.height === 0) return;
+          const mid = r.top + r.height / 2;
+          const d = Math.abs(mid - center);
+          if (d < bestDist) { bestDist = d; best = el; }
+        });
+        blocks.forEach((el) => {
+          el.classList.remove("focus-current", "focus-dim");
+          const hasText = (el.textContent || "").trim().length > 0;
+          if (!hasText) return;
+          el.classList.add(el === best ? "focus-current" : "focus-dim");
+        });
+        return;
+      }
+      wrapFocusWords();
+      const spans = Array.from(page.querySelectorAll(".fw"));
+      if (!spans.length) return;
+      let best = null, bestDist = Infinity;
+      spans.forEach((sp) => {
+        const r = sp.getBoundingClientRect();
+        if (r.width === 0 || r.height === 0) return;
+        const mid = r.top + r.height / 2;
+        const d = Math.abs(mid - center);
+        if (d < bestDist) { bestDist = d; best = sp; }
+      });
+      if (!best) return;
+      const bestTop = Math.round(best.getBoundingClientRect().top);
+      const bestSid = best.dataset.sid;
+      const bestIndex = Math.max(0, spans.indexOf(best));
+      // Highlight up to N words from bestIndex, capped at the sentence boundary
+      // (sid change) — O(N), not O(n), so this stays cheap on scroll.
+      let gStart = bestIndex, gEnd = bestIndex;
+      const N = focusWordCount();
+      const startSid = spans[bestIndex].dataset.sid;
+      for (let j = bestIndex + 1; j < Math.min(spans.length, bestIndex + N); j++) {
+        if (spans[j].dataset.sid !== startSid) break;
+        if (/[.!?]["')\]]*$/.test(spans[j - 1].textContent || "")) break;
+        gEnd = j;
+      }
+      spans.forEach((sp, i) => {
+        sp.classList.remove("focus-current", "focus-dim");
+        let keep = false;
+        if (unit === "word") keep = (i >= gStart && i <= gEnd);
+        else if (unit === "sentence") keep = (sp.dataset.sid === bestSid);
+        else if (unit === "line") keep = (Math.round(sp.getBoundingClientRect().top) === bestTop);
+        sp.classList.add(keep ? "focus-current" : "focus-dim");
+      });
+    }
+    function applyFocusHighlight(target, unit) {
+      if (!page) return;
+      currentFocusEl = target;
+      page.querySelectorAll(".focus-current,.focus-dim").forEach((el) => {
+        el.classList.remove("focus-current", "focus-dim");
+      });
+      if (unit === "paragraph") {
+        const blocks = Array.from(page.querySelectorAll(
+          "p,h1,h2,h3,h4,h5,h6,li,blockquote,div"));
+        blocks.forEach((b) => {
+          const hasText = (b.textContent || "").trim().length > 0;
+          if (!hasText) return;
+          b.classList.add(b === target ? "focus-current" : "focus-dim");
+        });
+        return;
+      }
+      wrapFocusWords();
+      const spans = Array.from(page.querySelectorAll(".fw"));
+      let keep = new Set();
+      if (unit === "word") {
+        const idx = Math.max(0, spans.indexOf(target));
+        const N = focusWordCount();
+        const startSid = spans[idx].dataset.sid;
+        let end = idx;
+        for (let j = idx + 1; j < Math.min(spans.length, idx + N); j++) {
+          if (spans[j].dataset.sid !== startSid) break;
+          if (/[.!?]["')\]]*$/.test(spans[j - 1].textContent || "")) break;
+          end = j;
+        }
+        for (let i = idx; i <= end; i++) keep.add(spans[i]);
+      } else if (unit === "sentence") {
+        spans.forEach((s) => { if (s.dataset.sid === target.dataset.sid) keep.add(s); });
+      } else if (unit === "line") {
+        const top = Math.round(target.getBoundingClientRect().top);
+        spans.forEach((s) => { if (Math.round(s.getBoundingClientRect().top) === top) keep.add(s); });
+      }
+      spans.forEach((s) => {
+        s.classList.add(keep.has(s) ? "focus-current" : "focus-dim");
+      });
+    }
+    function focusTargets() {
+      const unit = focusUnit();
+      let targets = [];
+      if (unit === "paragraph") {
+        const blocks = Array.from(page.querySelectorAll(
+          "p,h1,h2,h3,h4,h5,h6,li,blockquote,div"));
+        targets = blocks.filter((el) => (el.textContent || "").trim().length > 0);
+      } else {
+        wrapFocusWords();
+        const spans = Array.from(page.querySelectorAll(".fw"));
+        if (unit === "word") targets = spans;
+        else if (unit === "sentence") {
+          const seen = new Set();
+          spans.forEach((sp) => {
+            if (!seen.has(sp.dataset.sid)) { seen.add(sp.dataset.sid); targets.push(sp); }
+          });
+        } else if (unit === "line") {
+          const seen = new Set();
+          spans.forEach((sp) => {
+            const top = Math.round(sp.getBoundingClientRect().top);
+            if (!seen.has(top)) { seen.add(top); targets.push(sp); }
+          });
+        }
+      }
+      return targets;
+    }
+        function focusFirst() {
+      if (!page || !scroller) return;
+      const targets = focusTargets();
+      if (!targets.length) return;
+      scroller.scrollTop = 0;
+      applyFocusHighlight(targets[0], focusUnit());
+      focusPinUntil = Date.now() + 400;
+      if (window.__focusModeOn && autoWpm) scheduleAuto();
+    }
+    function focusStartFromSelection() {
+      try {
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount || !sel.toString().trim()) return false;
+        const range = sel.getRangeAt(0);
+        const rect = (function () { try { return range.getBoundingClientRect(); } catch (e) { return null; } })();
+        const startEl = (range.startContainer && range.startContainer.nodeType === 3)
+          ? range.startContainer.parentElement : range.startContainer;
+        const targets = focusTargets();
+        if (!targets.length) return false;
+        let target = null;
+        let el = startEl;
+        while (el && el !== page) {
+          if (targets.indexOf(el) >= 0) { target = el; break; }
+          el = el.parentElement;
+        }
+        if (!target) {
+          const center = (rect && rect.height) ? (rect.top + rect.height / 2)
+            : (scroller.getBoundingClientRect().top + scroller.clientHeight / 2);
+          let best = 0, bestDist = Infinity;
+          targets.forEach((t, i) => {
+            const r = t.getBoundingClientRect();
+            const mid = r.top + r.height / 2;
+            const d = Math.abs(mid - center);
+            if (d < bestDist) { bestDist = d; best = i; }
+          });
+          target = targets[best];
+        }
+        if (!target) return false;
+        try { target.scrollIntoView({ block: "center", behavior: "instant" }); } catch (e) {}
+        applyFocusHighlight(target, focusUnit());
+        focusPinUntil = Date.now() + 400;
+        try { sel.removeAllRanges(); } catch (e) {}
+        try { toast("Starting focus from your selection"); } catch (e) {}
+        return true;
+      } catch (e) { return false; }
+    }
+    const FOCUS_BLOCKS = "p,h1,h2,h3,h4,h5,h6,li,blockquote,div";
+    function focusBlockOf(el) {
+      while (el && el !== page) {
+        if (el.matches && el.matches(FOCUS_BLOCKS)) return el;
+        el = el.parentElement;
+      }
+      return null;
+    }
+    function focusBlockPath(block) {
+      const out = [];
+      let node = block;
+      while (node && node !== page && node.parentNode) {
+        out.unshift(Array.prototype.indexOf.call(node.parentNode.children, node));
+        node = node.parentNode;
+      }
+      return out;
+    }
+    function focusOffsetIn(block, node) {
+      try {
+        const r = document.createRange();
+        r.selectNodeContents(block);
+        r.setEndBefore(node);
+        return r.toString().length;
+      } catch (e) { return 0; }
+    }
+    function focusRangeAt(block, start, length) {
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, null);
+      let pos = 0, startNode = null, startOff = 0, endNode = null, endOff = 0, n;
+      while ((n = walker.nextNode())) {
+        const next = pos + n.nodeValue.length;
+        if (!startNode && start >= pos && start <= next) {
+          startNode = n; startOff = start - pos;
+        }
+        if (startNode && start + length >= pos && start + length <= next) {
+          endNode = n; endOff = start + length - pos;
+          break;
+        }
+        pos = next;
+      }
+      if (!startNode || !endNode) return null;
+      const r = document.createRange();
+      r.setStart(startNode, startOff);
+      r.setEnd(endNode, endOff);
+      return r;
+    }
+    function clearFocusBookmark() {
+      try {
+        if (window.CSS && CSS.highlights) CSS.highlights.delete("crawler-focus-bookmark");
+      } catch (e) {}
+      try { page.querySelectorAll('.focus-bookmark').forEach((e) => e.classList.remove('focus-bookmark')); } catch (e) {}
+    }
+    function saveFocusBookmark() {
+      if (!currentFocusEl || !page) return;
+      const block = focusBlockOf(currentFocusEl) || currentFocusEl;
+      if (!block) return;
+      const full = block.textContent || "";
+      const at = currentFocusEl === block ? 0 : focusOffsetIn(block, currentFocusEl);
+      const text = (currentFocusEl.textContent || "").slice(0, 600);
+      const length = Math.max(1, Math.min(text.length, Math.max(1, full.length - at)));
+      try {
+        localStorage.setItem('crawlerFocusBookmark', JSON.stringify({
+          chapter: cur, tag: block.tagName, path: focusBlockPath(block),
+          block: full.slice(0, 8000), offset: at, length: length,
+          text: text.slice(0, 200)
+        }));
+      } catch (e) {}
+      applyFocusBookmark();
+    }
+    function applyFocusBookmark() {
+      clearFocusBookmark();
+      try {
+        const raw = localStorage.getItem('crawlerFocusBookmark');
+        if (!raw) return;
+        const m = JSON.parse(raw);
+        if (!m || Number(m.chapter) !== Number(cur)) return;
+        let block = null;
+        // The saved block path stays stable even when focus mode temporarily
+        // wraps words in spans, so try it first.
+        if (Array.isArray(m.path) && m.path.length) {
+          let node = page;
+          for (const idx of m.path) {
+            if (!node || !node.children || idx < 0 || idx >= node.children.length) { node = null; break; }
+            node = node.children[idx];
+          }
+          if (node && node !== page && node.matches && node.matches(FOCUS_BLOCKS)) block = node;
+        }
+        if (!block && m.text) {
+          const blockText = String(m.block || "");
+          const snippet = String(m.text || "").trim();
+          let best = null;
+          for (const el of page.querySelectorAll(FOCUS_BLOCKS)) {
+            const t = el.textContent || "";
+            if (!t) continue;
+            const hit = (blockText && t.includes(blockText)) || (snippet && t.includes(snippet));
+            if (hit && (!best || t.length < (best.textContent || "").length)) best = el;
+          }
+          block = best;
+        }
+        if (!block) return;
+        let start = Number(m.offset) || 0;
+        let length = Math.max(1, Number(m.length) || String(m.text || "").length);
+        const full = block.textContent || "";
+        const probe = String(m.text || "").slice(0, 40);
+        if (start < 0 || start + length > full.length ||
+            (probe && !full.slice(start, start + probe.length).startsWith(probe))) {
+          const pos = probe ? full.indexOf(probe) : -1;
+          if (pos < 0) return;
+          start = pos;
+          length = Math.max(1, String(m.text || "").length);
+        }
+        const range = focusRangeAt(block, start, length);
+        if (range && window.CSS && CSS.highlights) {
+          CSS.highlights.set("crawler-focus-bookmark", new Highlight(range));
+        } else {
+          block.classList.add('focus-bookmark');
+        }
+        try {
+          setTimeout(() => {
+            const r = range ? range.getBoundingClientRect() : block.getBoundingClientRect();
+            if (r && (r.top < 0 || r.bottom > innerHeight)) {
+              scroller.scrollTop += r.top - scroller.clientHeight / 2;
+            }
+          }, 350);
+        } catch (e) {}
+      } catch (e) {}
+    }
+    // Leaving focus mode: put the red bookmark word at the top of the page so
+    // the reader picks up on the word they were on, not a page earlier.
+    function placeAtFocusBookmark() {
+      try {
+        const raw = localStorage.getItem('crawlerFocusBookmark');
+        if (!raw) return false;
+        const m = JSON.parse(raw);
+        if (!m || Number(m.chapter) !== Number(cur)) return false;
+        let block = null;
+        if (Array.isArray(m.path) && m.path.length) {
+          let node = page;
+          for (const idx of m.path) {
+            if (!node || !node.children || idx < 0 || idx >= node.children.length) { node = null; break; }
+            node = node.children[idx];
+          }
+          if (node && node !== page && node.matches && node.matches(FOCUS_BLOCKS)) block = node;
+        }
+        if (!block && m.text) {
+          const blockText = String(m.block || "");
+          const snippet = String(m.text || "").trim();
+          let best = null;
+          for (const el of page.querySelectorAll(FOCUS_BLOCKS)) {
+            const t = el.textContent || "";
+            if (!t) continue;
+            const hit = (blockText && t.includes(blockText)) || (snippet && t.includes(snippet));
+            if (hit && (!best || t.length < (best.textContent || "").length)) best = el;
+          }
+          block = best;
+        }
+        if (!block) return false;
+        let start = Number(m.offset) || 0;
+        let length = Math.max(1, Number(m.length) || String(m.text || "").length);
+        const full = block.textContent || "";
+        const probe = String(m.text || "").slice(0, 40);
+        if (start < 0 || start + length > full.length ||
+            (probe && !full.slice(start, start + probe.length).startsWith(probe))) {
+          const pos = probe ? full.indexOf(probe) : -1;
+          if (pos < 0) return false;
+          start = pos;
+          length = Math.max(1, String(m.text || "").length);
+        }
+        const range = focusRangeAt(block, start, Math.min(length, 500));
+        if (!range) return false;
+        const rr = range.getBoundingClientRect();
+        const sc = scroller.getBoundingClientRect();
+        if (!rr || (!rr.top && !rr.left && !rr.width)) return false;
+        if (spread) {
+          // The bookmarked word opens the page that holds it.
+          const g = colGeom();
+          const span = Math.max(1, g.pitch * g.count);
+          const pr = page.getBoundingClientRect();
+          const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+          const k = Math.floor((rr.left - pr.left - g.pad) / span);
+          scroller.scrollLeft = Math.min(max, Math.max(0, g.pad + k * span));
+        } else {
+          scroller.scrollTop += rr.top - sc.top - 6;
+        }
+        updatePos();
+        return true;
+      } catch (e) { return false; }
+    }
+    function focusRestore(ratio) {
+      if (!page || !scroller) return;
+      const targets = focusTargets();
+      if (!targets.length) return;
+      const max = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
+      scroller.scrollTop = Math.min(max, Math.max(0, (ratio || 0) * max));
+      let best = 0, bestDist = Infinity;
+      const sr = scroller.getBoundingClientRect();
+      const center = sr.top + sr.height / 2;
+      targets.forEach((t, i) => {
+        const r = t.getBoundingClientRect();
+        const mid = r.top + r.height / 2;
+        const d = Math.abs(mid - center);
+        if (d < bestDist) { bestDist = d; best = i; }
+      });
+      if (targets[best]) applyFocusHighlight(targets[best], focusUnit());
+      focusPinUntil = Date.now() + 400;
+      if (window.__focusModeOn && autoWpm) scheduleAuto();
+    }
+    function focusLast() {
+      if (!page || !scroller) return;
+      const targets = focusTargets();
+      if (!targets.length) return;
+      scroller.scrollTop = scroller.scrollHeight;
+      applyFocusHighlight(targets[targets.length - 1], focusUnit());
+      focusPinUntil = Date.now() + 400;
+      if (window.__focusModeOn && autoWpm) scheduleAuto();
+    }
+    function focusStep(dir) {
+      if (!window.__focusModeOn || !page || !scroller) return;
+      const unit = focusUnit();
+      const targets = focusTargets();
+      if (!targets.length) {
+        try { step(dir); } catch (e) {}
+        return;
+      }
+      // Find current index: prefer the element currently highlighted.
+      let curIdx = -1;
+      if (unit === "paragraph") {
+        curIdx = targets.findIndex((t) => t.classList.contains("focus-current"));
+      } else if (unit === "word") {
+        curIdx = targets.findIndex((t) => t.classList.contains("focus-current"));
+      } else {
+        // sentence/line: target is representative span; find the group containing a highlighted span
+        const highlighted = page.querySelector(".fw.focus-current");
+        if (highlighted) {
+          if (unit === "sentence") {
+            curIdx = targets.findIndex((t) => t.dataset.sid === highlighted.dataset.sid);
+          } else if (unit === "line") {
+            const top = Math.round(highlighted.getBoundingClientRect().top);
+            curIdx = targets.findIndex((t) => Math.round(t.getBoundingClientRect().top) === top);
+          }
+        }
+      }
+      if (curIdx < 0) {
+        const sr = scroller.getBoundingClientRect();
+        const center = sr.top + sr.height / 2;
+        let bestDist = Infinity;
+        targets.forEach((t, i) => {
+          const r = t.getBoundingClientRect();
+          const mid = r.top + r.height / 2;
+          const d = Math.abs(mid - center);
+          if (d < bestDist) { bestDist = d; curIdx = i; }
+        });
+      }
+      if (curIdx < 0) curIdx = 0;
+      let nextIdx;
+      if (unit === "word") {
+        const groups = wordGroups(targets);
+        let gIdx = groups.findIndex((g) => curIdx >= g.start && curIdx <= g.end);
+        if (gIdx < 0) gIdx = 0;
+        const nextG = gIdx + (dir > 0 ? 1 : -1);
+        if (nextG < 0 || nextG >= groups.length) {
+          window.__focusPendingEdge = (dir > 0) ? "first" : "last";
+          try { step(dir); } catch (e) {}
+          return;
+        }
+        nextIdx = groups[nextG].start;
+      } else {
+        nextIdx = curIdx + (dir > 0 ? 1 : -1);
+      }
+      if (nextIdx < 0 || nextIdx >= targets.length) {
+        // Reached the edge of this page: turn the page instead.
+        window.__focusPendingEdge = (dir > 0) ? "first" : "last";
+        try { step(dir); } catch (e) {}
+        return;
+      }
+      if (nextIdx === curIdx) return;
+      const target = targets[nextIdx];
+      const sr = scroller.getBoundingClientRect();
+      const center = sr.top + sr.height / 2;
+      const tr = target.getBoundingClientRect();
+      const targetMid = tr.top + tr.height / 2;
+      const delta = targetMid - center;
+      if (Math.abs(delta) > 4) scroller.scrollTop += delta;
+      applyFocusHighlight(target, unit);
+      focusPinUntil = Date.now() + 400;
+      if (window.__focusModeOn && autoWpm) scheduleAuto();
+    }
+    function wordCountOf(el) {
+      if (!el) return 1;
+      const t = (el.textContent || "").trim();
+      if (!t) return 1;
+      return Math.max(1, t.split(/\s+/).length);
+    }
+    function autoWordCount() {
+      const el = currentFocusEl;
+      if (!el) return 1;
+      const unit = focusUnit();
+      if (unit === 'paragraph') return wordCountOf(el);
+      if (unit === 'word') {
+        try {
+          const spans = Array.from(page.querySelectorAll('.fw'));
+          const idx = Math.max(0, spans.indexOf(currentFocusEl));
+          const N = focusWordCount();
+          const startSid = spans[idx].dataset.sid;
+          let end = idx;
+          for (let j = idx + 1; j < Math.min(spans.length, idx + N); j++) {
+            if (spans[j].dataset.sid !== startSid) break;
+            if (/[.!?]["')\]]*$/.test(spans[j - 1].textContent || "")) break;
+            end = j;
+          }
+          return Math.max(1, end - idx + 1);
+        } catch (e) { return focusWordCount(); }
+      }
+      const spans = Array.from(page.querySelectorAll('.fw'));
+      const keyOf = (s) => unit === 'sentence' ? s.dataset.sid
+        : Math.round(s.getBoundingClientRect().top);
+      const k = keyOf(el);
+      const group = spans.filter((s) => keyOf(s) === k);
+      const n = group.reduce((sum, s) => sum + wordCountOf(s), 0);
+      return Math.max(1, n);
+    }
+    function scheduleAuto() {
+      if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      if (autoCountdownTimer) { clearInterval(autoCountdownTimer); autoCountdownTimer = null; }
+      if (!autoWpm || !window.__focusModeOn) {
+        const cd = document.getElementById('autocountdown');
+        if (cd) cd.textContent = '--';
+        return;
+      }
+      if (focusPaused) {
+        const cd = document.getElementById('autocountdown');
+        if (cd) cd.textContent = 'paused';
+        return;
+      }
+            const wc = autoWordCount();
+      let delay = Math.min(300000, Math.max(300, (wc / autoWpm) * 60000));
+      // Gentle pause at sentence boundaries to avoid a sudden speed-up.
+      try {
+        const t = (currentFocusEl && currentFocusEl.textContent) || "";
+        if (/[.!?]["')\]]*\s*$/.test(t.trim())) delay = Math.min(300000, delay + 250);
+      } catch (e) {}
+      autoCountdownEnd = Date.now() + delay;
+      const cd = document.getElementById('autocountdown');
+      if (cd) cd.textContent = (delay / 1000).toFixed(1) + 's';
+      autoCountdownTimer = setInterval(() => {
+        const rem = autoCountdownEnd - Date.now();
+        const c = document.getElementById('autocountdown');
+        if (!c) return;
+        if (rem <= 0) { c.textContent = '0.0s'; return; }
+        c.textContent = (rem / 1000).toFixed(1) + 's';
+      }, 100);
+      autoTimer = setTimeout(() => {
+        if (!window.__focusModeOn || focusPaused) return;
+        if (window.__focusStep) window.__focusStep(1);
+      }, delay);
+    }
+    function stopAuto() {
+      if (autoTimer) { clearTimeout(autoTimer); autoTimer = null; }
+      if (autoCountdownTimer) { clearInterval(autoCountdownTimer); autoCountdownTimer = null; }
+      const cd = document.getElementById('autocountdown');
+      if (cd) cd.textContent = '--';
+    }
+    function resetCursorHide() {
+      if (!window.__focusModeOn) return;
+      document.documentElement.classList.remove('hidecursor');
+      if (cursorHideTimer) clearTimeout(cursorHideTimer);
+      cursorHideTimer = setTimeout(() => {
+        if (window.__focusModeOn) document.documentElement.classList.add('hidecursor');
+      }, 10000);
+    }
+    function updatePauseBtn() {
+      const b = document.getElementById("pausefocusbtn");
+      if (!b) return;
+      b.textContent = focusPaused ? "Resume" : "Pause";
+            b.title = focusPaused
+        ? "Resume focus reading (Space)"
+        : "Pause focus reading (Space)";
+      b.classList.toggle("paused", focusPaused);
+    }
+    function toggleFocusPause(force) {
+      if (!window.__focusModeOn) return;
+      const next = (force === undefined) ? !focusPaused : !!force;
+      if (next === focusPaused) return;
+      focusPaused = next;
+      updatePauseBtn();
+      if (next) {
+        stopAuto();
+        const cd = document.getElementById('autocountdown');
+        if (cd) cd.textContent = 'paused';
+        toast("Focus reading paused — Space to resume");
+      } else {
+        scheduleAuto();
+        toast("Focus reading resumed");
+      }
+    }
+    window.__toggleFocusPause = toggleFocusPause;
+    function toggleFocusMode(force) {
+      const next = (force === undefined) ? !focusModeOn : !!force;
+      focusModeOn = next;
+      window.__focusModeOn = next;
+      focusPaused = false;
+      updatePauseBtn();
+      document.documentElement.classList.toggle("focusmode", next);
+      try { window.__syncWcBtn && window.__syncWcBtn(); } catch (e) {}
+      const btn = $("focusbtn");
+      if (btn) {
+        btn.classList.toggle("on", next);
+        btn.setAttribute("aria-pressed", next ? "true" : "false");
+      }
+            let savedRatio = null;
+      if (!next) { try { savedRatio = scrollRatio(); window.__lastFocusRatio = savedRatio; } catch (e) { savedRatio = null; } }
+            if (next) {
+        try { clearFocusBookmark(); } catch (e) {}
+        try { localStorage.removeItem('crawlerFocusBookmark'); } catch (e) {}
+        scroller.addEventListener("scroll", updateFocusMarks, { passive: true });
+        window.addEventListener("resize", updateFocusMarks);
+                window.__pendingFocusRatio = (window.__lastFocusRatio != null) ? window.__lastFocusRatio : scrollRatio();
+        resetCursorHide();
+        autoWpm = (function(){ try { return prefs().focusWpm || 0; } catch(e){ return 0; } })();
+        const cb = window.__autoEnableCheckbox;
+        const sl = window.__autoWpmSlider;
+        if (cb) cb.checked = autoWpm > 0;
+        if (sl) {
+          sl.disabled = false;
+          sl.value = (autoWpm <= 0) ? sliderFromWpm(120) : sliderFromWpm(autoWpm);
+        }
+                const lb = document.getElementById('autofoclabel');
+        if (lb) lb.textContent = autoWpm > 0 ? (autoWpm + ' wpm') : 'Off';
+        // Do not start reading until the user presses Space.
+        focusPaused = true;
+        updatePauseBtn();
+      } else {
+        scroller.removeEventListener("scroll", updateFocusMarks);
+        window.removeEventListener("resize", updateFocusMarks);
+                // Mark the current focus position in red so it can be found in normal mode.
+        // Persist it so it survives a browser refresh, and clear it as soon as
+        // focus reading starts again.
+        try { saveFocusBookmark(); } catch (e) {}
+        clearFocusMarks();
+        stopAuto();
+        document.documentElement.classList.remove('hidecursor');
+        if (cursorHideTimer) { clearTimeout(cursorHideTimer); cursorHideTimer = null; }
+      }
+      try { savePrefs(Object.assign({}, prefs(), { focusMode: next })); } catch (e) {}
+      try { applyCols(); } catch (e) {}
+      if (next) {
+        let startedFromSelection = false;
+        try { startedFromSelection = focusStartFromSelection(); } catch (e) { startedFromSelection = false; }
+        if (!startedFromSelection) {
+          try {
+            const r = (window.__pendingFocusRatio != null) ? window.__pendingFocusRatio : scrollRatio();
+            focusRestore(r);
+          } catch (e) {}
+        }
+        window.__pendingFocusRatio = null;
+      }
+      if (!next) {
+        try {
+          // Start the page at the red bookmark word; if that word cannot be
+          // found, fall back to the place focus mode was left from.
+          const place = () => {
+            let done = false;
+            try { done = placeAtFocusBookmark(); } catch (e) { done = false; }
+            if (!done && savedRatio != null) {
+              try { setScroll(savedRatio); updatePos(); } catch (e) {}
+            }
+          };
+          requestAnimationFrame(place);
+          setTimeout(() => { place(); try { savePosition(true); } catch (e) {} }, 350);
+        } catch (e) {}
+      }
+      toast(next ? "Focus mode on" : "Focus mode off");
+    }
+    const focusBtn = $("focusbtn");
+    if (focusBtn) focusBtn.addEventListener("click", () => toggleFocusMode());
+    window.__clearFocusMarks = clearFocusMarks;
+    // Floating exit button so the chrome can always be recovered.
+    const _fbStyle = document.createElement("style");
+    _fbStyle.textContent = ".focus-bookmark{color:#CC0000 !important;font-weight:700;background:rgba(204,0,0,.08);border-radius:2px;}" +
+      "::highlight(crawler-focus-bookmark){color:#CC0000;background:rgba(204,0,0,.14);}";
+    document.head.appendChild(_fbStyle);
+    const exitBtn = document.createElement("button");
+    exitBtn.id = "exitfocus";
+    exitBtn.type = "button";
+    exitBtn.textContent = "Exit focus";
+    exitBtn.title = "Exit focus mode (F or Esc)";
+    exitBtn.addEventListener("click", () => window.__toggleFocusMode(false));
+    document.body.appendChild(exitBtn);
+    const pauseBtn = document.createElement("button");
+    pauseBtn.id = "pausefocusbtn";
+    pauseBtn.type = "button";
+    pauseBtn.textContent = "Pause";
+    pauseBtn.title = "Pause focus reading (Space)";
+    pauseBtn.addEventListener("click", () => window.__toggleFocusPause());
+    document.body.appendChild(pauseBtn);
+    const unitBtn = document.createElement("button");
+    unitBtn.id = "focusunitbtn";
+    unitBtn.type = "button";
+    unitBtn.textContent = "Unit: " + (prefs().focusUnit || "paragraph");
+    unitBtn.title = "Cycle focus unit (U)";
+    unitBtn.addEventListener("click", () => {
+      const order = ["paragraph", "sentence", "line", "word"];
+      const cur = prefs().focusUnit || "paragraph";
+      const next = order[(order.indexOf(cur) + 1) % order.length];
+      window.__setFocusUnit(next);
+      unitBtn.textContent = "Unit: " + next;
+      try { window.__syncWcBtn && window.__syncWcBtn(); } catch (e) {}
+    });
+    document.body.appendChild(unitBtn);
+    window.__focusUnitBtn = unitBtn;
+    const wcBtn = document.createElement("button");
+    wcBtn.id = "focuswcountbtn";
+    wcBtn.type = "button";
+    wcBtn.textContent = "Words: " + (prefs().focusWordCount || 1);
+    wcBtn.title = "Words lit at once in Focus mode (click to change)";
+    const syncWcBtn = () => {
+      const n = focusWordCount();
+      wcBtn.textContent = "Words: " + n;
+      const sel = $("focuswcount");
+      if (sel) sel.value = String(n);
+      // show only in focus mode and only when unit is Word
+      const show = !!window.__focusModeOn && focusUnit() === "word";
+      wcBtn.style.display = show ? "block" : "none";
+    };
+    wcBtn.addEventListener("click", () => {
+      const cur = focusWordCount();
+      const next = (cur >= 10) ? 1 : cur + 1;
+      const q = prefs();
+      q.focusWordCount = next;
+      savePrefs(q);
+      focusPinUntil = 0;
+      applyPrefs();
+      syncWcBtn();
+      // Re-apply the focus highlight so the new chunk size takes effect now.
+      try {
+        if (window.__focusModeOn && window.__updateFocusMarks) window.__updateFocusMarks();
+        const cur = page && page.querySelector('.fw.focus-current');
+        if (cur && window.__applyFocusHighlight) window.__applyFocusHighlight(cur, focusUnit());
+      } catch (e) {}
+    });
+    window.__syncWcBtn = syncWcBtn;
+    window.__focusWordCount = focusWordCount;
+    window.__focusUnit = focusUnit;
+    document.body.appendChild(wcBtn);
+    const autoPanel = document.createElement("div");
+    autoPanel.id = "autofocuspanel";
+    autoPanel.innerHTML =
+      '<div class="afp-row afp-sliderrow">' +
+      '<input type="range" id="autofocslider" min="0" max="100" step="1" value="0" orient="vertical" title="Slide up to speed up"/>' +
+      '<span id="autofoclabel" class="afp-val">Off</span></div>' +
+      '<div class="afp-check"><input type="checkbox" id="autoenable" title="Auto read"/></div>' +
+      '<div class="afp-label">Auto read</div>' +
+      '<div class="afp-count" id="autocountdown">--</div>' +
+      '<button id="calibbtn" type="button">Calibrate</button>';
+    document.body.appendChild(autoPanel);
+    const slider = autoPanel.querySelector("#autofocslider");
+    const label = autoPanel.querySelector("#autofoclabel");
+    const checkbox = autoPanel.querySelector("#autoenable");
+    function wpmFromSlider(v) {
+      v = Number(v) || 0;
+      if (v <= 0) return 0;
+      const t = v / 100;
+      const minW = 10, maxW = 1200;
+      return Math.round(minW * Math.pow(maxW / minW, t));
+    }
+    function sliderFromWpm(w) {
+      if (!w || w <= 0) return 0;
+      const minW = 10, maxW = 1200;
+      const t = Math.log(w / minW) / Math.log(maxW / minW);
+      return Math.round(Math.max(0, Math.min(100, t * 100)));
+    }
+    function updateAutoLabel() {
+      if (!checkbox.checked) { label.textContent = 'Off'; return; }
+      const wpm = wpmFromSlider(slider.value);
+      if (wpm <= 0) label.textContent = 'Off';
+      else label.textContent = wpm + ' wpm';
+    }
+    function applyAutoState() {
+      if (checkbox.checked) {
+        slider.disabled = false;
+        let wpm = wpmFromSlider(slider.value);
+        if (wpm <= 0) { slider.value = sliderFromWpm(120); wpm = 120; }
+        try { const p = prefs(); p.focusWpm = wpm; savePrefs(p); } catch (e) {}
+        autoWpm = wpm;
+      } else {
+        slider.disabled = false;
+        autoWpm = 0;
+        try { const p = prefs(); p.focusWpm = 0; savePrefs(p); } catch (e) {}
+        stopAuto();
+      }
+      updateAutoLabel();
+      if (checkbox.checked) scheduleAuto();
+      else stopAuto();
+    }
+    checkbox.addEventListener("change", applyAutoState);
+    slider.addEventListener("input", () => {
+      if (!checkbox.checked) checkbox.checked = true;
+      const wpm = wpmFromSlider(slider.value);
+      try { const p = prefs(); p.focusWpm = wpm; savePrefs(p); } catch (e) {}
+      autoWpm = wpm;
+      updateAutoLabel();
+      scheduleAuto();
+    });
+    autoWpm = (function(){ try { return prefs().focusWpm || 0; } catch(e){ return 0; } })();
+    if (autoWpm > 0) {
+      checkbox.checked = true;
+      slider.value = sliderFromWpm(autoWpm);
+      slider.disabled = false;
+    } else {
+      checkbox.checked = false;
+      slider.value = sliderFromWpm(120);
+      slider.disabled = true;
+    }
+    updateAutoLabel();
+        window.__autoWpmSlider = slider;
+    window.__autoEnableCheckbox = checkbox;
+    window.__adjustAutoWpm = function (delta) {
+      const cb = window.__autoEnableCheckbox;
+      const sl = window.__autoWpmSlider;
+      if (cb && !cb.checked) cb.checked = true;
+      if (!sl) return;
+      const from = window.__wpmFromSlider || function (v) { return Number(v); };
+      const to = window.__sliderFromWpm || function (w) { return w; };
+      const cur = (typeof autoWpm === "number" && autoWpm > 0) ? autoWpm : from(sl.value);
+      const next = Math.max(10, Math.min(1200, cur + (delta || 0)));
+      autoWpm = next;
+      try { const p = prefs(); p.focusWpm = next; savePrefs(p); } catch (e) {}
+      sl.disabled = false;
+      sl.value = to(next);
+      const lb = document.getElementById("autofoclabel");
+      if (lb) lb.textContent = next + " wpm";
+      if (cb) cb.checked = true;
+      scheduleAuto();
+      toast("Auto read: " + next + " wpm");
+    };
+    window.__wpmFromSlider = wpmFromSlider;
+    window.__sliderFromWpm = sliderFromWpm;
+    // Calibration modal
+    const calibModal = document.createElement('div');
+    calibModal.id = 'calibmodal';
+        const sample = 'Between the two blocks of my building on the estate there was a little green. It was crap. But it was fantastic. It was our Wembley, our Old Trafford. When you played football there you had to avoid the trees and make sure you did not twist your ankle in any of the holes in the ground. We did not have the sort of nice goals with nets that kids have today. One goal was a tree; the other would be someone jumper. Sometimes we played three or four a side. Sometimes it was fifteen a side. It all depended who was around. I did not like playing with kids my age because I found their games childish. I preferred playing football with the older boys. Normally they would have said I was too young, but they respected me because I was good at football and let me join in.';
+    const wordCount = sample.trim().split(/\s+/).length;
+    calibModal.innerHTML = '<div id="calibbox"><h3>Calibrate reading speed</h3>' +
+      '<div class="calibbtns" style="justify-content:space-between;align-items:center;">' +
+      '<button id="calibstart" style="background:#00CC00;color:#fff;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;">Start</button>' +
+      '<button id="calibclose" style="background:transparent;border:none;font-size:20px;line-height:1;cursor:pointer;color:#333;padding:0 6px;">&#10005;</button></div>' +
+      '<div id="caliblibrow" hidden style="margin-bottom:6px;font-size:12px;color:#333;">' +
+      '<label for="caliblibsel">Library</label> ' +
+      '<select id="caliblibsel" style="padding:2px 4px;max-width:260px;"></select></div>' +
+      '<div id="caliblib" style="font-size:12px;color:#666;margin-bottom:6px;"></div>' +
+      '<p>Sample passage (' + wordCount + ' words). Read at your normal pace.</p>' +
+      '<div class="calibtext">' + sample + '</div>' +
+      '<div class="calibbtns" style="justify-content:flex-end;"><button id="calibstop" disabled style="background:#CC0000;color:#fff;border:none;padding:6px 14px;border-radius:6px;cursor:pointer;font-weight:600;opacity:.5;">Stop</button></div>' +
+      '<div id="calibresult" style="margin-top:10px;font-weight:600;"></div></div>';
+    document.body.appendChild(calibModal);
+    let calibStart = 0;
+    const calibStartBtn = calibModal.querySelector('#calibstart');
+    const calibStopBtn = calibModal.querySelector('#calibstop');
+    const calibCloseBtn = calibModal.querySelector('#calibclose');
+    const calibResult = calibModal.querySelector('#calibresult');
+    const calibLibRow = calibModal.querySelector('#caliblibrow');
+    const calibLibSel = calibModal.querySelector('#caliblibsel');
+    let calibLibs = null;
+    let calibActiveKey = '*';
+    // The libraries the search page knows about, read once. With only one
+    // library there is nothing to pick, so the row stays hidden.
+    async function fillCalibLibs() {
+      // Re-read the registry on every open, so a library added in Calibre or
+      // in settings shows up without reloading the page.
+      try {
+        const st = await (await fetch('/api/state')).json();
+        calibLibs = (st.libraries || []).map((l) => ({ key: l.key, name: l.name }));
+        calibActiveKey = st.active || '*';
+      } catch (e) {
+        if (!calibLibs) calibLibs = [];
+      }
+      if (calibLibs.length <= 1) { calibLibRow.hidden = true; return; }
+      const prev = calibLibSel.value;
+      calibLibSel.innerHTML = '';
+      calibLibs.forEach((l) => {
+        const opt = document.createElement('option');
+        opt.value = l.key;
+        opt.textContent = l.name || l.key;
+        calibLibSel.appendChild(opt);
+      });
+      const def = prev || (typeof calibActiveKey === 'string' &&
+        calibLibs.some((l) => l.key === calibActiveKey) ? calibActiveKey : '');
+      if (def) calibLibSel.value = def;
+      calibLibRow.hidden = false;
+    }
+    calibStartBtn.addEventListener('click', () => {
+      calibStart = Date.now();
+      calibStartBtn.disabled = true;
+      calibStartBtn.style.background = '#0000CC';
+      calibStopBtn.disabled = false;
+      calibStopBtn.style.background = '#CC0000';
+      calibStopBtn.style.opacity = '1';
+      calibResult.textContent = 'Reading...';
+    });
+    calibStopBtn.addEventListener('click', () => {
+      if (!calibStart) return;
+      const wc = Number(calibModal.dataset.wordCount) || wordCount;
+      const elapsed = (Date.now() - calibStart) / 1000;
+      const wpm = Math.round((wc / elapsed) * 60);
+      calibResult.textContent = 'You read ' + wc + ' words in ' + elapsed.toFixed(1) + 's = ' + wpm + ' wpm.';
+      calibStartBtn.disabled = false;
+      calibStartBtn.style.background = '#00CC00';
+      calibStopBtn.disabled = true;
+      calibStopBtn.style.background = '#312A20';
+      calibStopBtn.style.opacity = '.5';
+      calibStart = 0;
+      // apply wpm to slider WITHOUT auto-starting; user restarts manually
+      const cb = document.getElementById('autoenable');
+      const sl = document.getElementById('autofocslider');
+      if (cb && sl) {
+        const clamped = Math.max(10, Math.min(1200, wpm));
+        sl.value = sliderFromWpm(clamped);
+        // persist value but keep stopped
+        try { const p = prefs(); p.focusWpm = clamped; savePrefs(p); } catch (e) {}
+        autoWpm = 0;
+        if (cb.checked) { cb.checked = false; }
+        sl.disabled = true;
+        const lbl = document.getElementById('autofoclabel');
+        if (lbl) lbl.textContent = clamped + ' wpm (stopped)';
+        stopAuto();
+      }
+    });
+    calibCloseBtn.addEventListener('click', () => { calibModal.classList.remove('on'); });
+    let calibLoadToken = 0;
+    // The passage follows the library picker: choosing a library re-samples the
+    // book before it is shown, so the calibration only uses that library.
+    async function loadCalibSample() {
+      const token = ++calibLoadToken;
+      calibResult.textContent = 'Loading sample...';
+      let sample = null; let wc = 0;
+      try {
+        const calibPick = calibLibRow.hidden ? '' : calibLibSel.value;
+        const rb = await fetch('/api/reader/random-book' +
+          (calibPick ? '?lib=' + encodeURIComponent(calibPick) : ''));
+        const rbd = await rb.json();
+        const calibLib = calibModal.querySelector('#caliblib');
+        if (token !== calibLoadToken) return;
+        if (calibLib) calibLib.innerHTML = (rbd.library ? 'From <b>' + (rbd.library) + '</b>' : '') +
+          (rbd.title ? (rbd.library ? ' — ' : 'From ') + '<i>' + (rbd.title) + '</i>' : '');
+        if (rb.ok && rbd.key) {
+          const man = await fetch('/api/reader/manifest?key=' + encodeURIComponent(rbd.key));
+          const mand = await man.json();
+          const chapters = (mand && mand.chapters) || [];
+          if (chapters.length) {
+            const pick = chapters[Math.floor(Math.random() * chapters.length)];
+            const res = await fetch('/api/reader/chapter?key=' + encodeURIComponent(rbd.key) + '&n=' + pick.n);
+            const data = await res.json();
+            if (res.ok && data.html) {
+              const tmp = document.createElement('div');
+              tmp.innerHTML = data.html;
+              const text = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
+              const words = text.split(/\s+/);
+              if (words.length >= 80) {
+                const wordStart = Math.floor(Math.random() * Math.max(1, words.length - 600));
+                let charOff = 0;
+                for (let i = 0; i < wordStart; i++) charOff += words[i].length + 1;
+                const re = /[.!?]\s+/g;
+                re.lastIndex = charOff;
+                const m = re.exec(text);
+                let wi = wordStart;
+                if (m) {
+                  const afterPunct = m.index + m[0].length;
+                  wi = text.slice(0, afterPunct).trim().split(/\s+/).length;
+                }
+                sample = words.slice(wi, wi + 600).join(' ');
+              }
+            }
+          }
+        }
+              } catch (e) {}
+      if (token !== calibLoadToken) return;
+      if (!sample) {
+        sample = 'Between the two blocks of my building on the estate there was a little green. It was crap. But it was fantastic. It was our Wembley, our Old Trafford. When you played football there you had to avoid the trees and make sure you did not twist your ankle in any of the holes in the ground. We did not have the sort of nice goals with nets that kids have today. One goal was a tree; the other would be someone jumper. Sometimes we played three or four a side. Sometimes it was fifteen a side. It all depended who was around. I did not like playing with kids my age because I found their games childish. I preferred playing football with the older boys. Normally they would have said I was too young, but they respected me because I was good at football and let me join in.';
+      }
+      wc = sample.trim().split(/\s+/).length;
+      calibModal.querySelector('.calibtext').textContent = sample;
+      calibModal.querySelector('p').textContent = 'Sample passage (' + wc + ' words). Read at your normal pace.';
+      calibResult.textContent = '';
+      calibModal.dataset.wordCount = String(wc);
+    }
+    const openCalib = async () => {
+      if (typeof stopAuto === 'function') stopAuto();
+      calibModal.classList.add('on');
+      await fillCalibLibs();
+      await loadCalibSample();
+    };
+    calibLibSel.addEventListener('change', () => {
+      if (calibModal.classList.contains('on')) loadCalibSample();
+    });
+    window.__openCalib = openCalib;
+    document.getElementById('calibbtn').addEventListener('click', openCalib);
+    const calibOpenBtn = document.getElementById('calibopenbtn');
+    if (calibOpenBtn) calibOpenBtn.addEventListener('click', openCalib);
+    document.addEventListener('mousemove', resetCursorHide, { passive: true });
+    document.addEventListener('mousedown', resetCursorHide, { passive: true });
+    document.addEventListener('keydown', resetCursorHide, { passive: true });
+    window.__toggleFocusMode = toggleFocusMode;
+    window.__updateFocusMarks = updateFocusMarks;
+                   window.__focusStep = focusStep;
+      window.__scheduleAuto = scheduleAuto;
+    window.__focusFirst = focusFirst;
+    window.__focusLast = focusLast;
+    window.__applyFocusHighlight = applyFocusHighlight;
+    window.__applyFocusBookmark = applyFocusBookmark;
+                   window.__step = step;
+    window.__addFold = addFold;
+    window.__setFocusUnit = (u) => { try { const p = prefs(); p.focusUnit = u; savePrefs(p); applyPrefs(); if (window.__syncWcBtn) window.__syncWcBtn(); } catch (e) {} };
+    window.__wrapFocusWords = wrapFocusWords;
+
+    // A popover hanging below the bar is still the bar. Hiding it while one is
+    // open pulled the light sliders out from under the pointer mid-drag, and the
+    // settings panel and the export menu with them.
+    function headerMenuOpen() {
+      return ["lightpop", "settings", "expmenu", "savedMenu", "saveForm",
+              "moremenu"].some((id) => {
+        const el = $(id);
+        return !!el && !el.hidden;
+      });
+    }
+    function scheduleHide() {
+      if (headerPinnedNow()) return;
+      if (headerHideTimer) clearTimeout(headerHideTimer);
+      headerHideTimer = setTimeout(() => {
+        if (headerHovering || headerPinnedNow() || headerMenuOpen()) return;
+        const h = header(); if (!h) return;
+        h.classList.remove("gone");
+        void h.offsetWidth;
+        h.classList.add("faded");
+        if (typeof placeTints === "function") placeTints();
+        setTimeout(applyGone, 320);
+      }, 2600);
+    }
+    function showHeader() {
+      if (headerPinnedNow()) return;
+      const h = header(); if (!h) return;
+      h.classList.remove("gone");
+      void h.offsetWidth;
+      h.classList.remove("faded");
+      if (typeof placeTints === "function") placeTints();
+      if (headerHideTimer) clearTimeout(headerHideTimer);
+      scheduleHide();
+    }
+    document.addEventListener("mousemove", (e) => {
+      if (window.__focusModeOn) return;
+      if (e.clientY < 72) { headerHovering = true; showHeader(); }
+      else {
+        headerHovering = false;
+        if (!headerMenuOpen()) scheduleHide();
+      }
+    }, { passive: true });
+    const btn = $("pinbarbtn");
+    if (btn) btn.addEventListener("click", () => {
+      const p = prefs();
+      p.pinbar = !p.pinbar;
+      savePrefs(p);
+      applyHeaderPin();
+      toast(p.pinbar ? "Menu bar pinned" : "Menu bar auto-hides");
+    });
+        window.__applyHeaderPin = applyHeaderPin;
+    applyHeaderPin();
+    const helpBtn = $("helpbtn");
+    const helpModal = $("helpmodal");
+    const helpClose = $("helpclose");
+    // One open/close pair for the button, the `?` key and Escape, so the focus
+    // always goes into the sheet and comes back to whatever opened it.
+    let helpOpener = null;
+    function openHelp() {
+      if (!helpModal) return;
+      helpOpener = document.activeElement;
+      helpModal.hidden = false;
+      helpModal.classList.add("on");
+      const sheet = helpModal.querySelector(".sheet");
+      if (sheet) sheet.scrollTop = 0;
+      if (helpClose) helpClose.focus();
+    }
+    function closeHelp() {
+      if (!helpModal) return;
+      helpModal.classList.remove("on");
+      helpModal.hidden = true;
+      if (helpOpener && helpOpener.focus && document.contains(helpOpener)) helpOpener.focus();
+      helpOpener = null;
+    }
+    window.__helpOpen = openHelp;
+    window.__helpClose = closeHelp;
+    if (helpBtn && helpModal) helpBtn.addEventListener("click", openHelp);
+    if (helpClose && helpModal) helpClose.addEventListener("click", closeHelp);
+    if (helpModal) helpModal.addEventListener("click", (e) => { if (e.target === helpModal) closeHelp(); });
+    if (!headerPinnedNow()) scheduleHide();
+  })();
+
+  /* ------------------------------ status bar clock --------------------- */
+  (function () {
+    function tick() {
+      const el = $("sttime");
+      if (!el) return;
+      const d = new Date();
+      el.textContent = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    }
+    tick();
+    setInterval(tick, 1000);
+  })();
+
+  /* ------------------------------ read aloud -------------------------- */
+  let speaking = 0, speakSeq = 0;
+
+  // Chrome lists its voices a moment after the page loads. An empty list is not
+  // a failure: the utterance still speaks in `lang`, just in the default voice.
+  function voiceFor() {
+    const list = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+    return list.find((v) => /^en([-_]|$)/i.test(v.lang || "")) || null;
+  }
+
+  function stopSpeak() {
+    speakSeq++;
+    speaking = 0;
+    clearSpoken();
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    markToggle($("listen"), false, "Read this page aloud (L)",
+      "Read this page aloud (L)");
+  }
+
+  // The page's words flattened with every run of whitespace as one space, so a
+  // character offset in the spoken text points back at the text node that holds
+  // it - which is how the spoken word gets its Range.
+  function pageWords() {
+    const chars = [];
+    const out = [];
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+    let node, space = true;
+    while ((node = walker.nextNode())) {
+      const data = node.data;
+      for (let i = 0; i < data.length; i++) {
+        if (/\s/.test(data.charAt(i))) {
+          if (space) continue;
+          out.push(" ");
+          chars.push({ node: node, offset: i });
+          space = true;
+        } else {
+          out.push(data.charAt(i));
+          chars.push({ node: node, offset: i });
+          space = false;
+        }
+      }
+    }
+    if (out.length && out[out.length - 1] === " ") { out.pop(); chars.pop(); }
+    return { text: out.join(""), chars: chars };
+  }
+
+  // The spoken word is painted with the Custom Highlight API: the page's own
+  // text stays untouched, so highlights and notes keep their places.
+  function paintSpoken(index, start, end) {
+    if (!window.CSS || !CSS.highlights || typeof Highlight !== "function") return;
+    const a = index.chars[start], b = index.chars[end - 1];
+    if (!a || !b) return;
+    const range = document.createRange();
+    range.setStart(a.node, a.offset);
+    range.setEnd(b.node, b.offset + 1);
+    CSS.highlights.set("crawler-speaking", new Highlight(range));
+  }
+
+  function clearSpoken() {
+    try {
+      if (window.CSS && CSS.highlights) CSS.highlights.delete("crawler-speaking");
+    } catch (e) {}
+  }
+
+  // `spoken(start, end)` paints the word being read; -1 clears it. Dictionary
+  // pronunciations pass no `spoken`, so only read-aloud marks the page.
+  function speakText(text, onDone, spoken) {
+    if (!("speechSynthesis" in window)) { toast("This browser cannot read aloud."); return; }
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) { toast("Select some text first."); return; }
+    const seq = ++speakSeq;
+    try { speechSynthesis.cancel(); } catch (e) {}
+    const voice = voiceFor();
+    const parts = clean.match(/[^.!?]{1,220}([.!?]+|$)/g) || [clean.slice(0, 220)];
+    const words = [];
+    for (const m of clean.matchAll(/\S+/g)) words.push([m.index, m.index + m[0].length]);
+    const wordAt = (pos) => {
+      let lo = 0, hi = words.length - 1;
+      while (lo <= hi) {
+        const mid = (lo + hi) >> 1;
+        if (pos < words[mid][0]) hi = mid - 1;
+        else if (pos >= words[mid][1]) lo = mid + 1;
+        else return words[mid];
+      }
+      return null;
+    };
+    speaking = 1;
+    const finish = () => {
+      if (seq !== speakSeq) return;
+      speaking = 0;
+      if (typeof spoken === "function") spoken(-1, -1);
+      if (typeof onDone === "function") onDone();
+    };
+    // Chrome drops an utterance queued in the same task as cancel(), so the
+    // speech starts on the next tick and the engine is woken first.
+    setTimeout(() => {
+      if (seq !== speakSeq) return;
+      let at = 0;
+      parts.forEach((part, i) => {
+        const phrase = part.trim();
+        if (!phrase) return;
+        const from = clean.indexOf(phrase, at);
+        if (from >= 0) at = from + phrase.length;
+        const last = i === parts.length - 1;
+        const u = new SpeechSynthesisUtterance(phrase);
+        u.lang = voice ? voice.lang : "en-US";
+        if (voice) u.voice = voice;
+        u.rate = 0.98;
+        let ticks = [];
+        const clear = () => { ticks.forEach(clearTimeout); ticks = []; };
+        u.onend = () => { clear(); if (last) finish(); };
+        if (last) u.onerror = u.onend;
+        if (typeof spoken === "function" && from >= 0) {
+          // Word boundaries are not dependable in every engine, so the sentence
+          // drives a ticker until - or unless - its own boundaries arrive.
+          let edged = false;
+          const mark = (s, e) => { if (seq === speakSeq) spoken(s, e); };
+          u.onstart = () => {
+            let wait = 0;
+            for (let k = 0; k < words.length; k++) {
+              const [s, e] = words[k];
+              if (s < from) continue;
+              if (s >= from + phrase.length) break;
+              ticks.push(setTimeout(() => { if (!edged) mark(s, e); }, wait));
+              wait += Math.max(220, (e - s + 1) * 55);
+            }
+          };
+          u.onboundary = (ev) => {
+            if (ev.charIndex === undefined) return;
+            edged = true;
+            clear();
+            const hit = wordAt(from + ev.charIndex);
+            if (hit) mark(hit[0], hit[1]);
+          };
+        }
+        speechSynthesis.speak(u);
+      });
+      try { speechSynthesis.resume(); } catch (e) {}
+    }, 80);
+  }
+
+  function toggleListen() {
+    if (speaking) { stopSpeak(); return; }
+    if (!M || M.native) { toast("Open a book first."); return; }
+    const index = pageWords();
+    const text = index.text.slice(0, 20000);
+    if (!text) { toast("Nothing to read on this page."); return; }
+    markToggle($("listen"), true, "Stop reading aloud (L)", "Read this page aloud (L)");
+    speakText(text, stopSpeak, (start, end) => {
+      if (start < 0) { clearSpoken(); return; }
+      paintSpoken(index, start, end);
+    });
+  }
+
+  /* ------------------------------ auto-scroll ------------------------- */
+  let autoOn = false, autoTimer = 0, autoNextPage = 0;
+
+  function setAuto(on) {
+    autoOn = !!on && !!M && !M.native;
+    clearInterval(autoTimer);
+    markToggle($("autobtn"), autoOn, "Stop auto-scroll (A)", "Auto-scroll this page (A)");
+    autoNextPage = 0;
+    // smooth scrolling would cancel every 40 ms nudge; drive it directly
+    scroller.style.scrollBehavior = autoOn ? "auto" : "";
+    if (autoOn) autoTimer = setInterval(autoTick, 40);
+  }
+
+  function autoTick() {
+    if (!autoOn || !M) return;
+    const speed = Number($("autospeed").value) || 2;
+    if (spread) {
+      const now = Date.now();
+      if (now < autoNextPage) return;
+      autoNextPage = now + (speed === 1 ? 7000 : speed === 2 ? 5000 : 3200);
+      step(1);
+      return;
+    }
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    if (scroller.scrollTop >= max - 1) {
+      if (cur < M.chapters.length) { openChapter(cur + 1, false); return; }
+      setAuto(false);
+      toast("That is the end of the book.");
+      return;
+    }
+    scroller.scrollTop += speed;
+  }
+
+  /* ------------------------------ flashcards -------------------------- */
+  let deck = [], idx = 0;
+
+  function cards() {
+    return st.cards || [];
+  }
+
+  function renderCards() {
+    const list = cards();
+    $("cardcount").textContent = list.length ? "(" + list.length + ")" : "";
+    $("studybtn").disabled = !list.length;
+    $("cardlist").innerHTML = list.length
+      ? list.map((c) => `<div class="markcard">
+          <div class="q">${esc(c.front)}</div>
+          <div class="n">${c.back ? esc(c.back) : "<em>No answer yet</em>"}</div>
+          <div class="foot">
+            <button data-cardq="${esc(c.id)}" title="Change the question">Question</button>
+            <button data-card="${esc(c.id)}" title="Edit the answer">Answer</button>
+            <button class="rm" data-rmcard="${esc(c.id)}" title="Delete this card">Delete</button>
+          </div>
+        </div>`).join("")
+      : '<div class="noteempty">Select a passage, press Card, and type what the back should say.</div>';
+  }
+
+  async function makeCard(frontText) {
+    let front = String(frontText || "").replace(/\s+/g, " ").trim();
+    if (!front) {
+      const asked = await askNote("New flashcard", "",
+        "The front — a passage, term or question", "What should the card ask?");
+      if (asked === null) return;
+      front = asked.replace(/\s+/g, " ").trim();
+      if (!front) { toast("A card needs a front."); return; }
+    }
+    const back = await askNote("Card answer", "", front.slice(0, 160),
+      "What should the back say?");
+    if (back === null) return;
+    try {
+      const data = await api("/api/reader/card", { key: KEY, op: "add", card: {
+        front: front, back: back.trim(), chapter: cur, chapter_title: currentTitle() } });
+      st = data.state;
+      renderMarks();
+      toast("Card added.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function editCardFront(id) {
+    const card = cards().find((c) => c.id === id);
+    if (!card) return;
+    const front = await askNote("Card question", card.front, currentTitle(),
+      "What should this card ask?");
+    if (front === null || !front.trim()) return;
+    try {
+      const data = await api("/api/reader/card",
+        { key: KEY, op: "update", id: id, patch: { front: front.trim() } });
+      st = data.state;
+      renderMarks();
+    } catch (err) { toast(err.message); }
+  }
+
+  async function editCard(id) {
+    const card = cards().find((c) => c.id === id);
+    if (!card) return;
+    const back = await askNote("Card answer", card.back || "", card.front.slice(0, 160),
+      "What should the back say?");
+    if (back === null) return;
+    try {
+      const data = await api("/api/reader/card",
+        { key: KEY, op: "update", id: id, patch: { back: back.trim() } });
+      st = data.state;
+      renderMarks();
+    } catch (err) { toast(err.message); }
+  }
+
+  async function removeCard(id) {
+    try {
+      const data = await api("/api/reader/card", { key: KEY, op: "delete", id: id });
+      st = data.state;
+      renderMarks();
+      toast("Card deleted.");
+    } catch (err) { toast(err.message); }
+  }
+
+  function openStudy() {
+    deck = cards().slice();
+    if (!deck.length) { toast("Make a card first, then study it."); return; }
+    idx = 0;
+    $("study").classList.add("on");
+    showCard();
+  }
+
+  function showCard() {
+    const c = deck[idx] || { front: "", back: "" };
+    $("sfront").textContent = c.front;
+    $("sback").textContent = c.back || "No answer yet — press Edit answer in the Cards tab.";
+    $("scount").textContent = deck.length ? (idx + 1) + " / " + deck.length : "";
+    $("scard").classList.remove("flipped");
+  }
+
+  function flipCard() { $("scard").classList.toggle("flipped"); }
+
+  function studyStep(d) {
+    if (!deck.length) return;
+    idx = (idx + d + deck.length) % deck.length;
+    showCard();
+  }
+
+  /* ------------------------------ vocabulary ------------------------- */
+  // Words worth keeping. Its own list, its own tab and its own review: a
+  // vocabulary card asks "what does this word mean" - a flashcard asks about a
+  // passage from the book. Keeping them apart is the point.
+  let vdeck = [], vidx = 0, vstudyMaster = false;
+
+  function vocab() { return st.vocab || []; }
+
+  function langName(code) {
+    const hit = LANGS.find((l) => l[0] === code);
+    return hit ? hit[1] : (code || "");
+  }
+
+  function renderVocab() {
+    const list = vocab();
+    $("vocabcount").textContent = list.length ? "(" + list.length + ")" : "";
+    $("vstudybtn").disabled = !list.length;
+    // Newest first: the word just saved is the one at the top.
+    $("vocablist").innerHTML = list.length
+      ? list.slice().reverse().map((v) => `<div class="markcard">
+          <div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div>
+          <div class="n">${esc(v.meaning)}</div>
+          <div class="foot">
+            <span class="kind">${v.kind === "translation"
+              ? "translation" + (v.lang ? " · " + esc(langName(v.lang)) : "")
+              : "definition"}</span>
+            <span class="acts">
+              <button class="add" data-tomaster="${esc(v.id)}" title="Copy this word into the master list">+ Master</button>
+              <button class="rm" data-rmvocab="${esc(v.id)}" title="Delete this word">Delete</button>
+            </span>
+          </div>
+        </div>`).join("")
+      : '<div class="noteempty">Double-click a word in the book, then press “+ Vocabulary” in its definition. Or translate a selection and save that.</div>';
+    document.querySelectorAll("[data-vocab]").forEach((a) => {
+      a.href = "/api/reader/export?key=" + ENC + "&fmt=" + a.dataset.vocab;
+    });
+    document.querySelectorAll("[data-mastervocab]").forEach((a) => {
+      a.href = "/api/reader/export-master?fmt=" + a.dataset.mastervocab;
+    });
+  }
+
+  function renderMasterVocab(list) {
+    const arr = Array.isArray(list) ? list : [];
+    const el = $("mastervocabcount");
+    if (el) el.textContent = arr.length ? "(" + arr.length + ")" : "";
+    const mbtn = $("mvstudybtn");
+    if (mbtn) mbtn.disabled = !arr.length;
+    const box = $("mastervocablist");
+    if (!box) return;
+    box.innerHTML = arr.length
+      ? arr.slice().reverse().map((v) => `<div class="markcard">
+          <div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div>
+          <div class="n">${esc(v.meaning)}</div>
+          <div class="foot">
+            <span class="kind">${v.kind === "translation"
+              ? "translation" + (v.lang ? " · " + esc(langName(v.lang)) : "")
+              : "definition"}${v.book ? " · " + esc(v.book) : ""}</span>
+            <button class="rm" data-rmmastervocab="${esc(v.id)}" title="Delete this word">Delete</button>
+          </div>
+        </div>`).join("")
+      : '<div class="noteempty">Words saved from any book collect here.</div>';
+    box.querySelectorAll("[data-rmmastervocab]").forEach((b) => {
+      b.onclick = () => removeMasterVocab(b.dataset.rmmastervocab);
+    });
+  }
+
+  let masterLoaded = false, masterOpen = false;
+
+  // The master list is only fetched the first time it is opened.
+  function toggleMaster() {
+    masterOpen = !masterOpen;
+    $("masterwrap").hidden = !masterOpen;
+    $("mastertoggle").setAttribute("aria-expanded", String(masterOpen));
+    if (masterOpen && !masterLoaded) {
+      masterLoaded = true;
+      loadMasterVocab();
+    }
+  }
+
+  async function loadMasterVocab() {
+    try {
+      const data = await fetch("/api/reader/master-vocab").then((r) => r.json());
+      renderMasterVocab(data.vocab || []);
+    } catch (e) {}
+  }
+
+  // Copying, not moving: the book keeps its word either way.
+  async function copyToMaster(id) {
+    try {
+      const data = await api("/api/reader/master-vocab", { op: "from-book",
+        key: KEY, id: id,
+        book: (typeof M !== "undefined" && M && M.title) ? M.title : "" });
+      masterLoaded = true;
+      renderMasterVocab(data.vocab || []);
+      const copied = data.copied || {};
+      toast(copied.added ? "Copied to the master list."
+        : "Already in the master list.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function copyAllToMaster() {
+    if (!vocab().length) { toast("This book has no words yet."); return; }
+    try {
+      const data = await api("/api/reader/master-vocab", { op: "from-book",
+        key: KEY,
+        book: (typeof M !== "undefined" && M && M.title) ? M.title : "" });
+      masterLoaded = true;
+      renderMasterVocab(data.vocab || []);
+      const copied = data.copied || {};
+      toast(copied.added
+        ? copied.added + " word" + (copied.added === 1 ? "" : "s") +
+          " copied to the master list."
+        : "Every word is already in the master list.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function removeMasterVocab(id) {
+    try {
+      const data = await api("/api/reader/master-vocab",
+        { op: "delete", id: id });
+      renderMasterVocab(data.vocab || []);
+      toast("Word removed from master list.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function saveVocab(card) {
+    const word = String(card.word || "").replace(/\s+/g, " ").trim();
+    const meaning = String(card.meaning || "").trim();
+    if (!word || !meaning) { toast("Nothing to save."); return; }
+    try {
+      const data = await api("/api/reader/vocab", { key: KEY, op: "add", card: {
+        word: word, meaning: meaning, kind: card.kind || "definition",
+        lang: card.lang || "", pos: card.pos || "",
+        phonetic: card.phonetic || "",
+        book: (typeof M !== "undefined" && M && M.title) ? M.title : "",
+        chapter: cur, chapter_title: currentTitle() } });
+      st = data.state;
+      renderMarks();
+      toast(data.card && data.card.duplicate
+        ? "Already in Vocabulary - meaning updated."
+        : "Saved to Vocabulary.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function newVocab() {
+    const word = await askNote("New word", "", "Vocabulary", "The word or phrase");
+    if (word === null || !word.trim()) return;
+    const meaning = await askNote("Meaning", "", word.trim().slice(0, 160),
+      "What does it mean?");
+    if (meaning === null) return;
+    saveVocab({ word: word, meaning: meaning, kind: "definition" });
+  }
+
+  async function removeVocab(id) {
+    try {
+      const data = await api("/api/reader/vocab",
+        { key: KEY, op: "delete", id: id });
+      st = data.state;
+      renderMarks();
+      toast("Word removed.");
+    } catch (err) { toast(err.message); }
+  }
+
+  function openVocabStudy() {
+    const today = new Date().toISOString().slice(0, 10);
+    const due = vocab().filter((v) => !v.due || v.due <= today);
+    if (!vocab().length) { toast("Save a word first, then review it."); return; }
+    if (!due.length) { toast("No words due right now."); return; }
+    vdeck = due.slice();
+    vstudyMaster = false;
+    vidx = 0;
+    $("vstudy").classList.add("on");
+    $("vtitle").textContent = "Vocabulary · this book";
+    showVocabCard();
+  }
+
+  // The master list holds the words saved from every book, so it gets its own
+  // review: a word learnt in one book can be revised while reading another.
+  async function openMasterVocabStudy() {
+    try {
+      const data = await fetch("/api/reader/master-vocab").then((r) => r.json());
+      const list = Array.isArray(data.vocab) ? data.vocab : [];
+      if (!list.length) { toast("Words saved from any book collect here."); return; }
+      const today = new Date().toISOString().slice(0, 10);
+      const due = list.filter((v) => !v.due || v.due <= today);
+      if (!due.length) { toast("No words due right now."); return; }
+      vdeck = due.slice();
+      vstudyMaster = true;
+      vidx = 0;
+      $("vstudy").classList.add("on");
+      $("vtitle").textContent = "Vocabulary · all books";
+      showVocabCard();
+    } catch (e) { toast("Could not load the master list."); }
+  }
+
+  function showVocabCard() {
+    const v = vdeck[vidx] || { word: "", meaning: "" };
+    $("vfront").textContent = v.word;
+    $("vback").textContent = v.meaning;
+    $("vcount").textContent = vdeck.length ? (vidx + 1) + " / " + vdeck.length : "";
+    $("vcard").classList.remove("flipped");
+  }
+
+  function flipVocab() { $("vcard").classList.toggle("flipped"); }
+
+  function vocabStep(d) {
+    if (!vdeck.length) return;
+    vidx = (vidx + d + vdeck.length) % vdeck.length;
+    showVocabCard();
+  }
+
+  async function gradeVocab(grade) {
+    const v = vdeck[vidx];
+    if (!v) return;
+    try {
+      if (vstudyMaster) {
+        const res = await fetch("/api/reader/master-vocab", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ op: "review", id: v.id, grade: grade })
+        });
+        let data = {};
+        try { data = await res.json(); } catch (e) {}
+        if (!res.ok) throw new Error(data.error || ("request failed (" + res.status + ")"));
+        if (Array.isArray(data.vocab)) renderMasterVocab(data.vocab);
+      } else {
+        const data = await api("/api/reader/vocab",
+          { key: KEY, op: "review", id: v.id, grade: grade });
+        st = data.state;
+        renderMarks();
+      }
+    } catch (err) { toast(err.message); return; }
+    vdeck.splice(vidx, 1);
+    if (!vdeck.length) {
+      toast("All due words reviewed.");
+      $("vstudy").classList.remove("on");
+      return;
+    }
+    if (vidx >= vdeck.length) vidx = 0;
+    showVocabCard();
+  }
+
+  /* ------------------------------ start ------------------------------ */
+  function fmtNote(f) {
+    return {
+      EPUB: "Reflowable, keeps the book's own styling",
+      AZW3: "Kindle format, unpacked by Calibre",
+      MOBI: "Kindle format, unpacked by Calibre",
+      PDF: "Fixed pages, text when it can be extracted",
+    }[f] || "Readable format";
+  }
+
+  function showFormats(list, current) {
+    $("fmtlist").innerHTML = list.map((f) => `
+      <button class="fmtch" data-bfmt="${esc(f)}">
+        <b>${esc(f)}${f === current ? " · recommended" : ""}</b>
+        <span>${esc(fmtNote(f))}</span>
+      </button>`).join("");
+    $("fmtpick").classList.add("on");
+  }
+
+  function showShelf() {
+    document.title = "Reader · Calibre Crawler";
+    page.classList.remove("spread");
+    scroller.classList.remove("spread");
+    page.classList.add("empty");
+    $("pos").textContent = "—";
+    page.innerHTML = `<div class="shelf" id="extshelf">
+      <h1>Reader</h1>
+      <p>Open a book from the library, or any EPUB, MOBI, AZW3 or PDF on this
+         computer. Highlights, notes, translation and progress work the same way
+         for both.</p>
+      <div class="dropzone" id="extdrop"
+           style="border:2px dashed var(--line);border-radius:10px;padding:18px 12px;
+                  text-align:center;margin-bottom:12px;transition:border-color .15s,background .15s">
+        <p style="margin:0 0 4px;font-weight:600">Drop a book here</p>
+        <p style="margin:0 0 10px;font-size:12px;color:var(--muted)">
+          EPUB, MOBI, AZW3 or PDF — or pick one:</p>
+        <div class="extacts" style="justify-content:center">
+          <button class="primary" id="extbrowse">Browse…</button>
+          <span style="color:var(--muted);font-size:12px">or</span>
+          <label class="pick">Choose a file…
+            <input type="file" id="extfile" accept=".epub,.mobi,.azw3,.pdf">
+          </label>
+        </div>
+      </div>
+      <label class="extrow">Path on this computer
+        <input id="extpath" type="text" spellcheck="false"
+               placeholder="D:\\Books\\Some book.epub">
+      </label>
+      <div class="extacts">
+        <button id="extopen">Open this path</button>
+      </div>
+      <p class="msg" id="extmsg"></p>
+      <div class="extacts" style="align-items:center;gap:8px">
+        <button id="clearimports">Clear imported books</button>
+        <span class="msg" id="importmsg"></span>
+      </div>
+      <p><a href="/">Back to the library</a> · built by
+        <a href="https://hitechpanchal.github.io/Profile/" target="_blank"
+           rel="noopener" onclick="window.open(this.href,'_blank');return false;">@hitechpanchal</a></p>
+    </div>`;
+    $("extopen").onclick = openExtPath;
+    $("extbrowse").onclick = browseExt;
+    $("extpath").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); openExtPath(); }
+    });
+    $("extfile").onchange = uploadExt;
+    $("clearimports").onclick = clearImports;
+    showImports();
+    $("extpath").focus();
+    wireDropZone();
+  }
+
+  async function openExtPath() {
+    const path = ($("extpath").value || "").trim();
+    const msg = $("extmsg");
+    if (!path) { msg.textContent = "Paste the full path of a book first."; return; }
+    msg.textContent = "Opening…";
+    try {
+      const res = await fetch("/api/reader/external", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ path: path }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not open that file.");
+      location.href = "/reader?key=" + encodeURIComponent(data.key);
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  }
+
+  async function uploadExt() {
+    const file = $("extfile").files && $("extfile").files[0];
+    if (file) await uploadFile(file);
+  }
+
+  async function uploadFile(file) {
+    const msg = $("extmsg");
+    if (!file) return;
+    msg.textContent = "Copying " + file.name + "…";
+    try {
+      const res = await fetch("/api/reader/upload?name=" + encodeURIComponent(file.name), {
+        method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "That upload failed.");
+      location.href = "/reader?key=" + encodeURIComponent(data.key);
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  }
+
+  // Uploads are the only copies the reader keeps; a book opened by path is
+  // read where it lives. Both are offered in one place, so the copies made
+  // by the first are shown and can be thrown away without touching originals.
+  async function showImports() {
+    const msg = $("importmsg");
+    if (!msg) return;
+    try {
+      const res = await fetch("/api/reader/imports");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not read the cache.");
+      const mb = (data.bytes / (1024 * 1024)).toFixed(1);
+      msg.textContent = data.files
+        ? data.files + (data.files === 1 ? " uploaded copy cached" : " uploaded copies cached")
+          + " (" + mb + " MB)"
+        : "No uploaded copies are cached.";
+      $("clearimports").disabled = !data.files;
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  }
+
+  async function clearImports() {
+    const msg = $("importmsg");
+    const asked = "Delete the cached copies of the books you uploaded? " +
+      "Your own files are not touched.";
+    if (!confirm(asked)) return;
+    msg.textContent = "Clearing…";
+    try {
+      const res = await fetch("/api/reader/clear-imports", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not clear the cache.");
+      toast("Cleared " + (data.files || 0) +
+            ((data.files || 0) === 1 ? " imported book." : " imported books."));
+      showImports();
+    } catch (e) {
+      msg.textContent = e.message;
+    }
+  }
+
+  async function browseExt() {
+    const msg = $("extmsg");
+    msg.textContent = "Opening the file picker…";
+    try {
+      const res = await fetch("/api/reader/browse", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data && data.fallback === "upload") {
+        msg.textContent = "Native picker unavailable — choose a file to upload.";
+        if ($("extfile")) $("extfile").click();
+        return;
+      }
+      if (!res.ok || !data.path) throw new Error(data.error || "No file chosen.");
+      $("extpath").value = data.path;
+      await openExtPath();
+    } catch (e) {
+      msg.textContent = e.message;
+      // Fall back to the upload picker when the native dialog fails.
+      if ($("extfile")) $("extfile").click();
+    }
+  }
+
+  function wireDropZone() {
+    const drop = $("extdrop");
+    if (!drop) return;
+    const prevent = (e) => { e.preventDefault(); e.stopPropagation(); };
+    ["dragenter", "dragover", "dragleave", "drop"].forEach((ev) =>
+      drop.addEventListener(ev, prevent, false));
+    drop.addEventListener("dragover", () => {
+      drop.style.borderColor = "var(--accent)";
+      drop.style.background = "var(--accent-soft)";
+    });
+    drop.addEventListener("dragleave", () => {
+      drop.style.borderColor = "var(--line)";
+      drop.style.background = "";
+    });
+    drop.addEventListener("drop", (e) => {
+      drop.style.borderColor = "var(--line)";
+      drop.style.background = "";
+      const files = e.dataTransfer && e.dataTransfer.files;
+      if (files && files.length) uploadFile(files[0]);
+    });
+    // also accept drops anywhere on the shelf card
+    const shelf = $("extshelf");
+    if (shelf) {
+      ["dragenter", "dragover", "dragleave", "drop"].forEach((ev) =>
+        shelf.addEventListener(ev, prevent, false));
+      shelf.addEventListener("drop", (e) => {
+        const files = e.dataTransfer && e.dataTransfer.files;
+        if (files && files.length) uploadFile(files[0]);
+      });
+    }
+  }
+
+  function fail(msg) {
+    page.classList.add("empty");
+    page.innerHTML = `<h2 style="font:600 17px var(--ui)">Reader</h2>
+      <p style="font:14px/1.6 var(--ui)">${esc(msg)}</p>
+      <p style="font:14px/1.6 var(--ui)"><a href="/">Back to the library</a></p>`;
+    $("pos").textContent = "—";
+  }
+
+  /* ============================== PDF pages ==========================
+     A real page reader rather than the old reflow-only fallback: PDF.js
+     draws the page and its text layer, so the sheet looks like the sheet,
+     text can be selected and copied, and highlights, notes and vocabulary
+     work the way they do in an EPUB. Reflow stays as an option. */
+  const PDF_COLOR = { yellow: "#FFD84D", green: "#8FDD8F", blue: "#8FC0F5", pink: "#F5A6C8" };
+  const PDF_LAYOUT_KEY = "crawlerPdfLayout";
+  const PDF_ZOOM_KEY = "crawlerPdfZoom";
+  const PDF_MODE_KEY = "crawlerPdfMode:" + KEY;
+  const PDF_PAGE_KEY = "crawlerPdfPage:" + KEY;
+  let PDF = null;            // the open page reader
+  let pdfLibMod = null;      // PDF.js, imported once
+  let pendingPdf = null;     // a selection waiting for highlight / snapshot
+  let pdfFindState = { q: "", pages: [], at: -1 };
+  let pdfScrollTimer = 0;
+
+  function pdfStored(key, fallback) {
+    try { const v = localStorage.getItem(key); return v == null ? fallback : v; }
+    catch (e) { return fallback; }
+  }
+  function pdfStore(key, value) {
+    try {
+      if (value == null) localStorage.removeItem(key);
+      else localStorage.setItem(key, String(value));
+    } catch (e) {}
+  }
+
+  // A hidden tab suspends requestAnimationFrame, and PDF.js schedules page
+  // drawing on it: a render started while the window is in the background
+  // would sit half-finished until the reader looked at it again. Keep the
+  // drawing clock running on a timer in that one case.
+  const pdfRaf = window.requestAnimationFrame
+    ? window.requestAnimationFrame.bind(window) : null;
+  window.requestAnimationFrame = function (fn) {
+    if (pdfRaf && document.hidden) return setTimeout(() => fn(performance.now()), 16);
+    return pdfRaf ? pdfRaf(fn) : setTimeout(() => fn(performance.now()), 16);
+  };
+
+  async function pdfEngine() {
+    if (!pdfLibMod) {
+      pdfLibMod = await import("/vendor/pdfjs/pdf.min.mjs");
+      pdfLibMod.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
+    }
+    return pdfLibMod;
+  }
+
+  /* ---------------------------- opening a PDF ----------------------- */
+  async function pdfOpenPageView() {
+    document.documentElement.classList.add("pdfmode");
+    document.documentElement.classList.remove("pdfreflow");
+    scroller.classList.add("pdfmode");
+    $("pdfbar").hidden = false;
+    $("pdfbar").classList.remove("reflowonly");
+    $("pdfview").hidden = false;
+    page.hidden = true;
+    $("pdfview").innerHTML = '<div class="pdfstatus">Opening the PDF…</div>';
+    // A book can hold an EPUB and a PDF; the manifest's URL names the book,
+    // and bfmt is what selects the PDF file itself.
+    const fileUrl = M.file_url +
+      (BFMT ? "&bfmt=" + encodeURIComponent(BFMT) : "");
+    try {
+      const lib = await pdfEngine();
+      const task = lib.getDocument({
+        url: fileUrl,
+        cMapUrl: "/vendor/pdfjs/cmaps/",
+        cMapPacked: true,
+        standardFontDataUrl: "/vendor/pdfjs/standard_fonts/",
+      });
+      const doc = await task.promise;
+      const savedLayout = pdfStored(PDF_LAYOUT_KEY, "single");
+      const savedZoom = pdfStored(PDF_ZOOM_KEY, "fit-page");
+      PDF = {
+        doc,
+        num: 1,
+        rot: 0,
+        layout: ["single", "facing", "continuous"].includes(savedLayout) ? savedLayout : "single",
+        zoom: savedZoom || "fit-page",
+        entries: new Map(),
+        io: null,
+        stage: null,
+        token: 0,
+        text: new Map(),
+      };
+      const wanted = Math.max(1, parseInt(pdfStored(PDF_PAGE_KEY, "1"), 10) || 1);
+      PDF.num = Math.min(doc.numPages, wanted);
+      pdfWirePdfDoc();
+      pdfSyncControls();
+      await pdfRebuild(PDF.num);
+      pdfRenderOutline();
+    } catch (e) {
+      const detail = (e && (e.message || e.name)) || "unknown error";
+      $("pdfview").innerHTML = '<div class="pdfstatus">This PDF could not be drawn here (' +
+        esc(detail) + ').<br><a href="' + esc(fileUrl) +
+        '" target="_blank" rel="noopener">Open it in the browser\'s PDF viewer ↗</a>' +
+        '<br><br><button id="pdfretry">Try again</button></div>';
+      if ($("pdfretry")) $("pdfretry").onclick = () => location.reload();
+      const b = $("pdftoview"); if (b) b.disabled = true;
+    }
+  }
+
+  function pdfWirePdfDoc() {
+    const view = $("pdfview");
+    if (!view || view._pdfWired) return;
+    view._pdfWired = true;
+    view.addEventListener("click", (e) => {
+      const hit = e.target.closest("[data-ann]");
+      if (!hit) return;
+      const ann = st.annotations.find((a) => a.id === hit.dataset.ann);
+      if (!ann) return;
+      showAnnPop({ ann }, e.clientX, e.clientY);
+    });
+    view.addEventListener("scroll", () => {
+      if (!PDF || PDF.layout !== "continuous") return;
+      clearTimeout(pdfScrollTimer);
+      pdfScrollTimer = setTimeout(() => {
+        if (!PDF) return;
+        pdfRenderWindow();
+        const top = view.getBoundingClientRect().top + 50;
+        let best = 1;
+        for (const entry of PDF.entries.values()) {
+          const r = entry.el.getBoundingClientRect();
+          if (r.top <= top && r.bottom >= top) { best = entry.n; break; }
+          if (r.top > top) { best = entry.n; break; }
+          best = entry.n;
+        }
+        if (best !== PDF.num) {
+          PDF.num = best;
+          pdfUpdateChrome();
+          pdfSavePage();
+        }
+      }, 140);
+    });
+  }
+
+  /* ---------------------------- layout / zoom ----------------------- */
+  function pdfScaleFor(baseW, baseH) {
+    const view = $("pdfview");
+    const availW = Math.max(180, (view ? view.clientWidth : 900) - 48);
+    const availH = Math.max(180, (view ? view.clientHeight : 640) - 62);
+    const across = PDF.layout === "facing" ? 2 : 1;
+    const w = availW / across;
+    if (PDF.zoom === "fit-page") {
+      return PDF.layout === "continuous" ? w / baseW : Math.min(w / baseW, availH / baseH);
+    }
+    if (PDF.zoom === "fit-width") return w / baseW;
+    if (PDF.zoom === "actual") return 1;
+    const pct = parseFloat(PDF.zoom);
+    return (isFinite(pct) && pct > 0 ? pct : 100) / 100;
+  }
+
+  function pdfMakeFrame(n, base, scale) {
+    const width = base.width * scale, height = base.height * scale;
+    const el = document.createElement("div");
+    el.className = "pdfpage";
+    el.dataset.page = String(n);
+    el.style.width = width + "px";
+    el.style.height = height + "px";
+    const canvas = document.createElement("canvas");
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    const textEl = document.createElement("div");
+    textEl.className = "textLayer";
+    const hlEl = document.createElement("div");
+    hlEl.className = "pdfhl";
+    el.append(canvas, textEl, hlEl);
+    if (PDF.layout === "continuous") {
+      const label = document.createElement("div");
+      label.className = "pdfpageno";
+      label.textContent = "Page " + n;
+      el.appendChild(label);
+    }
+    const entry = { n, el, canvas, textEl, hlEl, base, scale, vp: null, busy: false, done: false };
+    el._pdfEntry = entry;
+    PDF.entries.set(n, entry);
+    return entry;
+  }
+
+  // PDF.js 4's TextLayer proved to be a stream that can sit unresolved in a
+  // workerd-less page, leaving the sheet drawn but the status bar stuck. The
+  // text model is simple enough to place ourselves: one transparent span per
+  // run, at the exact spot the PDF puts it, so selection and copy still work.
+  async function pdfBuildTextLayer(pageObj, vp, container) {
+    const tc = await pageObj.getTextContent();
+    const styles = tc.styles || {};
+    const frag = document.createDocumentFragment();
+    for (const item of tc.items) {
+      const str = item.str || "";
+      if (!str) continue;
+      const st = styles[item.fontName] || {};
+      // `vp.transform` already flips PDF's y-up space into screen y-down
+      // space, so tx[5] is the baseline measured from the top of the page.
+      // Subtracting the font ascent (not the whole em box) puts the span's
+      // text exactly where the drawn glyphs are; the old `vp.height - tx[5]`
+      // mirrored the layer and made selections land on a different line.
+      const tx = pdfLibMod.Util.transform(vp.transform, item.transform);
+      const size = Math.hypot(tx[2], tx[3]) || item.height || 10;
+      const angle = Math.abs(tx[1]) < 1e-6 ? 0 : Math.atan2(tx[1], tx[0]);
+      let ascent = size;
+      if (st.ascent) ascent = st.ascent * size;
+      else if (st.descent) ascent = (1 + st.descent) * size;
+      let left = tx[4];
+      let top = tx[5] - ascent;
+      if (angle) {
+        left += ascent * Math.sin(angle);
+        top -= ascent * Math.cos(angle);
+      }
+      const span = document.createElement("span");
+      span.textContent = str;
+      span.style.left = left + "px";
+      span.style.top = top + "px";
+      span.style.fontSize = size + "px";
+      span.style.fontFamily = st.fontFamily || "sans-serif";
+      if (angle) span.style.transform = "rotate(" + angle + "rad)";
+      const target = (item.width || 0) * vp.scale;
+      if (target > 1) span.style.width = target + "px";
+      frag.appendChild(span);
+    }
+    container.textContent = "";
+    container.appendChild(frag);
+  }
+
+  async function pdfRenderEntry(entry) {
+    if (!PDF || !entry || entry.busy || entry.done) return;
+    entry.busy = true;
+    try {
+      const pageObj = await PDF.doc.getPage(entry.n);
+      const base = pageObj.getViewport({ scale: 1, rotation: PDF.rot });
+      const scale = pdfScaleFor(base.width, base.height);
+      const vp = pageObj.getViewport({ scale, rotation: PDF.rot });
+      entry.base = base; entry.scale = scale; entry.vp = vp;
+      entry.el.style.width = vp.width + "px";
+      entry.el.style.height = vp.height + "px";
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      entry.canvas.style.width = vp.width + "px";
+      entry.canvas.style.height = vp.height + "px";
+      entry.canvas.width = Math.max(1, Math.floor(vp.width * dpr));
+      entry.canvas.height = Math.max(1, Math.floor(vp.height * dpr));
+      const ctx = entry.canvas.getContext("2d", { alpha: false });
+      await pageObj.render({
+        canvasContext: ctx,
+        viewport: vp,
+        background: "#ffffff",
+        transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
+      }).promise;
+      entry.textEl.textContent = "";
+      entry.textEl.style.setProperty("--scale-factor", String(vp.scale));
+      try { await pdfBuildTextLayer(pageObj, vp, entry.textEl); } catch (e) {}
+      entry.done = true;
+      pdfPaintHighlights();
+      if (pdfFindState.q) pdfMarkFind(entry.n, pdfFindState.q);
+    } catch (e) {
+      // A zoom or turn can cancel a draw that was already in progress.
+    } finally {
+      entry.busy = false;
+    }
+  }
+
+  function pdfReleaseEntry(entry) {
+    if (!entry || !entry.done) return;
+    entry.done = false;
+    entry.canvas.width = 0;
+    entry.canvas.height = 0;
+    entry.textEl.textContent = "";
+  }
+
+  // Only the pages around the viewport are drawn, and a page that has been
+  // left far behind gives its bitmap back: a 600-page PDF must not keep 600
+  // canvases alive. This is explicit rather than an IntersectionObserver,
+  // which reported the whole document visible in a background tab.
+  function pdfRenderWindow() {
+    if (!PDF || PDF.layout !== "continuous" || !PDF.stage) return;
+    const view = $("pdfview");
+    const top = view.scrollTop - 400;
+    const bottom = view.scrollTop + view.clientHeight + 900;
+    for (const entry of PDF.entries.values()) {
+      // Until the browser has laid the column out every frame sits at 0,
+      // which would look like "all pages are on screen". Skip those.
+      if (entry.el.offsetHeight < 10) continue;
+      const et = entry.el.offsetTop;
+      const eb = et + entry.el.offsetHeight;
+      if (eb >= top && et <= bottom) {
+        if (!entry.done && !entry.busy) pdfRenderEntry(entry);
+      } else if (entry.done && (eb < top - 1600 || et > bottom + 1600)) {
+        pdfReleaseEntry(entry);
+      }
+    }
+  }
+
+  async function pdfBuildContinuous(token) {
+    for (let n = 1; n <= PDF.doc.numPages; n++) {
+      const pageObj = await PDF.doc.getPage(n);
+      if (token !== PDF.token) return;
+      const base = pageObj.getViewport({ scale: 1, rotation: PDF.rot });
+      const entry = pdfMakeFrame(n, base, pdfScaleFor(base.width, base.height));
+      PDF.stage.appendChild(entry.el);
+    }
+    pdfPaintHighlights();
+    // A first paint once the column exists, then the scroll handler takes over.
+    requestAnimationFrame(() => pdfRenderWindow());
+    setTimeout(() => pdfRenderWindow(), 160);
+  }
+
+  async function pdfRebuild(keepPage) {
+    if (!PDF) return;
+    const n = Math.max(1, Math.min(PDF.doc.numPages, Number(keepPage) || PDF.num || 1));
+    if (PDF.io) { try { PDF.io.disconnect(); } catch (e) {} PDF.io = null; }
+    PDF.entries.clear();
+    const view = $("pdfview");
+    view.innerHTML = "";
+    const stage = document.createElement("div");
+    stage.id = "pdfstage";
+    stage.className = PDF.layout;
+    view.appendChild(stage);
+    PDF.stage = stage;
+    PDF.num = n;
+    const token = ++PDF.token;
+    if (PDF.layout === "continuous") {
+      await pdfBuildContinuous(token);
+      if (token !== PDF.token) return;
+      pdfUpdateChrome();
+      pdfSyncControls();
+      const entry = PDF.entries.get(n);
+      if (entry) view.scrollTop = Math.max(0, entry.el.offsetTop - 14);
+      pdfRenderWindow();
+      pdfSavePage();
+      return;
+    }
+    const nums = PDF.layout === "facing"
+      ? [n, n + 1 <= PDF.doc.numPages ? n + 1 : 0]
+      : [n];
+    for (const num of nums) {
+      if (!num) continue;
+      const pageObj = await PDF.doc.getPage(num);
+      if (token !== PDF.token) return;
+      const base = pageObj.getViewport({ scale: 1, rotation: PDF.rot });
+      const entry = pdfMakeFrame(num, base, pdfScaleFor(base.width, base.height));
+      stage.appendChild(entry.el);
+      await pdfRenderEntry(entry);
+    }
+    if (token !== PDF.token) return;
+    pdfUpdateChrome();
+    pdfSyncControls();
+    pdfSavePage();
+  }
+
+  async function pdfGoto(n, annId, quiet) {
+    if (!PDF) return;
+    n = Math.max(1, Math.min(PDF.doc.numPages, Number(n) || 1));
+    if (PDF.layout === "continuous") {
+      PDF.num = n;
+      const entry = PDF.entries.get(n);
+      if (entry) {
+        const view = $("pdfview");
+        view.scrollTop = Math.max(0, entry.el.offsetTop - 14);
+        await pdfRenderEntry(entry);
+        pdfRenderWindow();
+      }
+      pdfUpdateChrome();
+      pdfSyncControls();
+      if (!quiet) pdfSavePage();
+    } else if (n === PDF.num && PDF.entries.size) {
+      pdfUpdateChrome();
+      if (!quiet) pdfSavePage();
+    } else {
+      await pdfRebuild(n);
+    }
+    if (annId) setTimeout(() => pdfShowAnn(annId), 100);
+  }
+
+  function pdfStep(dir) {
+    if (!PDF) return;
+    if (PDF.layout === "continuous") {
+      $("pdfview").scrollBy({ top: dir * $("pdfview").clientHeight * 0.9, behavior: "smooth" });
+      return;
+    }
+    const step = PDF.layout === "facing" ? 2 : 1;
+    pdfGoto(PDF.num + dir * step);
+  }
+
+  function pdfSetZoom(value) {
+    if (!PDF) return;
+    PDF.zoom = String(value);
+    pdfStore(PDF_ZOOM_KEY, PDF.zoom);
+    const sel = $("pdfzoom");
+    if (sel) {
+      if (![...sel.options].some((o) => o.value === String(value))) {
+        const opt = document.createElement("option");
+        opt.value = String(value);
+        opt.textContent = value + "%";
+        sel.appendChild(opt);
+      }
+      sel.value = String(value);
+    }
+    pdfRebuild(PDF.num);
+  }
+
+  function pdfZoomStep(factor) {
+    if (!PDF) return;
+    const entry = PDF.entries.get(PDF.num);
+    let scale = 1;
+    if (entry && entry.vp) scale = entry.vp.scale;
+    else if (entry) scale = pdfScaleFor(entry.base.width, entry.base.height);
+    const pct = Math.max(10, Math.min(800, Math.round(scale * 100 * factor)));
+    pdfSetZoom(pct);
+  }
+
+  function pdfUpdateChrome() {
+    if (!PDF) return;
+    const total = PDF.doc.numPages || 1;
+    const pct = Math.min(100, Math.round((PDF.num / total) * 100));
+    if ($("pos")) $("pos").textContent = PDF.num + " / " + total + " · " + pct + "%";
+    if ($("sfill")) $("sfill").style.width = pct + "%";
+    if ($("stpage")) $("stpage").textContent =
+      "Page " + PDF.num + " of " + total + " · " + pct + "% of the PDF";
+    const inp = $("pdfpage");
+    if (inp) {
+      inp.max = String(total);
+      if (document.activeElement !== inp) inp.value = String(PDF.num);
+    }
+    if ($("pdfpagecount")) $("pdfpagecount").textContent = "/ " + total;
+    const step = PDF.layout === "facing" ? 2 : 1;
+    if ($("pdfprev")) $("pdfprev").disabled = PDF.num <= 1;
+    if ($("pdfnext")) $("pdfnext").disabled = PDF.num + step > total;
+  }
+
+  function pdfSyncControls() {
+    if (!PDF) return;
+    const z = $("pdfzoom");
+    if (z && [...z.options].some((o) => o.value === PDF.zoom)) z.value = PDF.zoom;
+    const l = $("pdflayout");
+    if (l) l.value = PDF.layout;
+    const b = $("pdftoview");
+    if (b) {
+      b.dataset.mode = "reflow";
+      b.textContent = "Reflow text";
+      b.disabled = !!M.native;
+      b.title = M.native ? "This PDF has no text layer to reflow"
+                         : "Read this PDF as reflowed text";
+    }
+  }
+
+  function pdfSavePage() {
+    if (!PDF) return;
+    pdfStore(PDF_PAGE_KEY, String(PDF.num));
+    try {
+      fetch("/api/reader/position", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ key: KEY, chapter: PDF.num, offset: 0,
+                               total: PDF.doc.numPages }),
+        keepalive: true,
+      });
+    } catch (e) {}
+  }
+
+  /* ---------------------------- highlights -------------------------- */
+  function pdfRotateRect(r, rot) {
+    const { x, y, w, h } = r;
+    if (rot === 90) return { x: 1 - y - h, y: x, w: h, h: w };
+    if (rot === 180) return { x: 1 - x - w, y: 1 - y - h, w, h };
+    if (rot === 270) return { x: y, y: 1 - x - w, w: h, h: w };
+    return { x, y, w, h };
+  }
+  function pdfToBaseRect(r, rot) {
+    if (rot === 90) return { x: r.y, y: 1 - r.x - r.w, w: r.h, h: r.w };
+    if (rot === 180) return pdfRotateRect(r, 180);
+    if (rot === 270) return { x: 1 - r.y - r.h, y: r.x, w: r.h, h: r.w };
+    return { x: r.x, y: r.y, w: r.w, h: r.h };
+  }
+  function pdfFromBaseRect(r, rot) { return pdfRotateRect(r, rot); }
+
+  function pdfPaintHighlights() {
+    if (!PDF) return;
+    for (const entry of PDF.entries.values()) {
+      if (!entry.hlEl) continue;
+      entry.hlEl.textContent = "";
+      for (const ann of st.annotations) {
+        if (ann.kind !== "highlight" || !ann.rects || !ann.rects.length) continue;
+        if (Number(ann.page) !== entry.n) continue;
+        for (const baseRect of ann.rects) {
+          const d = pdfFromBaseRect(baseRect, PDF.rot);
+          const box = document.createElement("i");
+          box.dataset.ann = ann.id;
+          box.title = ann.note || ann.quote || "Highlight";
+          box.style.left = (d.x * 100) + "%";
+          box.style.top = (d.y * 100) + "%";
+          box.style.width = (d.w * 100) + "%";
+          box.style.height = (d.h * 100) + "%";
+          box.style.background = PDF_COLOR[ann.color] || (isHex(ann.color) ? ann.color : PDF_COLOR.yellow);
+          entry.hlEl.appendChild(box);
+        }
+      }
+    }
+  }
+
+  function pdfShowAnn(id) {
+    if (!PDF) return;
+    const ann = st.annotations.find((a) => a.id === id);
+    if (!ann) return;
+    const entry = PDF.entries.get(Number(ann.page));
+    const box = entry && entry.hlEl.querySelector('[data-ann="' + id + '"]');
+    if (!box) return;
+    const r = box.getBoundingClientRect();
+    showAnnPop({ ann }, Math.min(window.innerWidth - 30, r.left + r.width / 2),
+      Math.max(120, r.top));
+    try { box.animate([{ opacity: 0.95 }, { opacity: 0.1 }, { opacity: 0.95 }], { duration: 900 }); }
+    catch (e) {}
+  }
+
+  function pdfInViewNode(node) {
+    if (!node || !PDF) return false;
+    const el = node.nodeType === 1 ? node : node.parentElement;
+    return !!(el && el.closest && el.closest("#pdfview"));
+  }
+
+  function pdfSelectionInfo() {
+    if (!PDF) return null;
+    const sel = window.getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+    const range = sel.getRangeAt(0);
+    if (!pdfInViewNode(range.commonAncestorContainer)) return null;
+    const text = sel.toString().replace(/\s+/g, " ").trim();
+    if (!text) return null;
+    const byPage = new Map();
+    let bounds = null;
+    for (const r of range.getClientRects()) {
+      if (r.width < 1 || r.height < 1) continue;
+      if (!bounds) {
+        bounds = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+      } else {
+        bounds.left = Math.min(bounds.left, r.left);
+        bounds.top = Math.min(bounds.top, r.top);
+        bounds.right = Math.max(bounds.right, r.right);
+        bounds.bottom = Math.max(bounds.bottom, r.bottom);
+      }
+      for (const entry of PDF.entries.values()) {
+        if (!entry.el.isConnected) continue;
+        const pr = entry.el.getBoundingClientRect();
+        if (r.left >= pr.left - 1 && r.right <= pr.right + 1 &&
+            r.top >= pr.top - 1 && r.bottom <= pr.bottom + 1) {
+          const display = {
+            x: (r.left - pr.left) / pr.width,
+            y: (r.top - pr.top) / pr.height,
+            w: r.width / pr.width,
+            h: r.height / pr.height,
+          };
+          const list = byPage.get(entry.n) || [];
+          list.push(pdfToBaseRect(display, PDF.rot));
+          byPage.set(entry.n, list);
+          break;
+        }
+      }
+    }
+    if (!byPage.size || !bounds) return null;
+    return {
+      text: text,
+      bounds: bounds,
+      pages: [...byPage.entries()].map(([n, rects]) => ({ page: n, rects })),
+    };
+  }
+
+  function pdfSelectionBar() {
+    const info = pdfSelectionInfo();
+    if (!info) return false;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return false;
+    showSelBar(sel.getRangeAt(0));
+    pendingPdf = info;
+    const bar = $("selbar");
+    if (bar && !bar.querySelector('[data-do="psnap"]')) {
+      const btn = document.createElement("button");
+      btn.className = "abtn";
+      btn.dataset.do = "psnap";
+      btn.title = "Copy a snapshot of this passage to the clipboard";
+      btn.setAttribute("aria-label", "Snapshot");
+      btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg>';
+      bar.appendChild(btn);
+    }
+    return true;
+  }
+
+  async function pdfAddHighlight(color, note) {
+    const info = pendingPdf;
+    if (!info) return;
+    try {
+      let state = null;
+      for (const piece of info.pages) {
+        const data = await api("/api/reader/annotation", {
+          key: KEY, op: "add",
+          ann: {
+            kind: "highlight", color: color,
+            chapter: piece.page, chapter_title: "Page " + piece.page,
+            quote: info.text.slice(0, 2000), note: note || "",
+            page: piece.page, rects: piece.rects,
+          },
+        });
+        state = data.state;
+      }
+      if (state) st = state;
+      pdfPaintHighlights();
+      renderMarks();
+      window.getSelection().removeAllRanges();
+      closeBars();
+      toast(note ? "Highlight and note saved." : "Highlight saved.");
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  /* ------------------------------ find ------------------------------- */
+  async function pdfPageText(n) {
+    if (PDF.text.has(n)) return PDF.text.get(n);
+    const pageObj = await PDF.doc.getPage(n);
+    const tc = await pageObj.getTextContent();
+    let out = "";
+    for (const item of tc.items) {
+      out += item.str || "";
+      out += item.hasEOL ? "\n" : " ";
+    }
+    out = out.replace(/[ \t]+/g, " ").trim();
+    PDF.text.set(n, out);
+    return out;
+  }
+
+  function pdfMarkFind(n, q) {
+    const entry = PDF.entries.get(n);
+    if (!entry || !entry.textEl || !q) return 0;
+    entry.textEl.querySelectorAll("mark.find-hit").forEach((m) => {
+      m.replaceWith(document.createTextNode(m.textContent));
+    });
+    entry.textEl.normalize();
+    const ql = q.toLowerCase();
+    const walker = document.createTreeWalker(entry.textEl, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let count = 0;
+    for (const node of nodes) {
+      const text = node.nodeValue || "";
+      const low = text.toLowerCase();
+      if (low.indexOf(ql) === -1) continue;
+      const frag = document.createDocumentFragment();
+      let pos = 0, idx = low.indexOf(ql);
+      while (idx !== -1) {
+        frag.appendChild(document.createTextNode(text.slice(pos, idx)));
+        const m = document.createElement("mark");
+        m.className = "find-hit";
+        m.textContent = text.slice(idx, idx + q.length);
+        frag.appendChild(m);
+        pos = idx + q.length;
+        idx = low.indexOf(ql, pos);
+        count++;
+      }
+      frag.appendChild(document.createTextNode(text.slice(pos)));
+      if (node.parentNode) node.parentNode.replaceChild(frag, node);
+    }
+    return count;
+  }
+
+  async function pdfFindStep(dir) {
+    const q = (($("findq") && $("findq").value) || "").trim();
+    if (!q) return;
+    if (pdfFindState.q !== q) {
+      pdfFindState = { q, pages: [], at: -1 };
+      for (let n = 1; n <= PDF.doc.numPages; n++) {
+        const text = await pdfPageText(n);
+        const cs = findCase();
+        const hay = cs ? text : text.toLowerCase();
+        const needle = cs ? q : q.toLowerCase();
+        if (hay.includes(needle)) pdfFindState.pages.push(n);
+      }
+      if (!pdfFindState.pages.length) { toast("No matches in this PDF."); return; }
+    }
+    if (!pdfFindState.pages.length) return;
+    let idx = pdfFindState.pages.indexOf(PDF.num);
+    if (idx === -1) idx = dir > 0 ? -1 : pdfFindState.pages.length;
+    idx = (idx + dir + pdfFindState.pages.length) % pdfFindState.pages.length;
+    const n = pdfFindState.pages[idx];
+    await pdfGoto(n);
+    const count = pdfMarkFind(n, q);
+    toast(count ? count + " match" + (count === 1 ? "" : "es") + " on page " + n + "."
+                : "Match on page " + n + ".");
+  }
+
+  async function pdfRenderOutline() {
+    const pane = $("tocpane");
+    if (!pane || !PDF) return;
+    let outline = null;
+    try { outline = await PDF.doc.getOutline(); } catch (e) {}
+    if (!outline || !outline.length) {
+      pane.innerHTML = '<div class="noteempty">This PDF has no contents list. Use the page box above.</div>';
+      return;
+    }
+    const rows = [];
+    let budget = 400;
+    const pageFor = async (dest) => {
+      try {
+        let d = dest;
+        if (typeof d === "string") d = await PDF.doc.getDestination(d);
+        if (!Array.isArray(d) || !d.length) return 0;
+        const ref = d[0];
+        if (typeof ref === "number") return ref + 1;
+        if (ref && typeof ref === "object") return (await PDF.doc.getPageIndex(ref)) + 1;
+      } catch (e) {}
+      return 0;
+    };
+    const walk = async (items, depth) => {
+      for (const item of items) {
+        if (budget-- <= 0) return;
+        const n = await pageFor(item.dest);
+        rows.push('<div class="pdftocrow" style="padding-left:' + (8 + Math.min(4, depth) * 13) + 'px">' +
+          (n ? '<button data-pdfgoto="' + n + '" title="Page ' + n + '">' + esc(item.title || ("Page " + n)) + "</button>"
+             : '<span>' + esc(item.title || "") + "</span>") + "</div>");
+        if (item.items && item.items.length) await walk(item.items, depth + 1);
+      }
+    };
+    await walk(outline, 0);
+    pane.innerHTML = rows.join("") || '<div class="noteempty">This PDF has no contents list.</div>';
+  }
+
+  /* ---------------------------- snapshots --------------------------- */
+  function pdfUnion(a, b) {
+    if (!a) return { left: b.left, top: b.top, right: b.right, bottom: b.bottom };
+    return {
+      left: Math.min(a.left, b.left), top: Math.min(a.top, b.top),
+      right: Math.max(a.right, b.right), bottom: Math.max(a.bottom, b.bottom),
+    };
+  }
+
+  async function pdfCopyBlob(blob, what) {
+    try {
+      if (!navigator.clipboard || !window.ClipboardItem) throw new Error("no clipboard");
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      toast(what + " copied to clipboard.");
+    } catch (e) {
+      try {
+        const a = document.createElement("a");
+        const url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = (M && M.title ? M.title : "page") + "-p" + PDF.num + ".png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        toast("Clipboard refused the image — saved as a PNG instead.");
+      } catch (e2) {
+        toast("Could not copy the snapshot.");
+      }
+    }
+  }
+
+  async function pdfCopyRegion(rect) {
+    if (!PDF || !rect) return;
+    const hits = [];
+    for (const entry of PDF.entries.values()) {
+      if (!entry.done || !entry.canvas.width || !entry.el.isConnected) continue;
+      const r = entry.el.getBoundingClientRect();
+      const left = Math.max(rect.left, r.left), top = Math.max(rect.top, r.top);
+      const right = Math.min(rect.right, r.right), bottom = Math.min(rect.bottom, r.bottom);
+      if (right - left < 1 || bottom - top < 1) continue;
+      hits.push({ entry, r, left, top, w: right - left, h: bottom - top });
+    }
+    if (!hits.length) { toast("Nothing to capture there."); return; }
+    let union = null;
+    for (const hit of hits) {
+      union = pdfUnion(union, { left: hit.left, top: hit.top,
+        right: hit.left + hit.w, bottom: hit.top + hit.h });
+    }
+    const outScale = Math.min(3, Math.max(...hits.map((h) => h.entry.canvas.width / h.r.width)));
+    const out = document.createElement("canvas");
+    out.width = Math.max(1, Math.round((union.right - union.left) * outScale));
+    out.height = Math.max(1, Math.round((union.bottom - union.top) * outScale));
+    const ctx = out.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, out.width, out.height);
+    for (const hit of hits) {
+      const k = hit.entry.canvas.width / hit.r.width;
+      ctx.drawImage(hit.entry.canvas,
+        (hit.left - hit.r.left) * k, (hit.top - hit.r.top) * k,
+        hit.w * k, hit.h * k,
+        (hit.left - union.left) * outScale, (hit.top - union.top) * outScale,
+        hit.w * outScale, hit.h * outScale);
+    }
+    // The highlights belong in the picture, the way they look on the page.
+    ctx.globalAlpha = 0.5;
+    for (const ann of st.annotations) {
+      if (!ann.rects || !ann.rects.length) continue;
+      const entry = PDF.entries.get(Number(ann.page));
+      if (!entry || !entry.el.isConnected) continue;
+      const r = entry.el.getBoundingClientRect();
+      for (const baseRect of ann.rects) {
+        const d = pdfFromBaseRect(baseRect, PDF.rot);
+        const x = r.left + d.x * r.width, y = r.top + d.y * r.height;
+        const w = d.w * r.width, h = d.h * r.height;
+        const left = Math.max(rect.left, x), top = Math.max(rect.top, y);
+        const right = Math.min(rect.right, x + w), bottom = Math.min(rect.bottom, y + h);
+        if (right <= left || bottom <= top) continue;
+        ctx.fillStyle = PDF_COLOR[ann.color] || (isHex(ann.color) ? ann.color : PDF_COLOR.yellow);
+        ctx.fillRect((left - union.left) * outScale, (top - union.top) * outScale,
+          (right - left) * outScale, (bottom - top) * outScale);
+      }
+    }
+    ctx.globalAlpha = 1;
+    const blob = await new Promise((resolve) => out.toBlob(resolve, "image/png"));
+    if (!blob) { toast("Could not make the snapshot."); return; }
+    await pdfCopyBlob(blob, hits.length > 1 ? "Snapshot" : "Page snapshot");
+  }
+
+  function pdfEndRegion() {
+    const ov = $("pdfsnapoverlay");
+    if (!ov) return;
+    ov.hidden = true;
+    $("pdfsnapbox").style.display = "none";
+    if (PDF && PDF.snapAC) { try { PDF.snapAC.abort(); } catch (e) {} PDF.snapAC = null; }
+    document.documentElement.classList.remove("pdfsnapping");
+  }
+
+  function pdfBeginRegion() {
+    if (!PDF) return;
+    const ov = $("pdfsnapoverlay");
+    const box = $("pdfsnapbox");
+    if (!ov || !box) return;
+    closeBars();
+    ov.hidden = false;
+    box.style.display = "none";
+    document.documentElement.classList.add("pdfsnapping");
+    const ac = new AbortController();
+    PDF.snapAC = ac;
+    let start = null;
+    const down = (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      start = { x: e.clientX, y: e.clientY };
+      box.style.display = "block";
+      box.style.left = start.x + "px";
+      box.style.top = start.y + "px";
+      box.style.width = "0px";
+      box.style.height = "0px";
+    };
+    const move = (e) => {
+      if (!start) return;
+      const left = Math.min(start.x, e.clientX), top = Math.min(start.y, e.clientY);
+      box.style.left = left + "px";
+      box.style.top = top + "px";
+      box.style.width = Math.abs(e.clientX - start.x) + "px";
+      box.style.height = Math.abs(e.clientY - start.y) + "px";
+    };
+    const up = async (e) => {
+      if (!start) return;
+      const left = Math.min(start.x, e.clientX), top = Math.min(start.y, e.clientY);
+      const w = Math.abs(e.clientX - start.x), h = Math.abs(e.clientY - start.y);
+      start = null;
+      pdfEndRegion();
+      if (w < 6 || h < 6) { toast("Drag a larger rectangle."); return; }
+      await pdfCopyRegion({ left, top, right: left + w, bottom: top + h });
+    };
+    const esc = (e) => {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      start = null;
+      pdfEndRegion();
+    };
+    ov.addEventListener("pointerdown", down, { signal: ac.signal });
+    window.addEventListener("pointermove", move, { signal: ac.signal });
+    window.addEventListener("pointerup", up, { signal: ac.signal });
+    window.addEventListener("keydown", esc, { signal: ac.signal, capture: true });
+  }
+
+  function pdfSnapshotPage() {
+    if (!PDF) return;
+    let union = null;
+    for (const entry of PDF.entries.values()) {
+      if (!entry.done || !entry.el.isConnected) continue;
+      const r = entry.el.getBoundingClientRect();
+      if (r.width < 2) continue;
+      union = pdfUnion(union, { left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    }
+    if (!union) { toast("This page is still drawing — try again in a moment."); return; }
+    pdfCopyRegion(union);
+  }
+
+  function pdfSnapshotParagraph() {
+    if (!pendingPdf) { toast("Select a passage on the page first."); return; }
+    const bounds = pendingPdf.bounds;
+    closeBars();
+    pdfCopyRegion(bounds);
+  }
+
+  /* ---------------------------- PDF controls ------------------------ */
+  (function pdfChrome() {
+    const on = (id, ev, fn) => { const el = $(id); if (el) el.addEventListener(ev, fn); };
+    on("pdfprev", "click", () => pdfStep(-1));
+    on("pdfnext", "click", () => pdfStep(1));
+    on("pdfpage", "change", () => { if (PDF) pdfGoto(parseInt($("pdfpage").value, 10) || 1); });
+    on("pdfpage", "keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); if (PDF) pdfGoto(parseInt($("pdfpage").value, 10) || 1); }
+    });
+    on("pdfzoomout", "click", () => pdfZoomStep(0.85));
+    on("pdfzoomin", "click", () => pdfZoomStep(1.18));
+    on("pdfzoom", "change", () => { if (PDF) pdfSetZoom($("pdfzoom").value); });
+    on("pdflayout", "change", () => {
+      if (!PDF) return;
+      PDF.layout = $("pdflayout").value;
+      pdfStore(PDF_LAYOUT_KEY, PDF.layout);
+      pdfRebuild(PDF.num);
+    });
+    on("pdfrotate", "click", () => {
+      if (!PDF) return;
+      PDF.rot = (PDF.rot + 90) % 360;
+      pdfRebuild(PDF.num);
+    });
+    on("pdfcopy", "click", async () => {
+      const text = window.getSelection() ? String(window.getSelection()).trim() : "";
+      if (!text) { toast("Select some text on the page first."); return; }
+      try { await navigator.clipboard.writeText(text); toast("Copied."); }
+      catch (e) { toast("Could not copy the text."); }
+    });
+    on("pdfsnap", "click", (e) => {
+      e.stopPropagation();
+      const menu = $("pdfsnapmenu");
+      if (!menu) return;
+      menu.hidden = !menu.hidden;
+      $("pdfsnap").setAttribute("aria-expanded", String(!menu.hidden));
+    });
+    on("pdfsnapmenu", "click", (e) => {
+      const btn = e.target.closest("[data-snap]");
+      if (!btn) return;
+      $("pdfsnapmenu").hidden = true;
+      $("pdfsnap").setAttribute("aria-expanded", "false");
+      const what = btn.dataset.snap;
+      if (what === "region") pdfBeginRegion();
+      else if (what === "page") pdfSnapshotPage();
+      else pdfSnapshotParagraph();
+    });
+    on("pdftoview", "click", () => {
+      const mode = $("pdftoview").dataset.mode === "page" ? "page" : "reflow";
+      pdfStore(PDF_MODE_KEY, mode);
+      location.href = "/reader?key=" + ENC +
+        (BFMT ? "&bfmt=" + encodeURIComponent(BFMT) : "") + "&view=" + mode;
+    });
+    on("tocpane", "click", (e) => {
+      const btn = e.target.closest("[data-pdfgoto]");
+      if (!btn || !PDF) return;
+      pdfGoto(parseInt(btn.dataset.pdfgoto, 10) || 1);
+      if (window.innerWidth <= 820) $("side").classList.remove("open");
+    });
+    const selbar = $("selbar");
+    if (selbar) selbar.addEventListener("click", (e) => {
+      if (!PDF) return;
+      if (e.target.closest('[data-do="psnap"]')) pdfSnapshotParagraph();
+    });
+    document.addEventListener("mousedown", (e) => {
+      if (!e.target.closest("#pdfsnapwrap") && $("pdfsnapmenu")) {
+        $("pdfsnapmenu").hidden = true;
+        $("pdfsnap").setAttribute("aria-expanded", "false");
+      }
+    });
+    document.addEventListener("mouseup", (e) => {
+      if (!PDF) return;
+      if (e.target.closest("#selbar,#annpop,#dict,#modal,header,aside,#pdfbar,#pdfsnapoverlay")) return;
+      setTimeout(() => {
+        const sel = window.getSelection();
+        if (sel && !sel.isCollapsed && sel.rangeCount) {
+          if (!pdfInViewNode(sel.anchorNode)) return;
+          if (!String(sel).trim()) return;
+          pdfSelectionBar();
+          return;
+        }
+        if (e.target.closest("#pdfview")) closeBars();
+      }, 0);
+    });
+    document.addEventListener("dblclick", (e) => {
+      if (!PDF || !e.target.closest("#pdfview")) return;
+      const sel = window.getSelection();
+      const word = sel ? String(sel).trim() : "";
+      if (word && /^[A-Za-z][A-Za-z'’-]*$/.test(word)) {
+        setTimeout(() => lookup(word), 10);
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!PDF) return;
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
+      if (typing) return;
+      if ((e.ctrlKey || e.metaKey) && (e.key === "+" || e.key === "=")) {
+        e.preventDefault(); pdfZoomStep(1.18); return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === "-") {
+        e.preventDefault(); pdfZoomStep(0.85); return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key === "0") {
+        e.preventDefault(); pdfSetZoom("fit-page"); return;
+      }
+      if (e.key === "Home" && !e.altKey && !e.ctrlKey) {
+        e.preventDefault(); pdfGoto(1); return;
+      }
+      if (e.key === "End" && !e.altKey && !e.ctrlKey) {
+        e.preventDefault(); pdfGoto(PDF.doc.numPages); return;
+      }
+    }, true);
+  })();
+
+    async function start() {
+    applyPrefs();
+    renderMarks();
+    if (!KEY) { showShelf(); return; }
+    let data;
+    try {
+      const res = await fetch("/api/reader/manifest?key=" + ENC +
+        (BFMT ? "&bfmt=" + encodeURIComponent(BFMT) : ""));
+      data = await res.json().catch(() => ({}));
+      if (!res.ok) { fail(data.error || "This book could not be opened."); return; }
+    } catch (e) {
+      fail("Could not reach Calibre Crawler.");
+      return;
+    }
+    M = data;
+    st = data.state || st;
+    // This book's settings win over the browser-wide copy. On first open the
+    // global look is copied to the book so later changes stay book-specific.
+    bookPrefsReady = true;
+    try {
+      const bookPrefs = (st && st.prefs) || {};
+      const globalPrefs = prefs();
+      if (!bookPrefs || !Object.keys(bookPrefs).length) {
+        const defaultFont = data.has_fonts ? "book" : "merriweather";
+        const merged = Object.assign({}, globalPrefs, { font: defaultFont });
+        delete merged.face;
+        savePrefs(merged);
+      } else {
+        const merged = Object.assign({}, globalPrefs, bookPrefs);
+        // The pin is how this browser likes the panel, not a property of the
+        // book: a book copy saved while it was unpinned used to unpin it on
+        // every open, so the panel started closing itself again.
+        merged.sidePinned = !!globalPrefs.sidePinned;
+        savePrefs(merged);
+        if (bookPrefs.appTheme && APP_THEMES[bookPrefs.appTheme]) {
+          // Store it too: applyPrefs() re-reads the browser copy afterwards.
+          applyAppTheme(bookPrefs.appTheme, true);
+        }
+      }
+    } catch (e) {}
+    applyPrefs();
+    document.title = (data.title || "Reader") + " · Calibre Crawler";
+    $("btitle").textContent = data.title || "Untitled";
+    $("bauth").textContent = (data.authors || []).join(", ") +
+      (data.library ? " · " + data.library : "") + " · " + (data.format || "");
+    const formats = data.formats || [];
+    if (formats.length > 1) {
+      $("bookfmt").hidden = false;
+      $("bookfmt").innerHTML = formats.map((f) =>
+        `<option value="${esc(f)}">${esc(f)}</option>`).join("");
+      $("bookfmt").value = data.format;
+      if (!BFMT) { showFormats(formats, data.format); return; }
+    }
+    renderToc();
+    renderMarks();
+    await loadBookCss();
+
+    // PDFs open as pages by default, the way Acrobat shows them. The old
+    // reflowed reading remains one click away (and is the only choice for a
+    // PDF whose text cannot be trusted); a scan simply has no reflow option.
+    if (M.format === "PDF") {
+      const asked = (QS.get("view") || "").toLowerCase();
+      const saved = pdfStored(PDF_MODE_KEY, "page");
+      const wantReflow = asked === "reflow" || (!asked && saved === "reflow");
+      if (wantReflow && !M.native && (M.chapters || []).length) {
+        pdfStore(PDF_MODE_KEY, "reflow");
+        document.documentElement.classList.add("pdfreflow");
+        $("pdfbar").hidden = false;
+        $("pdfbar").classList.add("reflowonly");
+        const b = $("pdftoview");
+        if (b) {
+          b.dataset.mode = "page";
+          b.textContent = "Page view";
+          b.disabled = false;
+          b.title = "Read this PDF as fixed pages";
+        }
+      } else {
+        pdfStore(PDF_MODE_KEY, "page");
+        if (wantReflow && M.native) toast("This PDF is a scan, so it opens as pages.");
+        pdfOpenPageView();
+        return;
+      }
+    }
+
+    if (!(M.chapters || []).length) { fail("This book has no readable chapters."); return; }
+    const last = st.last && Number(st.last.chapter);
+    const at = last && Number(st.last.offset) > 0 ? Number(st.last.offset) : 0;
+    openChapter(last || 1, Boolean(last)).then(() => {
+      if (at > 0) {
+        toast("Back to chapter " + last + ", " + Math.round(at * 100) + "% in");
+      }
+    });
+  }
+
+  /* ------------------------------ chrome ----------------------------- */
+    buildSettings();
+    buildAppThemePanel();
+  paintKeys();
+  syncSetPanel(prefs());
+  if (prefs().focusMode && window.__toggleFocusMode) window.__toggleFocusMode(true);
+
+  (function chrome() {
+    // exports already live in the Marks and Cards panels
+    const expwrap = $("expwrap");
+    if (expwrap) expwrap.remove();
+
+    const cover = $("bcover");
+    if (cover && KEY && !KEY.startsWith("ext:")) {
+      cover.src = "/cover/" + ENC;
+      cover.onload = () => { cover.hidden = false; };
+      cover.onerror = () => { cover.hidden = true; };
+    }
+
+    const box = $("settings");
+    const setbtn = $("setbtn");
+          setbtn.addEventListener("click", () => {
+      box.hidden = !box.hidden;
+      setbtn.setAttribute("aria-expanded", String(!box.hidden));
+      if (!box.hidden) {
+        closeOtherPanels("#settings");
+        syncSetPanel(prefs());
+      }
+    });
+
+    const themeBox = $("themepanel");
+    const themebtn = $("themebtn");
+    if (themebtn && themeBox) {
+      themebtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        themeBox.hidden = !themeBox.hidden;
+        themebtn.setAttribute("aria-expanded", String(!themeBox.hidden));
+        if (!themeBox.hidden) closeOtherPanels("#themewrap");
+      });
+      document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest("#themewrap")) {
+          themeBox.hidden = true;
+          themebtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    const findBox = $("findpanel");
+    const findBtn = $("findbtn");
+    if (findBtn && findBox) {
+      findBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        findBox.hidden = !findBox.hidden;
+        findBtn.setAttribute("aria-expanded", String(!findBox.hidden));
+        if (!findBox.hidden) {
+          closeOtherPanels("#findwrap");
+          const q = $("findq");
+          if (q) setTimeout(() => q.focus(), 0);
+        }
+      });
+      document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest("#findwrap")) {
+          findBox.hidden = true;
+          findBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    const appThemeBox = $("appthemepanel");
+    const appThemeBtn = $("appthemebtn");
+    if (appThemeBtn && appThemeBox) {
+      appThemeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        appThemeBox.hidden = !appThemeBox.hidden;
+        appThemeBtn.setAttribute("aria-expanded", String(!appThemeBox.hidden));
+        if (!appThemeBox.hidden) closeOtherPanels("#appthemewrap");
+      });
+      document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest("#appthemewrap")) {
+          appThemeBox.hidden = true;
+          appThemeBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    const textbtn = $("textbtn");
+    const textsetmenu = $("textsetmenu");
+    if (textbtn && textsetmenu) {
+      textbtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        textsetmenu.hidden = !textsetmenu.hidden;
+        textbtn.setAttribute("aria-expanded", String(!textsetmenu.hidden));
+        if (!textsetmenu.hidden) closeOtherPanels("#textset");
+      });
+      document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest("#textset")) {
+          textsetmenu.hidden = true;
+          textbtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+
+    const pagebtn = $("pagebtn");
+    const pagesetmenu = $("pagesetmenu");
+    if (pagebtn && pagesetmenu) {
+      pagebtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        pagesetmenu.hidden = !pagesetmenu.hidden;
+        pagebtn.setAttribute("aria-expanded", String(!pagesetmenu.hidden));
+        if (!pagesetmenu.hidden) {
+          closeOtherPanels("#pageset");
+          syncSetPanel(prefs());
+        }
+      });
+      document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest("#pageset")) {
+          pagesetmenu.hidden = true;
+          pagebtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
+    document.addEventListener("mousedown", (e) => {
+      if (!box.hidden && e.target.closest && !e.target.closest("#setwrap")) {
+        box.hidden = true;
+        setbtn.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    // click the outer edges of the text to turn the page
+    let edgeTurn = null;
+    scroller.addEventListener("click", (e) => {
+      if (!M || M.native || PDF) return;
+      if (e.target.closest("a,button,input,textarea,mark,img,.notemark")) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      // A second click means a double click, which is "define this word":
+      // drop the turn instead of flipping the page out from under it.
+      if (e.detail > 1) { clearTimeout(edgeTurn); edgeTurn = null; return; }
+      // Zones belong to the visible reading pane, not to the sheet: in a
+      // paged chapter the sheet is many screens wide, so its own left edge
+      // is only on screen once and every other screen read as "inside".
+      const r = scroller.getBoundingClientRect();
+      if (!r.width) return;
+      const frac = (e.clientX - r.left) / r.width;
+      const dir = frac < 0.12 ? -1 : frac > 0.88 ? 1 : 0;
+      if (!dir) return;
+      // Hold it for the double-click window; a lonesome click still turns.
+      clearTimeout(edgeTurn);
+      edgeTurn = setTimeout(() => { edgeTurn = null; pageStep(dir); }, 280);
+    });
+    scroller.addEventListener("dblclick", () => {
+      clearTimeout(edgeTurn);
+      edgeTurn = null;
+    }, true);
+
+    // Right-click the ear to colour the fold under it. A touch screen has no
+    // right button, so a long press on the ear does the same. A long press is
+    // followed by a click, which must not fold (or unfold) the page as well.
+    let foldPressTimer = 0, foldPressFired = false;
+    $("fold").addEventListener("contextmenu", (e) => {
+      e.preventDefault();
+      if (!M || M.native || PDF) return;
+      openFoldMenu();
+    });
+    $("fold").addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return;
+      clearTimeout(foldPressTimer);
+      foldPressFired = false;
+      foldPressTimer = setTimeout(() => {
+        foldPressFired = true;
+        openFoldMenu();
+      }, 550);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach((ev) =>
+      $("fold").addEventListener(ev, () => clearTimeout(foldPressTimer)));
+
+    $("fold").addEventListener("click", () => {
+      if (!M || M.native) return;
+      if (foldPressFired) { foldPressFired = false; return; }
+      closeFoldMenu();
+      addFold();
+    });
+
+    if ($("foldmenu")) {
+      $("foldmenu").addEventListener("click", (e) => {
+        const sw = e.target.closest(".fm[data-fc]");
+        if (!sw) return;
+        setFoldColor(sw.dataset.fc);
+        closeFoldMenu();
+      });
+      const pick = $("fmcustom");
+      if (pick) {
+        // The dialog reports the colour as it is dragged, so the ear follows the
+        // choice; only a closed dialog commits it with a toast.
+        pick.addEventListener("input", () => setFoldColor(pick.value, true));
+        pick.addEventListener("change", () => {
+          setFoldColor(pick.value);
+          closeFoldMenu();
+        });
+      }
+    }
+    document.addEventListener("click", (e) => {
+      if (!$("foldmenu") || !$("foldmenu").classList.contains("on")) return;
+      if (e.target.closest("#foldmenu") || e.target.closest("#fold")) return;
+      closeFoldMenu();
+    });
+
+    $("foldinfo").addEventListener("click", () => {
+      const f = foldHere();
+      if (!f) return;
+      gotoFold(f.id);
+    });
+
+    // The sheet's side margins are measured from the scroll box: measure now
+    // (reading it forces layout) and again next frame, in case the pane was
+    // still catching up. The timer keeps it working in a hidden tab, where
+    // animation frames do not run.
+    window.addEventListener("resize", () => {
+      applyCols();
+      applyWidth();
+      placeTints();
+      placeTabMark();
+      requestAnimationFrame(() => { applyCols(); applyWidth(); placeTints(); placeTabMark(); });
+      setTimeout(() => { applyCols(); placeTints(); placeTabMark(); }, 60);
+    });
+    setInterval(() => { if (prefs().blueauto) applyLook(prefs()); }, 60000);
+    placeTints();
+    placeTabMark();
+  })();
+
+  document.addEventListener("keydown", (e) => {
+    const box = $("settings");
+    if (capBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") { capBtn = null; paintKeys(); return; }
+      const combo = keyCombo(e);
+      // A modifier on its own is not a shortcut; wait for the real key.
+      if (["Shift", "Control", "Alt", "Meta"].includes(e.key)) return;
+      const key = capBtn.dataset.key;
+      capBtn = null;
+      addKey(key, combo);
+      return;
+    }
+    if (e.key === "Escape" && box && !box.hidden) {
+      box.hidden = true;
+      $("setbtn").setAttribute("aria-expanded", "false");
+      return;
+    }
+    const tag = e.target && e.target.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    const kb = keyMap();
+    const combo = keyCombo(e);
+    if (kb.up.includes(combo)) { e.preventDefault(); bump(1); return; }
+    if (kb.down.includes(combo)) { e.preventDefault(); bump(-1); return; }
+    if (kb.theme.includes(combo)) { e.preventDefault(); toggleTheme(); }
+  }, true);
+
+  /* ============================== quote maker ===================== */
+  // The maker is the Goodreads site's own (vendor/quotecard/, copied unchanged),
+  // so a card drawn here is the same card, typeface and branding as there.
+  // The maker offers its card faces as @font-face text for the Goodreads page
+  // to append (render.js does exactly that there), with URLs relative to that
+  // site's root. Here the page is /reader, so those URLs never resolve and
+  // every face but Literata and Playfair quietly drew in a system font - the
+  // menu looked complete and most of it did nothing. Declaring the same
+  // catalogue against the vendor folder fixes all of them at once.
+  if (typeof faces === "function") {
+    const cardFaces = document.createElement("style");
+    cardFaces.id = "cardfaces";
+    cardFaces.textContent = faces().replace(
+      /url\(fonts\/card\//g, "url(/vendor/quotecard/fonts/card/");
+    document.head.append(cardFaces);
+  }
+
+  const CARD_BRAND = "THE OPINIONATED OWL";
+  const CARD_URL = "theopinionatedowl.netlify.app";
+
+  // The maker's own dialog has the case chips, so the quote is handed over
+  // unchanged and the reader picks a case in there.
+
+  // Captured while the selection is still alive, before the maker's dialog
+  // takes focus and the browser drops it.
+  let quoteText = "";
+  function captureQuote() {
+    const sel = window.getSelection();
+    const picked = sel && !sel.isCollapsed ? sel.toString().trim() : "";
+    // Nothing selected: fall back to a whole paragraph rather than a cut that
+    // would end mid-word, which is what the card would print.
+    let fallback = "";
+    const paras = page.querySelectorAll("p");
+    for (const p of paras) {
+      const t = (p.innerText || "").trim();
+      if (t.length >= 80) { fallback = t; break; }
+    }
+    if (!fallback) fallback = (page.innerText || page.textContent || "").trim().slice(0, 400);
+    return picked || fallback;
+  }
+
+  // The maker dims the border's own buttons when the border is off, but the two
+  // pixel counts keep full strength, which reads as "still live". Tagging its
+  // fieldset lets the reader dim the row without editing the maker's files.
+  function paintBorderSet() {
+    const box = document.getElementById("qm-border-on");
+    const set = box && box.closest(".qm-set");
+    if (set) set.classList.toggle("qm-border-off", !box.checked);
+  }
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id === "qm-border-on") paintBorderSet();
+  });
+
+  function openQuote() {
+    if (!window.QuoteCardMaker) { toast("The card maker has not loaded yet."); return; }
+    const text = (quoteText || "").trim();
+    if (!text) { toast("Select some text first."); return; }
+    window.QuoteCardMaker.open({
+      quote: text,
+      author: (M && (M.authors || []).length) ? M.authors.join(", ") : "",
+      book: (M && M.title) || "",
+      cover: (KEY && !KEY.startsWith("ext:")) ? location.origin + "/cover/" + ENC : "",
+      brand: CARD_BRAND,
+      url: CARD_URL
+    });
+    paintBorderSet();
+  }
+
+  /* ============================== spritz ========================== */
+  let spritzWords = [], spritzIdx = 0, spritzTimer = null, spritzPlaying = false;
+  function spritzStyle() {
+    return prefs().speedstyle === "swift" ? "swift" : "spritz";
+  }
+  // The Swift screen's four surfaces. It used to be one near-black sheet, which
+  // is fine at night and wrong in daylight; the choice lives beside the speed
+  // reader setting. The list is inline because this is read while the settings
+  // panel is being built, before anything further down has been initialised.
+  function swiftBG(p) {
+    const v = (p || prefs()).swiftbg;
+    return ["dark", "light", "hitech", "hitechblack"].includes(v) ? v : "dark";
+  }
+  // Swift re-skins the same stage: the words, timing and keys are identical,
+  // only the look follows Kairo's reader.
+  function applySpritzStyle() {
+    const m = $("spritzmodal");
+    if (!m) return;
+    const swift = spritzStyle() === "swift";
+    m.dataset.style = swift ? "swift" : "spritz";
+    m.dataset.swiftbg = swiftBG();
+    $("spritztitle").textContent = (swift ? "Swift" : "Spritz") + " — speed read";
+    $("spritzhint2").textContent = swift
+      ? "Tap the word to pause · the guides hold your eye in place."
+      : "The red letter stays put, so your eye never moves.";
+    const btn = $("spritzbtn");
+    if (btn) btn.title = "Speed-read this chapter (" + (swift ? "Swift" : "Spritz") + ")";
+  }
+
+  // Word counts for this chapter, so a word met for the first time can be held
+  // a little longer than one the text keeps repeating. No external list.
+  let spritzFreq = new Map();
+  let spritzSaveTimer = 0;
+
+  function openSpritz() {
+    // innerText, not textContent: block elements need a break between them or
+    // the last word of one paragraph fuses with the first of the next.
+    const text = (page.innerText || page.textContent || "").replace(/\s+/g, " ").trim();
+    spritzWords = text.split(" ").filter(Boolean);
+    spritzIdx = 0;
+    spritzFreq = new Map();
+    for (const w of spritzWords) {
+      const k = w.toLowerCase().replace(/[^\p{L}\p{N}'’-]+/gu, "");
+      if (k) spritzFreq.set(k, (spritzFreq.get(k) || 0) + 1);
+    }
+    // This book's own pace, not one global number.
+    const pb = prefs();
+    if (pb.spritzWpm && $("spritzwpm")) {
+      $("spritzwpm").value = String(Math.min(700, Math.max(150, Number(pb.spritzWpm))));
+      $("spritzwpmval").textContent = $("spritzwpm").value;
+    }
+    $("spritzmodal").classList.add("on");
+    applySpritzStyle();
+    renderSpritzWord();
+    $("spritzmeta").textContent = spritzWords.length + " words";
+  }
+  // The optimum-recognition letter: one step in from the start for short
+  // words, a little further for long ones. Keeping it still is the whole
+  // trick -- the eye parks on the pivot and the words come to it.
+  function orpIndex(w) {
+    const len = w.replace(/[^\p{L}\p{N}]/gu, "").length || w.length;
+    if (len <= 1) return 0;
+    if (len <= 5) return 1;
+    if (len <= 9) return 2;
+    if (len <= 13) return 3;
+    return 4;
+  }
+
+  function renderSpritzWord() {
+    const w = spritzWords[spritzIdx] || "";
+    const i = Math.min(orpIndex(w), Math.max(0, w.length - 1));
+    const box = $("spritzword");
+    if (!box) return;
+    const L = box.querySelector(".orp-l");
+    const M = box.querySelector(".orp-m");
+    const R = box.querySelector(".orp-r");
+    L.textContent = w.slice(0, i);
+    M.textContent = w.charAt(i);
+    R.textContent = w.slice(i + 1);
+    // Slide the word so the red letter's centre sits on the pivot marks. The
+    // box is centred by the flex parent, so the shift is measured from that
+    // centre: half the full word, less the text before and half of the letter.
+    box.style.transform = "none";
+    const full = box.getBoundingClientRect().width;
+    const lw = L.getBoundingClientRect().width;
+    const mw = M.getBoundingClientRect().width;
+    box.style.transform = "translateX(" + (full / 2 - lw - mw / 2) + "px)";
+    const pct = spritzWords.length
+      ? Math.round((spritzIdx / spritzWords.length) * 100) : 0;
+    $("spritzprog").value = pct;
+    $("spritzmeta").textContent = (spritzIdx + 1) + " / " + spritzWords.length +
+      " \u00b7 " + pct + "%";
+    if (spritzStyle() !== "swift") return;
+    // Kairo's context card: the words around this one, with this one picked out.
+    const from = Math.max(0, spritzIdx - 14);
+    const to = Math.min(spritzWords.length, spritzIdx + 16);
+    $("swiftctx").innerHTML = (from ? "\u2026 " : "") +
+      spritzWords.slice(from, to).map((x, k) =>
+        from + k === spritzIdx ? "<b>" + esc(x) + "</b>" : esc(x)).join(" ") +
+      (to < spritzWords.length ? " \u2026" : "");
+    $("swiftpos").textContent = (spritzIdx + 1) + " / " + spritzWords.length;
+    $("swiftspeed").textContent = "Steady \u00b7 " +
+      (Number($("spritzwpm").value) || 300) + " wpm";
+  }
+
+  // Punctuation earns a longer look, long words a little extra, and the first
+  // few words run slowly so the reader can settle into the rhythm.
+  function spritzDelay(w) {
+    const wpm = Number($("spritzwpm").value) || 300;
+    let ms = 60000 / wpm;
+    if (/[.!?][\"'\u201d\u2019)\]]?$/.test(w)) ms *= 2.2;
+    else if (/[,;:][\"'\u201d\u2019)\]]?$/.test(w)) ms *= 1.6;
+    if (w.length > 9) ms *= 1.15;
+    if (w.length <= 2) ms *= 0.88;
+    const key = w.toLowerCase().replace(/[^\p{L}\p{N}'’-]+/gu, "");
+    const seen = spritzFreq.get(key) || 0;
+    if (seen <= 1) ms *= 1.18;      // first time in this chapter: hold it
+    else if (seen >= 8) ms *= 0.9;  // a word the book leans on: quicker
+    if (spritzIdx < 3) ms *= 1.5;
+    return Math.max(60, Math.round(ms));
+  }
+
+  function spritzTick() {
+    if (spritzIdx >= spritzWords.length) {
+      stopSpritz();
+      $("spritzmeta").textContent = "Finished \u00b7 " + spritzWords.length + " words";
+      $("spritzprog").value = 100;
+      return;
+    }
+    renderSpritzWord();
+    const delay = spritzDelay(spritzWords[spritzIdx]);
+    spritzIdx++;
+    spritzTimer = setTimeout(spritzTick, delay);
+  }
+  function startSpritz() {
+    if (spritzPlaying) return;
+    spritzPlaying = true;
+    $("spritzplay").textContent = "Pause";
+    spritzTick();
+  }
+  function stopSpritz() { spritzPlaying = false; $("spritzplay").textContent = "Play";
+    if (spritzTimer) { clearTimeout(spritzTimer); spritzTimer = null; } }
+
+  /* ============================== moonreader import ================ */
+  function doMoonImport() {
+    const f = $("moonfile").files && $("moonfile").files[0];
+    if (!f) { toast("Pick a file first."); return; }
+    $("moonstatus").textContent = "Importing\u2026";
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const b64 = (reader.result || "").split(",")[1] || "";
+      try {
+        const res = await fetch("/api/reader/moonimport", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ key: ENC, content: b64, name: f.name }) });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || "import failed");
+        st = data.state || st;
+        renderMarks();
+        $("moonstatus").textContent = "Imported " + (data.imported || 0) + " highlights.";
+        toast("MoonReader import done.");
+      } catch (e) { $("moonstatus").textContent = e.message; }
+    };
+    reader.readAsDataURL(f);
+  }
+
+  /* wiring */
+  if ($("quotebtn")) {
+    $("quotebtn").onclick = () => {
+      quoteText = captureQuote();
+      openQuote();
+    };
+  }
+  if ($("vstudybtn")) $("vstudybtn").onclick = openVocabStudy;
+  if ($("mvstudybtn")) $("mvstudybtn").onclick = openMasterVocabStudy;
+  if ($("mastertoggle")) $("mastertoggle").onclick = toggleMaster;
+  if ($("addallmaster")) $("addallmaster").onclick = copyAllToMaster;
+  // Read aloud had a key (L) but no click: the toolbar button did nothing.
+  if ($("listen")) $("listen").onclick = toggleListen;
+  if ($("autobtn")) $("autobtn").onclick = () => setAuto(!autoOn);
+  if ($("newvocab")) $("newvocab").onclick = newVocab;
+  if ($("vclose")) $("vclose").onclick = () => $("vstudy").classList.remove("on");
+  if ($("vagain")) $("vagain").onclick = () => gradeVocab("again");
+  if ($("vhard")) $("vhard").onclick = () => gradeVocab("hard");
+  if ($("vgood")) $("vgood").onclick = () => gradeVocab("good");
+  if ($("vcard")) $("vcard").onclick = flipVocab;
+  if ($("vprev")) $("vprev").onclick = () => vocabStep(-1);
+  if ($("vnext")) $("vnext").onclick = () => vocabStep(1);
+  if ($("spritzbtn")) $("spritzbtn").onclick = openSpritz;
+  if ($("moonbtn")) $("moonbtn").onclick = () => { $("moonmodal").classList.add("on"); };
+  if ($("spclose")) $("spclose").onclick = () => { stopSpritz(); $("spritzmodal").classList.remove("on"); };
+  if ($("moonclose")) $("moonclose").onclick = () => $("moonmodal").classList.remove("on");
+  if ($("moonimport")) $("moonimport").onclick = doMoonImport;
+  if ($("spritzplay")) $("spritzplay").onclick = () => spritzPlaying ? stopSpritz() : startSpritz();
+  if ($("spritzrestart")) $("spritzrestart").onclick = () => {
+    stopSpritz(); spritzIdx = 0; $("spritzprog").value = 0; renderSpritzWord(); };
+  if ($("spritzwpm")) $("spritzwpm").addEventListener("input", () => {
+    $("spritzwpmval").textContent = $("spritzwpm").value;
+    if (spritzStyle() === "swift" && $("swiftspeed")) {
+      $("swiftspeed").textContent = "Steady \u00b7 " + $("spritzwpm").value + " wpm";
+    }
+    clearTimeout(spritzSaveTimer);
+    spritzSaveTimer = setTimeout(() => {
+      const p = prefs(); p.spritzWpm = Number($("spritzwpm").value); savePrefs(p);
+    }, 400);
+  });
+  // Kairo's gesture: tap the stage to stop or start again.
+  if ($("spritzstage")) $("spritzstage").addEventListener("click", () => {
+    if (spritzStyle() !== "swift") return;
+    spritzPlaying ? stopSpritz() : startSpritz();
+  });
+
+  // Space plays and pauses, the arrows nudge the speed -- but only while the
+  // Spritz dialog is open, so they never fight the reader's own shortcuts.
+  document.addEventListener("keydown", (e) => {
+    const m = $("spritzmodal");
+    if (!m || !m.classList.contains("on")) return;
+    if (e.key === "Escape") { stopSpritz(); m.classList.remove("on"); return; }
+    if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && e.key !== "Escape") return;
+    if (e.key === " ") {
+      e.preventDefault();
+      spritzPlaying ? stopSpritz() : startSpritz();
+    } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+      e.preventDefault();
+      const s = $("spritzwpm");
+      const step = 25 * (e.key === "ArrowUp" ? 1 : -1);
+      s.value = String(Math.min(700, Math.max(150, Number(s.value) + step)));
+      $("spritzwpmval").textContent = s.value;
+    }
+  }, true);
+  ["spritzmodal", "moonmodal"].forEach((id) => {
+    const m = $(id); if (!m) return;
+    m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("on"); });
+  });
+
+  start();
+})();
