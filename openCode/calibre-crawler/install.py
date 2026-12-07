@@ -49,8 +49,8 @@ SKIP_DIRS = {"__pycache__", ".reader-cache", ".freebuff", "myResources",
 SKIP_SUFFIXES = (".pyc", ".log", ".lnk")
 
 # Never overwritten by a second run: this is the reader's own data.
-KEEP = {"config.json", "searches.json", "unread.json", "reader-state.json",
-        "reader-state.json.bak"}
+KEEP = {"config.json", "searches.json", "unread.json", "shelves.json",
+        "reader-state.json", "reader-state.json.bak"}
 
 REQUIRED = (
     "server.py", "reader.py", "reader.html", "index.html", "favicon.svg",

@@ -138,7 +138,8 @@ Notes
 - Reader state (highlights, notes, bookmarks, reading position) is stored in
   user/reader-state.json; custom theme images live in user/theme-images/.
   The user/ folder is created on first run.
-- Saved searches live in searches.json; unread marks in unread.json.
+- Saved searches live in searches.json; unread marks in unread.json;
+  Favorites and To be read in shelves.json.
 - Python standard library only - no pip install needed.
 - Running install.bat again updates the program and keeps your config.json,
   saved searches, unread marks and reader state.
