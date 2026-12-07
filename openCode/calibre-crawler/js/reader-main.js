@@ -136,6 +136,8 @@
 
   };
   const THEME_GROUPS = ["Classic", "Light", "Dark"];
+  // The reader keeps its own app theme: choosing one here must not repaint the
+  // library, and the reader's choice is saved per user through /api/ui.
   const APP_THEME_KEY = "crawlerReaderTheme";
   function applyAppTheme(id, store) {
     id = String(id || "").replace(/^kairo-dark$/, "hitech-dark")
@@ -145,7 +147,16 @@
     const tf = APP_THEMES[id] && APP_THEMES[id].font;
     if (tf) document.documentElement.style.setProperty("--app-ui", tf);
     else document.documentElement.style.removeProperty("--app-ui");
-    if (store) { try { localStorage.setItem(APP_THEME_KEY, id); } catch (e) {} }
+    if (store) {
+      try { localStorage.setItem(APP_THEME_KEY, id); } catch (e) {}
+      // Saved per user too, so a refresh (or the library page) gets it back.
+      try {
+        fetch("/api/ui", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ section: "reader", state: { theme: id } }),
+        }).catch(() => {});
+      } catch (e) {}
+    }
     const grid = $("appthemegrid");
     if (grid) {
       grid.querySelectorAll("[data-apptheme]").forEach((b) =>
@@ -156,6 +167,18 @@
     let t = "";
     try { t = localStorage.getItem(APP_THEME_KEY) || ""; } catch (e) {}
     applyAppTheme(t || "light");
+  }
+
+  // The saved per-user state is authoritative when it has a theme; localStorage
+  // is only the instant paint while this request is still in flight.
+  async function loadSavedAppTheme() {
+    try {
+      const d = await fetch("/api/ui").then((r) => r.json());
+      const saved = d.state || {};
+      const id = (saved.reader && saved.reader.theme) || "";
+      // Store it: applyPrefs() re-reads the browser copy later on.
+      if (id && APP_THEMES[id]) applyAppTheme(id, true);
+    } catch (e) { /* the stored local choice stays */ }
   }
   const THEMES_KEY = "crawlerReaderThemes";
   function savedThemes() {
@@ -868,11 +891,6 @@
           btn.append(sw, mk("span", { className: "themename", textContent: t.name }));
           btn.addEventListener("click", () => {
             applyAppTheme(id, true);
-            try {
-              const q = prefs();
-              q.appTheme = id;
-              savePrefs(q);
-            } catch (e) {}
             toast("UI theme: " + t.name);
           });
           grid.appendChild(btn);
@@ -3754,7 +3772,6 @@
   }
 
   /* ------------------------------ dictionary ------------------------- */
-  const dictCache = new Map();
 
   // The selection bar owns every action on a selection; the keyboard presses
   // its buttons rather than re-implementing highlight, note, card and lookup.
@@ -3766,8 +3783,10 @@
     if (!String(sel).trim()) return false;
     showSelBar(r);
     const bar = $("selbar");
+    // The highlight dots carry the colours, so the first one is the default
+    // rather than a colour name repeated here.
     const btn = what === "highlight"
-      ? bar.querySelector('.dot[data-c="yellow"]')
+      ? bar.querySelector(".dot[data-c]")
       : bar.querySelector('[data-do="' + what + '"]');
     if (!btn) { closeBars(); return false; }
     btn.click();
@@ -3785,24 +3804,16 @@
     box.classList.add("on");
     $("dclose").onclick = hideDict;
 
-    let entries = dictCache.get(clean.toLowerCase());
-    if (!entries) {
-      try {
-        // The server keeps a cache on this machine, so a word looked up once
-        // works offline and the browser never talks to a dictionary site.
-        const res = await fetch("/api/dict?word=" + encodeURIComponent(clean));
-        const data = await res.json().catch(() => ({}));
-        if (res.ok && Array.isArray(data.entries)) {
-          entries = data.entries;
-          dictCache.set(clean.toLowerCase(), entries);
-        } else if (res.status === 404) {
-          entries = [];
-        } else {
-          entries = null;
-        }
-      } catch (e) {
-        entries = null;
-      }
+    // The server keeps the only cache, on this machine, so a word looked up
+    // once works offline and the browser never talks to a dictionary site.
+    let entries = null;
+    try {
+      const res = await fetch("/api/dict?word=" + encodeURIComponent(clean));
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(data.entries)) entries = data.entries;
+      else if (res.status === 404) entries = [];
+    } catch (e) {
+      entries = null;
     }
     const body = $("dbody");
     if (!body) return;
@@ -4287,10 +4298,8 @@
   });
 
   document.addEventListener("keydown", (e) => {
-    const hm = $("helpmodal");
-    if (hm && hm.classList.contains("on") && e.key === "Escape") {
+    if (e.key === "Escape" && $("helpmodal").classList.contains("on")) {
       if (window.__helpClose) window.__helpClose();
-      else { hm.classList.remove("on"); hm.hidden = true; }
       return;
     }
     if (e.key === "Escape" && window.__focusModeOn) {
@@ -4347,12 +4356,8 @@
       const help = $("helpmodal");
       if (help) {
         e.preventDefault();
-        const open = help.classList.contains("on");
-        if (open) {
-          if (window.__helpClose) window.__helpClose();
-          else { help.classList.remove("on"); help.hidden = true; }
-        } else if (window.__helpOpen) window.__helpOpen();
-        else { help.hidden = false; help.classList.add("on"); }
+        if (help.classList.contains("on")) { if (window.__helpClose) window.__helpClose(); }
+        else if (window.__helpOpen) window.__helpOpen();
       }
       return;
     }
@@ -5665,8 +5670,13 @@
     // One open/close pair for the button, the `?` key and Escape, so the focus
     // always goes into the sheet and comes back to whatever opened it.
     let helpOpener = null;
+    function helpFocusables() {
+      return [...helpModal.querySelectorAll(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+        .filter((el) => !el.disabled && el.offsetParent !== null);
+    }
     function openHelp() {
-      if (!helpModal) return;
+      if (!helpModal || helpModal.classList.contains("on")) return;
       helpOpener = document.activeElement;
       helpModal.hidden = false;
       helpModal.classList.add("on");
@@ -5675,14 +5685,30 @@
       if (helpClose) helpClose.focus();
     }
     function closeHelp() {
-      if (!helpModal) return;
+      if (!helpModal || !helpModal.classList.contains("on")) return;
       helpModal.classList.remove("on");
       helpModal.hidden = true;
-      if (helpOpener && helpOpener.focus && document.contains(helpOpener)) helpOpener.focus();
+      const back = helpOpener;
       helpOpener = null;
+      // Focus goes back where it came from, but never to something inside the
+      // sheet that is now hidden.
+      if (back && back.focus && !helpModal.contains(back) && document.contains(back)) {
+        back.focus();
+      }
     }
     window.__helpOpen = openHelp;
     window.__helpClose = closeHelp;
+    if (helpModal) helpModal.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab") return;
+      const items = helpFocusables();
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) {
+        e.preventDefault(); last.focus();
+      } else if (!e.shiftKey && document.activeElement === last) {
+        e.preventDefault(); first.focus();
+      }
+    });
     if (helpBtn && helpModal) helpBtn.addEventListener("click", openHelp);
     if (helpClose && helpModal) helpClose.addEventListener("click", closeHelp);
     if (helpModal) helpModal.addEventListener("click", (e) => { if (e.target === helpModal) closeHelp(); });
@@ -7455,6 +7481,7 @@
 
     async function start() {
     applyPrefs();
+    loadSavedAppTheme();
     renderMarks();
     if (!KEY) { showShelf(); return; }
     let data;
@@ -7487,10 +7514,8 @@
         // every open, so the panel started closing itself again.
         merged.sidePinned = !!globalPrefs.sidePinned;
         savePrefs(merged);
-        if (bookPrefs.appTheme && APP_THEMES[bookPrefs.appTheme]) {
-          // Store it too: applyPrefs() re-reads the browser copy afterwards.
-          applyAppTheme(bookPrefs.appTheme, true);
-        }
+        // The app theme is one choice for the whole app now, not a property of
+        // the book: an older per-book copy must not repaint the shell on open.
       }
     } catch (e) {}
     applyPrefs();
