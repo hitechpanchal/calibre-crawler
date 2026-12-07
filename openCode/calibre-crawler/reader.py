@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import datetime
 import html
 import io
 import json
@@ -37,7 +38,20 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+# User data lives in one folder now: book state, preferences and copied theme
+# images. An older reader-state.json beside the app is copied in on first run
+# and left in place as a backup.
+USER_DIR = HERE / "user"
 STATE_PATH = HERE / "reader-state.json"
+try:
+    USER_DIR.mkdir(parents=True, exist_ok=True)
+    _user_state = USER_DIR / "reader-state.json"
+    if not _user_state.exists() and STATE_PATH.is_file():
+        _user_state.write_bytes(STATE_PATH.read_bytes())
+    if _user_state.is_file() or not STATE_PATH.is_file():
+        STATE_PATH = _user_state
+except OSError:
+    pass
 CACHE_DIR = HERE / ".reader-cache"
 
 COLORS = {"yellow", "green", "blue", "pink"}
@@ -119,11 +133,49 @@ def book_state(key: str) -> dict:
         "annotations": [dict(a) for a in (ent.get("annotations") or [])],
         "notes": [dict(n) for n in (ent.get("notes") or [])],
         "cards": [dict(c) for c in (ent.get("cards") or [])],
-        "vocab": [dict(v) for v in (ent.get("vocab") or [])],
+        "vocab": [_normalize_vocab(v) for v in (ent.get("vocab") or [])],
         "last": dict(ent.get("last") or {}),
         "progress": dict(ent.get("progress") or {}),
         "prefs": dict(ent.get("prefs") or {}),
     }
+
+
+def all_notes() -> list[dict]:
+    """Every highlight and note on every book, for the library-wide search.
+
+    Quotes are kept even when a highlight has no note, because a phrase is
+    often what the reader remembers; empty entries are skipped.
+    """
+    out: list[dict] = []
+    for key, ent in (_state().get("books") or {}).items():
+        if not isinstance(ent, dict):
+            continue
+        for a in (ent.get("annotations") or []):
+            if not isinstance(a, dict):
+                continue
+            quote = str(a.get("quote") or "").strip()
+            note = str(a.get("note") or "").strip()
+            if not quote and not note:
+                continue
+            out.append({"key": key, "id": a.get("id") or "",
+                        "kind": a.get("kind") or "highlight",
+                        "color": a.get("color") or "",
+                        "chapter": a.get("chapter") or 1,
+                        "page": a.get("page") or 0,
+                        "quote": quote, "note": note})
+        for n in (ent.get("notes") or []):
+            if not isinstance(n, dict):
+                continue
+            text = str(n.get("text") or n.get("body") or "").strip()
+            quote = str(n.get("quote") or "").strip()
+            if not text and not quote:
+                continue
+            out.append({"key": key, "id": n.get("id") or "", "kind": "note",
+                        "color": n.get("color") or "",
+                        "chapter": n.get("chapter") or 1,
+                        "page": n.get("page") or 0,
+                        "quote": quote, "note": text})
+    return out
 
 
 def _mutate(key: str, fn):
@@ -159,6 +211,29 @@ def _clean_pos(pos) -> dict | None:
     return {"path": steps, "offset": offset}
 
 
+def _clean_rects(raw) -> list[dict]:
+    """Highlight boxes on a PDF page, as fractions of the page (0..1).
+
+    A PDF has no DOM to re-find a range in after the next render, so a
+    highlight remembers the boxes it covered instead of node paths.
+    """
+    if not isinstance(raw, list):
+        return []
+    out: list[dict] = []
+    for item in raw[:200]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            x, y, w, h = (float(item.get(k)) for k in ("x", "y", "w", "h"))
+        except (TypeError, ValueError):
+            continue
+        if not all(-0.01 <= v <= 1.01 for v in (x, y, w, h)) or w <= 0 or h <= 0:
+            continue
+        out.append({k: round(v, 4) for k, v in (("x", x), ("y", y),
+                                               ("w", w), ("h", h))})
+    return out
+
+
 def _clean_ann(ann: dict) -> dict:
     now = time.strftime("%Y-%m-%dT%H:%M:%S")
     kind = "highlight" if str(ann.get("kind")) == "highlight" else "note"
@@ -166,6 +241,10 @@ def _clean_ann(ann: dict) -> dict:
         chapter = max(1, int(ann.get("chapter") or 1))
     except (TypeError, ValueError):
         chapter = 1
+    try:
+        page = max(0, int(ann.get("page") or 0))
+    except (TypeError, ValueError):
+        page = 0
     color = norm_color(ann.get("color"))
     return {
         "id": str(ann.get("id") or "")[:40],
@@ -178,6 +257,10 @@ def _clean_ann(ann: dict) -> dict:
         "created": str(ann.get("created") or "")[:40] or now,
         "start": _clean_pos(ann.get("start")),
         "end": _clean_pos(ann.get("end")),
+        # PDF page-view highlights: the page and the boxes on it. Reflowed
+        # EPUB/PDF highlights leave both empty, so old files read unchanged.
+        "page": page,
+        "rects": _clean_rects(ann.get("rects")),
     }
 
 
@@ -340,6 +423,13 @@ def _clean_vocab(raw: dict) -> dict:
         chapter = max(1, int((raw or {}).get("chapter") or 1))
     except (TypeError, ValueError):
         chapter = 1
+    try:
+        box = max(0, min(4, int((raw or {}).get("box", 0))))
+    except (TypeError, ValueError):
+        box = 0
+    due = str((raw or {}).get("due") or "").strip()[:10]
+    if not due:
+        due = datetime.date.today().isoformat()
     return {
         "id": str((raw or {}).get("id") or "")[:40],
         "word": " ".join(str((raw or {}).get("word") or "").split())[:120],
@@ -353,7 +443,24 @@ def _clean_vocab(raw: dict) -> dict:
         "book": str((raw or {}).get("book") or "")[:200],
         "created": str((raw or {}).get("created") or "")[:40]
         or time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "box": box,
+        "due": due,
     }
+
+
+def _normalize_vocab(raw) -> dict:
+    v = dict(raw or {})
+    try:
+        box = max(0, min(4, int(v.get("box", 0))))
+    except (TypeError, ValueError):
+        box = 0
+    v["box"] = box
+    due = str(v.get("due") or "").strip()[:10]
+    if not due:
+        due = datetime.date.today().isoformat()
+    v["due"] = due
+    # ensure word/meaning etc? trust stored
+    return v
 
 
 def add_vocab(key: str, raw: dict) -> dict:
@@ -407,6 +514,53 @@ def delete_vocab(key: str, card_id: str) -> bool:
     return bool(_mutate(key, work))
 
 
+# Spaced repetition (Leitner boxes) for vocabulary. Each word carries a
+# `box` (0..4) and a `due` date (ISO). Reviewing moves it between boxes;
+# only words whose `due` is today or earlier are shown in a review session.
+BOX_INTERVALS = [1, 2, 4, 7, 14]
+
+
+def _review_vocab_item(item: dict, grade: str) -> dict:
+    grade = grade if grade in ("again", "hard", "good") else "good"
+    box = item.get("box", 0)
+    try:
+        box = max(0, min(4, int(box)))
+    except (TypeError, ValueError):
+        box = 0
+    if grade == "again":
+        box = 0
+    elif grade == "hard":
+        box = max(0, box - 1)
+    elif grade == "good":
+        box = min(4, box + 1)
+    item["box"] = box
+    item["due"] = (datetime.date.today()
+                   + datetime.timedelta(days=BOX_INTERVALS[box])).isoformat()
+    return item
+
+
+def review_vocab(key: str, card_id: str, grade: str) -> dict | None:
+    def work(ent: dict) -> dict | None:
+        for v in ent["vocab"]:
+            if v.get("id") == card_id:
+                _review_vocab_item(v, grade)
+                return dict(v)
+        return None
+
+    return _mutate(key, work)
+
+
+def review_master_vocab(card_id: str, grade: str) -> dict | None:
+    def work(lst: list) -> dict | None:
+        for v in lst:
+            if v.get("id") == card_id:
+                _review_vocab_item(v, grade)
+                return dict(v)
+        return None
+
+    return _mutate_master(work)
+
+
 # --------------------------------------------------------------------------
 # master vocabulary list (across all books)
 # --------------------------------------------------------------------------
@@ -424,7 +578,7 @@ def _mutate_master(fn):
 
 def master_vocab() -> list[dict]:
     """Every word saved across all books, newest last."""
-    return [dict(v) for v in (_state().get("vocab") or [])]
+    return [_normalize_vocab(v) for v in (_state().get("vocab") or [])]
 
 
 def add_master_vocab(raw, source: str = "") -> dict:
@@ -481,7 +635,7 @@ def add_master_from_book(key: str, card_id: str = "",
     for v in words:
         card = {k: v.get(k) for k in ("word", "meaning", "kind", "lang",
                                       "pos", "phonetic", "chapter",
-                                      "chapter_title")}
+                                      "chapter_title", "box", "due")}
         if book_title:
             card["book"] = book_title
         saved = add_master_vocab(card, source=book_title or key)
@@ -499,8 +653,15 @@ def delete_master_vocab(card_id: str) -> bool:
     return bool(_mutate_master(work))
 
 
-def save_position(key: str, chapter: int, offset: float, total: int = 0) -> dict:
-    """Remember where the reader is, and keep the progress of the book."""
+def save_position(key: str, chapter: int, offset: float, total: int = 0,
+                  anchor=None) -> dict:
+    """Remember where the reader is, and keep the progress of the book.
+
+    Along with the fraction of the chapter, the reader may send an `anchor`:
+    the text node path and offset at the top of the page. Restoring from that
+    text keeps the place exact even when images or webfonts change how tall
+    the chapter is between one visit and the next.
+    """
     try:
         chapter = max(1, int(chapter))
         offset = min(1.0, max(0.0, float(offset)))
@@ -508,9 +669,28 @@ def save_position(key: str, chapter: int, offset: float, total: int = 0) -> dict
     except (TypeError, ValueError):
         chapter, offset, total = 1, 0.0, 0
 
+    spot = None
+    if isinstance(anchor, dict):
+        path = anchor.get("path")
+        if isinstance(path, list) and 0 < len(path) <= 64 and all(
+                isinstance(i, int) and not isinstance(i, bool)
+                and 0 <= i < 100000 for i in path):
+            try:
+                at = max(0, min(1000000, int(anchor.get("offset") or 0)))
+                dy = max(-100000.0, min(100000.0, float(anchor.get("dy") or 0)))
+            except (TypeError, ValueError):
+                at, dy = 0, 0.0
+            text = anchor.get("text")
+            text = text[:40] if isinstance(text, str) else ""
+            spot = {"path": path, "offset": at, "dy": round(dy, 1),
+                    "text": text}
+
     def work(ent: dict) -> dict:
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
-        ent["last"] = {"chapter": chapter, "offset": round(offset, 4), "at": now}
+        last = {"chapter": chapter, "offset": round(offset, 4), "at": now}
+        if spot:
+            last["anchor"] = spot
+        ent["last"] = last
         prog = ent.get("progress") if isinstance(ent.get("progress"), dict) else {}
         percent = 0.0
         if total:
@@ -551,50 +731,68 @@ def clear_progress(key: str) -> None:
 
 
 def save_prefs(key: str, raw) -> dict:
-    """Remember this book's font/text settings so they are restored on reopen."""
-    allowed = {"font", "face", "size", "lh", "ps", "indent", "hyphen",
-               "align", "width", "feel", "theme", "padx", "pady", "padb",
-               "cols", "flow"}
+    """Remember every reading setting for this book, restored on reopen.
+
+    The reader also keeps a browser-wide copy, so a new book starts from the
+    last look; once this book has its own saved settings, those win. The
+    whitelist and the clamps are here because this JSON is written by the
+    browser and must stay small and predictable.
+    """
+    allowed = {
+        # Text and page layout
+        "font", "face", "size", "lh", "ps", "indent", "hyphen", "align",
+        "width", "feel", "feelApplied", "theme", "padx", "pady", "padb",
+        "cols", "flow",
+        "fw", "antialias", "glyphs",
+        # Page turn and reading chrome
+        "anim", "fadedir", "turnspeed", "speedstyle", "swift",
+        "pinbar", "side", "sidePinned", "sideHover", "sidePos",
+        # Background image, texture and colour overlay
+        "bgTexture", "bgImage", "bgOpacity", "bgBlend", "overlayOpacity",
+        "overlayBlend", "overlayColor", "pageBgColor", "pageTextColor",
+        # Warmth and blue-light filter
+        "bright", "blue", "blueauto",
+        # Focus reading, folds, translation language, app theme
+        "focusMode", "focusUnit", "focusWpm", "foldcolor", "foldc",
+        "lang", "appTheme",
+    }
+    bools = {"hyphen", "antialias", "glyphs", "pinbar", "side",
+             "sidePinned", "blueauto", "focusMode", "sideHover"}
+    ints = {"size": (14, 32), "cols": (1, 3), "padx": (0, 400),
+            "pady": (0, 120), "padb": (0, 200), "bgOpacity": (0, 100),
+            "overlayOpacity": (0, 100), "focusWpm": (0, 1200),
+            "bright": (20, 150), "blue": (0, 100)}
+    floats = {"lh", "ps", "indent"}
+    colours = {"overlayColor", "pageBgColor", "pageTextColor", "foldc"}
     prefs = {}
     if isinstance(raw, dict):
         for k, v in raw.items():
             if k not in allowed:
                 continue
-            if k in ("size",):
+            if k in ints:
+                lo, hi = ints[k]
                 try:
-                    prefs[k] = min(32, max(14, int(v)))
+                    prefs[k] = max(lo, min(hi, int(round(float(v)))))
                 except (TypeError, ValueError):
                     pass
-            elif k in ("lh", "ps"):
-                try:
-                    prefs[k] = float(v)
-                except (TypeError, ValueError):
-                    pass
-            elif k in ("indent",):
+            elif k in floats:
                 try:
                     prefs[k] = float(v)
                 except (TypeError, ValueError):
                     pass
-            elif k in ("padx", "pady", "padb"):
-                # The panel's own limits: side padding reaches 180 px, the
-                # top and bottom pads keep theirs.
-                top = {"padx": 400, "pady": 120, "padb": 200}[k]
-                try:
-                    prefs[k] = max(0, min(top, int(round(float(v)))))
-                except (TypeError, ValueError):
-                    pass
-            elif k in ("hyphen",):
+            elif k in bools:
                 prefs[k] = bool(v)
-            elif k in ("cols",):
-                try:
-                    prefs[k] = min(3, max(1, int(v)))
-                except (TypeError, ValueError):
-                    pass
-            elif k in ("flow",):
+            elif k in colours:
+                if isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v):
+                    prefs[k] = v.lower()
+            elif k == "flow":
                 if v in ("pages", "scroll"):
                     prefs[k] = v
-            else:
-                prefs[k] = v
+            elif k == "bgImage":
+                if isinstance(v, str):
+                    prefs[k] = v[:1000]
+            elif isinstance(v, (str, int, float, bool)):
+                prefs[k] = str(v)[:80] if isinstance(v, str) else v
 
     def work(ent: dict) -> dict:
         ent["prefs"] = prefs
@@ -1326,10 +1524,6 @@ def _decode_doc(raw: bytes) -> str:
         except (UnicodeDecodeError, LookupError):
             continue
     return raw.decode("utf-8", "replace")
-
-
-def _local(tag: str) -> str:
-    return str(tag).rsplit("}", 1)[-1].lower()
 
 
 def _prune_toc(nodes: list[dict]) -> list[dict]:
@@ -2097,53 +2291,6 @@ def _cmap_decode(raw: bytes, entry) -> str | None:
     return "".join(out)
 
 
-def _pdf_font_maps(data: bytes) -> dict:
-    """Resource font name -> ToUnicode map, for every font that has one."""
-    to_unicode: dict[int, int] = {}
-    for m in re.finditer(rb"(\d+)\s+0\s+obj\s*<<((?:(?!>>).){0,40000})>>", data, re.S):
-        head = m.group(2)
-        if not re.search(rb"/Type\s*/Font", head):
-            continue
-        ref = re.search(rb"/ToUnicode\s+(\d+)\s+0\s+R", head)
-        if ref:
-            to_unicode[int(m.group(1))] = int(ref.group(1))
-    if not to_unicode:
-        return {}
-
-    fonts: dict[str, set[int]] = {}
-    for m in re.finditer(rb"/Font\s*<<((?:(?!>>).){0,20000})>>", data, re.S):
-        for name, num in re.findall(rb"/([A-Za-z0-9_.+-]+)\s+(\d+)\s+0\s+R", m.group(1)):
-            fonts.setdefault(name.decode("latin-1"), set()).add(int(num))
-
-    streams: dict[int, bytes] = {}
-    for m in re.finditer(rb"(\d+)\s+0\s+obj\s*<<((?:(?!>>).){0,40000})>>\s*stream\r?\n",
-                         data, re.S):
-        num, head = int(m.group(1)), m.group(2)
-        if num not in set(to_unicode.values()):
-            continue
-        start = m.end()
-        end = data.find(b"endstream", start)
-        if end < 0:
-            continue
-        raw = data[start:end]
-        if b"FlateDecode" in head:
-            try:
-                raw = zlib.decompress(raw.rstrip(b"\r\n"))
-            except zlib.error:
-                continue
-        streams[num] = raw
-
-    maps: dict[str, tuple] = {}
-    for name, nums in fonts.items():
-        found = {to_unicode[n] for n in nums if n in to_unicode}
-        if len(found) != 1:          # no map, or one name meaning two fonts
-            continue
-        cmap = _parse_tounicode(streams.get(found.pop(), b""))
-        if cmap:
-            maps[name] = cmap
-    return maps
-
-
 def _join_glyphs(line: str) -> str:
     """Undo per-glyph positioning: "T a b l e" -> "Table".
 
@@ -2779,15 +2926,6 @@ def forget_book(path) -> int:
     for _, book in gone:
         _shut(book)
     return len(gone)
-
-
-def close_all() -> None:
-    """Release every book this process still has open."""
-    with _BOOKS_LOCK:
-        gone = list(_BOOKS.values())
-        _BOOKS.clear()
-    for _, book in gone:
-        _shut(book)
 
 
 def open_book(fmt: str, path: Path):

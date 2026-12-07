@@ -22,6 +22,7 @@ import datetime as dt
 import glob
 import hashlib
 import csv
+import html as html_mod
 import io
 import json
 import base64
@@ -34,8 +35,10 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
+import uuid
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -43,6 +46,8 @@ from pathlib import Path
 import reader as book_reader
 
 HERE = Path(__file__).resolve().parent
+USER_DIR = HERE / "user"
+THEME_IMAGE_DIR = USER_DIR / "theme-images"
 CONFIG_PATH = HERE / "config.json"
 SEARCHES_PATH = HERE / "searches.json"
 UNREAD_PATH = HERE / "unread.json"
@@ -82,6 +87,248 @@ STORED_SOURCES = ("config", "scan", "manual")
 # --------------------------------------------------------------------------
 # configuration and the library registry
 # --------------------------------------------------------------------------
+
+import unicodedata as _ud
+
+def _normalize(s: str, case_sensitive: bool) -> str:
+    if case_sensitive:
+        return s
+    # drop accents, lowercase; keep punctuation/spaces? For contains calibre ignores them only when not case-sensitive.
+    s = s.lower()
+    s = _ud.normalize("NFD", s)
+    s = "".join(c for c in s if not _ud.combining(c))
+    return s
+
+def _count_matches(text: str, q: str, mode: str, case_sensitive: bool) -> int:
+    if mode == "regex":
+        flags = 0 if case_sensitive else re.IGNORECASE
+        try:
+            return len(re.findall(q, text, flags))
+        except re.error:
+            return 0
+    if case_sensitive:
+        if mode == "contains":
+            return text.count(q)
+        if mode == "words":
+            return len(re.findall(r"(?<![\w])" + re.escape(q) + r"(?![\w])", text))
+        if mode == "nearby":
+            parts = q.split()
+            dist = 60
+            words = parts
+            if len(parts) > 1 and parts[-1].isdigit():
+                dist = int(parts[-1]); words = parts[:-1]
+            if len(words) < 2:
+                return text.count(q)
+            # count clusters: approximate by counting occurrences of first word that have others nearby
+            cnt = 0
+            for m in re.finditer(re.escape(words[0]), text, 0 if case_sensitive else re.IGNORECASE):
+                window = text[max(0, m.start()-dist):m.start()+dist+len(words[0])]
+                if all(re.search(re.escape(w), window, 0 if case_sensitive else re.IGNORECASE) for w in words[1:]):
+                    cnt += 1
+            return cnt
+        return text.count(q)
+    # non-case-sensitive: calibre ignores punctuation/accents/spaces
+    def norm_with_map(s):
+        out = []
+        mp = []
+        for i, c in enumerate(s):
+            if c.isspace(): continue
+            if not c.isalnum(): continue
+            cc = _normalize(c, False)
+            for ch in cc:
+                if ch.isalnum():
+                    out.append(ch)
+                    mp.append(i)
+        return "".join(out), mp
+    nq, _ = norm_with_map(q)
+    if not nq:
+        return 0
+    if mode == "contains":
+        nt, _ = norm_with_map(text)
+        return nt.count(nq)
+    if mode == "words":
+        nt, mp = norm_with_map(text)
+        cnt = 0
+        i = 0
+        while True:
+            j = nt.find(nq, i)
+            if j == -1: break
+            # original boundary check
+            start_orig = mp[j]
+            end_orig = mp[j + len(nq) - 1]
+            before_ok = (start_orig == 0) or (not text[start_orig-1].isalnum())
+            after_ok = (end_orig == len(text)-1) or (not text[end_orig+1].isalnum())
+            if before_ok and after_ok:
+                cnt += 1
+            i = j + 1
+        return cnt
+    if mode == "nearby":
+        words = q.split()
+        dist = 60
+        if len(words) > 1 and words[-1].isdigit():
+            dist = int(words[-1]); words = words[:-1]
+        if len(words) < 2:
+            return norm_with_map(text)[0].count(norm_with_map(q)[0])
+        # approximate
+        nw = [norm_with_map(w)[0] for w in words]
+        nt, _ = norm_with_map(text)
+        cnt = 0
+        i = 0
+        first = nw[0]
+        while True:
+            j = nt.find(first, i)
+            if j == -1: break
+            # map normalized index back? approximate window in normalized space
+            window = nt[max(0, j-dist):j+dist+len(first)]
+            if all(w in window for w in nw[1:]):
+                cnt += 1
+            i = j + 1
+        return cnt
+    return 0
+
+def _first_match_index(text: str, q: str, mode: str, case_sensitive: bool):
+    if mode == "regex":
+        flags = 0 if case_sensitive else re.IGNORECASE
+        try:
+            m = re.search(q, text, flags)
+            return m.start() if m else None
+        except re.error:
+            return None
+    if case_sensitive:
+        idx = text.find(q)
+        return idx if idx != -1 else None
+    # non-case: normalized; find original index of first kept char of match
+    def norm_indices(s):
+        out = []
+        mp = []
+        for i, c in enumerate(s):
+            if c.isspace(): continue
+            if not c.isalnum(): continue
+            cc = c.lower()
+            import unicodedata as _u
+            cc = _u.normalize("NFD", cc)
+            cc = "".join(x for x in cc if not _u.combining(x))
+            # keep only alnum
+            for ch in cc:
+                if ch.isalnum():
+                    out.append(ch)
+                    mp.append(i)
+        return out, mp
+    nt_list, mt = norm_indices(text)
+    nt = "".join(nt_list)
+    nq_list, _ = norm_indices(q)
+    nq = "".join(nq_list)
+    j = nt.find(nq)
+    if j == -1:
+        return None
+    return mt[j] if j < len(mt) else None
+
+def _norm_map(s: str) -> tuple[str, list[int]]:
+    """Lowercase letters/digits of s, with each kept char's original index."""
+    out: list[str] = []
+    mp: list[int] = []
+    for i, c in enumerate(s):
+        if c.isspace() or not c.isalnum():
+            continue
+        cc = _normalize(c, False)
+        for ch in cc:
+            if ch.isalnum():
+                out.append(ch)
+                mp.append(i)
+    return "".join(out), mp
+
+
+def _match_ranges(text: str, q: str, mode: str,
+                  case_sensitive: bool) -> list[tuple[int, int]]:
+    """Character ranges for every occurrence of q in text."""
+    q = q.strip()
+    if not q:
+        return []
+    if mode == "regex":
+        flags = 0 if case_sensitive else re.IGNORECASE
+        try:
+            return [(m.start(), m.end()) for m in re.finditer(q, text, flags)
+                    if m.end() > m.start()]
+        except re.error:
+            return []
+    if mode == "nearby":
+        parts = q.split()
+        dist = 60
+        words = parts
+        if len(parts) > 1 and parts[-1].isdigit():
+            dist = int(parts[-1])
+            words = parts[:-1]
+        if len(words) < 2:
+            return _match_ranges(text, q, "contains", case_sensitive)
+        per_word = [_match_ranges(text, w, "words", case_sensitive)
+                    for w in words]
+        found: set[tuple[int, int]] = set()
+        for first in per_word[0]:
+            lo, hi = max(0, first[0] - dist), min(len(text), first[1] + dist)
+            chosen: list[tuple[int, int]] = []
+            for ranges in per_word:
+                hits = [r for r in ranges if r[1] >= lo and r[0] <= hi]
+                if not hits:
+                    break
+                chosen.extend(hits)
+            else:
+                found.update(chosen)
+        return sorted(found)
+    if case_sensitive:
+        if mode == "contains":
+            return [(m.start(), m.end())
+                    for m in re.finditer(re.escape(q), text)]
+        if mode == "words":
+            return [(m.start(), m.end()) for m in re.finditer(
+                r"(?<!\w)" + re.escape(q) + r"(?!\w)", text)]
+        return [(m.start(), m.end())
+                for m in re.finditer(re.escape(q), text)]
+    nt, mp = _norm_map(text)
+    nq, _ = _norm_map(q)
+    if not nq:
+        return []
+    ranges: list[tuple[int, int]] = []
+    pos = 0
+    while True:
+        i = nt.find(nq, pos)
+        if i == -1:
+            break
+        start = mp[i]
+        end = mp[i + len(nq) - 1] + 1
+        if mode == "words":
+            before_ok = start == 0 or not text[start - 1].isalnum()
+            after_ok = end >= len(text) or not text[end].isalnum()
+            if before_ok and after_ok:
+                ranges.append((start, end))
+        else:
+            ranges.append((start, end))
+        pos = i + 1
+    return ranges
+
+
+def _match_snippets(text: str, q: str, mode: str, case_sensitive: bool,
+                    limit: int = 40) -> list[str]:
+    """One preview around each occurrence, in reading order."""
+    out: list[str] = []
+    for start, end in _match_ranges(text, q, mode, case_sensitive):
+        lo = max(0, start - 90)
+        hi = min(len(text), end + 90)
+        # Start and end on whole words, so a preview does not open mid-word.
+        if lo > 0:
+            space = text.rfind(" ", 0, lo)
+            if space >= 0:
+                lo = space + 1
+        if hi < len(text):
+            space = text.find(" ", hi)
+            if space >= 0:
+                hi = space
+        snippet = text[lo:hi].strip()
+        if snippet and snippet not in out:
+            out.append(snippet)
+        if len(out) >= limit:
+            break
+    return out
+
 
 def load_config() -> dict:
     cfg = dict(DEFAULT_CONFIG)
@@ -1979,6 +2226,26 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, icon.read_bytes(), "image/svg+xml",
                                   cache="no-cache")
             return self._error(404, "no icon")
+        if path == "/header-text.svg":
+            mark = HERE / "header-text.svg"
+            if mark.is_file():
+                return self._send(200, mark.read_bytes(), "image/svg+xml",
+                                  cache="no-cache")
+            return self._error(404, "no wordmark")
+        if path == "/api/reader/theme-images":
+            images = []
+            try:
+                entries = [p for p in THEME_IMAGE_DIR.iterdir()
+                           if p.is_file() and p.suffix.lower() in self._USER_TYPES]
+                entries.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+                for p in entries[:100]:
+                    images.append({"name": p.name,
+                                   "url": "/user/theme-images/" +
+                                          urllib.parse.quote(p.name),
+                                   "bytes": p.stat().st_size})
+            except OSError:
+                images = []
+            return self._json({"images": images})
         if path == "/api/state":
             return self._state()
         if path == "/api/search":
@@ -2002,6 +2269,13 @@ class Handler(BaseHTTPRequestHandler):
             except (BrokenPipeError, ConnectionAbortedError):
                 pass
             return
+        if path == "/api/dict":
+            return self._json(dict_lookup((qs.get("word") or [""])[0]))
+        if path == "/api/notes":
+            try:
+                return self._json(notes_search((qs.get("q") or [""])[0]))
+            except sqlite3.Error as exc:
+                return self._error(500, f"database error: {exc}")
         if path == "/api/stats":
             try:
                 return self._json(do_stats())
@@ -2069,6 +2343,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, f.read_bytes(), "image/png",
                                   cache="no-cache")
             return self._error(404, "no icon")
+        if path.startswith("/user/"):
+            return self._user_file(urllib.parse.unquote(path[len("/user/"):]))
+        if path.startswith("/js/"):
+            root = (HERE / "js").resolve()
+            f = (root / urllib.parse.unquote(path[len("/js/"):])).resolve()
+            if root not in f.parents or not f.is_file():
+                return self._error(404, "no script")
+            return self._send(200, f.read_bytes(),
+                              "application/javascript; charset=utf-8",
+                              cache="no-cache")
         if path.startswith("/vendor/"):
             return self._vendor(urllib.parse.unquote(path[len("/vendor/"):]))
         return self._error(404, "not found")
@@ -2083,12 +2367,17 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/reader/upload":
             name = (urllib.parse.parse_qs(parsed.query).get("name") or [""])[0]
             return self._reader_upload(name)
+        if path == "/api/reader/theme-image":
+            ext = (urllib.parse.parse_qs(parsed.query).get("ext") or [""])[0]
+            return self._theme_image(ext)
         length = int(self.headers.get("Content-Length") or 0)
         try:
             payload = json.loads(self.rfile.read(length) or b"{}")
         except Exception:
             return self._error(400, "bad json")
 
+        if path == "/api/reader/theme-image-delete":
+            return self._theme_image_delete(payload)
         if path == "/api/open":
             target = str(payload.get("target", "viewer"))
             if target not in ("viewer", "editor", "folder"):
@@ -2321,6 +2610,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- reader ----------------------------------------------------------
     def _reader(self, what: str, qs):
+        if what == "random-book":
+            return self._random_book(qs)
         key = (qs.get("key") or [""])[0]
         target = book_target(key, (qs.get("bfmt") or [""])[0])
         if not target:
@@ -2337,18 +2628,7 @@ class Handler(BaseHTTPRequestHandler):
             path = target["path"]
             if target["fmt"] != "PDF" or not path.is_file():
                 return self._error(404, "no file")
-            data = path.read_bytes()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/pdf")
-            self.send_header("Content-Length", str(len(data)))
-            self.send_header("Content-Disposition", 'inline; filename="book.pdf"')
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            try:
-                self.wfile.write(data)
-            except (BrokenPipeError, ConnectionAbortedError):
-                pass
-            return
+            return self._pdf_file(path)
         try:
             book = book_reader.open_book(target["fmt"], target["path"])
             if what == "manifest":
@@ -2373,13 +2653,14 @@ class Handler(BaseHTTPRequestHandler):
                                    "css": css, "body_class": body_class})
             if what == "search":
                 q = (qs.get("q") or [""])[0].strip()
+                mode = (qs.get("mode") or ["contains"])[0].strip().lower()
+                case = (qs.get("case") or ["0"])[0].strip() == "1"
                 if not q:
                     return self._json({"q": "", "results": []})
                 try:
                     book = book_reader.open_book(target["fmt"], target["path"])
                 except book_reader.Unsupported as exc:
                     return self._error(422, str(exc))
-                qn = q.lower()
                 results = []
                 for ch in book.chapters:
                     n = ch["n"]
@@ -2388,15 +2669,22 @@ class Handler(BaseHTTPRequestHandler):
                     except book_reader.Unsupported:
                         continue
                     text = re.sub(r"<[^>]+>", " ", html)
+                    # Some catalogues double-escape entities; settle them before
+                    # previews show the text.
+                    text = html_mod.unescape(html_mod.unescape(text))
                     text = re.sub(r"\s+", " ", text).strip()
-                    low = text.lower()
-                    idx = low.find(qn)
-                    if idx != -1:
+                    cnt = _count_matches(text, q, mode, case)
+                    if cnt > 0:
+                        # snippet around first match
+                        idx = _first_match_index(text, q, mode, case)
+                        if idx is None: idx = 0
                         start = max(0, idx - 80)
                         end = min(len(text), idx + len(q) + 80)
                         results.append({"n": n, "title": ch.get("title", ""),
-                                        "count": low.count(qn),
-                                        "snippet": text[start:end]})
+                                        "count": cnt,
+                                        "snippet": text[start:end],
+                                        "snippets": _match_snippets(
+                                            text, q, mode, case)})
                 return self._json({"q": q, "results": results})
             if what == "asset":
                 rel = (qs.get("p") or [""])[0]
@@ -2407,6 +2695,57 @@ class Handler(BaseHTTPRequestHandler):
         except book_reader.Unsupported as exc:
             return self._error(422, str(exc))
         return self._error(404, "not found")
+
+    def _pdf_file(self, path: Path):
+        """The PDF itself, with byte ranges so the page reader can stream it.
+
+        PDF.js asks for one chunk at a time (64 KB by default); refetching a
+        200 MB scan whole just to turn to page 2 would be wasteful.
+        """
+        try:
+            size = path.stat().st_size
+        except OSError:
+            return self._error(404, "no file")
+        start, end, status = 0, size - 1, 200
+        raw = self.headers.get("Range") or ""
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", raw.strip())
+        if m and (m.group(1) or m.group(2)):
+            if m.group(1):
+                start = int(m.group(1))
+                end = int(m.group(2)) if m.group(2) else size - 1
+            else:
+                start = max(0, size - int(m.group(2)))
+            end = min(end, size - 1)
+            if start <= end:
+                status = 206
+            else:
+                self.send_response(416)
+                self.send_header("Content-Range", f"bytes */{size}")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+        length = max(0, end - start + 1)
+        self.send_response(status)
+        self.send_header("Content-Type", "application/pdf")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if status == 206:
+            self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Disposition", 'inline; filename="book.pdf"')
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            with path.open("rb") as fh:
+                fh.seek(start)
+                left = length
+                while left > 0:
+                    chunk = fh.read(min(256 * 1024, left))
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+                    left -= len(chunk)
+        except (BrokenPipeError, ConnectionAbortedError):
+            pass
 
     def _send_download(self, body: bytes, ctype: str, filename: str):
         ascii_name = re.sub(r"[^A-Za-z0-9._ -]", "_", filename) or "notes.txt"
@@ -2478,6 +2817,9 @@ class Handler(BaseHTTPRequestHandler):
                 card = book_reader.add_vocab(key, payload.get("card") or {})
             elif op == "delete":
                 book_reader.delete_vocab(key, str(payload.get("id", "")))
+            elif op == "review":
+                book_reader.review_vocab(key, str(payload.get("id", "")),
+                                       str(payload.get("grade") or "good"))
             else:
                 return self._error(400, "unknown operation")
         except book_reader.Unsupported as exc:
@@ -2505,6 +2847,9 @@ class Handler(BaseHTTPRequestHandler):
                     str(payload.get("book") or ""))
             elif op == "delete":
                 book_reader.delete_master_vocab(str(payload.get("id", "")))
+            elif op == "review":
+                book_reader.review_master_vocab(str(payload.get("id", "")),
+                                              str(payload.get("grade") or "good"))
             elif op != "list":
                 return self._error(400, "unknown operation")
         except book_reader.Unsupported as exc:
@@ -2596,7 +2941,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, "unknown book")
         return self._json({"ok": True, "last": book_reader.save_position(
             key, payload.get("chapter"), payload.get("offset"),
-            payload.get("total") or 0)})
+            payload.get("total") or 0, payload.get("anchor"))})
 
     def _reader_prefs(self, payload):
         key = str(payload.get("key", ""))
@@ -2798,15 +3143,135 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, "book not found")
         return self._json(book)
 
+    def _random_book(self, qs):
+        import random
+        libs = active_libraries()
+        if not libs:
+            return self._error(404, "no libraries")
+        # The reader can pin the sample to one library; without a choice the
+        # sample comes from any library that is active.
+        want = (qs.get("lib") or [""])[0]
+        if want:
+            libs = [lib for lib in libs if lib["key"] == want]
+            if not libs:
+                return self._error(404, "unknown library")
+        # Try a few libraries to find one with EPUB books.
+        random.shuffle(libs)
+        for lib in libs:
+            try:
+                con = connect(lib["path"])
+            except Exception:
+                continue
+            try:
+                rows = con.execute(
+                    "SELECT b.id FROM books b "
+                    "WHERE EXISTS (SELECT 1 FROM data d WHERE d.book=b.id AND UPPER(d.format)='EPUB') "
+                    "AND EXISTS (SELECT 1 FROM books_languages_link ll JOIN languages lg ON lg.id=ll.lang_code "
+                    "WHERE ll.book=b.id AND (lg.lang_code='en' OR lg.lang_code LIKE 'en-%' OR lg.lang_code='eng'))"
+                ).fetchall()
+            except Exception:
+                con.close()
+                continue
+            bid = random.choice(rows)[0]
+            try:
+                row = con.execute("SELECT title FROM books WHERE id=?", (bid,)).fetchone()
+            except Exception:
+                row = None
+            con.close()
+            if not rows:
+                continue
+            key = f"{lib['key']}:{bid}"
+            return self._json({"key": key,
+                               "title": (row[0] if row else "") or "",
+                               "library": lib.get("name") or ""})
+        return self._error(404, "no epub books")
+
     # Third-party front-end code kept verbatim in vendor/ -- the quote-card maker
     # is copied from the Goodreads site unchanged, so it is served as files rather
     # than inlined into the reader page. Only that folder, only those four kinds.
     _VENDOR_TYPES = {
         ".js": "text/javascript; charset=utf-8",
+        ".mjs": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8",
         ".woff2": "font/woff2",
         ".png": "image/png",
+        ".bcmap": "application/octet-stream",
+        ".pfb": "application/octet-stream",
+        ".ttf": "font/ttf",
+        ".wasm": "application/wasm",
     }
+
+    _USER_TYPES = {
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+        ".svg": "image/svg+xml",
+    }
+
+    def _user_file(self, rel):
+        root = USER_DIR.resolve()
+        try:
+            target = (root / rel).resolve()
+        except (OSError, ValueError):
+            return self._error(404, "not found")
+        if root not in target.parents or not target.is_file():
+            return self._error(404, "not found")
+        ctype = self._USER_TYPES.get(target.suffix.lower())
+        if not ctype:
+            return self._error(404, "not found")
+        return self._send(200, target.read_bytes(), ctype, cache="max-age=86400")
+
+    def _theme_image(self, ext):
+        """Copy a theme image into the user folder and return its URL."""
+        ext = "." + re.sub(r"[^a-z0-9]", "", (ext or "").lower().lstrip("."))
+        if ext not in self._USER_TYPES:
+            ctype = (self.headers.get("Content-Type") or "").lower()
+            ext = (".jpg" if "jpeg" in ctype else ".png" if "png" in ctype
+                   else ".webp" if "webp" in ctype else ".gif" if "gif" in ctype
+                   else ".svg" if "svg" in ctype else ".png")
+        if ext not in self._USER_TYPES:
+            return self._error(400, "unsupported image type")
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > 20 * 1024 * 1024:
+            return self._error(400, "image is empty or too large")
+        body = self.rfile.read(length)
+        if len(body) != length:
+            return self._error(400, "incomplete image")
+        try:
+            THEME_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+            name = uuid.uuid4().hex + ext
+            (THEME_IMAGE_DIR / name).write_bytes(body)
+        except OSError as exc:
+            return self._error(500, f"could not save image: {exc}")
+        return self._json({"url": "/user/theme-images/" + name})
+
+    def _theme_image_delete(self, payload):
+        """Delete one saved theme image by its file name."""
+        raw = str(payload.get("name", "")).strip()
+        name = os.path.basename(raw)
+        if not name or name != raw or name.startswith("."):
+            return self._error(400, "invalid image name")
+        if os.path.splitext(name)[1].lower() not in self._USER_TYPES:
+            return self._error(400, "unsupported image type")
+        target = (THEME_IMAGE_DIR / name).resolve()
+        try:
+            root = THEME_IMAGE_DIR.resolve()
+        except OSError:
+            return self._error(500, "image folder unavailable")
+        if target.parent != root:
+            return self._error(400, "invalid image name")
+        if not target.is_file():
+            return self._error(404, "image not found")
+        try:
+            target.unlink()
+        except OSError as exc:
+            return self._error(500, f"could not delete image: {exc}")
+        return self._json({"ok": True, "name": name})
 
     def _vendor(self, rel):
         root = (HERE / "vendor").resolve()
@@ -2819,7 +3284,7 @@ class Handler(BaseHTTPRequestHandler):
         ctype = self._VENDOR_TYPES.get(target.suffix.lower())
         if not ctype:
             return self._error(404, "not found")
-        cache = "no-cache" if target.suffix == ".js" else "max-age=86400"
+        cache = "no-cache" if target.suffix in (".js", ".mjs") else "max-age=86400"
         return self._send(200, target.read_bytes(), ctype, cache=cache)
 
     def _cover(self, key):
@@ -2839,6 +3304,142 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, "no cover")
         return self._send(200, path.read_bytes(), "image/jpeg",
                           cache="public, max-age=86400")
+
+
+DICT_CACHE = USER_DIR / "dict-cache.json"
+_DICT_TTL = 60 * 60 * 24 * 30
+_DICT_MAX = 5000
+_DICT_LOCK = threading.Lock()
+
+
+def _trim_entries(entries: list) -> list:
+    """Only the fields the popover draws, so the cache file stays small."""
+    out = []
+    for e in entries[:3]:
+        if not isinstance(e, dict):
+            continue
+        out.append({
+            "phonetic": e.get("phonetic") or "",
+            "phonetics": [{"text": p.get("text") or p.get("unicode") or ""}
+                          for p in (e.get("phonetics") or [])[:3]
+                          if isinstance(p, dict)],
+            "meanings": [{
+                "partOfSpeech": m.get("partOfSpeech") or "",
+                "definitions": [{"definition": d.get("definition") or "",
+                                 "example": d.get("example") or ""}
+                                for d in (m.get("definitions") or [])[:4]
+                                if isinstance(d, dict)],
+            } for m in (e.get("meanings") or [])[:4] if isinstance(m, dict)],
+        })
+    return out
+
+
+def dict_lookup(word: str) -> dict:
+    """A definition, cached on this machine.
+
+    The first lookup of a word asks dictionaryapi.dev; after that the answer
+    comes from user/dict-cache.json, so repeat lookups and offline reading work
+    and the browser itself never talks to a dictionary site.
+    """
+    w = re.sub(r"[^A-Za-z'\u2019-]+", "", str(word or "")).strip()[:60].lower()
+    w = w.replace("\u2019", "'")
+    if not w:
+        return {"word": "", "entries": [], "error": "no word"}
+    try:
+        cache = json.loads(DICT_CACHE.read_text(encoding="utf-8"))
+        if not isinstance(cache, dict):
+            cache = {}
+    except Exception:
+        cache = {}
+    hit = cache.get(w)
+    now = time.time()
+    if isinstance(hit, dict) and now - float(hit.get("at") or 0) < _DICT_TTL:
+        return {"word": w, "entries": hit.get("entries") or [], "cached": True}
+    entries = None
+    try:
+        url = ("https://api.dictionaryapi.dev/api/v2/entries/en/"
+               + urllib.parse.quote(w))
+        req = urllib.request.Request(url, headers={"User-Agent": "CalibreCrawler/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as res:
+            data = json.loads(res.read().decode("utf-8"))
+        if isinstance(data, list):
+            entries = _trim_entries(data)
+        else:
+            entries = None
+    except urllib.error.HTTPError as exc:
+        # 404 is an answer: there is no English entry for this word. Cache it so
+        # the next lookup is instant and "not found" never reads as offline.
+        entries = [] if exc.code == 404 else None
+    except Exception:
+        entries = None
+    if entries is None:
+        # Offline, or the service is down: a stale answer beats an error.
+        if isinstance(hit, dict):
+            return {"word": w, "entries": hit.get("entries") or [],
+                    "cached": True, "stale": True}
+        return {"word": w, "entries": [], "offline": True}
+    with _DICT_LOCK:
+        cache[w] = {"at": now, "entries": entries}
+        if len(cache) > _DICT_MAX:
+            keep = sorted(cache.items(), key=lambda kv: float(kv[1].get("at") or 0),
+                          reverse=True)[:_DICT_MAX]
+            cache = dict(keep)
+        try:
+            DICT_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = DICT_CACHE.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, DICT_CACHE)
+        except OSError:
+            pass
+    return {"word": w, "entries": entries, "cached": False}
+
+
+def book_titles(keys) -> dict:
+    """key -> (title, authors) for whatever we can resolve, one query per library."""
+    by_lib: dict[str, list[tuple[str, int]]] = {}
+    for key in keys:
+        if str(key).startswith("ext:"):
+            continue
+        lib, book_id = parse_key(str(key))
+        if lib:
+            by_lib.setdefault(lib["key"], []).append((str(key), book_id))
+    out: dict[str, tuple[str, list[str]]] = {}
+    for pairs in by_lib.values():
+        lib = parse_key(pairs[0][0])[0]
+        ids = [p[1] for p in pairs]
+        con = connect(lib["path"])
+        try:
+            marks = ",".join("?" * len(ids))
+            found = {r["id"]: r for r in con.execute(
+                "SELECT b.id, b.title, "
+                "(SELECT group_concat(a.name,'|') FROM books_authors_link l "
+                "JOIN authors a ON a.id=l.author WHERE l.book=b.id) AS authors "
+                f"FROM books b WHERE b.id IN ({marks})", ids)}
+        finally:
+            con.close()
+        for key, bid in pairs:
+            row = found.get(bid)
+            if row:
+                out[key] = (row["title"], split_list(row["authors"]))
+    return out
+
+
+def notes_search(query: str, limit: int = 60) -> dict:
+    """Search the quotes and notes written in every book."""
+    q = (query or "").strip()
+    if len(q) < 2:
+        return {"notes": [], "q": q, "total": 0}
+    needle = q.lower()
+    items = book_reader.all_notes()
+    hits = [n for n in items
+            if needle in ((n.get("quote") or "") + " " + (n.get("note") or "")).lower()]
+    total = len(hits)
+    hits = hits[:limit]
+    titles = book_titles([h["key"] for h in hits])
+    for h in hits:
+        title, authors = titles.get(h["key"], ("", []))
+        h["title"], h["authors"] = title, authors
+    return {"notes": hits, "q": q, "total": total}
 
 
 def reading_now(limit: int = 60) -> dict:
