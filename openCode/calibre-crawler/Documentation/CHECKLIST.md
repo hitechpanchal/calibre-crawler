@@ -84,7 +84,7 @@ Last checked: 2026-12-01.
 
 ## Reading progress
 
-- Every book opened in our own reader is written to `reader-state.json`
+- Every book opened in our own reader is written to `user/reader-state.json`
   (`progress`: chapter, offset, total, percent, finished).
 - `POST /api/reader/position` fires as you move (debounced ~0.9 s), and on close.
 - The library's **Reading** button lists every book in progress with cover,
@@ -120,3 +120,177 @@ Last checked: 2026-12-01.
 | The master list stays closed until asked for | done | it sits behind a caret in its heading (`#mastertoggle` → `#masterwrap`), fetched on first open only - no request at startup |
 | Deleting a word in one list leaves the other alone | done | each copy is its own card with its own id (`m...` in `add_master_vocab`), so deleting from the book or from the master list never touches the other side |
 | Export highlights / notes / vocab, book by book, to Obsidian, Joplin and Notion | done | Marks panel → "Send to a notes app" gives three Markdown downloads from the same note body (highlights grouped by chapter, notes, and a vocabulary table): Obsidian with YAML front matter and tags, Joplin with inline `#tags`, Notion without front matter so it imports as text rather than literal YAML |
+
+## Batch 14 — focus mode chunking, PDF "Read here", fold button cleanup (2026-12-04)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Focus-mode word chunks stop at sentence boundaries (., !, ?) | done | reader.html wordGroups/groupOfIndex (O(N) highlight) |
+| Stepping advances by the whole chunk | done | focusStep word branch |
+| Change word count live while in focus mode | done | "Words: N" floating button + #focuswcount select |
+| PDF/EPUB "Read here" skips format prompt | done | showViewerMenu pdf/epub branches, bfmt param |
+| Remove overlapping Fold button in focus mode | done | removed #foldfocusbtn; corner ear + B key remain |
+| Exiting focus mode keeps reading position | done | toggleFocusMode exit branch restores scroll ratio |
+| Fix focus-mode hang after ~10 lines | done | O(N) highlight instead of O(n^2) wordGroups on scroll |
+
+## Batch 15 — focus mode, in-book search, themes and spread (2026-12-04)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Focus mode starts paused and waits for Space | done | toggleFocusMode / focusPaused init |
+| Focus word chunks stop at sentence boundaries (., !, ?) | done | wordGroups / groupOfIndex |
+| Stepping advances by the whole chunk | done | __focusStep word branch |
+| Change word count live while in focus mode (1–10) | done | "Words: N" floating button + Ctrl+↑/Ctrl+↓ |
+| WPM keyboard shortcut changes by 5 WPM | done | Shift+↑/Shift+↓ via __adjustAutoWpm |
+| Exiting focus mode marks current focus in #CC0000, persists across refresh | done | crawlerFocusBookmark in localStorage |
+| Focus mode persists across refresh | done | focusFirst() on chapter paint |
+| Remove "Focus unit"/"Focus word count" from Reading settings menu | done | reader.html settings menu |
+| In-book search (Contains/Whole words/Regex/Nearby, case, scope, grouped) | done | /api/reader/search + side panel |
+| Help menu listing all keyboard shortcuts | done | ? button + overlay modal |
+| Mark a group of words in normal mode to start focus from | done | selection + F via focusStartFromSelection |
+| Spread (A4) half-page fix on refresh/reopen and side panel | done | applyCols snap + setSide recompute |
+| Focus-mode N/P fixed to call __focusStep | done | key handler |
+| Service worker updateViaCache "none" | done | reader.html SW registration |
+| 67 themes in library and reader | done | theme gallery |
+
+## Batch 16 — image fitting, page colours, user folder (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Cover page image resizes to fit | done | `#page.coverpage img` rules + cover class in `openChapter` paint |
+| All large book images resize to fit | done | `#page img` / `#page svg` max-width, max-height, object-fit |
+| Theme setting for background colour | done | Theme → Page colours → Background colour (`pagebgcolor`), per-book `pageBgColor` |
+| Theme setting for text/font colour | done | Theme → Page colours → Text colour (`pagetextcolor`), per-book `pageTextColor` |
+| Reset page colours to the theme | done | Reset colours button clears both overrides |
+| Custom theme image copied into a user folder | done | `POST /api/reader/theme-image` → `user/theme-images/`, served by `GET /user/...` |
+| User folder for book/user settings | done | `user/reader-state.json` (migrated from root on first run), `user/theme-images/` |
+| Theme panel buttons keep their labels | done | `data-reset` on Apply/Save/Delete/Set/Clear/Reset colours so the shortcut painter skips them |
+
+## Batch 17 — E-ink (Kindle) feel (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| One more e-ink feel like Boox / Kindle | done | reader feel `eink`, "E-ink (Kindle)" in the Feel menu |
+| Paper-white / ink-black matte palette | done | `html[data-feel="eink"]` light/sepia/dark rules |
+| E-ink-like pictures | done | grayscale + slight contrast on book images and cover |
+
+## Batch 18 — readable text in every app theme (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Check font visibility for all app themes | done | contrast audit of all 67 themes in `index.html` and `reader.html` |
+| Use correct font colours so text is visible | done | failing foregrounds moved to 4.5:1; 2,680 pairs pass in both files |
+
+## Batch 19 — page colour through background textures (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Background colour visible when a texture is applied | done | texture layer blended with `--paper`; fade layer reads `--paper` |
+| Blend modes for the texture | done | Theme → Page background → Texture blend (Overlay default, Multiply, Soft light, Screen, Luminosity, Normal) |
+
+## Batch 20 — search panel with match previews (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| One toolbar button opens a search panel | done | `#findbtn` / `#findpanel` in the reader header |
+| All existing search controls, neatly organised | done | phrase, mode, case, scope, previous/next, clear, return |
+| List every location of the searched phrase | done | `/api/reader/search` returns `snippets` per occurrence; panel lists each one |
+| Preview with the phrase highlighted and bold | done | `.fprow .fpsnippet mark.find-hit` at 700 weight; click opens that match |
+
+## Batch 21 — book-specific settings (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Save theme with each book | done | `prefs.theme` + `prefs.appTheme` in the book record |
+| Save font size and typography | done | size, font, spacing, margins, columns, flow |
+| Save position | done | existing per-book `last` / `progress` |
+| Save marks, vocabulary and highlights | done | existing per-book annotations, notes, cards and vocab |
+| Save the rest of the look | done | background image/texture, blend, overlay, warmth, folds, focus settings |
+| Restore all of it on reopen | done | manifest `state.prefs` merged over the browser fallback |
+
+## Batch 22 — side panel hide and edge (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Toolbar button hides the side panel | done | `#sidebtn` in the reader header |
+| Toolbar button brings it back | done | same button toggles; `S` still works |
+| Hiding means hover does not reopen it | done | Page layout → Reopen side panel on edge hover (off hides the sliver) |
+| Side panel can sit on the right | done | Page layout → Side panel: Left / Right |
+| Choice belongs to the book | done | `side`, `sidePinned`, `sideHover`, `sidePos` saved in book prefs |
+
+## Batch 23 — SVG header wordmark (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Use the supplied SVG instead of library title text | done | `.brandmark` mask from `/header-text.svg` |
+| Keep it readable in every app theme | done | mask filled with `currentColor` |
+
+## Batch 24 — feel + right panel polish (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Make Feel actually change reading | done | feel presets write leading, paragraph spacing and measure |
+| Mirror tab icons on the right panel | done | `aside` row-reverse; rail and tab mark move right |
+| Right-align panel text on the right | done | pane, side headings and Contents rows |
+| Keep the bookmark fold off the right panel | done | fold measured against the shell; repainted on panel show/hide |
+
+## Batch 25 — saved custom textures (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| See images already in `theme-images` | done | `/api/reader/theme-images` + gallery in Theme → Page background |
+| Preview them | done | `.bgthumb` image thumbnails |
+| Select one | done | click sets `bgImage` and `bgTexture: custom`; current image outlined |
+| Know when none exist | done | “No saved images yet — upload one above.” |
+
+## Batch 26 — texture cleanup + focus marker (2026-12-05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Delete saved textures | done | × on each thumbnail → `POST /api/reader/theme-image-delete` |
+| Clear background when deleting the selected image | done | delete handler resets `bgImage` / `bgTexture` |
+| Focus-exit red mark clears on re-entering focus | done | `clearFocusBookmark()` on focus start removes highlight and storage |
+| Mark the actual last-focused words | done | saved block + character offset, rendered with `::highlight(crawler-focus-bookmark)` |
+| Ship the installable PWA shell | done | packer/installer include `sw.js`, manifest, offline page and PNG favicon |
+
+## Batch 27 — keyboard shortcuts in Help and docs (2026-12-06)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Library page shortcuts in Help | done | `index.html` `#helpMenu` → Keyboard — library |
+| All reader shortcuts in Help | done | `reader.html` `#helpmodal`: Reading, Text and light, Focus mode, Find, PDF, Speed reader, Flashcards, Vocabulary |
+| Documentation updated | done | `OVERVIEW.md` / `OVERVIEW.html` shortcut reference, `BUILD_LOG.md` Phase 27, `MASTER_PROMPT.md` amendment, this batch |
+
+## Batch 28 — `?` opens the reader Help overlay (2026-12-07)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Real `?` key opens the reader Help overlay | done | `reader.html` main keydown handler, beside Escape |
+| Same key closes an open overlay | done | toggles `#helpmodal` `on` / `hidden`, resets scroll |
+| Does not steal typed `?` | done | after the `typing` guard (inputs, dialogs, overlays) |
+| Shortcut listed in Help and docs | done | `#helpmodal` Reading table; `OVERVIEW.md` / `OVERVIEW.html` |
+
+## Batch 29 — shortcut audit (2026-12-07)
+
+| Checked | Result | Where |
+|---------|--------|-------|
+| Library `?` menu vs the code | matched; `E`/`F`/`j`/`k` now ignore Ctrl/Alt/Meta | `index.html` keyboard handler |
+| Reader Help overlay vs the code | matched except the two rows below | `reader.html` |
+| `Shift + -` (smaller text) | fixed: `keyCombo()` maps `_` to `-` | `reader.html` `keyCombo` |
+| `Ctrl/Cmd + F` also toggled focus mode | fixed: bare-letter guard on A/L/S/F | `reader.html` main keydown |
+| `↑`/`↓` in a one-chapter book | wording corrected: it turns the page | Help, `OVERVIEW.md`, `OVERVIEW.html` |
+
+## Batch 30 — the ten follow-ups (2026-12-07)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Help overlay keeps the keyboard | done | `helpmodal` in the overlay guard; focus in, focus back |
+| Help overlay is a dialog | done | `role="dialog"`, `aria-modal`, `aria-labelledby` |
+| Every reading shortcut rebindable | done | `DEFAULT_KEYS` + `hit()`; Settings → Keyboard lists 18 actions |
+| Keyboard selection actions | done | `H`, `Shift+N`, `C`, `D` press the selection bar's buttons |
+| Dictionary lookup stays local | done | `GET /api/dict` + `user/dict-cache.json` |
+| Search notes across books | done | `GET /api/notes?q=` + Notes view in the More menu |
+| Continue reading shelf | done | `#shelf` above the grid, from `/api/reading-now` |
+| `reader.html` split | done | `js/reader-main.js` (352 KB) via `tools/split_reader.py` |
+| Speed reader per book + frequency | done | `prefs.spritzWpm`, chapter word counts in `spritzDelay` |
+| Shortcut/Help check script | done | `tools/check_help.py` (file check, `--http` probe) |

@@ -7,10 +7,18 @@ not) is in `RESOURCES_ADOPTED.md`; the chronology is `BUILD_LOG.md` and the
 request list `CHECKLIST.md`.
 
 ## Reader experience
-- ✅ Full-text search inside the open book (find in page + jump to location)
-- ⏳ Bookmarks + notes persisted in `reader-state.json` (extend schema)
+- ✅ Full-text search inside the open book: Contains / Whole words / Regex /
+  Nearby, case sensitivity, whole-book or current chapter, grouped results
+- ✅ Bookmarks (folds) + notes persisted in `user/reader-state.json`
 - ✅ Text-to-speech via browser `speechSynthesis` (no backend changes)
-- ✅ Dark / sepia themes (night preset optional)
+- ✅ Dark / sepia themes plus per-book Background / Text colour overrides
+- ✅ Large images and cover pages scale to fit the page
+- ✅ Custom theme images copied into `user/theme-images/`, with saved-image
+  previews and deletion from the Theme panel
+- ✅ Focus mode: sentence-aware word chunks (1–10), pause/resume, WPM and
+  word-count shortcuts, start from a text selection, exact red exit mark that
+  clears when focus reading starts again
+- ✅ Keyboard-shortcut Help overlay (`?`)
 
 ## Library / stats
 - ⏳ Reading stats / streaks derived from reading-now data
@@ -19,7 +27,7 @@ request list `CHECKLIST.md`.
 - ✅ Export highlights/notes to Markdown / Anki / CSV / HTML / TXT
 
 ## AI (Freebuff API, OpenAI-compatible)
-- ⏳ Chapter / whole-book summary via `https://freebuff.com/api/v1/paid` from `server.py` using `OPENAI_API_KEY` in `.env`; “Summarize” button in reader toolbar; result stored in `reader-state.json` under the book key. Model allowlist + per-user daily cap.
+- ⏳ Chapter / whole-book summary via `https://freebuff.com/api/v1/paid` from `server.py` using `OPENAI_API_KEY` in `.env`;   “Summarize” button in reader toolbar; result stored in `user/reader-state.json` under the book key. Model allowlist + per-user daily cap.
 - ⏳ Auto vocabulary extraction: same AI pass pulls 10–20 key terms + definitions into the existing vocab list (separate from flashcards).
 - ⏳ “Ask this book” Q&A: small chat panel grounded in the currently open book’s text, reusing the same endpoint.
 
@@ -37,12 +45,12 @@ next — ordered by value for effort in this app.
 1. **Reading statistics** (`statistics.koplugin`) — KOReader keeps a small SQLite
    of time spent per page, capped per page so a book left open overnight does
    not count as twelve hours of reading. Port: `readSeconds` and a per-day map
-   on each book in `reader-state.json`, a session timer that ticks only while
+   on each book in `user/reader-state.json`, a session timer that ticks only while
    the reader is visible, a streak counter, and a Statistics sheet in the
    library. No new dependency.
-2. **Spaced repetition for vocabulary** (`vocabbuilder.koplugin`) — our review
-   deck is a flat shuffle; KOReader schedules lookups through SM-2 style boxes.
-   Port: `box` and `due` per word, review only what is due, Again/Hard/Good.
+2. ✅ **Spaced repetition for vocabulary** (`vocabbuilder.koplugin`) — review
+   deck now filters to due words; each word carries `box` (0–4) and `due`
+   (ISO date); Again/Hard/Good buttons reschedule via Leitner boxes.
 3. **Auto page turn** (`autoturn.koplugin`) — half-built already through the
    auto-scroll; expose a 10–120 s interval in the Speed reading panel.
 4. **Reading session timer** (`readtimer.koplugin`) — a quiet “20 minutes”
@@ -104,3 +112,34 @@ Translate), `PagedEpubReaderView.animatePageTurn` (the leaf turn is ours).
 
 ## Already shipped (see BUILD_LOG.md)
 - Faceted search, reader core, annotations, flashcards, quote maker, page-turn animations, font menu, etc.
+
+## Moon+ theme maker — feature checklist (2026-12-04)
+
+Implemented:
+- [x] Background colour (themes)
+- [x] Text colour (themes)
+- [x] Background image (upload or URL); uploaded files are copied to
+  `user/theme-images/` so the original can move or be deleted
+- [x] Background textures
+- [x] Overlay colour with transparency
+- [x] Font family, size, weight, spacing, margins
+- [x] Justified text
+- [x] Saved theme bundles (Apply/Save/Delete)
+
+Still to do:
+- [ ] Quick presets (AMOLED, Sepia, Forest, Ocean, Sunset, Nord)
+- [ ] Export a theme as a Moon+ `.mrthemes` file
+- [ ] Per-theme text colour independent of the page theme
+
+## PDF page reader — shipped (2026-12-04)
+- [x] Acrobat-style page view with single / facing / continuous layouts
+- [x] Fit page, fit width, actual size and 50–400% zoom, rotate, page box
+- [x] Text layer: select, copy, dictionary, cards, highlights and notes
+- [x] PDF highlights anchored by page + boxes, listed in Marks, exported
+- [x] Snapshots: region, page or selected passage, PNG to the clipboard
+- [x] Reflow text stays available as an option and is remembered per book
+
+Still to do:
+- [ ] Password-protected PDFs (PDF.js can ask; no prompt is wired yet)
+- [ ] Clickable links inside PDF pages
+- [ ] A page-thumbnails rail for long books

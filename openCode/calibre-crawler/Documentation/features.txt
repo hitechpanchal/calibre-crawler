@@ -97,3 +97,17 @@ Implement order should be whichever is faster.
 5. Also change the Reader setting button to a hamburger-menu as Screen light button also uses the same icon and move the button just before the pin menu button.
 
 ---
+
+1. Give option to clear the imported book that are opened from open a book option from cache.
+
+---
+A normal reader reads following formats : EPUB, MOBI, AZW3, AZW, AZW5, FB2, FB2.ZIP, FB3, FBZ, TXT, PDB, PRC, RTF, HTML, XHTML, HTM, CHM, PDF, CBZ,CBR
+
+Can we make our reader do that?
+
+
+
+6. Use the supplied header text SVG as the Calibre Crawler wordmark on the library screen.
+7. Make the reading feels apply their spacing and measure; mirror the right-side panel's tab rail and text alignment; keep the bookmark fold in front of a right panel.
+8. Show previews of images already saved in theme-images and let the reader select one for a custom texture.
+9. Delete saved textures from that gallery and keep the focus-exit red marker on the exact last-read words, clearing it when focus reading restarts.

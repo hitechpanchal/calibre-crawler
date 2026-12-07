@@ -1,6 +1,6 @@
 # Calibre Crawler — Build Log (living document)
 
-> Last amended: 2026-12-03. Append a dated entry whenever a feature ships.
+> Last amended: 2026-12-05. Append a dated entry whenever a feature ships.
 
 ## Phase 0 — Foundation
 - Python-stdlib-only HTTP server over Calibre `metadata.db` (read-only).
@@ -532,3 +532,448 @@
   chapter." (book boundaries still toast). `step()` guarded by the `turning`
   flag; `openChapter()` sets/clears it across the animation.
 - Removed stray `console.log` debugging in `goPage`/`step`.
+
+## 2026-12-04 — focus reading audit, calibration and themes
+
+- Calibration sample: drawn from a random English EPUB across the whole
+  library (new `/api/reader/random-book`), a random chapter and a random
+  offset, and it starts at a sentence boundary, never mid-sentence. The
+  sample names the library and the book it came from.
+- Calibration is reachable outside Focus mode too: the clock button in the
+  header opens the same modal.
+- Calibration Start turns #0000CC while running and Stop turns #312A20 when
+  it stops; both reset to green/red.
+- Auto-read pace now uses the words in the focused sentence or line, not one
+  word, so a calibrated 138 wpm no longer scrolls 138 lines a minute.
+- Page background from the Moon+ theme maker: CSS textures (paper, linen,
+  grain, leather, fibre), an uploaded or linked image, and an overlay colour
+  with an opacity slider; the tint blends into the image under the text.
+
+## 2026-12-04 — native PDF page reader
+
+- PDFs no longer depend on the browser's own viewer or on text reflow
+  succeeding. `vendor/pdfjs/` ships PDF.js 4.10.38 (build, cMaps and standard
+  fonts) so the reader works offline and scans render as pages.
+- `GET /api/reader/file` now answers byte ranges (`206`, `Content-Range`,
+  `Accept-Ranges`), so a large PDF is streamed a chunk at a time instead of
+  being read whole for every page turn.
+- New `#pdfbar` page reader: page box with prev/next, zoom (fit page, fit
+  width, actual size, 50–400%, Ctrl `+`/`-`/`0`), layout (single, facing,
+  continuous), rotate, Copy, Snapshot and a Reflow text toggle. Page view is
+  the default for a PDF; the reflowed reading is remembered per book and still
+  one click away. A scan (no text layer) hides/refuses reflow.
+- The text layer is built from `getTextContent()` as one transparent span per
+  run, so drag-selection, Ctrl+C, the selection bar and double-click dictionary
+  all behave like an EPUB. `TextLayer` from this PDF.js build could stall with
+  no error; the explicit layer cannot.
+- PDF highlights are anchored by page and normalised boxes (`page`, `rects`,
+  cleaned in `reader.py`) and painted over the page. They survive zoom,
+  rotation, continuous scrolling and reopening. The highlight popover now
+  remembers the annotation id, so Remove and Edit note work (they silently did
+  nothing before).
+- Snapshot menu: drag a region, the current page, or the selected passage;
+  the crop is composited from the page canvas plus its highlights, turned into
+  a PNG and written to the system clipboard, with a download fallback when the
+  clipboard refuses an image.
+- Continuous mode draws only the pages around the viewport and gives back the
+  bitmaps of pages left far behind. A background tab's paused
+  `requestAnimationFrame` is replaced with a timer so a page still finishes
+  drawing when the reader returns.
+- Service worker cache bumped to `cc-shell-v2` so the new `reader.html` is
+  used instead of the cached shell.
+
+## 2026-12-04 — library theme gallery, focus pause, application overview
+
+- The library's four themes grew into a searchable gallery of **67 themes**:
+  the existing Light / Dark / Hitech / Hitech Night, plus 22 palettes ported
+  from the reference reader at `D:\myTraining\q` (Pure White, Zen,
+  Solarized, Forest, GitHub, Quiet, Kimbie, Monokai, Red Light, Forest Mist,
+  Coffee, Pure Black, Cyberneon, One Dark, Dracula, Night Owl, Cobalt2, Molten
+  Lava, Earthy Forest, in light and dark variants). Each theme fills the whole
+  library token set (panels, borders, header, chips, badges, scrollbars,
+  overlays), not just the page background. The picker groups themes into
+  Classic / Light / Dark and filters by name as you type; the choice is still
+  stored as `crawlerTheme`.
+- **Pause focus reading without leaving focus mode.** Shift+Space or the new
+  centred Pause button stops the auto-read countdown and keeps the current
+  passage dimmed; the button changes to Resume, the countdown reads "paused",
+  and the same controls restart the timer where it left off. Exiting focus
+  mode clears the paused state.
+- Added `Documentation/OVERVIEW.md`: what the application is, the Library and
+  Reader surfaces, the formats and PDF page view, focus mode (including the
+  new pause), study tools, architecture, file map, running instructions,
+  keyboard reference and current limits.
+- Service worker cache bumped to `cc-shell-v3` so the updated library and
+  reader HTML replace the cached shell.
+
+## 2026-12-04 — PDF text layer aligned with the page
+
+- Selecting text in the PDF page view landed on the line or paragraph above
+  the one under the pointer. The text layer was built with
+  `top = pageHeight - baseline - fontSize`, but `viewport.transform` already
+  flips PDF's y-up coordinates into screen y-down, so that mirrored every span
+  vertically: the canvas drew the heading at the top while its transparent
+  span sat near the bottom of the page.
+- Spans are now placed at `baseline - fontAscent`, using the font's reported
+  ascent/descent like PDF.js's own text layer, with rotation applied for
+  sideways runs. Selection, caret placement, find marks and PDF highlight
+  anchors now line up with the drawn glyphs. Verified on *Neville Goddard: The
+  Complete Reader* (565 pages) and *The Great Divorce* sample: a caret placed
+  on a visible line resolves to that line's span, and a drag across two lines
+  starts on the first clicked line.
+- Service worker cache bumped to `cc-shell-v4`.
+
+## 2026-12-04 — the library's app-theme gallery in the reader
+
+- The reader's Theme panel now carries the same searchable app-theme gallery
+  as the library: 67 themes in Classic / Light / Dark, with swatches and a
+  name filter. Choosing one saves the shared `crawlerTheme`, so the library
+  and the reader use the same chrome palette.
+- Reader app themes are scoped with a separate `data-apptheme` attribute.
+  The reading page keeps its own `data-theme` (light / sepia / dark) and its
+  `--paper`/`--ink` values, so changing the UI theme never changes the page's
+  paper or text colour. Verified with a dark page under the light Hitech
+  chrome and with Dracula chrome over a light page.
+- The reader sets `color-scheme` from the chosen chrome theme for native
+  controls, and reads `crawlerTheme` in the document head so the first paint
+  already uses it.
+- Service worker cache bumped to `cc-shell-v5`.
+
+## 2026-12-04 — responsive overlay colour picker
+
+- The page-background overlay colour did a full `savePrefs()` + `applyPrefs()`
+  on every `input` tick from the system colour picker. `applyPrefs()` re-runs
+  layout, sidebar, width, panels and the background stack, so dragging the
+  picker spent most of its time recomputing the reader.
+- The colour and opacity controls now repaint only `#textint`, using an
+  in-memory copy of the three overlay values (no repeated parse of the whole
+  preferences blob, which can contain a large background-image data URL).
+  Storage is written once the drag pauses (300 ms) or immediately on `change`.
+- Measured in the reader: 20 colour events took 0.3 ms through the new path,
+  versus 84.4 ms for the old save + `applyPrefs` path (~4.2 ms per event).
+  The tint updates live and the value survives a reload; the reader's overlay
+  settings were restored to black / 0 % after testing.
+- Service worker cache bumped to `cc-shell-v7`.
+
+## 2026-12-04 — UI theme in its own reader panel
+
+- The reader's app/UI theme gallery moved out of the book Theme panel into its
+  own header button (four-swatch icon) and `#appthemepanel`, with the same
+  search and 67 palettes. The Theme panel now only holds feel, page colour,
+  type and background; both panels close each other.
+- The app theme no longer paints the reading pane. Its palettes write
+  `--app-*` tokens and a single chrome scope maps them onto the toolbar, side
+  panel, status bar, menus, dialogs and popovers. `body`, `main`, `#scroller`
+  and `#page` keep the reading theme's `--paper`/`--ink`/`--link`, and the
+  global `color-scheme` override was removed.
+- Verified in the reader: 26 UI-theme buttons, no app-theme section in the
+  Theme panel, the two panels are mutually exclusive, and switching to Dracula
+  recoloured the header while the page paper stayed white and its link colour
+  unchanged. Restored Hitech afterwards.
+- Service worker cache bumped to `cc-shell-v8`.
+
+## 2026-12-04 — reader toolbar typefaces
+
+- The book title in the reader toolbar now uses Playfair Display (the bundled
+  card font), and the author line uses Roboto. The Playfair face is declared
+  once in the reader's font block, pointing at the existing
+  `vendor/quotecard/fonts/playfairdisplay-latin.woff2`.
+- Service worker cache bumped to `cc-shell-v9`.
+
+## 2026-12-04 — library wordmark
+
+- The library header's "Calibre Crawler" wordmark now uses Playfair Display,
+  and the existing app icon (`favicon.svg`) replaces the old accent dot beside
+  it. The Playfair face uses the same bundled card font as the reader.
+- Service worker cache bumped to `cc-shell-v10`.
+
+## 2026-12-04 — focus mode chunking, PDF "Read here", fold button cleanup
+
+- Focus mode (Word unit) now highlights a chunk of up to the chosen word count (1-10) that never crosses a sentence boundary (., !, ?): a short sentence lights up whole and the next chunk starts at the next sentence. Stepping advances by the whole chunk, not word by word. The word count can be changed live from Settings or from the floating "Words: N" button (bottom-left in focus mode), which re-applies the highlight immediately.
+- Auto-read spends time proportional to the words actually lit, so a short final sentence gets a proportionally short delay.
+- PDF (and EPUB) format chips gained a "Read here" option that opens the chosen format in the reader and skips the format prompt (bfmt=PDF / bfmt=<fmt>).
+- Removed the redundant floating "Fold" button from focus mode; folding still works through the page-corner ear and the B key. This also fixed its overlap with the "Words: N" button.
+- Exiting focus mode now restores the reading position instead of jumping to the first page (the single-column scroll position is converted back to the paged layout).
+- Fixed a main-thread hang in focus mode caused by re-running the full word-grouping pass on every scroll event; highlight computation is now O(N) with N <= 5.
+
+## Phase 15 — focus mode, in-book search, themes and spread (2026-12-04)
+
+- Focus mode starts paused and waits for Space; Shift+Space or the floating
+  Pause button pauses/resumes without leaving focus mode.
+- Focus word chunks (Word unit) grow up to 1–10 words but never cross a
+  sentence boundary (`.`, `!`, `?`); commas/colons/semicolons do not end a
+  chunk. Stepping advances by the whole chunk. The count is changed live
+  from Settings, the floating "Words: N" button, or Ctrl+↑/Ctrl+↓.
+- WPM keyboard shortcuts (Shift+↑/Shift+↓) change the pace by 5 WPM and
+  update the slider, label and scheduling.
+- Exiting focus mode marks the current passage in red (`#CC0000`); the mark
+  persists across reloads in `localStorage` (`crawlerFocusBookmark`) and is
+  replaced on the next exit. Scroll position is restored on exit.
+- Selecting text in normal mode and pressing `F` starts focus mode from that
+  passage (selection is cleared and a toast confirms).
+- A `?` button opens a Help overlay listing every keyboard shortcut.
+- "Focus unit" and "Focus word count" removed from the Reading settings menu;
+  they are changed inside focus mode.
+- In-book search mirrors the Calibre viewer: Contains / Whole words / Regex /
+  Nearby words, case sensitivity, accent/punctuation handling, scope over the
+  whole book or the current chapter, grouped results by chapter, and a
+  return-to-position link. Backend `/api/reader/search` extended with
+  `mode`/`case`.
+- The library and reader app-theme galleries now carry 67 themes; the stale
+  "26 themes" references in the docs were corrected.
+- Spread (A4) layout: snap-to-page-edge in `applyCols()` for spread mode, and
+  a delayed `applyCols()` recompute in `setSide()` when the side/bookmark panel
+  appears. Fixed half-page issue on refresh/reopen.
+- Focus-mode N/P now call `__focusStep` (not normal `step`) to match Help.
+- Service worker registration uses `updateViaCache: "none"`; cache bumped to
+  `cc-shell-v32`.
+- Focus mode persists across refresh via `focusFirst()` on chapter paint; new
+  chapters start at top after a focus edge.
+
+## Phase 16 — image fitting, page colours, user folder (2026-12-05)
+
+- Book images are constrained to the page: `max-width:100%`, a viewport-height
+  `max-height`, `height:auto` and `object-fit:contain`, so large pictures scale
+  down without distortion. Chapters titled "Cover" get `#page.coverpage`, which
+  scales the cover image up to the column/page width and keeps its ratio; SVG
+  covers are constrained too.
+- Theme → **Page colours** adds optional **Background colour** and **Text
+  colour** pickers. They write inline `--paper`/`--ink` overrides on top of the
+  chosen theme/feel, save per book, and have a **Reset colours** button.
+- New `user/` folder for user data. `user/reader-state.json` is the live reader
+  state; an older root `reader-state.json` is copied in on first run and left
+  as a backup. Custom theme images live in `user/theme-images/`.
+- The theme image picker now uploads the chosen file to
+  `POST /api/reader/theme-image`; the server writes it to
+  `user/theme-images/<uuid>.<ext>` and returns `/user/theme-images/...`, which
+  `GET /user/...` serves. Moving or deleting the original picture no longer
+  breaks the theme. The URL field still accepts a remote image URL.
+- Fixed theme-panel buttons being overwritten by the keyboard-shortcut painter:
+  Apply / Save current / Delete, Set / Clear and Reset colours now carry
+  `data-reset` so they keep their labels instead of turning into "+".
+- Service worker cache bumped to `cc-shell-v33`.
+
+## Phase 17 — E-ink (Kindle) reader feel (2026-12-05)
+
+- Added a fifth reader feel, **E-ink (Kindle)**, from the Design.md
+  E-Ink/Paper reference: paper #FDFBF7 and ink #1A1A1A for light, warm
+  #F5F0E4 / #26241F for sepia and inverted #181817 / #E8E6DD for dark.
+- The feel uses a 640px measure, 1.78 line-height, slightly tighter heading
+  tracking, grey pictures (`grayscale(1) contrast(1.05)`) and a grey text
+  selection. It sits beside Paper (e-ink) in the Feel menu and is saved per
+  book with the other text preferences.
+- Service worker cache bumped to `cc-shell-v34`.
+
+## Phase 18 — readable text in every app theme (2026-12-05)
+
+- Audited all 67 app themes in both the library (`index.html`) and the reader
+  (`reader.html`) for WCAG contrast between every foreground and the surfaces
+  it is painted on: page/panel/search/tag/badge/hover/selected rows, header,
+  buttons, links, chips and error text.
+- More than 60 themes had at least one failing pair; several had body text
+  below 2:1 (for example `classic-red-gold-light` 1.57 and `metallic-blue-dark`
+  2.56). Failing colours were moved toward black or white only as far as needed
+  to reach 4.5:1, and selection/button-hover backgrounds were adjusted where
+  their original tone could not support readable text. Passing colours were
+  left untouched, so the theme identities stay recognisable.
+- The same palette corrections were applied to the library and reader copies;
+  every one of the 2,680 checked foreground/background pairs now passes 4.5:1.
+- Service worker cache bumped to `cc-shell-v35`.
+
+## Phase 19 — page colour visible through backgrounds (2026-12-05)
+
+- The reading-page texture is now blended with the page colour instead of
+  sitting over it as a separate layer. A new **Texture blend** control under
+  Theme → Page background offers Overlay (default), Multiply, Soft light,
+  Screen, Luminosity and Normal. Overlay keeps the paper colour behind the
+  texture while letting its grain through; Multiply is stronger, and Normal
+  restores the old look.
+- The texture fade layer now fades toward `--paper` (the reading page colour)
+  rather than the app chrome's `--bg`, so a custom Background colour remains
+  the colour behind the texture at every transparency setting.
+- Applies to both the CSS textures (Paper, Linen, Grain, Leather, Fibre) and
+  an uploaded/linked custom background image.
+- Service worker cache bumped to `cc-shell-v37`.
+
+## Phase 20 — search panel with match previews (2026-12-05)
+
+- The toolbar's inline search controls moved into one **Search in book** button
+  and a panel. The panel keeps every previous control — phrase, Contains /
+  Whole words / Regex / Nearby words, case, book/chapter scope, previous/next,
+  clear and return-to-reading-position — in labelled rows instead of stretching
+  across the header.
+- Book search now returns a preview around every occurrence, not only the first
+  one per chapter. The panel groups previews by chapter and shows every match
+  with the searched phrase highlighted and bold; clicking a preview opens that
+  chapter and scrolls to that specific match. The side panel's Search results
+  tab still shows the chapter summary.
+- Preview snippets start and end on whole words, and double-escaped catalogue
+  entities are decoded before display.
+- Service worker cache bumped to `cc-shell-v38`.
+
+## Phase 21 — every reading setting belongs to its book (2026-12-05)
+
+- A book now remembers its whole reading look, not only font and page text:
+  app theme, page theme, font size and family, line spacing, margins, columns,
+  background texture/image, blend mode, colour overlay, warmth, folds, pinned
+  bars, focus-reading settings and translation language are saved with the
+  book in `reader-state.json` and restored when that book is reopened.
+- The browser-wide copy remains as the starting look for a book that has no
+  saved settings yet; the first open copies it to the book. Changes afterwards
+  stay with that book.
+- App theme is part of the book record and is re-applied after preferences so
+  opening a different book no longer loses its chosen theme.
+- Position, highlights/notes, vocabulary, cards, bookmarks/folds and progress
+  continue to be stored per book and load with the same book state.
+- Service worker cache bumped to `cc-shell-v39`.
+
+## Phase 22 — side panel hide, return and edge (2026-12-05)
+
+- The header now has a **side-panel button** beside the text controls: one
+  click hides the contents/marks panel, another brings it back. Its pressed
+  state and tooltip follow the panel.
+- Page layout settings gained **Side panel: Left / Right**, stored with the
+  book; the reading pane keeps its margin on that edge and the reopen sliver
+  moves with it. Narrow screens still slide it in from the chosen edge.
+- Page layout settings gained **Reopen side panel on edge hover**. With it off,
+  hiding the panel also hides the edge sliver, so the mouse cannot bring it
+  back; the toolbar button and the S key still can.
+- The hidden/shown state, pin state, hover behaviour and side all sync to the
+  book's settings.
+- Service worker cache bumped to `cc-shell-v40`.
+
+## Phase 23 — SVG wordmark in the library header (2026-12-05)
+
+- The library header now draws **Calibre Crawler** from the supplied
+  `myResources/header text.svg` wordmark instead of setting the name in the
+  interface font. It is served as `/header-text.svg` and used as a CSS mask
+  filled with `currentColor`, so it keeps the header's ink on every app theme.
+- Service worker cache bumped to `cc-shell-v41`.
+
+## Phase 24 — feels, mirrored side panel and the fold (2026-12-05)
+
+- **Feel now changes the reading page.** A feel is a preset for leading,
+  paragraph spacing and measure as well as colour. Choosing one writes those
+  values into the saved preferences instead of leaving older inline `--lh` /
+  `--ps` values to win over the feel stylesheet. Existing saves receive the
+  preset once when they open.
+- **Right-side panel is mirrored:** its tab rail moves to the right edge, the
+  rail hairline and active mark flip, the visible pane's text aligns right,
+  and Contents indentation grows from the right. Page margins and the edge
+  trigger already followed the chosen side.
+- **Bookmark fold stays on the page:** the fold is now positioned against the
+  shell, not the scroller, so a right panel pushes it to the page's right
+  corner in front of the panel. Showing or hiding the panel repaints it, and
+  the colour menu follows to the left of the panel.
+- Service worker cache bumped to `cc-shell-v42`.
+
+## Phase 25 — saved custom textures are visible (2026-12-05)
+
+- Custom page textures now show the images already kept in `user/theme-images`.
+  A new `GET /api/reader/theme-images` lists the supported image files, newest
+  first, and the Theme panel draws them as preview thumbnails beneath the
+  upload row.
+- Clicking a thumbnail selects that image, marks it as current, and copies its
+  URL into the image field. A freshly uploaded image appears in the gallery
+  immediately; the gallery is only shown when Texture is Custom image.
+- Service worker cache bumped to `cc-shell-v43`.
+
+## Phase 26 — texture cleanup + a reliable focus marker (2026-12-05)
+
+- Saved texture thumbnails now carry a delete control. Deleting the image in
+  use clears the background and switches the texture off; other choices are
+  left alone. `POST /api/reader/theme-image-delete` validates the name stays
+  inside `user/theme-images` before unlinking the file.
+- The red focus-exit marker is now a text range (CSS Custom Highlight) rather
+  than a DOM path captured after focus mode had wrapped words in spans. It
+  stores the containing block and character offset, so reloading lands on the
+  exact words instead of a mismatched node. Entering focus clears both the
+  highlight and the saved bookmark, so the red mark no longer persists after
+  reading resumes.
+- The ship packer and installer now carry the PWA shell (`sw.js`,
+  `manifest.webmanifest`, `offline.html`, `favicon.png`); SHIP-README points
+  reader state at `user/reader-state.json`.
+- Service worker cache bumped to `cc-shell-v44`.
+
+## Phase 27 — Help lists every shortcut (2026-12-06)
+
+- The library’s `?` menu now carries a **Keyboard — library** section beside the
+  search syntax: `/` or `Ctrl/Cmd + K` for the search box, `↓`/`j` and `↑`/`k` to
+  move, `Enter` to open, `E` to edit, `F` for the folder and `Esc` to clear the
+  selection. Its button tooltip now says so.
+- The reader’s Help overlay was rewritten from a partial list into seven
+  sections: Reading, Text and light, Focus mode, Find in book, PDF page view,
+  Speed reader (Spritz / Swift), Flashcards and Vocabulary, with a note that
+  text size and theme are rebindable in Settings → Keyboard.
+- Two stale claims were removed: the reader had only a header `?` button for
+  Help (the `?` key arrived in Phase 28), and `Ctrl/Cmd + F` is the browser’s
+  find, not the in-book panel.
+- `OVERVIEW.md` and the generated `OVERVIEW.html` carry the same tables;
+  `MASTER_PROMPT.md` and `CHECKLIST.md` were amended.
+- Service worker cache bumped to `cc-shell-v77`.
+
+## Phase 28 — `?` opens Help in the reader (2026-12-07)
+
+- The reader now answers to a real `?` key (Shift+/ on most layouts): it opens
+  the keyboard-shortcut Help overlay, and pressing it again closes it. It is
+  handled beside the existing Escape-to-close path and skipped while an input,
+  a dialog or another overlay owns the keyboard, so typing `?` in Find still
+  types a character.
+- The overlay’s Reading section lists the new key: `?` — open or close this Help
+  overlay.
+- `OVERVIEW.md` / `OVERVIEW.html` reader table gained the same row, and the
+  stale “there is no `?` key” note was corrected.
+- Service worker cache bumped to `cc-shell-v78`.
+
+## Phase 29 — shortcut audit (2026-12-07)
+
+- Every key listed in the library `?` menu and the reader Help overlay was
+  checked against its handler. Two did not work as written:
+  - `Shift + -` (smaller text) never fired. The browser reports `key === "_"`
+    for Shift+minus and `keyCombo()` only normalised `+` to `=`; `_` now maps to
+    `-`, so the saved `Shift+-` combination matches.
+  - `Ctrl/Cmd + F` toggled focus mode as well as opening the browser’s find,
+    because `A`, `L`, `S` and `F` were matched without looking at modifiers.
+    They now need a bare keypress. The library’s `E`/`F`/`j`/`k` ignore
+    Ctrl/Alt/Meta for the same reason (`Ctrl+J` was moving the selection).
+- `↑`/`↓` in a one-chapter book turns the page rather than changing chapter;
+  the reader Help and `OVERVIEW.md` / `OVERVIEW.html` now say so.
+- Everything else matched: paging, Home/End, Space, A/L/S/F, the size and theme
+  keys, focus mode (Space, N/P, arrows, U, B, `[`/`]`, Shift+↑/↓, Ctrl+↑/↓,
+  Esc/F), find (Enter, Shift+Enter, Esc), PDF (Ctrl +/-/0, Home/End, Enter in
+  the page box), Spritz (Space, ↑/↓, Esc), flashcards and vocabulary.
+- Service worker cache bumped to `cc-shell-v79`.
+
+## Phase 30 — the ten follow-ups (2026-12-07)
+
+- **Help owns the keyboard.** `#helpmodal` joined the reader’s overlay guard,
+  so `A`, `L`, `S`, `F` and the arrows no longer act on the book behind it. The
+  sheet is `role="dialog"` with `aria-modal`, opening moves focus to its close
+  button and closing returns it to whatever opened the overlay.
+- **Shortcuts are rebindable.** `DEFAULT_KEYS` now carries every reading
+  action (auto-read, listen, side panel, focus, fold, unit, next/prev unit,
+  slower/faster, help, highlight, note, card, define) and the main keydown
+  handler asks `hit(action, e)` instead of comparing letters. Settings →
+  Keyboard lists all of them with labels.
+- **Selection from the keyboard.** `H` highlights, `Shift+N` highlights with a
+  note, `C` makes a card and `D` looks a word up, by pressing the selection
+  bar’s own buttons so there is still one implementation.
+- **Local dictionary.** `/api/dict` answers from `user/dict-cache.json` and
+  only the first lookup of a word goes to dictionaryapi.dev; 404s are cached as
+  “no entry”, offline falls back to a stale entry.
+- **Notes search across books.** `/api/notes?q=` scans every book’s highlights
+  and notes, resolves titles per library and feeds a new Notes view in the
+  More menu.
+- **Continue reading shelf.** The library shows the books open in the reader,
+  newest first, with progress and a link back to the reading position.
+- **`reader.html` split.** The main script moved to `js/reader-main.js`
+  (352 KB) by `tools/split_reader.py`; the page is now 209 KB and the server
+  serves `/js/` with `no-cache`.
+- **Speed reader.** Pace is stored per book (`spritzWpm`) and dwell time follows
+  the chapter’s own word counts: a first sighting is held ~18% longer, a word
+  used eight or more times runs ~10% faster.
+- **`tools/check_help.py`.** Compares every `<kbd>` in both Help panels with the
+  handler literals, checks the rebindable defaults and the shell, and probes the
+  running server with `--http`.
+- Service worker cache bumped to `cc-shell-v80`; its shell lists
+  `/js/reader-main.js`.

@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.12.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>OVERVIEW</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      color: light-dark(#1a1a1a, #fdfdfd);
+      background-color: #fdfdfd;
+      background-color: light-dark(#fdfdfd, #1a1a1a);
+      color-scheme: light dark;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a, a:visited {
+      color: inherit;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid;
+      border-color: #e6e6e6;
+      border-color: light-dark(#e6e6e6, #4c4c4c);
+      color: #606060;
+      color: light-dark(#606060, #b6b6b6);
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid currentColor;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
+    }
+    th {
+      border-top: 1px solid currentColor;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">OVERVIEW</h1>
+</header>
+<h1 id="calibre-crawler-application-overview">Calibre Crawler —
+Application Overview</h1>
+<blockquote>
+<p>Last updated: 2026-12-05</p>
+</blockquote>
+<h2 id="what-calibre-crawler-is">What Calibre Crawler is</h2>
+<p>Calibre Crawler is a local, single-user reading desk for a Calibre
+ebook library. It runs as one small Python process on the reader’s own
+computer and opens in the browser. It does two things:</p>
+<ol type="1">
+<li><strong>Library</strong> — browse, search and inspect every book in
+one or more Calibre libraries without opening Calibre itself.</li>
+<li><strong>Reader</strong> — open a book and read it in a purpose-built
+reader with typography controls, highlights, notes, flashcards,
+vocabulary, focus mode and a native PDF page view.</li>
+</ol>
+<p>It is deliberately offline: no account, no cloud service, no
+telemetry, no external Python packages. The Calibre libraries are
+read-only. The only things the app writes are its own reader state and
+copies of files the reader opens from outside the libraries.</p>
+<h2 id="why-it-exists">Why it exists</h2>
+<p>Calibre is an excellent librarian but a heavy reading application.
+The goals here are:</p>
+<ul>
+<li><strong>Search first.</strong> Faceted search across title, author,
+series, tags, publisher, language, format and dates, with a query syntax
+for narrowing quickly.</li>
+<li><strong>Read without leaving.</strong> EPUB, MOBI, AZW3 and PDF
+books open in the same place they were found, with reading position,
+marks and study material kept with the book.</li>
+<li><strong>Own the reading experience.</strong> Page layout,
+typography, eye protection, focus mode, page turns, folds and themes are
+ours to shape, not a plugin’s.</li>
+<li><strong>Local and durable.</strong> State lives in plain JSON next
+to the app; the database files are never modified.</li>
+<li><strong>Zero-install dependencies.</strong> Python 3 standard
+library only, with PDF.js vendored for page rendering.</li>
+</ul>
+<h2 id="the-two-surfaces">The two surfaces</h2>
+<h3 id="library">Library (<code>/</code>)</h3>
+<ul>
+<li><strong>Multi-library browsing.</strong> Every Calibre
+<code>metadata.db</code> under the configured roots is discovered and
+can be selected individually or searched together (“All
+libraries”).</li>
+<li><strong>Faceted search.</strong> Filter chips for authors, series,
+tags, publishers, languages, formats and publish/added dates; free-text
+search with fields (<code>title:</code>, <code>author:</code>,
+<code>tag:</code>, <code>series:</code>, <code>pub:1960-1980</code>, …),
+<code>+</code>/<code>-</code> requirements, quoted phrases and
+<code>OR</code>.</li>
+<li><strong>Saved searches.</strong> Named queries that reappear as
+one-click chips.</li>
+<li><strong>Book grid and detail panel.</strong> Covers, format badges,
+series and tag chips; the detail panel shows the full metadata record,
+identifiers, description, formats and actions. The panel is
+resizable.</li>
+<li><strong>Reading list.</strong> A “Reading” view collects books in
+progress with their percentage, and resumes them.</li>
+<li><strong>Open a book from disk.</strong> EPUB/MOBI/AZW3/PDF files
+outside the library can be opened directly; a copy is kept in the reader
+cache and given an <code>ext:</code> key so marks and progress still
+work.</li>
+<li><strong>More menu.</strong> Library management, review and
+statistics views; rescan; settings for which external viewer/editor
+opens each format.</li>
+<li><strong>Sorting and persistence.</strong> Sort by title, author,
+published, added, series, rating, last read or size; the chosen library,
+sort and filters survive a reload.</li>
+<li><strong>67 app themes, also available in the reader.</strong> A
+searchable theme gallery in the header (and in the reader’s Theme
+panel): four signature themes (Light, Dark, Hitech, Hitech Night) plus
+light and dark palettes ported from the reference reader project. The
+gallery groups themes into Classic / Light / Dark with three filter
+buttons; the current theme’s group is shown first, and the list filters
+by name as you type. Each theme fills the whole library token set
+(panels, borders, header, chips, badges, scrollbars, overlays). Every
+foreground in every theme is checked against the surfaces it is drawn on
+to meet WCAG 4.5:1, so body, muted, dim, link, button, chip, badge and
+error text stay readable in both the library and the reader. The choice
+is stored in <code>localStorage</code> under
+<code>crawlerTheme</code>.</li>
+<li><strong>Continue reading shelf.</strong> The books you have open in the
+reader sit in a strip above the grid with their cover, author, progress bar
+and chapter, newest first; each card opens the reader where you left off.</li>
+<li><strong>Marks and notes search.</strong> The More menu has a Notes view
+that searches the quotes and notes written in every book at once and links
+each hit to its book.</li>
+<li><strong>Offline app shell.</strong> Installable PWA with a service
+worker and an offline fallback page; the library and reader load without
+a network.</li>
+</ul>
+<h3 id="reader-reader">Reader (<code>/reader</code>)</h3>
+<p>The reader is a separate page keyed by a book key
+(<code>&lt;lib&gt;:&lt;id&gt;</code> for library books,
+<code>ext:&lt;encoded path&gt;</code> for external files).</p>
+<p><strong>Formats and engines</strong></p>
+<ul>
+<li><strong>EPUB</strong> — unpacked from the zip, OPF spine parsed into
+chapters, the book’s own navigation document (EPUB 3 nav, then NCX)
+becomes the Contents panel.</li>
+<li><strong>MOBI / AZW3</strong> — unpacked with a stdlib
+reimplementation of Calibre’s <code>mobimeta</code> extraction, then
+split into chapters.</li>
+<li><strong>PDF</strong> — two modes:
+<ul>
+<li><strong>Page view (default).</strong> PDF.js renders real pages with
+an Acrobat-style bar: previous/next, page number, Fit page / Fit width /
+Actual size, 50–400 % zoom, single / facing / continuous layouts,
+rotate, Copy, a Snapshot menu and a “Reflow text” switch. Continuous
+mode renders only the pages near the viewport. A real text layer
+supports selection, copy, dictionary lookup and highlights anchored to
+page rectangles. Scanned PDFs display correctly and can be captured as
+snapshots.</li>
+<li><strong>Reflow text.</strong> The original text-extraction reader:
+per-page chapters, full typography controls and the same
+marks/notes/cards tooling, for PDFs whose text can be extracted
+cleanly.</li>
+</ul></li>
+<li><strong>Password-protected PDFs</strong> are not prompted for; the
+page view reports that it cannot open the file.</li>
+</ul>
+<p><strong>Opening a multi-format book.</strong> When a book has more
+than one format, the reader’s format chip menu offers “Read here”, which
+opens the chosen format in the reader and skips the format prompt (PDF
+passes <code>bfmt=PDF</code>; EPUB passes its format).</p>
+<p><strong>Reading experience</strong></p>
+<ul>
+<li><strong>Layouts:</strong> paged or continuous flow, one to three
+columns, measure and padding controls, click zones on the left/right
+edge to turn pages.</li>
+<li><strong>Typography:</strong> font family (including Bookerly,
+Literata, Merriweather, Garamond, Libre Caslon and others), size slider,
+line spacing, paragraph spacing, first-line indent, hyphenation,
+alignment.</li>
+<li><strong>Page turns:</strong> Apple-style curl, Google-style flip,
+slide, fade or none.</li>
+<li><strong>Reader feels:</strong> Classic, Play Books, iBooks, Paper
+(e-ink) and E-ink (Kindle) — the last uses the Design.md e-ink palette
+(#FDFBF7 paper, #1A1A1A ink), a narrow measure, flat page and grey
+pictures.</li>
+<li><strong>Reading themes:</strong> light, sepia and dark page
+treatments inside the book, independent of the library’s app theme. The
+Theme panel also has optional <strong>Background colour</strong> and
+<strong>Text colour</strong> pickers that override the theme’s paper and
+ink per book, with a Reset button.</li>
+<li><strong>Page backgrounds:</strong> paper, linen, grain, leather or
+fibre textures, or a custom image. The texture is blended with the
+reading page colour (Overlay by default, with Multiply, Soft light,
+Screen, Luminosity and Normal available), so a chosen Background colour
+stays visible through it. Custom textures preview every image already
+saved in <code>theme-images</code>, and clicking a thumbnail selects it;
+the small × on a thumbnail deletes that saved image (and clears the
+background if it was in use). A custom image chosen from anywhere on
+disk is copied into <code>user/theme-images/</code> so the theme keeps
+working if the original is moved or deleted.</li>
+<li><strong>Image fitting:</strong> large book images and cover pages
+scale down or up to fit the reading column and available height without
+distortion.</li>
+<li><strong>Eye protection:</strong> adjustable blue-light filter with
+an optional follow-time-of-day mode.</li>
+<li><strong>Focus mode:</strong> hides the chrome and dims everything
+except the passage in the middle of the screen. The unit can be a
+paragraph, sentence, line or word. When the unit is “word”, the
+highlighted chunk grows up to the chosen word count (1–10) but never
+crosses a sentence boundary (<code>.</code>, <code>!</code>,
+<code>?</code>), so a short sentence lights up whole and the next chunk
+starts at the next sentence. The word count can be changed live, both
+from Settings and from the floating “Words: N” button (bottom-left in
+focus mode) or with Ctrl+↑/Ctrl+↓. Focus mode starts paused and waits
+for Space. Auto-read advances at a calibrated words-per-minute pace,
+spending time proportional to the words actually lit; Shift+↑/Shift+↓
+adjust the WPM by 5. Shift+Space or the floating Pause button
+pauses/resumes focus reading without leaving focus mode. Selecting text
+in normal mode and then pressing <code>F</code> starts focus mode from
+that passage. Exiting focus mode marks the exact text you were reading
+in red (<code>#CC0000</code>); the mark survives a reload and is cleared
+as soon as focus reading starts again. <code>F</code> or
+<code>Esc</code> exits. A <code>?</code> button opens a Help overlay
+listing every shortcut.</li>
+<li><strong>Progress and place:</strong> chapter progress against the
+whole book, a status bar, resume-at-last-position, and rabbit-ear folds
+that mark a page and scroll offset in the chosen colour.</li>
+<li><strong>Search inside the book</strong> from one toolbar button that
+opens a search panel: Contains / Whole words / Regex / Nearby words,
+case sensitivity, accent handling, scope over the whole book or the
+current chapter, and a return-to-position link. Every occurrence is
+listed under its chapter with a preview and the searched phrase
+highlighted and bold; choosing a preview opens that chapter at the
+match. The side panel keeps a grouped chapter summary, plus a Contents
+panel and a cover thumbnail. A toolbar button hides or restores the side
+panel, Page layout can place it on the left or right (with the tab rail
+and panel text mirrored on the right), and edge-hover reopening can be
+turned off so a hidden panel stays hidden. The bookmark fold stays on
+the page’s own corner in front of the panel.</li>
+<li><strong>Per-book memory:</strong> each book keeps its own app theme,
+page theme, font and size, spacing, margins, columns, background
+image/texture and blend, colour overlay, warmth, folds and focus-reading
+settings, along with its last position, highlights, notes, vocabulary,
+cards and progress. A new book starts from the browser-wide look.</li>
+<li><strong>Read aloud</strong> with the browser’s speech synthesis,
+plus an RSVP speed-reader overlay.</li>
+</ul>
+<p><strong>Study and sharing tools</strong></p>
+<ul>
+<li>Highlights in four colours with notes; a marks list that jumps back
+and exports to Markdown, HTML or text.</li>
+<li>Book notes.</li>
+<li>Flashcards with a study mode and Anki / CSV / JSON export.</li>
+<li>Word lookup and translation with a separate vocabulary builder and a
+master vocabulary view.</li>
+<li>Keyboard actions for a selection: <code>H</code> highlights it,
+<code>Shift+N</code> highlights and notes it, <code>C</code> makes a card,
+<code>D</code> looks the word up — the same buttons as the selection bar, so
+there is one implementation of each.</li>
+<li>Dictionary lookups go through the server, which caches every answer in
+<code>user/dict-cache.json</code>: the first lookup of a word is the only one
+that leaves the machine, and repeat lookups work offline.</li>
+<li>Speed reader pace is stored per book, and the dwell time follows the
+words: a word met for the first time in a chapter is held longer than one
+the text repeats.</li>
+<li>Quote maker for turning a selection into a shareable image.</li>
+<li>PDF snapshots: a dragged region, the current page or the selected
+passage is composited to a PNG on the clipboard.</li>
+<li>Per-book export of every mark and card.</li>
+</ul>
+<h2 id="architecture">Architecture</h2>
+<pre><code>server.py          HTTP server, routing, Calibre DB queries, reader APIs,
+                   static files, PDF byte ranges, PWA endpoints
+reader.py          EPUB/MOBI/AZW3/PDF extraction, chapter model, reader state
+index.html         library UI (all CSS and JS inline)
+reader.html        reader UI and CSS; its script is js/reader-main.js
+js/reader-main.js  the reader's logic, served as one file (tools/split_reader.py)
+user/              user data (created on first run)
+user/reader-state.json  per-book annotations, notes, cards, vocabulary,
+                   position, progress and reader preferences; an older
+                   root reader-state.json is copied in and kept as backup
+user/theme-images/ copies of custom theme background images
+.reader-cache/     copies of externally opened files (uploads/)
+vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
+config.json        roots, libraries, active library, external viewers, port
+Documentation/     build log, roadmap, checklist, master prompt and this file</code></pre>
+<ul>
+<li><strong>One process, loopback only.</strong> The server binds
+<code>127.0.0.1</code> (default port 8765) and refuses a second instance
+on the same port. It is not designed to be exposed to a network.</li>
+<li><strong>Read-only libraries.</strong> <code>metadata.db</code> is
+opened read-only and book folders are never written. Reader state and
+copied theme images live in <code>user/</code>; state is written with a
+temp-file replace so a crash cannot leave half a JSON file.</li>
+<li><strong>Borrowed book files.</strong> The reader closes its handle
+when the page goes away so Calibre can still edit a book that was just
+read.</li>
+<li><strong>Plain HTTP API.</strong> JSON endpoints under
+<code>/api/</code> for search, facets, library state, settings, reader
+manifests/chapters/assets, annotations, notes, cards, vocabulary,
+positions, preferences, uploads, translation, MoonReader import/export
+and exports. PDF files are served through a byte-range endpoint so
+PDF.js can stream them.</li>
+<li><strong>No framework, no build step.</strong> The two HTML files
+carry their own CSS; the reader’s JavaScript is one served file
+(<code>js/reader-main.js</code>) split out of the page by
+<code>tools/split_reader.py</code>. The only third-party runtime is the
+vendored PDF.js.</li>
+<li><strong>Checks.</strong> <code>tools/check_help.py</code> compares both
+Help panels against the handlers and probes the served pages
+(<code>--http</code>); <code>tools/backup_snapshot.py</code> writes a
+timestamped zip of the whole app.</li>
+</ul>
+<h2 id="running-it">Running it</h2>
+<div class="sourceCode" id="cb2"><pre
+class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> calibre-crawler</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> server.py <span class="at">--port</span> 8765</span></code></pre></div>
+<p>Then open <code>http://127.0.0.1:8765/</code>. Configure the Calibre
+roots and libraries in <code>config.json</code> (or through the app’s
+library settings) and rescan. On Windows, <code>CC.bat</code> /
+<code>install.bat</code> wrap the same commands. The port can also be
+set in <code>config.json</code>.</p>
+<h2 id="keyboard-quick-reference">Keyboard quick reference</h2>
+<p>Every shortcut is also listed in the app itself: the library’s <code>?</code> Help menu holds the search syntax and the library keys, and in the reader <code>?</code> (or the header <code>?</code> button) opens a Help overlay covering reading, text and light, focus mode, find, the PDF page view, the speed reader and the study cards. Every reader action can be rebound in Settings → Keyboard, with several combinations per action.</p>
+<h3 id="library">Library (<code>/</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/</code> or <code>Ctrl/Cmd + K</code></td>
+<td>Focus the search box</td>
+</tr>
+<tr>
+<td><code>↓</code> / <code>j</code></td>
+<td>Next book</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>k</code></td>
+<td>Previous book</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Open the selected book</td>
+</tr>
+<tr>
+<td><code>E</code></td>
+<td>Edit the selected book</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>Show the selected book’s folder</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Clear the selection, or close the open menu or dialog</td>
+</tr>
+</tbody>
+</table>
+<h3 id="reader">Reader (<code>/reader</code>)</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>←</code> / <code>→</code>, <code>PageUp</code> / <code>PageDown</code></td>
+<td>Turn the page</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Previous / next chapter (one-chapter book or PDF page view: previous / next page)</td>
+</tr>
+<tr>
+<td><code>Home</code> / <code>End</code></td>
+<td>First / last chapter (PDF page view: first / last page)</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>Next page (when no text is selected)</td>
+</tr>
+<tr>
+<td><code>A</code></td>
+<td>Toggle auto-read</td>
+</tr>
+<tr>
+<td><code>L</code></td>
+<td>Toggle listen (text-to-speech)</td>
+</tr>
+<tr>
+<td><code>S</code></td>
+<td>Show / hide the side panel</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>Toggle focus mode (select text first to start from that passage)</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the open panel or dialog, stop auto-read or listening, or leave focus mode</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>Open / close the Help overlay</td>
+</tr>
+<tr>
+<td><code>Shift+=</code> / <code>Shift+-</code></td>
+<td>Larger / smaller text (rebindable)</td>
+</tr>
+<tr>
+<td><code>Shift+D</code></td>
+<td>Dark / light reading theme (rebindable)</td>
+</tr>
+<tr>
+<td><code>Ctrl/Cmd + F</code></td>
+<td>The browser’s own find, for the whole page</td>
+</tr>
+</tbody>
+</table>
+<h3 id="selection">Selection (reader, with text selected)</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>H</code></td>
+<td>Highlight the selected passage</td>
+</tr>
+<tr>
+<td><code>Shift+N</code></td>
+<td>Highlight it and write a note</td>
+</tr>
+<tr>
+<td><code>C</code></td>
+<td>Make a flashcard from it</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td>Look the selected word up</td>
+</tr>
+</tbody>
+</table>
+<h3 id="focus-mode">Focus mode</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Space</code> or <code>Shift+Space</code></td>
+<td>Pause / resume reading</td>
+</tr>
+<tr>
+<td><code>N</code> / <code>P</code></td>
+<td>Next / previous focus unit</td>
+</tr>
+<tr>
+<td>Arrows, <code>PageUp</code> / <code>PageDown</code></td>
+<td>Step one focus unit</td>
+</tr>
+<tr>
+<td><code>U</code></td>
+<td>Cycle focus unit (paragraph → sentence → line → word)</td>
+</tr>
+<tr>
+<td><code>B</code></td>
+<td>Add a fold at the current passage</td>
+</tr>
+<tr>
+<td><code>[</code> / <code>]</code></td>
+<td>Slower / faster auto-read (switches auto-read on)</td>
+</tr>
+<tr>
+<td><code>Shift+↑</code> / <code>Shift+↓</code></td>
+<td>Auto-read WPM +5 / −5</td>
+</tr>
+<tr>
+<td><code>Ctrl+↑</code> / <code>Ctrl+↓</code></td>
+<td>Words grouped (1–10)</td>
+</tr>
+<tr>
+<td><code>Esc</code> or <code>F</code></td>
+<td>Leave focus mode</td>
+</tr>
+</tbody>
+</table>
+<h3 id="find-pdf-and-study-cards">Find, PDF, speed reader and study cards</h3>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find in book</td>
+<td><code>Enter</code> / <code>Shift+Enter</code></td>
+<td>Next / previous match</td>
+</tr>
+<tr>
+<td>Find in book</td>
+<td><code>Esc</code></td>
+<td>Clear the query</td>
+</tr>
+<tr>
+<td>PDF page view</td>
+<td><code>Ctrl +</code> / <code>Ctrl -</code> / <code>Ctrl 0</code></td>
+<td>Zoom in / out / fit page</td>
+</tr>
+<tr>
+<td>PDF page view</td>
+<td><code>Home</code> / <code>End</code></td>
+<td>First / last page</td>
+</tr>
+<tr>
+<td>PDF page view</td>
+<td><code>Enter</code> in the page box</td>
+<td>Jump to that page</td>
+</tr>
+<tr>
+<td>Spritz / Swift</td>
+<td><code>Space</code></td>
+<td>Play / pause</td>
+</tr>
+<tr>
+<td>Spritz / Swift</td>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Speed up / down by 25 wpm</td>
+</tr>
+<tr>
+<td>Flashcards and vocabulary</td>
+<td><code>Space</code> or <code>Enter</code></td>
+<td>Flip the card</td>
+</tr>
+<tr>
+<td>Flashcards and vocabulary</td>
+<td><code>←</code> / <code>→</code></td>
+<td>Previous / next card (Page Up / Page Down too)</td>
+</tr>
+<tr>
+<td>Vocabulary</td>
+<td><code>1</code>/<code>A</code>, <code>2</code>/<code>H</code>, <code>3</code>/<code>G</code></td>
+<td>Grade Again / Hard / Good</td>
+</tr>
+<tr>
+<td>Any overlay</td>
+<td><code>Esc</code></td>
+<td>Close it</td>
+</tr>
+</tbody>
+</table>
+<h2 id="current-limits">Current limits</h2>
+<ul>
+<li>Calibre must own the library folders; the app only reads them. Books
+with DRM cannot be opened.</li>
+<li>Comic archives and other formats not listed above open in the
+external viewer configured in settings.</li>
+<li>There is no account system or cloud sync. Everything is local;
+MoonReader progress and notes can be imported/exported as files.</li>
+<li>Scanned PDF pages have no text to highlight; they can still be
+viewed, paged and captured.</li>
+<li>Reader state is not encrypted; it is ordinary JSON on the local
+disk.</li>
+</ul>
+</body>
+</html>

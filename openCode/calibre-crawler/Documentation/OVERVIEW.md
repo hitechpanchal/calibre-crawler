@@ -1,0 +1,352 @@
+# Calibre Crawler — Application Overview
+
+> Last updated: 2026-12-06
+
+## What Calibre Crawler is
+
+Calibre Crawler is a local, single-user reading desk for a Calibre ebook
+library. It runs as one small Python process on the reader’s own
+computer and opens in the browser. It does two things:
+
+1.  **Library** — browse, search and inspect every book in one or more
+    Calibre libraries without opening Calibre itself.
+2.  **Reader** — open a book and read it in a purpose-built reader with
+    typography controls, highlights, notes, flashcards, vocabulary,
+    focus mode and a native PDF page view.
+
+It is deliberately offline: no account, no cloud service, no telemetry,
+no external Python packages. The Calibre libraries are read-only. The
+only things the app writes are its own reader state and copies of files
+the reader opens from outside the libraries.
+
+## Why it exists
+
+Calibre is an excellent librarian but a heavy reading application. The
+goals here are:
+
+- **Search first.** Faceted search across title, author, series, tags,
+  publisher, language, format and dates, with a query syntax for
+  narrowing quickly.
+- **Read without leaving.** EPUB, MOBI, AZW3 and PDF books open in the
+  same place they were found, with reading position, marks and study
+  material kept with the book.
+- **Own the reading experience.** Page layout, typography, eye
+  protection, focus mode, page turns, folds and themes are ours to
+  shape, not a plugin’s.
+- **Local and durable.** State lives in plain JSON next to the app; the
+  database files are never modified.
+- **Zero-install dependencies.** Python 3 standard library only, with
+  PDF.js vendored for page rendering.
+
+## The two surfaces
+
+### Library (`/`)
+
+- **Multi-library browsing.** Every Calibre `metadata.db` under the
+  configured roots is discovered and can be selected individually or
+  searched together (“All libraries”).
+- **Faceted search.** Filter chips for authors, series, tags,
+  publishers, languages, formats and publish/added dates; free-text
+  search with fields (`title:`, `author:`, `tag:`, `series:`,
+  `pub:1960-1980`, …), `+`/`-` requirements, quoted phrases and `OR`.
+- **Saved searches.** Named queries that reappear as one-click chips.
+- **Book grid and detail panel.** Covers, format badges, series and tag
+  chips; the detail panel shows the full metadata record, identifiers,
+  description, formats and actions. The panel is resizable.
+- **Reading list.** A “Reading” view collects books in progress with
+  their percentage, and resumes them.
+- **Open a book from disk.** EPUB/MOBI/AZW3/PDF files outside the
+  library can be opened directly; a copy is kept in the reader cache and
+  given an `ext:` key so marks and progress still work.
+- **More menu.** Library management, review and statistics views;
+  rescan; settings for which external viewer/editor opens each format.
+- **Sorting and persistence.** Sort by title, author, published, added,
+  series, rating, last read or size; the chosen library, sort and
+  filters survive a reload.
+- **67 app themes, also available in the reader.** A searchable theme
+  gallery in the header (and in the reader’s Theme panel): four
+  signature themes (Light, Dark, Hitech, Hitech Night) plus light and
+  dark palettes ported from the reference reader project. The gallery
+  groups themes into Classic / Light / Dark with three filter buttons;
+  the current theme’s group is shown first, and the list filters by name
+  as you type. Each theme fills the whole library token set (panels,
+  borders, header, chips, badges, scrollbars, overlays). Every foreground
+  in every theme is checked against the surfaces it is drawn on to meet
+  WCAG 4.5:1, so body, muted, dim, link, button, chip, badge and error
+  text stay readable in both the library and the reader. The choice is
+  stored in `localStorage` under `crawlerTheme`.
+- **Continue reading shelf.** The books you have open in the reader sit in
+  a strip above the grid with their cover, author, progress bar and chapter,
+  newest first; each card opens the reader where you left off.
+- **Marks and notes search.** The More menu has a Notes view that searches
+  the quotes and notes written in every book at once and links each hit to
+  its book (the server resolves titles across libraries).
+- **Offline app shell.** Installable PWA with a service worker and an
+  offline fallback page; the library and reader load without a network.
+
+### Reader (`/reader`)
+
+The reader is a separate page keyed by a book key (`<lib>:<id>` for
+library books, `ext:<encoded path>` for external files).
+
+**Formats and engines**
+
+- **EPUB** — unpacked from the zip, OPF spine parsed into chapters, the
+  book’s own navigation document (EPUB 3 nav, then NCX) becomes the
+  Contents panel.
+- **MOBI / AZW3** — unpacked with a stdlib reimplementation of Calibre’s
+  `mobimeta` extraction, then split into chapters.
+- **PDF** — two modes:
+  - **Page view (default).** PDF.js renders real pages with an
+    Acrobat-style bar: previous/next, page number, Fit page / Fit width
+    / Actual size, 50–400 % zoom, single / facing / continuous layouts,
+    rotate, Copy, a Snapshot menu and a “Reflow text” switch. Continuous
+    mode renders only the pages near the viewport. A real text layer
+    supports selection, copy, dictionary lookup and highlights anchored
+    to page rectangles. Scanned PDFs display correctly and can be
+    captured as snapshots.
+  - **Reflow text.** The original text-extraction reader: per-page
+    chapters, full typography controls and the same marks/notes/cards
+    tooling, for PDFs whose text can be extracted cleanly.
+- **Password-protected PDFs** are not prompted for; the page view
+  reports that it cannot open the file.
+
+**Opening a multi-format book.** When a book has more than one format,
+the reader’s format chip menu offers “Read here”, which opens the chosen
+format in the reader and skips the format prompt (PDF passes `bfmt=PDF`;
+EPUB passes its format).
+
+**Reading experience**
+
+- **Layouts:** paged or continuous flow, one to three columns, measure
+  and padding controls, click zones on the left/right edge to turn
+  pages.
+- **Typography:** font family (including Bookerly, Literata,
+  Merriweather, Garamond, Libre Caslon and others), size slider, line
+  spacing, paragraph spacing, first-line indent, hyphenation, alignment.
+- **Page turns:** Apple-style curl, Google-style flip, slide, fade or
+  none.
+- **Reader feels:** Classic, Play Books, iBooks, Paper (e-ink) and
+  E-ink (Kindle) — the last uses the Design.md e-ink palette
+  (#FDFBF7 paper, #1A1A1A ink), a narrow measure, flat page and grey
+  pictures.
+- **Reading themes:** light, sepia and dark page treatments inside the
+  book, independent of the library’s app theme. The Theme panel also has
+  optional **Background colour** and **Text colour** pickers that override
+  the theme’s paper and ink per book, with a Reset button.
+- **Page backgrounds:** paper, linen, grain, leather or fibre textures,
+  or a custom image. The texture is blended with the reading page colour
+  (Overlay by default, with Multiply, Soft light, Screen, Luminosity and
+  Normal available), so a chosen Background colour stays visible through
+  it. Custom textures preview every image already saved in `theme-images`,
+  and clicking a thumbnail selects it; the small × on a thumbnail deletes
+  that saved image (and clears the background if it was in use). A custom image chosen from anywhere on disk is copied into
+  `user/theme-images/` so the theme keeps working if the original is
+  moved or deleted.
+- **Image fitting:** large book images and cover pages scale down or up to
+  fit the reading column and available height without distortion.
+- **Eye protection:** adjustable blue-light filter with an optional
+  follow-time-of-day mode.
+- **Focus mode:** hides the chrome and dims everything except the
+  passage in the middle of the screen. The unit can be a paragraph,
+  sentence, line or word. When the unit is “word”, the highlighted chunk
+  grows up to the chosen word count (1–10) but never crosses a sentence
+  boundary (`.`, `!`, `?`), so a short sentence lights up whole and the
+  next chunk starts at the next sentence. The word count can be changed
+  live, both from Settings and from the floating “Words: N” button
+  (bottom-left in focus mode) or with Ctrl+↑/Ctrl+↓. Focus mode starts
+  paused and waits for Space. Auto-read advances at a calibrated
+  words-per-minute pace, spending time proportional to the words
+  actually lit; Shift+↑/Shift+↓ adjust the WPM by 5. Shift+Space or the
+  floating Pause button pauses/resumes focus reading without leaving
+  focus mode. Selecting text in normal mode and then pressing `F` starts
+  focus mode from that passage. Exiting focus mode marks the exact text
+  you were reading in red (`#CC0000`); the mark survives a reload and is
+  cleared as soon as focus reading starts again. `F` or `Esc` exits. A `?` button opens a
+  Help overlay listing every shortcut.
+- **Progress and place:** chapter progress against the whole book, a
+  status bar, resume-at-last-position, and rabbit-ear folds that mark a
+  page and scroll offset in the chosen colour.
+- **Search inside the book** from one toolbar button that opens a search
+  panel: Contains / Whole words / Regex / Nearby words, case sensitivity,
+  accent handling, scope over the whole book or the current chapter, and
+  a return-to-position link. Every occurrence is listed under its chapter
+  with a preview and the searched phrase highlighted and bold; choosing a
+  preview opens that chapter at the match. The side panel keeps a grouped
+  chapter summary, plus a Contents panel and a cover thumbnail. A toolbar
+  button hides or restores the side panel, Page layout can place it on the
+  left or right (with the tab rail and panel text mirrored on the right),
+  and edge-hover reopening can be turned off so a hidden panel stays hidden.
+  The bookmark fold stays on the page's own corner in front of the panel.
+- **Per-book memory:** each book keeps its own app theme, page theme, font
+  and size, spacing, margins, columns, background image/texture and blend,
+  colour overlay, warmth, folds and focus-reading settings, along with its
+  last position, highlights, notes, vocabulary, cards and progress. A new
+  book starts from the browser-wide look.
+- **Read aloud** with the browser’s speech synthesis, plus an RSVP
+  speed-reader overlay.
+
+**Study and sharing tools**
+
+- Highlights in four colours with notes; a marks list that jumps back
+  and exports to Markdown, HTML or text.
+- Book notes.
+- Flashcards with a study mode and Anki / CSV / JSON export.
+- Word lookup and translation with a separate vocabulary builder and a
+  master vocabulary view.
+- Keyboard actions for a selection: `H` highlights it, `Shift+N` highlights
+  and notes it, `C` makes a card, `D` looks the word up — the same buttons as
+  the selection bar, so there is one implementation of each.
+- Dictionary lookups go through the server, which caches every answer in
+  `user/dict-cache.json`: the first lookup of a word is the only one that
+  leaves the machine, and repeat lookups work offline.
+- Speed reader pace is stored per book, and the dwell time follows the words:
+  a word met for the first time in a chapter is held longer than one the text
+  repeats.
+- Quote maker for turning a selection into a shareable image.
+- PDF snapshots: a dragged region, the current page or the selected
+  passage is composited to a PNG on the clipboard.
+- Per-book export of every mark and card.
+
+## Architecture
+
+    server.py          HTTP server, routing, Calibre DB queries, reader APIs,
+                       static files, PDF byte ranges, PWA endpoints
+    reader.py          EPUB/MOBI/AZW3/PDF extraction, chapter model, reader state
+    index.html         library UI (all CSS and JS inline)
+    reader.html        reader UI and CSS; its script is js/reader-main.js
+    js/reader-main.js  the reader's logic, served as one file (tools/split_reader.py)
+    user/              user data (created on first run)
+    user/reader-state.json  per-book annotations, notes, cards, vocabulary,
+                       position, progress and reader preferences; an older
+                       root reader-state.json is copied in and kept as backup
+    user/theme-images/ copies of custom theme background images
+    .reader-cache/     copies of externally opened files (uploads/)
+    vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
+    config.json        roots, libraries, active library, external viewers, port
+    Documentation/     build log, roadmap, checklist, master prompt and this file
+
+- **One process, loopback only.** The server binds `127.0.0.1` (default
+  port
+  8765\) and refuses a second instance on the same port. It is not
+  designed to be exposed to a network.
+- **Read-only libraries.** `metadata.db` is opened read-only and book
+  folders are never written. Reader state and copied theme images live in
+  `user/`; state is written with a temp-file replace so a crash cannot
+  leave half a JSON file.
+- **Borrowed book files.** The reader closes its handle when the page
+  goes away so Calibre can still edit a book that was just read.
+- **Plain HTTP API.** JSON endpoints under `/api/` for search, facets,
+  library state, settings, reader manifests/chapters/assets,
+  annotations, notes, cards, vocabulary, positions, preferences,
+  uploads, translation, MoonReader import/export and exports. PDF files
+  are served through a byte-range endpoint so PDF.js can stream them.
+- **No framework, no build step.** The two HTML files carry their own CSS;
+  the reader's JavaScript is one served file (`js/reader-main.js`) split out
+  of the page by `tools/split_reader.py`. The only third-party runtime is the
+  vendored PDF.js.
+- **Checks.** `tools/check_help.py` compares both Help panels against the
+  handlers and probes the served pages (`--http`), and
+  `tools/backup_snapshot.py` writes a timestamped zip of the whole app.
+
+## Running it
+
+``` bash
+cd calibre-crawler
+python server.py --port 8765
+```
+
+Then open `http://127.0.0.1:8765/`. Configure the Calibre roots and
+libraries in `config.json` (or through the app’s library settings) and
+rescan. On Windows, `CC.bat` / `install.bat` wrap the same commands. The
+port can also be set in `config.json`.
+
+## Keyboard quick reference
+
+Every shortcut is also listed in the app itself: the library's `?` Help menu
+holds the search syntax and the library keys, and in the reader `?` (or the
+header `?` button) opens a Help overlay covering reading, text and light,
+focus mode, find, the PDF page view, the speed reader and the study cards.
+Every reader action can be rebound in Settings → Keyboard, with several
+combinations per action.
+
+### Library (`/`)
+
+| Key | Action |
+|----|----|
+| `/` or `Ctrl/Cmd + K` | Focus the search box |
+| `↓` / `j` | Next book |
+| `↑` / `k` | Previous book |
+| `Enter` | Open the selected book |
+| `E` | Edit the selected book |
+| `F` | Show the selected book's folder |
+| `Esc` | Clear the selection, or close the open menu or dialog |
+
+### Reader (`/reader`)
+
+| Key | Action |
+|----|----|
+| `←` / `→`, `PageUp` / `PageDown` | Turn the page |
+| `↑` / `↓` | Previous / next chapter (one-chapter book or PDF page view: previous / next page) |
+| `Home` / `End` | First / last chapter (PDF page view: first / last page) |
+| `Space` | Next page (when no text is selected) |
+| `A` | Toggle auto-read |
+| `L` | Toggle listen (text-to-speech) |
+| `S` | Show / hide the side panel |
+| `F` | Toggle focus mode (select text first to start from that passage) |
+| `Esc` | Close the open panel or dialog, stop auto-read or listening, or leave focus mode |
+| `?` | Open / close the Help overlay |
+| `Shift+=` / `Shift+-` | Larger / smaller text (rebindable) |
+| `Shift+D` | Dark / light reading theme (rebindable) |
+| `Ctrl/Cmd + F` | The browser's own find, for the whole page |
+
+### Selection (reader, with text selected)
+
+| Key | Action |
+|----|----|
+| `H` | Highlight the selected passage |
+| `Shift+N` | Highlight it and write a note |
+| `C` | Make a flashcard from it |
+| `D` | Look the selected word up |
+
+### Focus mode
+
+| Key | Action |
+|----|----|
+| `Space` or `Shift+Space` | Pause / resume reading |
+| `N` / `P` | Next / previous focus unit |
+| Arrows, `PageUp` / `PageDown` | Step one focus unit |
+| `U` | Cycle focus unit (paragraph → sentence → line → word) |
+| `B` | Add a fold at the current passage |
+| `[` / `]` | Slower / faster auto-read (switches auto-read on) |
+| `Shift+↑` / `Shift+↓` | Auto-read WPM +5 / −5 |
+| `Ctrl+↑` / `Ctrl+↓` | Words grouped (1–10) |
+| `Esc` or `F` | Leave focus mode |
+
+### Find, PDF, speed reader and study cards
+
+| Where | Key | Action |
+|----|----|----|
+| Find in book | `Enter` / `Shift+Enter` | Next / previous match |
+| Find in book | `Esc` | Clear the query |
+| PDF page view | `Ctrl +` / `Ctrl -` / `Ctrl 0` | Zoom in / out / fit page |
+| PDF page view | `Home` / `End` | First / last page |
+| PDF page view | `Enter` in the page box | Jump to that page |
+| Spritz / Swift | `Space` | Play / pause |
+| Spritz / Swift | `↑` / `↓` | Speed up / down by 25 wpm |
+| Flashcards and vocabulary | `Space` or `Enter` | Flip the card |
+| Flashcards and vocabulary | `←` / `→` | Previous / next card (Page Up / Page Down too) |
+| Vocabulary | `1`/`A`, `2`/`H`, `3`/`G` | Grade Again / Hard / Good |
+| Any overlay | `Esc` | Close it |
+
+## Current limits
+
+- Calibre must own the library folders; the app only reads them. Books
+  with DRM cannot be opened.
+- Comic archives and other formats not listed above open in the external
+  viewer configured in settings.
+- There is no account system or cloud sync. Everything is local;
+  MoonReader progress and notes can be imported/exported as files.
+- Scanned PDF pages have no text to highlight; they can still be viewed,
+  paged and captured.
+- Reader state is not encrypted; it is ordinary JSON on the local disk.

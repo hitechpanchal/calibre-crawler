@@ -1,13 +1,14 @@
 # Calibre Crawler — Master Prompt (living document)
 
-> Last amended: 2026-12-01. Append a dated note at the bottom whenever the app changes.
+> Last amended: 2026-12-05. Append a dated note at the bottom whenever the app changes.
 
 You are building **Calibre Crawler**: a Python-stdlib-only, single-machine web app
 that gives a faceted search UI over Calibre ebook libraries stored at
 `D:\myEbooks`, plus its own browser reader (`/reader`) for EPUB / MOBI / AZW3 / PDF.
 No external Python dependencies. Every `metadata.db` is opened read-only; library
-files are never written; no cover caching; reader state lives only in
-`calibre-crawler/reader-state.json`.
+files are never written; no cover caching; reader state lives in
+`calibre-crawler/user/reader-state.json`, with custom theme images in
+`calibre-crawler/user/theme-images/`.
 
 ## 1. Stack and constraints
 
@@ -15,8 +16,9 @@ files are never written; no cover caching; reader state lives only in
   `zipfile`, `re`, `urllib`, …).
 - One process, one port (default 8765). Static files served from the same
   directory as `server.py`.
-- Read-only access to Calibre libraries. Writes are limited to
-  `reader-state.json` and the `uploads/` directory for externally opened files.
+- Read-only access to Calibre libraries. Writes are limited to `user/`
+  (`reader-state.json`, `theme-images/`) and `.reader-cache/uploads/` for
+  externally opened files.
 - Windows console is cp1252: print ASCII only (`encode("ascii", "replace")`).
 - Server recipe: find the listener PID, kill it, then start
   `python -u server.py --port 8765 > run.log 2>&1` in the background from the
@@ -32,7 +34,7 @@ files are never written; no cover caching; reader state lives only in
   series_index, tags, publisher, language, pubdate, comments, formats, has_cover,
   path (relative to library root).
 
-### Reader state (`reader-state.json`)
+### Reader state (`user/reader-state.json`)
 Per book key (`libid:bookid` or `ext:<path>`):
 - `annotations`: list of `{id, chapter, text, note, color, created, updated}`.
 - `notes`: list of `{id, body, created}`.
@@ -42,7 +44,7 @@ Per book key (`libid:bookid` or `ext:<path>`):
 
 ### External files
 - Opened via `/reader?key=ext:<encoded path>` or uploaded through the shelf.
-- Stored under `uploads/` with a generated key. Supported formats: EPUB, MOBI,
+- Stored under `.reader-cache/uploads/` with a generated key. Supported formats: EPUB, MOBI,
   AZW3, PDF. The reader treats them exactly like library books (highlights,
   notes, cards, progress, export) except there is no cover.
 
@@ -65,6 +67,9 @@ Per book key (`libid:bookid` or `ext:<path>`):
 - `POST /api/reader/position` → save `{key, chapter, offset, total}`.
 - `POST /api/reader/annotation`, `/note`, `/card` → CRUD for marks.
 - `POST /api/reader/translate` → proxy to Google Translate.
+- `POST /api/reader/theme-image?ext=…` → copy a theme image into
+  `user/theme-images/` and return `{url}`.
+- `GET /user/<path>` → serve user images (path confined to `user/`).
 - `POST /api/reader/upload?name=…` → store an external file and return its key.
 - `GET /api/reader/external` → shelf data for the start screen.
 - `GET /api/reading-now` → books in progress.
@@ -121,7 +126,8 @@ Per book key (`libid:bookid` or `ext:<path>`):
   books.
 - `manifest(book, key, meta)`: builds the manifest dict, including
   `cover_url = /cover/<key>` for library books.
-- `book_state`, `save_state`: read/write `reader-state.json`.
+- `book_state`, `save_state`: read/write `user/reader-state.json` (an older
+  root file is copied in on first run and kept as a backup).
 - Annotations, notes, cards: CRUD functions that mutate state and persist.
 
 ## 5. Reader UI (`reader.html`)
@@ -136,8 +142,8 @@ Per book key (`libid:bookid` or `ext:<path>`):
   toast.
 
 ### Reading controls (gear panel `#settings`)
-- Page layout: flow (pages/continuous), columns (1/2/3), feel (classic/play/ibooks/paper),
-  alignment, theme (light/sepia/dark).
+- Page layout: flow (pages/continuous), columns (1/2/3), feel
+  (classic/play/ibooks/paper/eink), alignment, theme (light/sepia/dark).
 - Text: font (serif/sans), size (slider 14–32), line spacing, paragraph spacing,
   first-line indent, hyphenation.
 - Eye protection: blue-light slider (0–100) + "follow time of day" auto.
@@ -149,7 +155,9 @@ Per book key (`libid:bookid` or `ext:<path>`):
 
 ### Preferences (`localStorage` key `crawlerReaderPrefs`)
 size, theme, face, feel, align, cols, flow, width, padx, pady, padb, autospeed,
-lh, ps, indent, hyphen, blue, blueauto, wstep, anim, foldcolor, side, keys.
+lh, ps, indent, hyphen, blue, blueauto, wstep, anim, foldcolor, side, keys,
+pageBgColor, pageTextColor, bgTexture, bgImage, bgOpacity, overlayColor,
+overlayOpacity, overlayBlend.
 
 ### Features
 - Spread paging: CSS multi-column; the side padding is the page's own margin
@@ -184,7 +192,17 @@ lh, ps, indent, hyphen, blue, blueauto, wstep, anim, foldcolor, side, keys.
   chapter N, M% in" toast. `history.scrollRestoration = "manual"`, and the
   restore is re-applied over the first moments in case a reflow clamps it.
 - Cover thumbnail in the header (from `/cover/<key>`).
+- Large images fit the page: `max-width:100%`, viewport-height `max-height`,
+  `object-fit:contain`; chapters titled "Cover" get `#page.coverpage`, which
+  scales the cover to the column/page width.
+- Theme → Page colours: optional Background colour and Text colour override
+  `--paper`/`--ink` per book, with Reset colours.
+- Theme → Page background: textures blended with the page colour
+  (`bgBlend`, default overlay), custom image (copied to
+  `user/theme-images/`), overlay colour/opacity/blend.
 - Keyboard shortcuts for size and theme, rebindable.
+- `?` opens the Help overlay listing every shortcut; keep it in sync when a
+  shortcut is added or changed.
 
 ### Native PDF fallback
 When `_looks_readable` is false, render an iframe to `file_url` plus a notice and
@@ -206,8 +224,10 @@ an "Open in a new tab" link.
 - `reader.py` — extraction engine and state persistence.
 - `reader.html` — reader UI.
 - `index.html` — library UI.
-- `reader-state.json` — per-book reader state.
-- `uploads/` — externally opened files.
+- `user/reader-state.json` — per-book reader state (legacy root file kept as
+  a backup after migration).
+- `user/theme-images/` — copied custom theme images.
+- `.reader-cache/uploads/` — externally opened files.
 - `manifest.webmanifest`, `sw.js`, `offline.html` — PWA offline app shell.
 - `MASTER_PROMPT.md` — this file.
 - `BUILD_LOG.md` — chronological feature history.
@@ -215,7 +235,20 @@ an "Open in a new tab" link.
 - `FEATURE_ROADMAP.md` — planned features and the surveys behind them.
 - `RESOURCES_ADOPTED.md` — what each resource in `myResources/` gave, by source.
 
-## 8. Verification checklist
+## 8. Documentation discipline
+
+Every feature batch must update the documents in the same pass:
+
+- `OVERVIEW.md` (and the generated `OVERVIEW.html`) for what the app does now.
+- `BUILD_LOG.md` with a dated phase entry.
+- `CHECKLIST.md` with the request and its status.
+- `FEATURE_ROADMAP.md` when an item moves between planned and done.
+- `MASTER_PROMPT.md` when the architecture, routes, files or preferences change.
+- The `?` Help overlay in `reader.html` whenever a keyboard shortcut is added,
+  removed or rebound, and the keyboard table in `OVERVIEW.md` with it.
+- Bump the service worker cache in `sw.js` when shipping changed HTML/CSS/JS.
+
+## 9. Verification checklist
 
 - `python -m py_compile reader.py server.py`.
 - `node --check` on the inline scripts of both HTML files.
@@ -229,6 +262,33 @@ an "Open in a new tab" link.
 
 ## Amendment log
 
+- 2026-12-06: every keyboard shortcut is documented in the app (library `?`
+  menu, reader `?` overlay) and in `OVERVIEW.md`; shortcut tables are grouped by
+  surface. In the reader, `?` and the header `?` button both open the overlay.
+
+- 2026-12-07: the ten follow-ups. An open overlay owns the keyboard (Help is a
+  real dialog with focus handling); every reading action is rebindable through
+  `DEFAULT_KEYS` and `hit()`; selection actions have keys (`H`, `Shift+N`, `C`,
+  `D`); dictionary lookups are cached by the server; the library searches notes
+  across books and shows a Continue reading shelf; the reader script lives in
+  `js/reader-main.js` (rebuild with `tools/split_reader.py`); the speed reader
+  keeps a pace per book and dwells longer on first-seen words. Run
+  `py -3 tools/check_help.py --http` after touching either Help panel.
+
+- 2026-12-07: shortcut audit of both Help panels. `Shift+-` was dead (Shift
+  reports `_`; `keyCombo()` now maps it), and the bare-letter reader shortcuts
+  `A`/`L`/`S`/`F` plus the library's `E`/`F`/`j`/`k` now ignore Ctrl/Alt/Meta
+  so browser commands such as `Ctrl+F` and `Ctrl+J` are left alone. Help and
+  `OVERVIEW.md` note that `↑`/`↓` turn the page in a one-chapter book.
+
+- 2026-12-07: the reader has a real `?` key again: it opens the Help overlay
+  (and closes it when already open), matching the header `?` button; the
+  shortcut is listed in the overlay and `OVERVIEW.md`.
+
+- 2026-12-05: user data moved to `user/` (`reader-state.json`, copied theme
+  images); page colour overrides, image fitting and cover sizing documented;
+  theme-image upload route, keyboard Help sync and documentation discipline
+  added.
 - 2026-12-01: Offline/PWA shell added (manifest, service worker caching the app shell, offline fallback page, SW registration in both pages).
 - 2026-11-28: Initial master prompt covering the full app through the PDF
   ToUnicode fix, attribution footer, "Open a book…" entry, and the 15-item
