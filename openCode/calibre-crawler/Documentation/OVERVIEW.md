@@ -267,8 +267,9 @@ Every shortcut is also listed in the app itself: the library's `?` Help menu
 holds the search syntax and the library keys, and in the reader `?` (or the
 header `?` button) opens a Help overlay covering reading, text and light,
 focus mode, find, the PDF page view, the speed reader and the study cards.
-Every reader action can be rebound in Settings → Keyboard, with several
-combinations per action.
+The reader's letter keys and its size, theme and help keys can be rebound in
+Settings → Keyboard, with several combinations per action; the arrows, Space,
+Page Up/Down, Home and End are fixed.
 
 ### Library (`/`)
 

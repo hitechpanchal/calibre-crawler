@@ -286,7 +286,7 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | Help overlay keeps the keyboard | done | `helpmodal` in the overlay guard; focus in, focus back |
 | Help overlay is a dialog | done | `role="dialog"`, `aria-modal`, `aria-labelledby` |
-| Every reading shortcut rebindable | done | `DEFAULT_KEYS` + `hit()`; Settings → Keyboard lists 18 actions |
+| Every letter shortcut rebindable | done | `DEFAULT_KEYS` + `hit()`; Settings → Keyboard lists 18 actions |
 | Keyboard selection actions | done | `H`, `Shift+N`, `C`, `D` press the selection bar's buttons |
 | Dictionary lookup stays local | done | `GET /api/dict` + `user/dict-cache.json` |
 | Search notes across books | done | `GET /api/notes?q=` + Notes view in the More menu |

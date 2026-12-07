@@ -267,8 +267,8 @@ Every feature batch must update the documents in the same pass:
   surface. In the reader, `?` and the header `?` button both open the overlay.
 
 - 2026-12-07: the ten follow-ups. An open overlay owns the keyboard (Help is a
-  real dialog with focus handling); every reading action is rebindable through
-  `DEFAULT_KEYS` and `hit()`; selection actions have keys (`H`, `Shift+N`, `C`,
+  real dialog with focus handling); every letter action is rebindable through
+  `DEFAULT_KEYS` and `hit()` (navigation keys stay fixed); selection actions have keys (`H`, `Shift+N`, `C`,
   `D`); dictionary lookups are cached by the server; the library searches notes
   across books and shows a Continue reading shelf; the reader script lives in
   `js/reader-main.js` (rebuild with `tools/split_reader.py`); the speed reader

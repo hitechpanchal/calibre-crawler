@@ -950,11 +950,12 @@
   so `A`, `L`, `S`, `F` and the arrows no longer act on the book behind it. The
   sheet is `role="dialog"` with `aria-modal`, opening moves focus to its close
   button and closing returns it to whatever opened the overlay.
-- **Shortcuts are rebindable.** `DEFAULT_KEYS` now carries every reading
+- **Shortcuts are rebindable.** `DEFAULT_KEYS` now carries every letter
   action (auto-read, listen, side panel, focus, fold, unit, next/prev unit,
   slower/faster, help, highlight, note, card, define) and the main keydown
   handler asks `hit(action, e)` instead of comparing letters. Settings →
-  Keyboard lists all of them with labels.
+  Keyboard lists all of them with labels; arrows, Space, Page Up/Down, Home
+  and End stay fixed.
 - **Selection from the keyboard.** `H` highlights, `Shift+N` highlights with a
   note, `C` makes a card and `D` looks a word up, by pressing the selection
   bar’s own buttons so there is still one implementation.
