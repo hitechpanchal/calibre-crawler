@@ -978,3 +978,121 @@
   running server with `--http`.
 - Service worker cache bumped to `cc-shell-v80`; its shell lists
   `/js/reader-main.js`.
+
+## Phase 31 — Favorites / To be read, and checks that run the code (2026-12-07)
+
+- **Two shelves for the library.** `shelves.json` holds two lists of book keys
+  (`favorite`, `tbr`), newest first. `GET /api/shelves` returns both lists with
+  titles resolved per library; `POST /api/shelves` adds or removes one book,
+  after checking it still exists in its library. Nothing is written to Calibre.
+- **Adding a book.** Every result row has ★ and TBR buttons, the details panel
+  has one button per shelf, and both show `aria-pressed` plus a filled state.
+  The two sections above the grid (`#myshelves`) draw the cards themselves; a
+  card click selects the book and its ✕ removes it. Empty shelves keep their
+  section hidden.
+- **Help checker runs the handlers.** `tools/check_help.py` no longer greps for
+  literals: it builds a synthetic keydown for every `<kbd>` in both Help panels
+  and hands it to `tools/check_keys.js`, which lifts the real keydown handlers
+  out of `js/reader-main.js` and `index.html` and evaluates them against a fake
+  DOM. A key passes only when the handler reacts, so a dead shortcut fails.
+  Verified by removing the `keyCombo` `_`→`-` fix: the checker reported
+  `Shift + -` as dead, and passed again once restored.
+- **Installer and packer verified for real.** `pack_ship.py` was run, its zip
+  unpacked into a temp folder and `install.py` run from it with `--no-shortcuts
+  --no-launch`; the installed `js/reader-main.js` matched the source byte for
+  byte (sha1 `b25df06d…`), and the installed server on port 8788 answered `/`,
+  `/reader`, `/sw.js`, `/js/reader-main.js` and `/api/shelves`.
+- Service worker cache bumped to `cc-shell-v81`.
+
+## Phase 32 — collapsible shelves, and freezing the strip area (2026-12-07)
+
+- **Each strip folds.** Favorites, To be read and Continue reading now share one
+  heading control (`[data-strip-toggle]`): the caret folds the cards away, the
+  count stays visible, and the folded set is stored in `localStorage`
+  (`crawlerShelfCollapsed`) so a strip opens the way it was left. The three
+  strips live in a single `#strips` wrapper, which hides itself when all three
+  are empty.
+- **Freeze.** A small ❄ button pins `#strips` with `position: sticky` at the top
+  of the results pane, so the shelves stay put while the book list scrolls under
+  them. The state persists (`crawlerStripsFrozen`) and the button reads
+  “Frozen” while it is on.
+- Service worker cache bumped to `cc-shell-v82`.
+
+## Phase 33 — every theme's text made readable, and the pages remember their state (2026-12-07)
+
+- **Theme contrast audited for real.** `tools/check_contrast.py` parses all 73
+  theme blocks in both `index.html` (`html[data-theme=…]`) and `reader.html`
+  (`html[data-apptheme=…]`) and checks 27 foreground/background pairs per theme
+  against WCAG (4.5:1 for text, 3:1 for an accent ink on its accent fill).
+  It reports every failing pair and can fix the mapped ones with `--fix`.
+- **The failures it found were fixed at the source, not patched per theme:**
+  the search icon (`#565959` → `var(--muted)`) and the search `kbd` (`--dim` →
+  `--muted`), two `opacity` fades on chips (`.chip em`, `.chip button`) replaced
+  with real colours, `.no author` (`opacity:.5` → `color:var(--dim)`), selected
+  theme-menu and theme buttons (`color:var(--text)` → `var(--press-text)`), and
+  the reader's shelf message (`#B12704` → `var(--err-text)`). The checker now
+  exits clean: “All theme text meets WCAG contrast targets.”
+- **The library and the reader save their state per user.** `user/ui-state.json`
+  behind `GET /api/ui` and `POST /api/ui` (`section` = `library` or `reader`),
+  written atomically under a lock with a 200 KB cap. The library saves its query,
+  facets, dates, library, sort and order, collapsed facets, folded strips and
+  Freeze, and its app theme; the reader saves its theme. On boot the library
+  restores that state before the first search, and a URL with its own query still
+  wins; the reader restores the theme too.
+- **One app theme across both pages.** The reader now uses the library's
+  `crawlerTheme` key and `/api/ui` (`appTheme`, kept in step by the server from
+  whichever section changed last), instead of its own `crawlerReaderTheme`; a
+  book's old per-book `appTheme` copy no longer repaints the shell on open.
+- Service worker cache bumped to `cc-shell-v85`.
+
+## Phase 34 — inverted shelf panel and a bigger fold caret (2026-12-07)
+
+- **Favorites / Continue reading / To be read now form one panel that inverts
+  the app theme.** The band takes `--text` as its background and `--bg` as its
+  text, so a dark theme gets its own light colour behind the cards and a light
+  theme gets its dark colour. That is derived from the tokens every theme
+  already defines, so all 73 themes get it with no per-theme palette; card
+  borders, the progress bar, the ✕ and the Freeze pill use mixes of the same
+  two tokens, and text is never dimmed (a few themes sit close to 4.5:1, so a
+  muted step would drop under it). Every theme's text/background pair is
+  already in `tools/check_contrast.py`'s set and the checker still passes.
+- **The fold caret is bigger** (9 px → 13 px in a fixed 14 px box) and the
+  heading control has padding and a hover background, so the fold target is
+  easy to see and hit.
+- Service worker cache bumped to `cc-shell-v86`.
+
+## Phase 35 — the reader keeps its own theme, and a clean-up pass (2026-12-07)
+
+- **The library and the reader no longer share an app theme.** The reader is
+  back on `crawlerReaderTheme` and its own `reader` section of `/api/ui`; the
+  library uses `crawlerTheme` and its `library` section. Changing either page
+  leaves the other alone (checked both ways in the browser), and the old shared
+  `appTheme` key is dropped from `user/ui-state.json` on the next save.
+- **Help overlay:** focus now stays inside the sheet (Tab and Shift+Tab wrap),
+  reopening while it is up no longer replaces the element focus returns to, and
+  a close only restores focus to an element that still exists outside the
+  sheet. The duplicated inline close fallbacks in the key handler are gone.
+- **Selection actions:** the keyboard's Highlight action takes the first colour
+  dot from the selection bar instead of naming "yellow" in a second place.
+- **Dictionary:** one cache instead of two — the browser's unbounded `Map` is
+  gone and `user/dict-cache.json` is the only store. The server ignores
+  malformed cache entries instead of raising on them.
+- **Notes and reading list:** both now share `books_meta()`, so the title/author
+  query with its `group_concat` exists once; `reading_now()` no longer merges
+  each progress record twice. The continue-reading strip skips the cover
+  request for books that have no cover (external files).
+- `install.py` keeps `shelves.json` on a reinstall, like the other user data.
+- Service worker cache bumped to `cc-shell-v87`.
+
+### Follow-up: the Help check now proves the key mapping, not just a reaction
+
+`tools/check_help.py` ran every Help key through the real handler, but a row
+still passed if *any* branch reacted. `tools/check_keys.js` now also returns
+`keyCombo()` for each Help keydown and the reader's `DEFAULT_KEYS`, and the
+checker asserts each normalised combination is either a `DEFAULT_KEYS` value or
+a fixed key of that Help section (arrows, Space, Enter, Escape, the Focus /
+Find / PDF / Spritz / card / vocabulary keys). Keys Help says belong to the
+browser (`Ctrl/Cmd + F`) must not resolve to a binding. Removing
+`down: ["Shift+-"]` from `DEFAULT_KEYS` now fails the check with
+`'Shift + -' normalises to 'Shift+-', which is neither a DEFAULT_KEYS
+combination nor a fixed key`; restoring it passes.

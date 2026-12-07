@@ -294,3 +294,62 @@ Last checked: 2026-12-01.
 | `reader.html` split | done | `js/reader-main.js` (352 KB) via `tools/split_reader.py` |
 | Speed reader per book + frequency | done | `prefs.spritzWpm`, chapter word counts in `spritzDelay` |
 | Shortcut/Help check script | done | `tools/check_help.py` (file check, `--http` probe) |
+
+## Batch 31 — Favorites and To be read; real key checks (2026-12-07)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A Favorites section in the library | done | `#myshelves`, `POST/GET /api/shelves` |
+| A To be read section | done | same, `tbr` list |
+| Add a book to either section | done | ★ / TBR on rows, buttons in the details panel |
+| Verify the packer and installer ship `js/reader-main.js` | done | zip unpacked + `install.py` into temp; sha1 matched, packed server served it |
+| Checker exercises the real key mapping | done | `tools/check_help.py` + `tools/check_keys.js` (79 keys run) |
+| Regression proof for the checker | done | removing `_`→`-` made `Shift + -` fail, restored it passes |
+
+## Batch 32 — collapsible/freezable shelves (2026-12-07)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Favorites / To be read / Continue reading collapsible | done | caret on each strip heading, `crawlerShelfCollapsed` |
+| Option to freeze / unfreeze the area | done | ❄ button, sticky `#strips.frozen`, `crawlerStripsFrozen` |
+| Frozen area verified | done | after scrolling the results 900 px, strip top stayed at the pane top |
+
+## Batch 33 — theme text contrast, and saved page state (2026-12-07)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Check the text visibility of every app theme | done | `tools/check_contrast.py`, 27 pairs × 73 themes × 2 pages |
+| Correct the failures | done | muted/dim search text, chip opacities, selected controls (`--press-text`), reader error text |
+| Save the library state for the user | done | `POST /api/ui` → `user/ui-state.json` (query, facets, dates, sort, folds, Freeze, theme) |
+| Save the reader state | done | same endpoint, `reader` section (app theme) |
+| Read the state back on refresh | done | `GET /api/ui` on boot, applied before the first search; an explicit URL query wins |
+| One app theme for library and reader | done | reader uses `crawlerTheme` + shared `appTheme` in `/api/ui` |
+
+## Batch 34 — inverted shelf panel, bigger caret (2026-12-07)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Shelves use the theme's light colour on a dark theme and its dark colour on a light theme | done | `#strips` band: `--stripbg:var(--text)`, `--stripfg:var(--bg)` |
+| Card borders, progress, ✕ and Freeze readable on the band | done | `--stripline`/`--striphover` mixes, band-specific pill colours |
+| The twirling arrow is too small | done | `.scaret` 9 px → 13 px, padded toggle with hover |
+| All themes covered, not one palette | done | works from each theme's own `--text`/`--bg`; contrast pair already checked |
+
+## Batch 35 — separate page themes; review clean-up (2026-12-07)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Reader theme must not change the library theme | done | `crawlerReaderTheme` + `reader` section of `/api/ui`; verified both directions |
+| Library theme must not change the reader theme | done | `crawlerTheme` + `library` section; shared `appTheme` removed |
+| Help overlay focus handling | done | Tab/Shift+Tab trap, idempotent open, safe focus return |
+| `selAction` without a hardcoded colour | done | first `.dot[data-c]` in the selection bar |
+| One dictionary cache | done | browser Map removed, server cache guarded |
+| Notes and reading list share their book query | done | `books_meta()` used by both |
+| Continue-reading strip and covers | done | no cover request when `cover` is false |
+
+## Batch 36 — the Help check proves the key mapping (2026-12-07)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A Help row whose handler is unreachable must fail | done | handler run already required a reaction; kept |
+| Every Help key must normalise through `keyCombo` to a real binding | done | `FIXED_KEYS` + `DEFAULT_KEYS` assertion in `tools/check_help.py`, combos from `tools/check_keys.js` |
+| Drift like the old dead `Shift + -` fails | done | removing `down: ["Shift+-"]` fails with the normalised-combination message |

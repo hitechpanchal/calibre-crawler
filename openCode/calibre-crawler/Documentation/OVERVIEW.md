@@ -62,7 +62,12 @@ goals here are:
   rescan; settings for which external viewer/editor opens each format.
 - **Sorting and persistence.** Sort by title, author, published, added,
   series, rating, last read or size; the chosen library, sort and
-  filters survive a reload.
+  filters survive a reload. The library saves its last state per user through
+  `POST /api/ui` (`user/ui-state.json`): the query, every facet, the dates,
+  sort and order, the collapsed facets, the folded strips and Freeze, and the
+  app theme. On a plain reload `GET /api/ui` puts that state back before the
+  first search, so the library opens where it was left; a URL with its own
+  search still wins over the saved filters.
 - **67 app themes, also available in the reader.** A searchable theme
   gallery in the header (and in the reader’s Theme panel): four
   signature themes (Light, Dark, Hitech, Hitech Night) plus light and
@@ -73,11 +78,25 @@ goals here are:
   borders, header, chips, badges, scrollbars, overlays). Every foreground
   in every theme is checked against the surfaces it is drawn on to meet
   WCAG 4.5:1, so body, muted, dim, link, button, chip, badge and error
-  text stay readable in both the library and the reader. The choice is
-  stored in `localStorage` under `crawlerTheme`.
+  text stay readable in both the library and the reader. `tools/check_contrast.py`
+  checks every pair in every theme and fails if any falls under the target.
+  The choice is stored in `localStorage` under `crawlerTheme` and saved per user
+  through `/api/ui`. The reader keeps its own app theme (`crawlerReaderTheme`,
+  the reader section of `/api/ui`), so choosing a theme on one page never
+  repaints the other.
 - **Continue reading shelf.** The books you have open in the reader sit in
   a strip above the grid with their cover, author, progress bar and chapter,
   newest first; each card opens the reader where you left off.
+- **Favorites and To be read.** Two shelves above the grid keep the books
+  you mark with ★ or TBR on any row, or from the details panel. Each shelf
+  draws its own cards and a ✕ takes a book back out; the keys live in
+  `shelves.json` beside the app, never in Calibre's metadata. Each strip
+  (Favorites, To be read and Continue reading) folds from its own heading
+  and stays folded next visit; **Freeze** pins the whole area to the top of
+  the list so the books scroll underneath it. The whole area inverts the app
+  theme — a dark theme's light colour is the panel background with its dark
+  colour as text, and a light theme's dark colour is the background — so the
+  shelves stand apart from the page in every theme.
 - **Marks and notes search.** The More menu has a Notes view that searches
   the quotes and notes written in every book at once and links each hit to
   its book (the server resolves titles across libraries).
@@ -245,9 +264,12 @@ EPUB passes its format).
   the reader's JavaScript is one served file (`js/reader-main.js`) split out
   of the page by `tools/split_reader.py`. The only third-party runtime is the
   vendored PDF.js.
-- **Checks.** `tools/check_help.py` compares both Help panels against the
-  handlers and probes the served pages (`--http`), and
-  `tools/backup_snapshot.py` writes a timestamped zip of the whole app.
+- **Checks.** `tools/check_help.py` turns every key printed in both Help
+  panels into a synthetic keydown and runs it through the app's own handlers
+  (`tools/check_keys.js`, against a small fake DOM), so a listed key that has
+  stopped working fails the check. It also probes the served pages
+  (`--http`), and `tools/backup_snapshot.py` writes a timestamped zip of the
+  whole app.
 
 ## Running it
 
