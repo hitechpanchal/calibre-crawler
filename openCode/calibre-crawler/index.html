@@ -199,10 +199,10 @@
   .search input:focus{border-color:var(--accent);
     box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 35%, transparent)}
   .search .icon{position:absolute;left:12px;top:50%;transform:translateY(-50%);
-    color:#565959;font-size:16px}
+    color:var(--muted);font-size:16px}
   .search kbd{
     position:absolute;right:9px;top:50%;transform:translateY(-50%);
-    color:var(--dim);border:1px solid var(--line);border-radius:5px;
+    color:var(--muted);border:1px solid var(--line);border-radius:5px;
     padding:1px 6px;font:11px var(--ui);background:rgba(0,0,0,.035);
   }
   .counts{color:var(--head-dim);font-variant-numeric:tabular-nums;font-size:12.5px;
@@ -266,10 +266,9 @@
     border:1px solid var(--chip-line);color:var(--chip-text);border-radius:999px;
     padding:4px 6px 4px 10px;font-size:12.5px;max-width:280px;
   }
-  .chip em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.06em;
-    opacity:.75}
+  .chip em{font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.06em}
   .chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .chip button{opacity:.7;font-size:15px;line-height:1;padding:0 2px;border-radius:50%}
+  .chip button{opacity:.85;font-size:15px;line-height:1;padding:0 2px;border-radius:50%}
   .chip button:hover{opacity:1}
   .chipall{
     font-size:11.5px;padding:4px 11px;border-radius:999px;cursor:pointer;
@@ -496,7 +495,8 @@
   .thememenu .themegroupbtn{flex:1;padding:5px;border:1px solid var(--line);
     border-radius:7px;background:var(--panel);color:var(--muted);font-size:12px;
     font-weight:600;cursor:pointer}
-  .thememenu .themegroupbtn.active{background:var(--accent-soft);color:var(--text);
+  .thememenu .themegroupbtn.active{background:var(--accent-soft);
+    color:var(--press-text);
     border-color:var(--accent-line)}
   .thememenu .themegroup{grid-column:1/-1;margin:4px 2px 1px;font-size:9.5px;
     letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
@@ -506,7 +506,8 @@
     box-sizing:border-box}
   .thememenu .themebtn:hover{background:var(--hover)}
   .thememenu .themebtn[aria-pressed="true"]{border-color:var(--accent);
-    background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent)}
+    background:var(--accent-soft);color:var(--press-text);
+    box-shadow:inset 0 0 0 1px var(--accent)}
   .thememenu .themeswatch{flex:0 0 30px;display:flex;height:18px;
     border:1px solid var(--line);border-radius:5px;overflow:hidden}
   .thememenu .themeswatch i{flex:1}
@@ -563,23 +564,70 @@
     background:var(--panel);border:1px solid var(--line);border-radius:14px;
     padding:24px;box-shadow:0 24px 60px rgba(0,0,0,.4)}
   #review h2,#stats h2,#notepanel h2{font:400 20px var(--serif);margin:0 0 6px}
-  /* ---------- continue reading shelf ---------- */
-  #shelf{display:block;padding:4px 0 12px}
-  #shelf .shelflabel{font-size:10.5px;text-transform:uppercase;letter-spacing:.09em;
-    color:var(--muted);margin-bottom:6px}
-  #shelf .shelfrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
-  #shelf .shelfcard{display:flex;align-items:center;gap:9px;flex:0 0 auto;width:250px;
-    padding:7px 9px;border:1px solid var(--line);border-radius:10px;
-    text-decoration:none;color:inherit}
-  #shelf .shelfcard:hover{background:var(--hover)}
-  #shelf img{width:32px;height:48px;object-fit:cover;border-radius:3px}
-  #shelf .shelfm{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px}
-  #shelf .shelfm b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #shelf .shelfm span{color:var(--muted);font-size:11px;white-space:nowrap;
-    overflow:hidden;text-overflow:ellipsis}
-  #shelf .shelfbar{display:block;height:3px;background:var(--line);border-radius:2px;
+  /* ---------- favorites, to be read, continue reading ---------- */
+  /* The three shelves invert the app theme: a dark theme's light colour becomes
+     the panel's background and its dark colour the text, and a light theme's
+     dark colour becomes the background — so the panel stands apart from the
+     page in every theme without a per-theme palette. */
+  #strips{
+    --stripbg:var(--text); --stripfg:var(--bg);
+    /* Text on the band keeps the full contrast: a few themes already sit near
+       4.5:1 between their text and background, so dimming it would lose it. */
+    --stripmuted:var(--stripfg);
+    --stripline:color-mix(in oklab, var(--bg) 26%, var(--text));
+    --striphover:color-mix(in oklab, var(--bg) 9%, var(--text));
+    position:relative;margin:0 10px 10px;padding:2px 0 6px;
+    background:var(--stripbg);color:var(--stripfg);
+    border:1px solid var(--stripline);border-radius:12px}
+  #strips :focus-visible{outline:2px solid var(--stripfg);outline-offset:2px}
+  #strips .inner{padding:0 10px}
+  #strips .myshelf,#strips .reading{padding:2px 0 8px}
+  #strips .shelflabel{display:flex;align-items:center;gap:7px;font-size:10.5px;
+    text-transform:uppercase;letter-spacing:.09em;color:var(--stripmuted);margin:0 0 6px}
+  #strips .stripToggle{display:flex;align-items:center;gap:5px;border:0;
+    background:transparent;padding:2px 4px;margin:-2px 0;border-radius:6px;
+    color:inherit;font:inherit;letter-spacing:inherit;
+    text-transform:inherit;cursor:pointer}
+  #strips .stripToggle:hover{color:var(--stripfg);background:var(--striphover)}
+  /* Big enough to see and to hit: the caret is the whole fold control. */
+  #strips .scaret{font-size:13px;line-height:1;width:14px;display:inline-block;
+    text-align:center;transition:transform .15s}
+  #strips .collapsed .scaret{transform:rotate(-90deg)}
+  #strips .shelflabel .scount{color:var(--stripmuted);letter-spacing:0}
+  #strips .shelfrow{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}
+  #strips .shelfrow[hidden]{display:none}
+  #strips .shelfcard{position:relative;display:flex;align-items:center;gap:9px;
+    flex:0 0 auto;width:230px;padding:7px 9px;border:1px solid var(--stripline);
+    border-radius:10px;cursor:pointer;text-decoration:none;color:inherit}
+  #strips .shelfcard:hover{background:var(--striphover)}
+  #strips img{width:32px;height:48px;object-fit:cover;border-radius:3px}
+  #strips .shelfm{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:12px}
+  #strips .shelfm b,#strips .shelfm span{white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis}
+  #strips .shelfm b{font-weight:600}
+  #strips .shelfm span{color:var(--stripmuted);font-size:11px}
+  #strips .shelfbar{display:block;height:3px;background:var(--stripline);border-radius:2px;
     overflow:hidden}
-  #shelf .shelfbar i{display:block;height:100%;background:var(--accent, #888)}
+  #strips .shelfbar i{display:block;height:100%;background:var(--stripfg)}
+  #strips .shx{position:absolute;top:3px;right:3px;border:0;background:transparent;
+    color:var(--stripmuted);font-size:14px;line-height:1;padding:2px 4px;border-radius:5px;cursor:pointer}
+  #strips .shx:hover{background:var(--striphover);color:var(--stripfg)}
+  /* Frozen: the strips stay put while the book list scrolls under them. */
+  #strips.frozen{position:sticky;top:0;z-index:6;background:var(--stripbg);
+    box-shadow:0 8px 16px rgba(0,0,0,.22);max-height:62vh;overflow-y:auto}
+  .striptools{display:flex;justify-content:flex-end;padding:5px 10px 0}
+  .stripfreeze{border:1px solid var(--line);background:var(--panel);color:var(--muted);
+    border-radius:20px;padding:2px 9px;font-size:11px;cursor:pointer}
+  .stripfreeze:hover{color:var(--text);background:var(--hover)}
+  .stripfreeze[aria-pressed="true"]{background:var(--accent-soft);color:var(--press-text);
+    border-color:var(--accent-line)}
+  #strips .stripfreeze{border-color:var(--stripline);background:transparent;
+    color:var(--stripmuted)}
+  #strips .stripfreeze:hover{color:var(--stripfg);background:var(--striphover)}
+  #strips .stripfreeze[aria-pressed="true"]{background:var(--stripfg);
+    color:var(--stripbg);border-color:var(--stripfg)}
+  .shbtn{padding:3px 6px;min-width:24px}
+  .shbtn.on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--press-text)}
   /* ---------- marks and notes search ---------- */
   .noterow{display:block;padding:9px 10px;border:1px solid var(--line);
     border-radius:9px;margin-bottom:7px;text-decoration:none;color:inherit}
@@ -976,7 +1024,14 @@
   </aside>
 
   <section id="results">
-    <div class="inner" id="shelf" hidden></div>
+    <div id="strips" hidden>
+      <div class="striptools">
+        <button id="stripsFreeze" class="stripfreeze" type="button" aria-pressed="false"
+                title="Keep these shelves in place while the list scrolls">❄ Freeze</button>
+      </div>
+      <div class="inner" id="myshelves" hidden></div>
+      <div class="inner" id="shelf" hidden></div>
+    </div>
     <div class="inner" id="rows"></div>
   </section>
   <aside id="detail"></aside>
@@ -1065,6 +1120,10 @@
     dateField: "pubdate", from: "", to: "", undated: false,
     sort: "title", order: "asc", limit: 80, offset: 0, total: 0,
     vlib: "", reading: false,
+    shelves: { favorite: [], tbr: [] },
+    shelfLabels: { favorite: "Favorites", tbr: "To be read" },
+    readingBooks: [],
+    stripsFrozen: localStorage.getItem("crawlerStripsFrozen") === "1",
     selected: null, facets: null, expanded: new Set(), collapsed: new Set(),
     facetQuery: "", sources: { viewer: "", editor: "" },
     facetSort: (localStorage.getItem("crawlerFacetSort") === "desc" ? "desc" : "asc"),
@@ -1223,7 +1282,10 @@ const APP_THEMES = {
     else document.documentElement.style.removeProperty("--ui");
     document.querySelectorAll("[data-apptheme]").forEach((b) =>
       b.setAttribute("aria-pressed", String(b.dataset.apptheme === theme)));
-    if (store) { try { localStorage.setItem("crawlerTheme", theme); } catch (e) {} }
+    if (store) {
+      try { localStorage.setItem("crawlerTheme", theme); } catch (e) {}
+      if (typeof saveUiSoon === "function") saveUiSoon();
+    }
   }
   const themeGrid = $("themegrid");
   const themeSearch = $("themesearch");
@@ -1355,7 +1417,12 @@ const APP_THEMES = {
   }
 
   function readURL() {
-    const p = new URLSearchParams(location.search);
+    applyQuery(new URLSearchParams(location.search));
+  }
+
+  // The same thing the URL does, from any set of parameters: this is how the
+  // saved library state is put back on a plain refresh.
+  function applyQuery(p) {
     state.q = p.get("q") || "";
     for (const k of ["author", "tag", "series", "publisher", "language", "format"])
       state[k] = p.getAll(k).filter(Boolean);
@@ -1379,6 +1446,100 @@ const APP_THEMES = {
     $("sort").value = state.sort;
     $("order").textContent = state.order === "desc" ? "↓" : "↑";
     $("preset").value = "";
+  }
+
+  // ---------------- saved page state ----------------
+  // The library's last look and filters, per user, in user/ui-state.json. The
+  // theme is kept here too, so it comes back on a refresh in any browser rather
+  // than only in the one that set it.
+  const UI_FILTERS = ["author", "tag", "series", "publisher", "language", "format"];
+  let uiTimer = 0;
+  let uiLast = "";
+
+  function uiSnapshot() {
+    const out = {
+      q: state.q, from: state.from, to: state.to,
+      undated: state.undated, reading: state.reading, vlib: state.vlib,
+      dateField: state.dateField, sort: state.sort, order: state.order,
+      theme: document.documentElement.dataset.theme || "light",
+      facetSort: state.facetSort,
+      collapsed: [...state.collapsed],
+      shelfCollapsed: [...stripCollapsed()],
+      stripsFrozen: state.stripsFrozen,
+    };
+    UI_FILTERS.forEach((k) => { out[k] = state[k].slice(); });
+    return out;
+  }
+
+  function saveUiSoon() {
+    clearTimeout(uiTimer);
+    uiTimer = setTimeout(saveUiNow, 500);
+  }
+
+  async function saveUiNow() {
+    const snap = uiSnapshot();
+    const json = JSON.stringify(snap);
+    if (json === uiLast) return;
+    uiLast = json;
+    try {
+      await post("/api/ui", { section: "library", state: snap });
+    } catch (e) { /* the browser copy still lasts this visit */ }
+  }
+
+  function applyUiLook(s) {
+    if (!s || typeof s !== "object") return;
+    if (typeof s.theme === "string" && s.theme) applyTheme(s.theme, true);
+    if (s.facetSort === "desc" || s.facetSort === "asc") {
+      state.facetSort = s.facetSort;
+      try { localStorage.setItem("crawlerFacetSort", s.facetSort); } catch (e) {}
+    }
+    if (Array.isArray(s.collapsed)) {
+      state.collapsed = new Set(s.collapsed.filter((x) => typeof x === "string"));
+    }
+    if (Array.isArray(s.shelfCollapsed)) {
+      try {
+        localStorage.setItem("crawlerShelfCollapsed",
+          JSON.stringify(s.shelfCollapsed.filter((x) => typeof x === "string")));
+      } catch (e) {}
+    }
+    if (typeof s.stripsFrozen === "boolean") {
+      state.stripsFrozen = s.stripsFrozen;
+      try {
+        localStorage.setItem("crawlerStripsFrozen", s.stripsFrozen ? "1" : "0");
+      } catch (e) {}
+      renderStrips();
+    }
+  }
+
+  function applyUiFilters(s) {
+    const p = new URLSearchParams();
+    if (typeof s.q === "string" && s.q) p.set("q", s.q);
+    UI_FILTERS.forEach((k) => {
+      if (!Array.isArray(s[k])) return;
+      s[k].forEach((v) => { if (typeof v === "string" && v) p.append(k, v); });
+    });
+    ["from", "to"].forEach((k) => {
+      if (typeof s[k] === "string" && s[k]) p.set(k, s[k]);
+    });
+    if (s.undated) p.set("undated", "1");
+    if (s.reading) p.set("reading", "1");
+    if (typeof s.vlib === "string" && s.vlib) p.set("vlib", s.vlib);
+    if (s.dateField === "timestamp") p.set("date_field", "timestamp");
+    if (typeof s.sort === "string") p.set("sort", s.sort);
+    if (s.order === "desc") p.set("order", "desc");
+    applyQuery(p);
+    renderFacetSortLabel();
+    renderVlibs();
+  }
+
+  // useFilters is false when the URL carries an explicit search, which wins.
+  async function loadUi(useFilters) {
+    let d;
+    try { d = await api("/api/ui"); } catch (e) { return; }
+    const saved = (d && d.state) || {};
+    const lib = saved.library || {};
+    applyUiLook(lib);
+    if (useFilters) applyUiFilters(lib);
   }
 
   // ---------------- search ----------------
@@ -1455,6 +1616,7 @@ const APP_THEMES = {
         : err.message, true);
     } finally {
       $("results").classList.remove("busy");
+      saveUiSoon();
     }
   }
 
@@ -1486,7 +1648,7 @@ const APP_THEMES = {
            onerror="this.classList.add('missing')"></div>
       <div style="min-width:0">
         <div class="t">${esc(b.title)}</div>
-        <div class="s">${bits.join(" — ") || '<span style="opacity:.5">no author</span>'}</div>
+        <div class="s">${bits.join(" — ") || '<span style="color:var(--dim)">no author</span>'}</div>
         <div class="f">${libBadge}${prog}${fmts}${tags}</div>
         ${matches ? `<div class="m" title="Which field and text matched">${matches}</div>` : ""}
       </div>
@@ -1497,6 +1659,12 @@ const APP_THEMES = {
           <button data-reader="1" title="Read here in the browser: highlights, notes, dictionary">Reader</button>
           <button data-open="editor" title="Open in Calibre editor (E)">Edit</button>
           <button data-open="folder" title="Show book folder (F)">Folder</button>
+          <button class="shbtn${inShelf("favorite", b.key) ? " on" : ""}" data-shelf="favorite"
+            data-key="${b.key}" aria-pressed="${inShelf("favorite", b.key) ? "true" : "false"}"
+            title="Favorite">★</button>
+          <button class="shbtn${inShelf("tbr", b.key) ? " on" : ""}" data-shelf="tbr"
+            data-key="${b.key}" aria-pressed="${inShelf("tbr", b.key) ? "true" : "false"}"
+            title="To be read">TBR</button>
           ${state.reading ? `<button data-unread="1" title="Remove from Currently reading, keeping it in the library">Unread</button>` : ""}
         </div>
       </div>
@@ -1515,6 +1683,7 @@ const APP_THEMES = {
       holder.innerHTML = "";
     }
     holder.insertAdjacentHTML("beforeend", books.map(rowHTML).join(""));
+    refreshShelfButtons();
     $("detail").classList.toggle("on", state.selected !== null);
   }
 
@@ -1894,6 +2063,14 @@ const APP_THEMES = {
           ${b.publisher ? `<dt>Publisher</dt><dd><a data-facet="publisher" data-v="${esc(b.publisher)}">${esc(b.publisher)}</a></dd>` : ""}
           ${b.languages.length ? `<dt>Language</dt><dd>${b.languages.map((l) => esc(l)).join(", ")}</dd>` : ""}
           <dt>Added</dt><dd>${b.added ? dateOf(b.added) : "—"}</dd>
+          <dt>Shelves</dt><dd class="shelfbtns">
+            <button class="ghost${inShelf("favorite", b.key) ? " on" : ""}" data-shelf="favorite"
+              data-key="${esc(b.key)}" aria-pressed="${inShelf("favorite", b.key) ? "true" : "false"}"
+              title="Add to or remove from Favorites">${inShelf("favorite", b.key) ? "★" : "☆"} Favorites</button>
+            <button class="ghost${inShelf("tbr", b.key) ? " on" : ""}" data-shelf="tbr"
+              data-key="${esc(b.key)}" aria-pressed="${inShelf("tbr", b.key) ? "true" : "false"}"
+              title="Add to or remove from To be read">${inShelf("tbr", b.key) ? "✓" : "+"} To be read</button>
+          </dd>
           ${readingRow}
           <dt>Library</dt><dd>${esc(b.libname)}</dd>
           ${ids ? `<dt>IDs</dt><dd>${ids}</dd>` : ""}
@@ -2394,14 +2571,26 @@ const APP_THEMES = {
       return;
     }
     readURL();
+    await loadUi(!location.search);
     loadSavedList();
     runSearch(true);
+    loadShelves();
     loadShelf();
   }
 
   // ---------------- wiring ----------------
   const qInput = $("q");
   qInput.addEventListener("input", () => { state.q = qInput.value; scheduleSearch(); });
+
+  $("stripsFreeze").addEventListener("click", () => {
+    state.stripsFrozen = !state.stripsFrozen;
+    try {
+      localStorage.setItem("crawlerStripsFrozen", state.stripsFrozen ? "1" : "0");
+    } catch (e) { /* this visit only */ }
+    renderStrips();
+    saveUiSoon();
+    toast(state.stripsFrozen ? "shelves frozen in place" : "shelves scroll with the list");
+  });
 
   $("facetFilter").addEventListener("input", (e) => {
     state.facetQuery = e.target.value.trim();
@@ -2421,6 +2610,7 @@ const APP_THEMES = {
     try { localStorage.setItem("crawlerFacetSort", state.facetSort); } catch (e) {}
     renderFacetSortLabel();
     renderFacets();
+    saveUiSoon();
   });
   renderFacetSortLabel();
 
@@ -2510,7 +2700,7 @@ const APP_THEMES = {
       $("helpBtn").setAttribute("aria-expanded", "false");
     }
     if (!e.target.closest("#openMenu") && !e.target.closest("[data-open]")) closeOpenMenu();
-    const t = e.target.closest("[data-open],[data-reader],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-unread],[data-unread-all]");
+    const t = e.target.closest("[data-open],[data-reader],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-unread],[data-unread-all],[data-shelf],[data-select],[data-strip-toggle]");
     if (!t) return;
     // Declared before any branch that needs it: a const further down would be
     // unreachable from here (and took the Reader button down with it).
@@ -2519,6 +2709,22 @@ const APP_THEMES = {
       e.preventDefault(); e.stopPropagation();
       const key = t.dataset.key || (row && row.dataset.key) || state.selected;
       if (key) window.open("/reader?key=" + encodeURIComponent(key), "_blank");
+      return;
+    }
+    if (t.dataset.stripToggle !== undefined) {
+      e.preventDefault(); e.stopPropagation();
+      toggleStrip(t.dataset.stripToggle);
+      return;
+    }
+    if (t.dataset.shelf !== undefined) {
+      e.preventDefault(); e.stopPropagation();
+      const key = t.dataset.key || (row && row.dataset.key) || state.selected;
+      toggleShelf(key, t.dataset.shelf);
+      return;
+    }
+    if (t.dataset.select !== undefined) {
+      e.preventDefault(); e.stopPropagation();
+      selectBook(t.dataset.select);
       return;
     }
     if (t.dataset.pick !== undefined) {
@@ -2621,6 +2827,7 @@ const APP_THEMES = {
     if (d.tagName === "DETAILS" && d.dataset.name) {
       if (d.open) state.collapsed.delete(d.dataset.name);
       else state.collapsed.add(d.dataset.name);
+      saveUiSoon();
     }
   }, true);
 
@@ -2884,7 +3091,7 @@ const APP_THEMES = {
   });
   $("detail").addEventListener("click", (e) => {
     const b = e.target.closest("[data-key]");
-    if (b) selectBook(b.dataset.key);
+    if (b && b.dataset.shelf === undefined) selectBook(b.dataset.key);
   });
 
   // libraries page
@@ -2986,27 +3193,147 @@ const APP_THEMES = {
     noteTimer = setTimeout(searchNotes, 250);
   });
 
-  // ---------------- continue reading shelf ----------------
-  async function loadShelf() {
-    const box = $("shelf");
+  // ---------------- favorites and to be read ----------------
+  const SHELF_ORDER = ["favorite", "tbr"];
+
+  function inShelf(shelf, key) {
+    return (state.shelves[shelf] || []).some((b) => b.key === key);
+  }
+
+  // Which strips are folded shut, remembered between visits. The keys are the
+  // shelf names plus "reading", so a strip stays as the reader left it.
+  function stripCollapsed() {
+    try {
+      const list = JSON.parse(localStorage.getItem("crawlerShelfCollapsed") || "[]");
+      return new Set(Array.isArray(list) ? list : []);
+    } catch (e) { return new Set(); }
+  }
+
+  function toggleStrip(key) {
+    const folded = stripCollapsed();
+    folded.has(key) ? folded.delete(key) : folded.add(key);
+    try {
+      localStorage.setItem("crawlerShelfCollapsed", JSON.stringify([...folded]));
+    } catch (e) { /* folding still works for this visit */ }
+    renderShelves();
+    renderReadingStrip();
+    saveUiSoon();
+  }
+
+  function stripHead(key, label, count) {
+    const open = !stripCollapsed().has(key);
+    return `<div class="shelflabel"><button class="stripToggle" type="button"
+        data-strip-toggle="${key}" aria-expanded="${open ? "true" : "false"}"
+        title="${open ? "Collapse" : "Show"} ${esc(label)}">
+        <span class="scaret">▾</span>${esc(label)}</button>
+        <span class="scount">${num(count)}</span></div>`;
+  }
+
+  // The freeze button and whether the area shows at all.
+  function renderStrips() {
+    const wrap = $("strips");
+    const btn = $("stripsFreeze");
+    const any = SHELF_ORDER.some((s) => (state.shelves[s] || []).length)
+      || state.readingBooks.length;
+    wrap.hidden = !any;
+    wrap.classList.toggle("frozen", state.stripsFrozen);
+    btn.setAttribute("aria-pressed", state.stripsFrozen ? "true" : "false");
+    btn.textContent = state.stripsFrozen ? "❄ Frozen" : "❄ Freeze";
+    btn.title = state.stripsFrozen
+      ? "The shelves stay put while the list scrolls — click to unfreeze"
+      : "Keep these shelves in place while the list scrolls";
+  }
+
+  async function loadShelves() {
+    try {
+      const d = await api("/api/shelves");
+      state.shelves = d.shelves || {};
+      if (d.labels) state.shelfLabels = d.labels;
+    } catch (e) { /* the two sections simply stay hidden */ }
+    renderShelves();
+  }
+
+  function renderShelves() {
+    const box = $("myshelves");
     if (!box) return;
-    let d;
-    try { d = await api("/api/reading-now"); } catch (e) { box.hidden = true; return; }
-    const books = (d.books || []).filter((b) => !b.finished).slice(0, 10);
-    if (!books.length) { box.hidden = true; return; }
-    box.innerHTML = '<div class="shelflabel">Continue reading</div><div class="shelfrow">'
-      + books.map((b) => {
-        const pct = Math.max(0, Math.min(100, Math.round((b.percent || 0) * 100)));
-        return `<a class="shelfcard" href="/reader?key=${encodeURIComponent(b.key)}"
-          target="_blank" rel="noopener" title="${esc(b.title)}">
+    const parts = SHELF_ORDER.map((shelf) => {
+      const books = state.shelves[shelf] || [];
+      if (!books.length) return "";
+      const label = state.shelfLabels[shelf] || shelf;
+      const cards = books.map((b) => `<div class="shelfcard" data-select="${esc(b.key)}"
+          title="${esc(b.title)}">
           <img alt="" src="/cover/${b.key}" onerror="this.style.visibility='hidden'">
           <span class="shelfm"><b>${esc(b.title)}</b>
-            <span>${esc((b.authors || [])[0] || "")}</span>
-            <span class="shelfbar"><i style="width:${pct}%"></i></span>
-            <span>${pct}% \u00b7 chapter ${b.chapter || 1}</span></span>
-        </a>`;
-      }).join("") + "</div>";
+            <span>${esc((b.authors || [])[0] || b.libname || "")}</span></span>
+          <button class="shx" data-shelf="${shelf}" data-key="${esc(b.key)}"
+            title="Remove from ${esc(label)}" aria-label="Remove from ${esc(label)}">×</button>
+        </div>`).join("");
+      const open = !stripCollapsed().has(shelf);
+      return `<div class="myshelf${open ? "" : " collapsed"}"
+          data-shelf-box="${shelf}">
+        ${stripHead(shelf, label, books.length)}
+        <div class="shelfrow"${open ? "" : " hidden"}>${cards}</div></div>`;
+    }).join("");
+    box.innerHTML = parts;
+    box.hidden = !parts;
+    refreshShelfButtons();
+    renderStrips();
+  }
+
+  function refreshShelfButtons() {
+    document.querySelectorAll("[data-shelf]").forEach((b) => {
+      if (b.classList.contains("shx")) return;  // the remove buttons on the cards
+      if (!b.dataset.key) return;
+      const on = inShelf(b.dataset.shelf, b.dataset.key);
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  async function toggleShelf(key, shelf) {
+    if (!key || !shelf) return;
+    const on = !inShelf(shelf, key);
+    try {
+      await post("/api/shelves", { key, shelf, on });
+      await loadShelves();
+      if (state.selected === key) selectBook(key);
+      toast(on ? "added to " + String(state.shelfLabels[shelf] || shelf).toLowerCase()
+               : "removed from " + String(state.shelfLabels[shelf] || shelf).toLowerCase());
+    } catch (e) { toast(e.message, true); }
+  }
+
+  // ---------------- continue reading shelf ----------------
+  async function loadShelf() {
+    try {
+      const d = await api("/api/reading-now");
+      state.readingBooks = (d.books || []).filter((b) => !b.finished).slice(0, 10);
+    } catch (e) { state.readingBooks = []; }
+    renderReadingStrip();
+  }
+
+  function renderReadingStrip() {
+    const box = $("shelf");
+    if (!box) return;
+    const books = state.readingBooks;
+    if (!books.length) { box.hidden = true; renderStrips(); return; }
+    const open = !stripCollapsed().has("reading");
+    const cards = books.map((b) => {
+      const pct = Math.max(0, Math.min(100, Math.round((b.percent || 0) * 100)));
+      return `<a class="shelfcard" href="/reader?key=${encodeURIComponent(b.key)}"
+        target="_blank" rel="noopener" title="${esc(b.title)}">
+        ${b.cover === false ? "" : `<img alt="" src="/cover/${b.key}" onerror="this.style.visibility='hidden'">`}
+        <span class="shelfm"><b>${esc(b.title)}</b>
+          <span>${esc((b.authors || [])[0] || "")}</span>
+          <span class="shelfbar"><i style="width:${pct}%"></i></span>
+          <span>${pct}% \u00b7 chapter ${b.chapter || 1}</span></span>
+      </a>`;
+    }).join("");
+    box.innerHTML = `<div class="reading${open ? "" : " collapsed"}"
+        data-strip-box="reading">
+      ${stripHead("reading", "Continue reading", books.length)}
+      <div class="shelfrow"${open ? "" : " hidden"}>${cards}</div></div>`;
     box.hidden = false;
+    renderStrips();
   }
 
   boot();
