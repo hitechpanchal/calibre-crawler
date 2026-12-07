@@ -51,6 +51,9 @@ THEME_IMAGE_DIR = USER_DIR / "theme-images"
 CONFIG_PATH = HERE / "config.json"
 SEARCHES_PATH = HERE / "searches.json"
 UNREAD_PATH = HERE / "unread.json"
+SHELVES_PATH = HERE / "shelves.json"
+# The last state each page was left in, per user (this folder is one user's).
+UI_STATE_PATH = HERE / "user" / "ui-state.json"
 # Windows-only: makes a bind to a port somebody else holds fail instead of
 # silently sharing it (the second server then answered nothing at all).
 _EXCLUSIVE_ADDR = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
@@ -446,6 +449,68 @@ def mark_all_unread(f: dict) -> int:
         with UNREAD_LOCK:
             _write_unread(keys)
     return added
+
+
+# Favourites and To be read: two more lists of book keys kept beside the
+# library, written here and never in Calibre.
+SHELF_LABELS = {"favorite": "Favorites", "tbr": "To be read"}
+SHELVES_LOCK = threading.Lock()
+
+
+def load_shelves() -> dict[str, list[str]]:
+    """{'favorite': ['a1b2c3:86', ...], 'tbr': [...]}, newest first."""
+    out: dict[str, list[str]] = {name: [] for name in SHELF_LABELS}
+    try:
+        data = json.loads(SHELVES_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return out
+    if not isinstance(data, dict):
+        return out
+    for name in out:
+        items = data.get(name)
+        if isinstance(items, list):
+            out[name] = [str(k) for k in items if isinstance(k, str)]
+    return out
+
+
+def _write_shelves(data: dict[str, list[str]]) -> None:
+    """Replace the file atomically; callers hold SHELVES_LOCK."""
+    tmp = SHELVES_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, SHELVES_PATH)
+
+
+def set_shelf(key: str, shelf: str, on: bool) -> bool:
+    """Add (or remove) one book in a shelf and return the new state."""
+    if shelf not in SHELF_LABELS:
+        raise ValueError(shelf)
+    with SHELVES_LOCK:
+        data = load_shelves()
+        keys = [k for k in data[shelf] if k != key]
+        if on:
+            keys.insert(0, key)
+        data[shelf] = keys
+        _write_shelves(data)
+    return on
+
+
+def shelf_books() -> dict:
+    """The two shelves with whatever titles still resolve, for the library page."""
+    data = load_shelves()
+    meta = book_titles([k for keys in data.values() for k in keys])
+    shelves = {}
+    for name, keys in data.items():
+        books = []
+        for key in keys:
+            title, authors = meta.get(key, ("", []))
+            if not title:
+                continue  # the book left every library; keep the key for later
+            lib = parse_key(key)[0]
+            books.append({"key": key, "title": title, "authors": authors,
+                          "libname": lib["name"] if lib else ""})
+        shelves[name] = books
+    return {"shelves": shelves, "labels": SHELF_LABELS,
+            "counts": {n: len(b) for n, b in shelves.items()}}
 
 
 def unread_ids(lib: dict) -> list[int]:
@@ -2298,6 +2363,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(reading_now())
             except sqlite3.Error as exc:
                 return self._error(500, f"database error: {exc}")
+        if path == "/api/shelves":
+            try:
+                return self._json(shelf_books())
+            except sqlite3.Error as exc:
+                return self._error(500, f"database error: {exc}")
+        if path == "/api/ui":
+            return self._json({"state": load_ui_state()})
         if path == "/api/reader/master-vocab":
             return self._json({"vocab": book_reader.master_vocab()})
         if path == "/api/reader/export-master":
@@ -2396,6 +2468,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._searches_save(payload)
         if path == "/api/reading":
             return self._set_reading(payload)
+        if path == "/api/shelves":
+            return self._set_shelf(payload)
+        if path == "/api/ui":
+            return self._set_ui(payload)
         if path == "/api/reader/annotation":
             return self._reader_annotation(payload)
         if path == "/api/reader/card":
@@ -2607,6 +2683,47 @@ class Handler(BaseHTTPRequestHandler):
         except OSError as exc:
             return self._error(500, f"could not save: {exc}")
         return self._json({"ok": True, "key": key, "unread": on})
+
+    # -- saved page state -------------------------------------------------
+    def _set_ui(self, payload):
+        """Store the library's or the reader's last state for this user."""
+        section = str(payload.get("section", ""))
+        if section not in ("library", "reader"):
+            return self._error(400, "unknown section")
+        value = payload.get("state")
+        if not isinstance(value, dict):
+            return self._error(400, "state must be an object")
+        try:
+            if len(json.dumps(value)) > 200_000:
+                return self._error(413, "state too large")
+            data = save_ui_state(section, value)
+        except (OSError, ValueError) as exc:
+            return self._error(500, f"could not save: {exc}")
+        return self._json({"ok": True, "state": data})
+
+    # -- favourites / to be read -----------------------------------------
+    def _set_shelf(self, payload):
+        """Add a book to Favorites or To be read, or take it out again."""
+        key = str(payload.get("key", ""))
+        shelf = str(payload.get("shelf", ""))
+        if shelf not in SHELF_LABELS:
+            return self._error(400, f"unknown shelf: {shelf}")
+        lib, book_id = parse_key(key)
+        if not lib:
+            return self._error(404, "unknown library")
+        con = connect(lib["path"])
+        try:
+            found = con.execute("SELECT 1 FROM books WHERE id=?", (book_id,)).fetchone()
+        finally:
+            con.close()
+        if not found:
+            return self._error(404, "book not found")
+        on = payload.get("on") in (True, 1, "1", "true")
+        try:
+            on = set_shelf(key, shelf, on)
+        except OSError as exc:
+            return self._error(500, f"could not save: {exc}")
+        return self._json({"ok": True, "key": key, "shelf": shelf, "on": on})
 
     # -- reader ----------------------------------------------------------
     def _reader(self, what: str, qs):
@@ -3352,8 +3469,13 @@ def dict_lookup(word: str) -> dict:
     except Exception:
         cache = {}
     hit = cache.get(w)
+    hit = hit if isinstance(hit, dict) else None
     now = time.time()
-    if isinstance(hit, dict) and now - float(hit.get("at") or 0) < _DICT_TTL:
+    try:
+        at = float(hit.get("at") or 0) if hit else 0
+    except (TypeError, ValueError):
+        at = 0
+    if hit and now - at < _DICT_TTL:
         return {"word": w, "entries": hit.get("entries") or [], "cached": True}
     entries = None
     try:
@@ -3374,16 +3496,20 @@ def dict_lookup(word: str) -> dict:
         entries = None
     if entries is None:
         # Offline, or the service is down: a stale answer beats an error.
-        if isinstance(hit, dict):
+        if hit:
             return {"word": w, "entries": hit.get("entries") or [],
                     "cached": True, "stale": True}
         return {"word": w, "entries": [], "offline": True}
     with _DICT_LOCK:
+        cache = {k: v for k, v in cache.items() if isinstance(v, dict)}
         cache[w] = {"at": now, "entries": entries}
         if len(cache) > _DICT_MAX:
-            keep = sorted(cache.items(), key=lambda kv: float(kv[1].get("at") or 0),
-                          reverse=True)[:_DICT_MAX]
-            cache = dict(keep)
+            def seen(kv):
+                try:
+                    return float(kv[1].get("at") or 0)
+                except (TypeError, ValueError):
+                    return 0
+            cache = dict(sorted(cache.items(), key=seen, reverse=True)[:_DICT_MAX])
         try:
             DICT_CACHE.parent.mkdir(parents=True, exist_ok=True)
             tmp = DICT_CACHE.with_suffix(".json.tmp")
@@ -3392,6 +3518,52 @@ def dict_lookup(word: str) -> dict:
         except OSError:
             pass
     return {"word": w, "entries": entries, "cached": False}
+
+
+UI_LOCK = threading.Lock()
+
+
+def load_ui_state() -> dict:
+    """{'library': {...}, 'reader': {...}} as last saved by the pages."""
+    try:
+        data = json.loads(UI_STATE_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def save_ui_state(section: str, value: dict) -> dict:
+    """Replace one section of the saved page state and return the whole file."""
+    if section not in ("library", "reader") or not isinstance(value, dict):
+        raise ValueError("bad section")
+    with UI_LOCK:
+        data = load_ui_state()
+        # The two pages keep their own theme; an older shared "appTheme" key is
+        # cleared out rather than left to confuse a future reader of the file.
+        data.pop("appTheme", None)
+        data[section] = value
+        UI_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = UI_STATE_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        os.replace(tmp, UI_STATE_PATH)
+    return data
+
+
+def books_meta(lib: dict, ids: list[int]) -> dict[int, dict]:
+    """id -> {'title', 'authors', 'cover'} for one library, in one query."""
+    marks = ",".join("?" * len(ids))
+    con = connect(lib["path"])
+    try:
+        rows = con.execute(
+            "SELECT b.id, b.title, b.has_cover, "
+            "(SELECT group_concat(a.name,'|') FROM books_authors_link l "
+            "JOIN authors a ON a.id=l.author WHERE l.book=b.id) AS authors "
+            f"FROM books b WHERE b.id IN ({marks})", ids)
+        return {r["id"]: {"title": r["title"],
+                         "authors": split_list(r["authors"]),
+                         "cover": bool(r["has_cover"])} for r in rows}
+    finally:
+        con.close()
 
 
 def book_titles(keys) -> dict:
@@ -3406,21 +3578,11 @@ def book_titles(keys) -> dict:
     out: dict[str, tuple[str, list[str]]] = {}
     for pairs in by_lib.values():
         lib = parse_key(pairs[0][0])[0]
-        ids = [p[1] for p in pairs]
-        con = connect(lib["path"])
-        try:
-            marks = ",".join("?" * len(ids))
-            found = {r["id"]: r for r in con.execute(
-                "SELECT b.id, b.title, "
-                "(SELECT group_concat(a.name,'|') FROM books_authors_link l "
-                "JOIN authors a ON a.id=l.author WHERE l.book=b.id) AS authors "
-                f"FROM books b WHERE b.id IN ({marks})", ids)}
-        finally:
-            con.close()
+        found = books_meta(lib, [p[1] for p in pairs])
         for key, bid in pairs:
-            row = found.get(bid)
-            if row:
-                out[key] = (row["title"], split_list(row["authors"]))
+            meta = found.get(bid)
+            if meta:
+                out[key] = (meta["title"], meta["authors"])
     return out
 
 
@@ -3464,34 +3626,22 @@ def reading_now(limit: int = 60) -> dict:
         if not lib:
             continue
         by_lib.setdefault(lib["key"], []).append(
-            {**item, **prog, "id": book_id, "lib": lib})
+            {"key": item["key"], "id": book_id, "lib": lib, **prog})
     out = []
     for rows in by_lib.values():
         lib = rows[0]["lib"]
-        ids = [r["id"] for r in rows]
-        con = connect(lib["path"])
-        try:
-            marks = ",".join("?" * len(ids))
-            found = {r["id"]: r for r in con.execute(
-                "SELECT b.id, b.title, b.has_cover, "
-                "(SELECT group_concat(a.name,'|') FROM books_authors_link l "
-                "JOIN authors a ON a.id=l.author WHERE l.book=b.id) AS authors "
-                f"FROM books b WHERE b.id IN ({marks})", ids)}
-        finally:
-            con.close()
+        found = books_meta(lib, [r["id"] for r in rows])
         for row in rows:
             book = found.get(row["id"])
             if not book:
                 continue
             out.append({
                 "key": row["key"], "title": book["title"],
-                "authors": split_list(book["authors"]),
-                "cover": bool(book["has_cover"]), "library": lib["name"],
-                "lib": lib["key"],
-                "percent": round(float(row.get("percent") or 0), 4),
-                "chapter": row.get("chapter") or 1, "total": row.get("total") or 0,
-                "finished": bool(row.get("finished")),
-                "updated": row.get("updated") or row.get("started") or "",
+                "authors": book["authors"], "cover": book["cover"],
+                "library": lib["name"], "lib": lib["key"],
+                "percent": row["percent"], "chapter": row["chapter"],
+                "total": row["total"], "finished": row["finished"],
+                "updated": row["updated"],
             })
     out.extend(extra)
     out.sort(key=lambda x: x["updated"], reverse=True)
