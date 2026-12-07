@@ -41,6 +41,10 @@ INCLUDE_FILES = {
     "choose-browser.bat",
     "install.bat",
     "install.py",
+    "manifest.webmanifest",
+    "sw.js",
+    "offline.html",
+    "favicon.png",
 }
 # ...and these folders, whole. vendor/ is the quote-card maker plus the fonts its
 # cards are drawn in, so every file under it is needed.
@@ -62,6 +66,10 @@ REQUIRED = (
     "choose-browser.bat",
     "install.bat",
     "install.py",
+    "manifest.webmanifest",
+    "sw.js",
+    "offline.html",
+    "favicon.png",
     "vendor/quotecard/cardmaker.css",
     "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js",
@@ -127,7 +135,8 @@ Notes
 - The app only ever reads metadata.db in read-only mode; it never writes to
   your Calibre libraries.
 - Reader state (highlights, notes, bookmarks, reading position) is stored in
-  reader-state.json beside server.py.
+  user/reader-state.json; custom theme images live in user/theme-images/.
+  The user/ folder is created on first run.
 - Saved searches live in searches.json; unread marks in unread.json.
 - Python standard library only - no pip install needed.
 - Running install.bat again updates the program and keeps your config.json,

@@ -40,7 +40,8 @@ COPY_FILES = {
     "server.py", "reader.py", "reader.html", "index.html",
     "favicon.svg", "cc.ico", "CC.bat", "open-browser.bat",
     "choose-browser.bat", "install.bat", "install.py", "SHIP-README.txt",
-    "config.example.json",
+    "config.example.json", "manifest.webmanifest", "sw.js", "offline.html",
+    "favicon.png",
 }
 COPY_DIRS = {"vendor"}
 SKIP_DIRS = {"__pycache__", ".reader-cache", ".freebuff", "myResources",
@@ -54,6 +55,7 @@ KEEP = {"config.json", "searches.json", "unread.json", "reader-state.json",
 REQUIRED = (
     "server.py", "reader.py", "reader.html", "index.html", "favicon.svg",
     "CC.bat", "open-browser.bat", "choose-browser.bat",
+    "manifest.webmanifest", "sw.js", "offline.html", "favicon.png",
     "vendor/quotecard/cardmaker.css", "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js", "vendor/quotecard/cardfonts.js",
 )
