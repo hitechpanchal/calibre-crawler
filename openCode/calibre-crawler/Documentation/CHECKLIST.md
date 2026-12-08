@@ -373,3 +373,21 @@ Last checked: 2026-12-01.
 | In the packer | done | `pack_ship.py` `INCLUDE_FILES` + `REQUIRED`, shipped as LF with mode 755; `SHIP-README.txt` Linux section |
 | In the installer | done | `install.py` `COPY_FILES` + `REQUIRED`; Linux default `~/.local/share/Calibre Crawler`, menu entry via `run.sh --install-menu`, launch without `cmd`; `fix_launcher()` forces LF + 755 on the copy |
 | House rule set | done | library `?` Help note; `OVERVIEW.md` / `OVERVIEW.html` "Running it"; `BUILD_LOG` Phase 37; `sw.js` `cc-shell-v88` |
+
+## Batch 39 — sorting direction (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Sorting actually sorts | done | `index.html`: choosing a sort sets its natural direction (added/pubdate/size/lastread/rating ↓, title/author/series ↑) and redraws the arrow; `order=` in a URL still wins |
+| Last added book first | done | first visit defaults to `added`/`desc`; `added` ↓ verified as 2026-12-08 → 2026-11-05 across pages |
+| Merged libraries agree with one library | done | `server.py` `sort_books()` rating `reverse=not desc` → `reverse=desc`; server default direction now includes `rating` |
+| House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` sorting bullet; `BUILD_LOG` Phase 38; `sw.js` `cc-shell-v89`; Help panel needs no edit (it lists keys, not sorts) |
+
+## Batch 40 — the date column and same-batch order (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| See that date-added sorting is right | done | `index.html` row: the date column shows the date added ("8 Dec 2026", hover "date added") while sorted by `added`, the published year otherwise |
+| Last added book first, same-day batches too | done | `server.py` `SORT_SQL["added"]` ties on `b.id` instead of title; `sort_books()` sorts merged libraries on `(added_ts, id)` with one key |
+| Verified live | done | ↓ first row *The Law of the Sublime* (2026-12-08); ↑ starts at 6 Nov 2010 in id order; title sort still shows published years |
+| House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` sorting bullet; this log entry; `sw.js` `cc-shell-v90`; Help panel needs no edit (keys only) |

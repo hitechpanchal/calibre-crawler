@@ -61,8 +61,15 @@ goals here are:
 - **More menu.** Library management, review and statistics views;
   rescan; settings for which external viewer/editor opens each format.
 - **Sorting and persistence.** Sort by title, author, published, added,
-  series, rating, last read or size; the chosen library, sort and
-  filters survive a reload. The library saves its last state per user through
+  series, rating, last read or size. Each sort opens in its own direction —
+  date added, published, size, last read and rating newest/largest first (↓),
+  title, author and series A→Z — and choosing a sort resets the arrow to it,
+  so "date added" can never quietly mean oldest first. The row's date column
+  follows the sort — the date added while sorted by it, the published year
+  otherwise — and books added in the same batch keep Calibre's insertion order,
+  so the last book added is the first row. The arrow still flips
+  any of them, and a first visit opens on date added, newest first; the chosen
+  library, sort and filters then survive a reload. The library saves its last state per user through
   `POST /api/ui` (`user/ui-state.json`): the query, every facet, the dates,
   sort and order, the collapsed facets, the folded strips and Freeze, and the
   app theme. On a plain reload `GET /api/ui` puts that state back before the

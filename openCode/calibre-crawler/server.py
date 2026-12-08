@@ -1592,7 +1592,9 @@ SORT_SQL = {
     "author": ((), ("b.author_sort COLLATE NOCASE", "b.series_index COLLATE NOCASE",
                     "b.sort COLLATE NOCASE")),
     "pubdate": (("CASE WHEN b.pubdate LIKE '0101%' THEN 1 ELSE 0 END",), ("b.pubdate",)),
-    "added": ((), ("b.timestamp", "b.sort COLLATE NOCASE")),
+    # Same-second adds (a bulk import) fall in Calibre's own insertion order,
+    # so "newest first" means the last book added, not the last title read.
+    "added": ((), ("b.timestamp", "b.id")),
     "size": ((), ("COALESCE((SELECT MAX(uncompressed_size) FROM data "
                   "WHERE data.book=b.id), 0)",)),
     "series": (("CASE WHEN (SELECT 1 FROM books_series_link l WHERE l.book=b.id) IS NULL "
@@ -1868,7 +1870,9 @@ def _search_lib_once(con: sqlite3.Connection, lib: dict, f: dict, offset: int,
     fixed, floating = SORT_SQL.get(f["sort"], SORT_SQL["title"])
     direction = "DESC" if f["order"] == "desc" else "ASC"
     terms = [f"{t} ASC" for t in fixed] + [f"{t} {direction}" for t in floating]
-    order = ", ".join(terms + ["b.id ASC"])
+    if not any(t.startswith("b.id") for t in floating):
+        terms.append("b.id ASC")  # a stable page boundary even when keys tie
+    order = ", ".join(terms)
     sql = (f"SELECT {BOOK_COLUMNS} FROM books b WHERE {where} "
            f"ORDER BY {order} LIMIT ? OFFSET ?")
     rows = con.execute(sql, params + [limit, offset]).fetchall()
@@ -1886,7 +1890,6 @@ SORT_KEYS = {
     "title": (lambda b: (b["sort"] or b["title"]).lower(), lambda b: ""),
     "author": (lambda b: (b["author_sort"] or "").lower(),
                lambda b: (b["series_index"] or 0, (b["sort"] or "").lower())),
-    "added": (lambda b: b.get("added_ts") or "", lambda b: (b["sort"] or "").lower()),
     "size": (lambda b: b["size"] or 0, lambda b: (b["sort"] or "").lower()),
     "lastread": (lambda b: b.get("lastread") or 0, lambda b: (b["sort"] or "").lower()),
     "series": (lambda b: (1 if not b["series"] else 0, (b["series"] or "").lower()),
@@ -1898,13 +1901,18 @@ def sort_books(books: list[dict], f: dict) -> list[dict]:
     """Order a merged list the way SQL ordered each library."""
     desc = f["order"] == "desc"
     mode = f["sort"]
+    if mode == "added":
+        # one key, so the id tie-break follows the arrow like it does in SQL
+        books.sort(key=lambda b: (b.get("added_ts") or "", b.get("id") or 0),
+                   reverse=desc)
+        return books
     if mode == "pubdate":
         dated = [b for b in books if b["pubdate"]]
         undated = [b for b in books if not b["pubdate"]]
         dated.sort(key=lambda b: b["pubdate"], reverse=desc)
         return dated + undated
     if mode == "rating":
-        books.sort(key=lambda b: b["rating"] or 0, reverse=not desc)
+        books.sort(key=lambda b: b["rating"] or 0, reverse=desc)
         return books
     if mode == "size":
         books.sort(key=lambda b: b["size"] or 0, reverse=desc)
@@ -3232,7 +3240,8 @@ class Handler(BaseHTTPRequestHandler):
         if f["sort"] not in SORT_SQL:
             f["sort"] = "title"
         if f["order"] not in ("asc", "desc"):
-            f["order"] = ("desc" if f["sort"] in ("pubdate", "added", "size", "lastread")
+            f["order"] = ("desc" if f["sort"] in ("pubdate", "added", "size",
+                                                   "lastread", "rating")
                           else "asc")
         return f
 

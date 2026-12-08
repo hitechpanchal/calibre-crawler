@@ -1121,7 +1121,7 @@
   const state = {
     q: "", author: [], tag: [], series: [], publisher: [], language: [], format: [],
     dateField: "pubdate", from: "", to: "", undated: false,
-    sort: "title", order: "asc", limit: 80, offset: 0, total: 0,
+    sort: "added", order: "desc", limit: 80, offset: 0, total: 0,
     vlib: "", reading: false,
     shelves: { favorite: [], tbr: [] },
     shelfLabels: { favorite: "Favorites", tbr: "To be read" },
@@ -1393,6 +1393,12 @@ const APP_THEMES = {
     body: JSON.stringify(body || {})
   });
 
+  // Which way a sort reads: newest or largest first for dates and numbers,
+  // A→Z for names. Picking a sort sets the arrow to this, so "date added"
+  // cannot quietly mean oldest first and "rating" cannot mean worst first.
+  const DESC_SORTS = new Set(["added", "pubdate", "size", "lastread", "rating"]);
+  const naturalOrder = (sort) => (DESC_SORTS.has(sort) ? "desc" : "asc");
+
   function queryParams(extra) {
     const p = new URLSearchParams();
     if (state.q) p.set("q", state.q);
@@ -1436,9 +1442,13 @@ const APP_THEMES = {
     state.vlib = p.get("vlib") || "";
     state.dateField = p.get("date_field") === "timestamp" ? "timestamp" : "pubdate";
     state.sort = p.get("sort") || "title";
-    state.order = p.get("order") === "desc" ? "desc" : "asc";
     if (!["title","author","pubdate","added","series","rating","size","lastread"].includes(state.sort))
       state.sort = "title";
+    // An explicit order wins (the arrow was clicked); otherwise the sort's
+    // own direction does, which is what keeps a shared link sensible.
+    const wantOrder = p.get("order");
+    state.order = (wantOrder === "desc" || wantOrder === "asc")
+      ? wantOrder : naturalOrder(state.sort);
     $("q").value = state.q;
     $("from").value = state.from;
     $("to").value = state.to;
@@ -1656,7 +1666,7 @@ const APP_THEMES = {
         ${matches ? `<div class="m" title="Which field and text matched">${matches}</div>` : ""}
       </div>
       <div>
-        <div class="when">${esc(yearOf(b.pubdate))}</div>
+        <div class="when" title='${state.sort === "added" ? "date added" : "published"}'>${esc(state.sort === "added" ? dateOf(b.added) : yearOf(b.pubdate))}</div>
         <div class="acts">
           <button data-open="viewer" title="Open in Calibre viewer (Enter)">Read</button>
           <button data-reader="1" title="Read here in the browser: highlights, notes, dictionary">Reader</button>
@@ -2626,7 +2636,12 @@ const APP_THEMES = {
   $("dateField").addEventListener("change", (e) => {
     state.dateField = e.target.value; runSearch(true);
   });
-  $("sort").addEventListener("change", (e) => { state.sort = e.target.value; runSearch(true); });
+  $("sort").addEventListener("change", (e) => {
+    state.sort = e.target.value;
+    state.order = naturalOrder(state.sort);
+    $("order").textContent = state.order === "desc" ? "↓" : "↑";
+    runSearch(true);
+  });
   $("order").addEventListener("click", () => {
     state.order = state.order === "asc" ? "desc" : "asc";
     $("order").textContent = state.order === "desc" ? "↓" : "↑";

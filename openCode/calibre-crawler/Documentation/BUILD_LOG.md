@@ -1148,3 +1148,55 @@ combination nor a fixed key`; restoring it passes.
   `install.py`, and a real pack — `Files packed: 260`, with `run.sh` at mode
   755 and not one CR byte in it. None of it has been run on a real Linux
   machine.
+
+## Phase 38 — sorting now means what the arrow says (2026-12-08)
+
+- **The complaint, reproduced in the code.** Picking a sort in the library only
+  changed the field: the direction stayed whatever it already was, which is
+  ascending on a first visit. So "date added" listed the oldest book first, and
+  "rating" listed the worst first, with the arrow still showing ↑. Nothing was
+  wrong with the SQL: `ORDER BY b.timestamp DESC` on this library returns
+  2026-12-08, 2026-12-02, ... as it should, and ASC returns the 2010 imports.
+- **Choosing a sort now sets its natural direction**: added, published, size,
+  last read and rating open descending (newest / largest first, arrow ↓);
+  title, author and series open ascending (A→Z). The arrow still flips any of
+  them afterwards, and a URL that carries `order=` wins, so shared links keep
+  their direction.
+- **A first visit opens on date added, newest first** (`state.sort`/`order`
+  were `title`/`asc`), which is the last book added at the top of the grid. A
+  saved `library` state in `user/ui-state.json` still wins, as before.
+- **A real bug in the merged-library path**: `sort_books()` sorted ratings with
+  `reverse=not desc`, so "rating ↑" came back best-first when more than one
+  library was active, while one library gave worst-first. It now matches the
+  single-library SQL (`reverse=desc`), and the server's own default direction
+  includes `rating` with the other descending sorts.
+- **Checked against the running app** on port 8766: added ↓ is 2026-12-08 →
+  2026-11-05 across pages 1–2 and monotonic over 60 rows; added ↑ starts at the
+  2010 imports; rating ↓ is all 10s first, rating ↑ starts at the unrated; title
+  is A→Z. `sort_books()` was exercised directly for the merged-library path.
+- Help panel unchanged — it documents keys and search syntax, and says nothing
+  about sorting. Service worker cache `cc-shell-v88` → `v89` because
+  `index.html` changed.
+
+## Phase 39 — the date column now shows the sort it is in (2026-12-08)
+
+- **The complaint.** Sorting ascending and descending "still randomly sorts".
+  The order was right both ways: `added` ↓ put *The Law of the Sublime*
+  (2026-12-08, id 27618) first and `added` ↑ started at the 2010 imports. What
+  was wrong was the evidence on screen — every row's date column printed the
+  **publication year** (`yearOf(b.pubdate)`), so a correct date-added list read
+  2026, 2014, 2026, 2016 down the page and looked scrambled.
+- **The row's date column follows the sort**: the date added ("8 Dec 2026",
+  title "date added") while sorted by `added`, the published year otherwise.
+  It uses the read-only `dateOf()` that already existed for the detail panel.
+- **Same-batch adds keep insertion order.** `SORT_SQL["added"]` broke ties on
+  `b.sort` (title), so a bulk import sharing one timestamp came back
+  alphabetical. It now ties on `b.id`, so "newest first" is the last book
+  added; the appended stable `b.id ASC` is skipped when the sort already ends
+  in `b.id`. `sort_books()` does the same for merged libraries with one key,
+  `(added_ts, id)`, so the tie-break follows the arrow.
+- **Checked live** on port 8765: ↓ first row *The Law of the Sublime* /
+  "8 Dec 2026"; ↑ first rows 6 Nov 2010 in id order; sorting by title still
+  shows published years. `server.py` compiles.
+- Help panel unchanged (it documents keys, not sorts or columns). Service
+  worker cache `cc-shell-v89` → `v90` because `index.html` changed.
