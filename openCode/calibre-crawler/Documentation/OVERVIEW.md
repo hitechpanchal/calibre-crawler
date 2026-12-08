@@ -71,7 +71,11 @@ goals here are:
   so "date added" can never quietly mean oldest first. The row's date column
   follows the sort — the date added while sorted by it, the published year
   otherwise — and books added in the same batch keep Calibre's insertion order,
-  so the last book added is the first row. The same order holds when several
+  so the last book added is the first row. A sort, or a flip of the arrow,
+  rebuilds the list from the top: paging only ever extends the list already
+  on the page, so the first row is always the book the sort put there. The
+  list arrives 80 books at a time and adds the next page as you reach the
+  bottom. The same order holds when several
   libraries are shown together, and a stored add date in the future (Calibre's
   9999 no-date marker) is replaced by the book folder's own date, so those
   books stay where they were added. The row's right-hand column always shows
@@ -110,7 +114,8 @@ goals here are:
   `shelves.json` beside the app, never in Calibre's metadata. Each strip
   (Favorites, To be read and Continue reading) folds from its own heading
   and stays folded next visit; **Freeze** pins the whole area to the top of
-  the list so the books scroll underneath it. The whole area inverts the app
+  the list so the books scroll underneath it. The panel has square corners,
+  frozen or not. The whole area inverts the app
   theme — a dark theme's light colour is the panel background with its dark
   colour as text, and a light theme's dark colour is the background — so the
   shelves stand apart from the page in every theme.

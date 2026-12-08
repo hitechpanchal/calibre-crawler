@@ -217,6 +217,20 @@ an "Open in a new tab" link.
 - Grid of book cards with covers, metadata chips, format badges.
 - Detail panel, resize handle, sort/order, library selector, rescan.
 - Reading overlay listing in-progress books with progress.
+- The list arrives 80 at a time: a 1px sentinel appended to `#results` is
+  watched by an `IntersectionObserver` that extends the list when it shows.
+  Every `runSearch()` takes a generation number — only the newest response may
+  paint, `searchBusy` is cleared by that search alone, and the observer adds a
+  page only once `#rows` already has rows. Without those guards a reset search
+  (which empties `#rows` and so exposes the sentinel) was replaced by page two,
+  which read as "the sort does nothing until I reload".
+- Sorts carry their own direction (`DESC_SORTS`), `rowWhen()` prints the value
+  being sorted by in the row's right-hand column, `syncURL()` keeps the state
+  in the address bar, and `POST /api/ui` stores the filters for the next visit
+  (`GET /api/ui` restores them before the first search; an explicit URL wins).
+- The shelves band (`#strips`) is a square, theme-inverted panel:
+  `margin:0 3px 10px`, no `border-radius`; `#strips.frozen` makes it sticky
+  with a shadow and a 62vh cap.
 
 ## 7. Files
 

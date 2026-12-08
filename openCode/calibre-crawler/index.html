@@ -588,9 +588,9 @@
     --stripmuted:var(--stripfg);
     --stripline:color-mix(in oklab, var(--bg) 26%, var(--text));
     --striphover:color-mix(in oklab, var(--bg) 9%, var(--text));
-    position:relative;margin:0 10px 10px;padding:2px 0 6px;
+    position:relative;margin:0 3px 10px;padding:2px 0 6px;
     background:var(--stripbg);color:var(--stripfg);
-    border:1px solid var(--stripline);border-radius:12px}
+    border:1px solid var(--stripline)}
   #strips :focus-visible{outline:2px solid var(--stripfg);outline-offset:2px}
   #strips .inner{padding:0 10px}
   #strips .myshelf,#strips .reading{padding:2px 0 8px}
@@ -880,6 +880,22 @@
       </div>
       <div class="cheat-note">Combine at will, e.g.
         <code>tags:Fiction +crime -true +India</code></div>
+      <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Sorting and the list</div>
+      <div class="cheat-row"><code>sort</code>
+        <span>title, author, published, added, series, rating, last read, size</span></div>
+      <div class="cheat-row"><code>↓ ↑</code>
+        <span>each sort opens in its own direction — date added, published,
+          size, rating and last read newest or largest first (↓), title, author
+          and series A→Z; the arrow flips it</span></div>
+      <div class="cheat-note">A row's right-hand column shows the value being
+        sorted by — the date added while sorted by it, the published year
+        otherwise — so the order can be checked from the page. Choosing a sort
+        rebuilds the list from the top.</div>
+      <div class="cheat-note">The list arrives 80 books at a time: scroll to the
+        end to add the next page. <b>Freeze</b> above the shelves pins them to
+        the top while the books scroll underneath.</div>
+      <div class="cheat-note">Your query, the facets, the dates, the sort and the
+        chosen library come back on a reload; a link with its own search wins.</div>
       <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Keyboard — library</div>
       <div class="cheat-row"><code>/</code>
         <span>focus the search box (or <code>Ctrl/Cmd + K</code>)</span></div>
@@ -1631,7 +1647,16 @@ const APP_THEMES = {
     }
   }
 
+  // A fresh search owns the list. The infinite-scroll observer must not add
+  // a page while it is being built, and a late response must not paint over
+  // the newer one: both left the sorted list starting at book 81 until a
+  // reload (the rows are cleared first, which freely exposes the sentinel).
+  let searchGen = 0;
+  let searchBusy = false;
+
   async function runSearch(reset) {
+    const gen = ++searchGen;
+    searchBusy = true;
     if (inflight) inflight.abort();
     inflight = new AbortController();
     if (reset) { state.offset = 0; runFacets(); }
@@ -1642,6 +1667,7 @@ const APP_THEMES = {
     renderChips();
     try {
       const data = await api("/api/search?" + p.toString(), { signal: inflight.signal });
+      if (gen !== searchGen) return;  // a newer search already owns the list
       state.total = data.total;
       if (data.facets) { state.facets = data.facets; renderFacets(); }
       renderRows(data.books, reset);
@@ -1649,12 +1675,16 @@ const APP_THEMES = {
         + (data.total ? ` · ${data.took_ms} ms` : "");
     } catch (err) {
       if (err.name === "AbortError") return;
+      if (gen !== searchGen) return;
       toast(/locked/i.test(err.message)
         ? "Calibre is busy writing to the library — try again in a moment"
         : err.message, true);
     } finally {
-      $("results").classList.remove("busy");
-      saveUiSoon();
+      if (gen === searchGen) {
+        searchBusy = false;
+        $("results").classList.remove("busy");
+        saveUiSoon();
+      }
     }
   }
 
@@ -2855,6 +2885,11 @@ const APP_THEMES = {
   sentinel.style.height = "1px";
   $("results").appendChild(sentinel);
   new IntersectionObserver((entries) => {
+    // Only ever extend a list that is already on the page. During a reset
+    // search the rows are cleared, which makes the sentinel visible; adding a
+    // page then would abort the fresh first page and leave page two (books
+    // 81 onwards) on screen, which reads as "sorting did nothing".
+    if (searchBusy || !$("rows").children.length) return;
     if (entries.some((x) => x.isIntersecting) && state.offset + state.limit < state.total) {
       state.offset += state.limit;
       runSearch(false);

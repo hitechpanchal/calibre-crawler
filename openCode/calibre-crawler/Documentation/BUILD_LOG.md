@@ -1326,3 +1326,77 @@ combination nor a fixed key`; restoring it passes.
   again (the next save corrects it).
 - Service worker cache `cc-shell-v93` → `v94` because `js/reader-main.js`
   changed. Help panel unchanged.
+
+
+## Phase 44 — the sorted list starts at the top again (2026-12-08)
+
+- **The complaint.** Choosing a sort, or flipping its arrow, rebuilt the list
+  from the wrong place: the first row was a book from the middle of the
+  library and the count could even change, and only a browser reload put it
+  right. It read as "the sort does nothing until I refresh".
+- **The cause was a race in `index.html`.** `runSearch(true)` empties `#rows`
+  before the new request comes back, which makes the 1px infinite-scroll
+  sentinel visible. The `IntersectionObserver` then added a page against the
+  *old* total (`state.offset += state.limit`, 0 -> 80), aborted the fresh first
+  page and asked for `offset=80`. The list left on screen was page two - books
+  81 onwards - so it was sorted, but not from the top, and it looked unsorted.
+  A reload always started at offset 0, which is why it appeared correct.
+- **The fix.** `runSearch()` now carries a generation number and a
+  `searchBusy` flag: a response that is not the newest search is dropped
+  instead of painted, the busy class is only cleared by the search that owns
+  it, and the observer returns early while a search is running or while
+  `#rows` has no rows yet. Paging can therefore only extend a rendered list.
+- **Checked** by driving the page with a fetch probe: before, a sort change
+  issued `offset=0` and then `offset=80` three milliseconds later (abort, stale
+  page two, first row "27 May 2026"); after the change the sort issues only
+  `?sort=added&order=desc&limit=80&offset=0` and the first row is the newest
+  book, 8 Dec 2026 *The Law of the Sublime*.
+- Service worker cache `cc-shell-v94` -> `v95` because `index.html` changed.
+  Help panel unchanged.
+
+## Phase 45 — the frozen shelves sit square (2026-12-08)
+
+- **Asked for:** no border radius on `#strips.frozen`. The strip panel keeps
+  its 12px corners normally; `#strips.frozen` now sets `border-radius:0`, so
+  the band pinned to the top of the list meets the edge squarely.
+- Service worker cache `cc-shell-v95` -> `v96` because `index.html` changed.
+  Help panel unchanged.
+
+## Phase 46 — square shelves, frozen or not (2026-12-08)
+
+- **Asked for:** no border radius on the shelves at all, not only while they
+  are frozen. `#strips` loses its `border-radius:12px` and the `border-radius:0`
+  added to `#strips.frozen` in Phase 45 is dropped as redundant, so the panel
+  is square in both states.
+- Service worker cache `cc-shell-v96` -> `v97` because `index.html` changed.
+  Help panel unchanged.
+
+## Phase 47 — the shelves sit closer to the edges (2026-12-08)
+
+- **Asked for:** 3px left and right margins on `#strips`, frozen or not.
+  `margin:0 10px 10px` -> `margin:0 3px 10px`; `#strips.frozen` sets no
+  margin of its own, so the one rule covers both states (the bottom margin and
+  the row padding are unchanged).
+- Service worker cache `cc-shell-v97` -> `v98` because `index.html` changed.
+  Help panel unchanged; `OVERVIEW` unchanged (no behaviour, a spacing tweak).
+
+## Phase 48 — documentation pass for the day (2026-12-08)
+
+- **The Help panel now covers the list, not only the search box.** A new
+  "Sorting and the list" block lists the eight sorts, says each opens in its
+  own direction and that the arrow flips it, explains that a row's right-hand
+  column shows the value being sorted by, that choosing a sort rebuilds the
+  list from the top, that the list arrives 80 books at a time as you scroll,
+  that **Freeze** pins the shelves, and that query, facets, dates, sort and
+  library come back on a reload.
+- **`OVERVIEW.md` / `OVERVIEW.html`** gained the paging sentence the sorting
+  bullet was missing: 80 books at a time, the next page as you reach the
+  bottom.
+- **`MASTER_PROMPT.md` §6** records the mechanics a rebuild must keep: the
+  sentinel/`IntersectionObserver` paging with its generation number and
+  `searchBusy` guard (and why: page two used to replace a fresh first page),
+  `DESC_SORTS` and `rowWhen()`, `syncURL()` and `/api/ui`, and the shelf band's
+  square, 3px-inset styling with its sticky `.frozen` state.
+- Service worker cache `cc-shell-v98` -> `v99` because `index.html` changed
+  (the Help panel lives in it). Reader Help overlay unchanged — nothing in it
+  moved today.

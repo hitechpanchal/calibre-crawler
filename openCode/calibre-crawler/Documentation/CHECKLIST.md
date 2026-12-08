@@ -429,3 +429,43 @@ Last checked: 2026-12-01.
 | Library status agrees too | done | `reader.progress_of()` + `server.reading_state(con, ids, lib)` take the newer of Calibre's `pos_frac` and the reader's percentage |
 | Older books | done | their stored number is the old chapter estimate until the book is opened again, which rewrites it |
 | House rule set | done | this log entry; `sw.js` `cc-shell-v94`; Help panel needs no edit (search syntax and keys only) |
+
+
+## Batch 45 — a sort no longer jumps into the middle of the list (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Sorting shows the sorted library straight away | done | `index.html` `runSearch()` keeps a generation number and a `searchBusy` flag; a response from an older search is dropped instead of painted |
+| Infinite scroll must not hijack a fresh sort | done | the `IntersectionObserver` returns while a search is running or before `#rows` has any rows, so it cannot add a page to a cleared list |
+| No reload needed | done | paging only extends a rendered list, so the first page is always offset 0 and its first row is what the sort put there |
+| House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` sorting bullet; `BUILD_LOG` Phase 44; `sw.js` `cc-shell-v95`; Help panel needs no edit (search syntax and keys only) |
+
+## Batch 46 — squared frozen shelves (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| No border radius on the frozen shelves | done | `index.html` `#strips.frozen` sets `border-radius:0`; the unfolded panel keeps its rounded corners |
+| House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` shelves bullet; `BUILD_LOG` Phase 45; `sw.js` `cc-shell-v96`; Help panel needs no edit (keys and themes only) |
+
+## Batch 47 — no rounded shelf corners at all (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Square shelves, frozen or not | done | `index.html` `#strips` no longer sets `border-radius`; the `border-radius:0` on `#strips.frozen` is gone as redundant |
+| House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` shelves bullet; `BUILD_LOG` Phase 46; `sw.js` `cc-shell-v97`; Help panel needs no edit (keys and themes only) |
+
+## Batch 48 — tighter shelf margins (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 3px left/right margins on the shelves, frozen and unfrozen | done | `index.html` `#strips` `margin:0 3px 10px`; `#strips.frozen` inherits it because it sets no margin |
+| House rule set | done | `BUILD_LOG` Phase 47; `sw.js` `cc-shell-v98`; `OVERVIEW` and the Help panel need no edit (spacing only) |
+
+## Batch 49 — Help and docs catch up with the list (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Help panel explains sorting and paging | done | `index.html` `#helpMenu` "Sorting and the list" block: the eight sorts, natural directions and the arrow, the sort-key column, rebuild-from-the-top, 80-per-page scrolling, Freeze, and what survives a reload |
+| OVERVIEW says how the list loads | done | `OVERVIEW.md` / `OVERVIEW.html` sorting bullet: 80 books at a time, next page at the bottom |
+| Rebuild notes up to date | done | `MASTER_PROMPT.md` §6: sentinel + generation-number paging (and the race it prevents), `DESC_SORTS`/`rowWhen()`/`syncURL()`/`/api/ui`, square 3px shelf band with sticky `.frozen` |
+| House rule set | done | this log entry; `BUILD_LOG` Phase 48; `sw.js` `cc-shell-v99`; reader Help overlay needs no edit |
