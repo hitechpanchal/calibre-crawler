@@ -1678,7 +1678,7 @@ const APP_THEMES = {
         ${matches ? `<div class="m" title="Which field and text matched">${matches}</div>` : ""}
       </div>
       <div>
-        <div class="when" title='${state.sort === "added" ? "date added" : "published"}'>${esc(state.sort === "added" ? dateOf(b.added) : yearOf(b.pubdate))}</div>
+        <div class="when" title='${state.sort === "added" ? "date added" : "published"}'>${esc(state.sort === "added" ? (b.added ? dateOf(b.added) : "—") : yearOf(b.pubdate))}</div>
         <div class="acts">
           <button data-open="viewer" title="Open in Calibre viewer (Enter)">Read</button>
           <button data-reader="1" title="Read here in the browser: highlights, notes, dictionary">Reader</button>
@@ -3121,6 +3121,11 @@ const APP_THEMES = {
     selectBook(b.dataset.key);
   });
   $("detail").addEventListener("click", (e) => {
+    // A link in a description always gets its own tab: the library page must
+    // never navigate away, and the desktop shell does not honour a bare
+    // target="_blank" reliably, so open it explicitly.
+    const a = e.target.closest(".desc a[href]");
+    if (a) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); return; }
     const b = e.target.closest("[data-key]");
     if (b && b.dataset.shelf === undefined) selectBook(b.dataset.key);
   });

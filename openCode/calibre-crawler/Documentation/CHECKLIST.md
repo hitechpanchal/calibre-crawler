@@ -401,3 +401,13 @@ Last checked: 2026-12-01.
 | Nothing in a description can run | done | script/style bodies, images, `style=` and `on*` handlers stripped server-side; `javascript:` links unwrapped; Calibre's `<!-- void -->` comment removed |
 | Plain-text records still fine | done | an empty `description_html` falls back to the existing paragraph folding of `description` |
 | House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` detail-panel bullet; Phase 40 above; `sw.js` `cc-shell-v91`; Help panel needs no edit (search syntax and keys only) |
+
+## Batch 42 — merged sort, impossible dates and description layout (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Sorting must not look random | done | `server.py` `do_search()` keeps `sort_books()`'s result; the merged view was previously left in per-library order |
+| Searched/own books must not come first | done | the 9999/9099 `timestamp` sentinel is treated as no date, so those books sort last in both directions and show "—" |
+| Descriptions formatted properly | done | `comments_html()` wraps loose text in `<p>`, splits on blank lines and folds hard wraps; structured records keep their `<p>`, `<br>`, `<hr>`, lists and emphasis |
+| Links open in another tab | done | anchors keep `target="_blank" rel="noopener noreferrer"`; the detail panel also opens them with `window.open` and cancels the click |
+| House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` sorting + detail-panel bullets; `BUILD_LOG` Phase 41; `sw.js` `cc-shell-v92`; Help panel needs no edit (search syntax and keys only) |

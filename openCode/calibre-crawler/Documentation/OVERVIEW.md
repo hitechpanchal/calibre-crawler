@@ -54,7 +54,7 @@ goals here are:
   chips; the detail panel shows the full metadata record, identifiers,
   description, formats and actions. The description keeps Calibre's own
   formatting — paragraphs, separator rules, lists, emphasis and links open in
-  the browser — with scripts, inline styling and images stripped out first.
+  their own tab — with scripts, inline styling and images stripped out first.
   The panel is resizable.
 - **Reading list.** A “Reading” view collects books in progress with
   their percentage, and resumes them.
@@ -70,8 +70,10 @@ goals here are:
   so "date added" can never quietly mean oldest first. The row's date column
   follows the sort — the date added while sorted by it, the published year
   otherwise — and books added in the same batch keep Calibre's insertion order,
-  so the last book added is the first row. The arrow still flips
-  any of them, and a first visit opens on date added, newest first; the chosen
+  so the last book added is the first row. The same order holds when several
+  libraries are shown together, and a stored add date in the future (Calibre's
+  9999 no-date marker) counts as undated and sits at the end. The arrow still
+  flips any of them, and a first visit opens on date added, newest first; the chosen
   library, sort and filters then survive a reload. The library saves its last state per user through
   `POST /api/ui` (`user/ui-state.json`): the query, every facet, the dates,
   sort and order, the collapsed facets, the folded strips and Freeze, and the

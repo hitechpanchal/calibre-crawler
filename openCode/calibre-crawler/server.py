@@ -1588,6 +1588,8 @@ def build_where(f: dict, skip: tuple[str, ...] = (),
 # Each sort is (terms that always ascend, terms that follow the chosen order).
 # The direction has to be repeated on every term: "a, b DESC" would sort a
 # ascending, which silently turned "date added, newest first" into oldest first.
+TODAY_ISO = dt.date.today().isoformat()  # a "date added" after this is junk
+
 SORT_SQL = {
     "title": ((), ("b.sort COLLATE NOCASE",)),
     "author": ((), ("b.author_sort COLLATE NOCASE", "b.series_index COLLATE NOCASE",
@@ -1595,7 +1597,11 @@ SORT_SQL = {
     "pubdate": (("CASE WHEN b.pubdate LIKE '0101%' THEN 1 ELSE 0 END",), ("b.pubdate",)),
     # Same-second adds (a bulk import) fall in Calibre's own insertion order,
     # so "newest first" means the last book added, not the last title read.
-    "added": ((), ("b.timestamp", "b.id")),
+    # A timestamp later than today is not a date at all (a marker year such as
+    # 9999, or an import that landed in 9099); those books go to the end of
+    # both directions instead of pinning themselves above every real add.
+    "added": ((f"CASE WHEN substr(b.timestamp,1,10) > '{TODAY_ISO}' THEN 1 ELSE 0 END",),
+              ("b.timestamp", "b.id")),
     "size": ((), ("COALESCE((SELECT MAX(uncompressed_size) FROM data "
                   "WHERE data.book=b.id), 0)",)),
     "series": (("CASE WHEN (SELECT 1 FROM books_series_link l WHERE l.book=b.id) IS NULL "
@@ -1634,8 +1640,8 @@ BOOK_COLUMNS = """
 def clean_date(value: str | None, keep_future: bool = False) -> str | None:
     """Calibre stores undated books as year 101; imports can bring junk too.
 
-    keep_future keeps far-future years, which are deliberate markers in this
-    library (a 9999 "date added" pins a project to the top of the list).
+    keep_future keeps far-future years, which are deliberate markers in some
+    libraries (a 9999 "date added" pins a project to the top of the list).
     """
     if not value or len(value) < 10:
         return None
@@ -1668,8 +1674,8 @@ def book_dict(row: sqlite3.Row, lib: dict) -> dict:
         "tags": split_list(row["tags"]),
         "languages": split_list(row["languages"]),
         "pubdate": clean_date(row["pubdate"]),
-        "added": clean_date(row["timestamp"], keep_future=True),
-        "added_ts": row["timestamp"] or "",
+        "added": clean_date(row["timestamp"]),
+        "added_ts": clean_date(row["timestamp"]) or "",
         "formats": split_list(row["formats"]),
         "path": row["path"] or "",
         "size": row["size"] or 0,
@@ -1903,10 +1909,12 @@ def sort_books(books: list[dict], f: dict) -> list[dict]:
     desc = f["order"] == "desc"
     mode = f["sort"]
     if mode == "added":
-        # one key, so the id tie-break follows the arrow like it does in SQL
-        books.sort(key=lambda b: (b.get("added_ts") or "", b.get("id") or 0),
-                   reverse=desc)
-        return books
+        # one key per group, so the id tie-break follows the arrow like in SQL
+        dated = [b for b in books if b.get("added_ts")]
+        undated = [b for b in books if not b.get("added_ts")]
+        dated.sort(key=lambda b: (b["added_ts"], b.get("id") or 0), reverse=desc)
+        undated.sort(key=lambda b: b.get("id") or 0, reverse=True)
+        return dated + undated
     if mode == "pubdate":
         dated = [b for b in books if b["pubdate"]]
         undated = [b for b in books if not b["pubdate"]]
@@ -1943,7 +1951,10 @@ def do_search(f: dict, want_facets: bool = True) -> dict:
             part_total, part_books = safe_search_lib(lib, f, 0, need, failed)
             total += part_total
             pool.extend(part_books)
-        sort_books(pool, f)
+        # take the result: the date sorts build a new list (dated, then the
+        # undated tail) instead of sorting in place, and dropping it left the
+        # merged view in per-library order — which read as randomly sorted.
+        pool = sort_books(pool, f)
         books = pool[f["offset"]:f["offset"] + f["limit"]]
     if failed and len(failed) == len(libs):
         raise sqlite3.OperationalError(f"unable to open database file ({failed[0]})")
@@ -2011,6 +2022,12 @@ COMMENT_TAGS = {"p", "br", "hr", "a", "em", "i", "b", "strong", "u", "s",
                 "span", "q", "cite", "abbr", "code", "pre",
                 "h1", "h2", "h3", "h4", "h5", "h6"}
 LINK_SCHEMES = ("http://", "https://", "mailto:")
+# Tags that already give their text a block of its own: inside one of these
+# HTML's own whitespace rules are right.
+TEXT_BLOCK_TAGS = {"p", "li", "ul", "ol", "blockquote", "pre",
+                   "h1", "h2", "h3", "h4", "h5", "h6"}
+# Tags that end a run of unmarked text.
+BLOCK_TAGS = TEXT_BLOCK_TAGS | {"div", "hr"}
 
 
 class _CommentsHTML(HTMLParser):
@@ -2019,7 +2036,9 @@ class _CommentsHTML(HTMLParser):
     Paragraphs, rules, lists, emphasis and links survive as they are; script
     and style bodies, images, inline CSS and event handlers never reach the
     page, so a pasted description can neither run anything nor point the app
-    at a local file.
+    at a local file. Calibre keeps paragraphs as blank lines and leaves its
+    source hard-wrapped, so text with no tags of its own becomes <p> runs with
+    the soft wraps folded back into spaces.
     """
 
     def __init__(self) -> None:
@@ -2027,10 +2046,21 @@ class _CommentsHTML(HTMLParser):
         self.parts: list[str] = []
         self.stack: list[str | None] = []
         self.muted = 0
+        self.loose = False  # an open <p> we added around unmarked text
 
     def _emit(self, text: str) -> None:
         if not self.muted:
             self.parts.append(text)
+
+    def _close_loose(self) -> None:
+        if self.loose:
+            self.parts.append("</p>")
+            self.loose = False
+
+    def _start_loose(self) -> None:
+        if not self.loose:
+            self.parts.append("<p>")
+            self.loose = True
 
     def handle_starttag(self, tag, attrs):
         if tag in ("script", "style"):
@@ -2038,6 +2068,8 @@ class _CommentsHTML(HTMLParser):
             return
         if self.muted or tag not in COMMENT_TAGS:
             return
+        if tag in BLOCK_TAGS:
+            self._close_loose()
         if tag in ("br", "hr"):
             self._emit(f"<{tag}>")
             return
@@ -2062,6 +2094,8 @@ class _CommentsHTML(HTMLParser):
             return
         if self.muted or tag not in COMMENT_TAGS or tag in ("br", "hr"):
             return
+        if tag in BLOCK_TAGS:
+            self._close_loose()
         for i in range(len(self.stack) - 1, -1, -1):
             if self.stack[i] == tag:  # close anything opened after it too
                 for open_tag in reversed(self.stack[i:]):
@@ -2071,7 +2105,20 @@ class _CommentsHTML(HTMLParser):
                 return
 
     def handle_data(self, data):
-        self._emit(html_mod.escape(data, quote=False))
+        if self.muted:
+            return
+        if any(t in TEXT_BLOCK_TAGS for t in self.stack if t):
+            self._emit(html_mod.escape(data, quote=False))
+            return
+        text = data.replace("\r\n", "\n").replace("\r", "\n")
+        paragraphs = [c for c in re.split(r"\n[ \t]*\n\s*", text) if c.strip()]
+        for i, chunk in enumerate(paragraphs):
+            chunk = re.sub(r"[ \t]*\n[ \t]*", " ", chunk)   # undo hard wraps
+            chunk = re.sub(r"[ \t]{2,}", " ", chunk)
+            if i:  # a blank line is a new paragraph, not a longer one
+                self._close_loose()
+            self._start_loose()
+            self._emit(html_mod.escape(chunk, quote=False))
 
     def handle_entityref(self, name):
         self._emit(f"&{name};")
@@ -2090,11 +2137,11 @@ def comments_html(value: str | None) -> str:
     out = _CommentsHTML()
     out.feed(value)
     out.close()
+    out._close_loose()
     for tag in reversed(out.stack):
         if tag:
             out.parts.append(f"</{tag}>")
-    text = "".join(out.parts)
-    text = re.sub(r"<p>\s*</p>", "", text)  # Calibre leaves empty paragraphs
+    text = re.sub(r"<p>\s*</p>", "", "".join(out.parts))  # empty paragraphs
     return text.strip()
 
 

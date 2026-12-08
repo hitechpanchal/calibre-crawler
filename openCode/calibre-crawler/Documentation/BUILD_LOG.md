@@ -1229,3 +1229,42 @@ combination nor a fixed key`; restoring it passes.
   are clean.
 - Help panel unchanged (it documents search syntax and keys, not the panel).
   Service worker cache `cc-shell-v90` → `v91` because `index.html` changed.
+
+## Phase 41 — merged sorting actually sorted, and real descriptions (2026-12-08)
+
+- **Sorting was haywire in "All libraries" only.** `do_search()` called
+  `sort_books(pool, f)` and dropped the result. The `added` and `pubdate`
+  branches build a new list (dated first, undated tail) instead of sorting in
+  place, so in the merged view nothing was re-ordered at all: the page was
+  every library's own first page stacked in library order, which is why books
+  from the library being looked at came first and everything else looked
+  random. The call is now `pool = sort_books(pool, f)`.
+- **A 9999 "date added" no longer pins books to the top.** `myProjects` carries
+  Calibre's no-date sentinel in `books.timestamp` (9999/9099), so those 18
+  books sat above every real add in date-added order. `SORT_SQL["added"]` now
+  starts with a fixed `CASE WHEN substr(b.timestamp,1,10) > today THEN 1` term,
+  `book_dict()` cleans `timestamp` like any other date, and `sort_books()` puts
+  the undated tail last in **both** directions. They show "—" instead of
+  "31 Dec 9999".
+- **Descriptions keep their own paragraphs.** Calibre leaves many records as
+  loose text with blank lines between paragraphs and hard-wrapped source lines.
+  `comments_html()` now opens `<p>` around text that has no block tag of its
+  own, splits on blank lines and folds single newlines back into spaces, so the
+  panel shows paragraphs rather than one run-on block. Structured records
+  (`<p>`, lists, `<hr>`, headings) are untouched.
+- **Description links open in their own tab.** The anchor keeps `target="_blank"`
+  and the detail panel also opens it with `window.open(..., "_blank",
+  "noopener")` and cancels the click, so the library page is never navigated
+  away.
+- **Checked** live on port 8765: `added` ↓ across all libraries starts
+  2026-12-08 (*The Law of the Sublime*), then 2026-12-02, 11-28, 11-12
+  (Biographies — a different library, so the merge is really sorted); ↑ starts
+  at the 1969 imports; the 18 undated `myProjects` books are the last page in
+  both directions; `pubdate` ↓ is 2026-11-18 → 2026-10-05 across libraries.
+  *Conspiracy of the Rich* now renders `<p>` paragraphs with its link, and a
+  hostile sample still loses `<script>`, `<img onerror>`, `javascript:` hrefs
+  and handlers. The preview browser blocks popups, so the new-tab behaviour was
+  checked as "anchor has target=_blank and the page did not navigate", not by
+  seeing a second tab appear.
+- Help panel unchanged (search syntax and keys). Service worker cache
+  `cc-shell-v91` → `v92`.
