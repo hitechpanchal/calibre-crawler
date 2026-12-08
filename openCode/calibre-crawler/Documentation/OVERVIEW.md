@@ -72,7 +72,11 @@ goals here are:
   otherwise — and books added in the same batch keep Calibre's insertion order,
   so the last book added is the first row. The same order holds when several
   libraries are shown together, and a stored add date in the future (Calibre's
-  9999 no-date marker) counts as undated and sits at the end. The arrow still
+  9999 no-date marker) is replaced by the book folder's own date, so those
+  books stay where they were added. The row's right-hand column always shows
+  the value being sorted by — date added, size, rating or last read, and the
+  published year otherwise — and records with no usable published date sort
+  last. The arrow still
   flips any of them, and a first visit opens on date added, newest first; the chosen
   library, sort and filters then survive a reload. The library saves its last state per user through
   `POST /api/ui` (`user/ui-state.json`): the query, every facet, the dates,

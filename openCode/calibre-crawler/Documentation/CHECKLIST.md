@@ -411,3 +411,12 @@ Last checked: 2026-12-01.
 | Descriptions formatted properly | done | `comments_html()` wraps loose text in `<p>`, splits on blank lines and folds hard wraps; structured records keep their `<p>`, `<br>`, `<hr>`, lists and emphasis |
 | Links open in another tab | done | anchors keep `target="_blank" rel="noopener noreferrer"`; the detail panel also opens them with `window.open` and cancels the click |
 | House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` sorting + detail-panel bullets; `BUILD_LOG` Phase 41; `sw.js` `cc-shell-v92`; Help panel needs no edit (search syntax and keys only) |
+
+## Batch 43 — real dates for the pinned books, and a sort you can see (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Keep the 18 myProjects books where they were added | done | `server.py` `stored_added()` / `added_order()` fall back to the book folder's modified time for Calibre's 9999 timestamp and sort by it; cached until a rescan |
+| Individual library sorts must read as sorted | done | `index.html` `rowWhen()` shows the sort key in the row's right column (date added, size, ★ rating, last read, published year) |
+| Newest first must start with the newest published date | done | `_dated_sql()` mirrors `clean_date()`, so undated and junk-year records (empty, 0101, 9999, 2031) sort last both ways |
+| House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` sorting bullet; `BUILD_LOG` Phase 42; `sw.js` `cc-shell-v93`; Help panel needs no edit (search syntax and keys only) |

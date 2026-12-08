@@ -1588,20 +1588,27 @@ def build_where(f: dict, skip: tuple[str, ...] = (),
 # Each sort is (terms that always ascend, terms that follow the chosen order).
 # The direction has to be repeated on every term: "a, b DESC" would sort a
 # ascending, which silently turned "date added, newest first" into oldest first.
-TODAY_ISO = dt.date.today().isoformat()  # a "date added" after this is junk
+def _dated_sql(col: str) -> str:
+    """SQL that agrees with clean_date(): a real year, not 101, not 2031."""
+    return (f"(length({col}) >= 10 AND substr({col},1,4) GLOB '[0-9][0-9][0-9][0-9]' "
+            f"AND CAST(substr({col},1,4) AS INTEGER) BETWEEN 1000 "
+            f"AND {dt.date.today().year + 1})")
+
 
 SORT_SQL = {
     "title": ((), ("b.sort COLLATE NOCASE",)),
     "author": ((), ("b.author_sort COLLATE NOCASE", "b.series_index COLLATE NOCASE",
                     "b.sort COLLATE NOCASE")),
-    "pubdate": (("CASE WHEN b.pubdate LIKE '0101%' THEN 1 ELSE 0 END",), ("b.pubdate",)),
+    # A book with no published date sorts after the dated ones either way,
+    # the same way the merged view does it.
+    "pubdate": ((f"CASE WHEN {_dated_sql('b.pubdate')} THEN 0 ELSE 1 END",),
+                ("b.pubdate",)),
     # Same-second adds (a bulk import) fall in Calibre's own insertion order,
     # so "newest first" means the last book added, not the last title read.
     # A timestamp later than today is not a date at all (a marker year such as
     # 9999, or an import that landed in 9099); those books go to the end of
     # both directions instead of pinning themselves above every real add.
-    "added": ((f"CASE WHEN substr(b.timestamp,1,10) > '{TODAY_ISO}' THEN 1 ELSE 0 END",),
-              ("b.timestamp", "b.id")),
+    "added": ((), ("b.timestamp", "b.id")),
     "size": ((), ("COALESCE((SELECT MAX(uncompressed_size) FROM data "
                   "WHERE data.book=b.id), 0)",)),
     "series": (("CASE WHEN (SELECT 1 FROM books_series_link l WHERE l.book=b.id) IS NULL "
@@ -1637,19 +1644,57 @@ BOOK_COLUMNS = """
 """
 
 
-def clean_date(value: str | None, keep_future: bool = False) -> str | None:
-    """Calibre stores undated books as year 101; imports can bring junk too.
+FALLBACK_TS: dict[str, dict[int, str]] = {}  # lib key -> book id -> real add time
 
-    keep_future keeps far-future years, which are deliberate markers in some
-    libraries (a 9999 "date added" pins a project to the top of the list).
+
+def implausible_ts(value: str | None) -> bool:
+    """True for Calibre's no-date marker (9999-12-31, and 9099 on imports)."""
+    return bool(value) and len(value) >= 4 and value[:4].isdigit() \
+        and int(value[:4]) > dt.date.today().year + 1
+
+
+def stored_added(lib: dict) -> dict[int, str]:
+    """Real add times for books whose Calibre timestamp is that no-date marker.
+
+    Calibre never wrote a date for them, so the book folder's own modified
+    time — when the book landed in the library — is the closest honest answer.
+    It is read once per library and cached until the next rescan.
     """
+    key = lib["key"]
+    hit = FALLBACK_TS.get(key)
+    if hit is not None:
+        return hit
+    found: dict[int, str] = {}
+    FALLBACK_TS[key] = found  # cache the empty answer too, so we scan once
+    try:
+        con = connect(lib["path"])
+    except sqlite3.Error:
+        return found
+    try:
+        rows = con.execute("SELECT id, path, timestamp FROM books "
+                           "WHERE substr(timestamp,1,4) > ?",
+                           (str(dt.date.today().year + 1),)).fetchall()
+    finally:
+        con.close()
+    for r in rows:
+        try:
+            stamp = safe_book_dir(lib["path"], r["path"]).stat().st_mtime
+        except (OSError, ValueError):
+            continue
+        found[r["id"]] = dt.datetime.fromtimestamp(stamp, dt.timezone.utc).isoformat(
+            sep=" ")
+    return found
+
+
+def clean_date(value: str | None) -> str | None:
+    """Calibre stores undated books as year 101; a 9999 year is junk too."""
     if not value or len(value) < 10:
         return None
     year = value[:4]
     if not year.isdigit():
         return None
     y = int(year)
-    if y < 1000 or (not keep_future and y > dt.date.today().year + 1):
+    if y < 1000 or y > dt.date.today().year + 1:
         return None
     return value[:10]
 
@@ -1659,6 +1704,9 @@ def split_list(value: str | None) -> list[str]:
 
 
 def book_dict(row: sqlite3.Row, lib: dict) -> dict:
+    stamp = row["timestamp"]
+    if implausible_ts(stamp):  # keep the book where it was really added
+        stamp = stored_added(lib).get(row["id"]) or stamp
     return {
         "key": f"{lib['key']}:{row['id']}",
         "id": row["id"],
@@ -1674,8 +1722,8 @@ def book_dict(row: sqlite3.Row, lib: dict) -> dict:
         "tags": split_list(row["tags"]),
         "languages": split_list(row["languages"]),
         "pubdate": clean_date(row["pubdate"]),
-        "added": clean_date(row["timestamp"]),
-        "added_ts": clean_date(row["timestamp"]) or "",
+        "added": clean_date(stamp),
+        "added_ts": clean_date(stamp) or "",
         "formats": split_list(row["formats"]),
         "path": row["path"] or "",
         "size": row["size"] or 0,
@@ -1875,6 +1923,8 @@ def _search_lib_once(con: sqlite3.Connection, lib: dict, f: dict, offset: int,
     where, params = build_where(f, hits=hits)
     total = con.execute(f"SELECT COUNT(*) FROM books b WHERE {where}", params).fetchone()[0]
     fixed, floating = SORT_SQL.get(f["sort"], SORT_SQL["title"])
+    if f["sort"] == "added":
+        fixed, floating = added_order(lib)
     direction = "DESC" if f["order"] == "desc" else "ASC"
     terms = [f"{t} ASC" for t in fixed] + [f"{t} {direction}" for t in floating]
     if not any(t.startswith("b.id") for t in floating):
@@ -1891,6 +1941,16 @@ def _search_lib_once(con: sqlite3.Connection, lib: dict, f: dict, offset: int,
         b["progress"], b["lastread"] = (0.0, 0.0) if b["unread"] else \
             marks.get(b["id"], (0.0, 0.0))
     return total, books
+
+
+def added_order(lib: dict) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """ORDER BY pieces for date added, with the folder date filled in where
+    Calibre stored its 9999 no-date marker instead of a real timestamp."""
+    real = stored_added(lib)
+    if not real:
+        return (), ("b.timestamp", "b.id")
+    cases = " ".join(f"WHEN {bid} THEN '{ts}'" for bid, ts in sorted(real.items()))
+    return (), (f"CASE b.id {cases} ELSE b.timestamp END", "b.id")
 
 
 SORT_KEYS = {
@@ -2739,6 +2799,7 @@ class Handler(BaseHTTPRequestHandler):
                 fresh.append(lib)
                 known.add(lib["path"].lower())
         counts_for(fresh)
+        FALLBACK_TS.clear()  # folder dates may have moved
         LIBRARIES[:] = fresh
         save_config(cfg)  # save_config writes LIBRARIES back into config.json
         return self._state()

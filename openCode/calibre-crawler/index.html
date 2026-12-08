@@ -1169,6 +1169,19 @@
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const num = (n) => (n || 0).toLocaleString();
+  // The right-hand column shows the key the list is actually sorted by, so a
+  // sort can be checked from the page and not only from the order.
+  function rowWhen(b) {
+    const day = (ts) => dateOf(new Date(ts * 1000).toISOString().slice(0, 10));
+    switch (state.sort) {
+      case "added": return [b.added ? dateOf(b.added) : "—", "date added"];
+      case "size": return [bytes(b.size) || "—", "size on disk"];
+      case "rating": return [b.rating ? "★ " + b.rating / 2 : "—", "rating"];
+      case "lastread": return [b.lastread ? day(b.lastread) : "—", "last read"];
+      default: return [yearOf(b.pubdate) || "—", "published"];
+    }
+  }
+
   const bytes = (b) => !b ? "" : b > 1048576 ? (b / 1048576).toFixed(1) + " MB"
                     : Math.max(1, Math.round(b / 1024)) + " KB";
   const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -1667,6 +1680,7 @@ const APP_THEMES = {
          <b>${esc(field)}</b>: ${esc(m.value)}
        </span>`;
     }).join("");
+    const [whenText, whenTitle] = rowWhen(b);
     return `<div class="row${state.selected === b.key ? " sel" : ""}" data-key="${b.key}"
       data-fmts="${esc(b.formats.join("|"))}">
       <div><img class="thumb" loading="lazy" alt="" src="/cover/${b.key}"
@@ -1678,7 +1692,7 @@ const APP_THEMES = {
         ${matches ? `<div class="m" title="Which field and text matched">${matches}</div>` : ""}
       </div>
       <div>
-        <div class="when" title='${state.sort === "added" ? "date added" : "published"}'>${esc(state.sort === "added" ? (b.added ? dateOf(b.added) : "—") : yearOf(b.pubdate))}</div>
+        <div class="when" title="${whenTitle}">${esc(whenText)}</div>
         <div class="acts">
           <button data-open="viewer" title="Open in Calibre viewer (Enter)">Read</button>
           <button data-reader="1" title="Read here in the browser: highlights, notes, dictionary">Reader</button>

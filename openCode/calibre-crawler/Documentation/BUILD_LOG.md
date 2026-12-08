@@ -1268,3 +1268,32 @@ combination nor a fixed key`; restoring it passes.
   seeing a second tab appear.
 - Help panel unchanged (search syntax and keys). Service worker cache
   `cc-shell-v91` → `v92`.
+
+## Phase 42 — real dates for the 9999 books, and the row shows its sort key (2026-12-08)
+
+- **`myProjects` gets its real add dates back.** Seventeen of its books carry
+  Calibre's no-date marker in `books.timestamp` (9999/9099), so treating that
+  as "no date" pushed them to the bottom. `stored_added()` reads the book
+  folder's own modified time — when the book landed in the library — once per
+  library, caches it until a rescan, and `added_order()` puts those times into
+  the `ORDER BY` as a `CASE b.id …` list, while `book_dict()` uses the same
+  value for the row and the detail panel. They now sit at 20–21 Nov and 6 Dec
+  2026 where they belong, in both directions and in every library view.
+- **No published date no longer floats to the top.** `pubdate` sorted an
+  undated record by its raw value, so the empty/`0101`/`9999`/`2031` rows came
+  first in "newest first". `_dated_sql()` is the SQL twin of `clean_date()` (a
+  four-digit year between 1000 and next year) and sorts the rest last, so the
+  order matches the year the row prints.
+- **The row's right-hand column shows what the list is sorted by.** It was the
+  published year for every sort except date added, so size, rating and last
+  read looked random. `rowWhen()` now prints the date added, size on disk
+  ("290.4 MB"), rating ("★ 4"), last read, or the published year, each with a
+  matching tooltip. Combined with the earlier date-column and merged-sort
+  fixes, every sort can be checked from the page itself.
+- **Checked** by driving `search_lib()` directly on Default: `added` ↓
+  2026-12-08 → 2026-11-05, ↑ from the 2010 imports; `pubdate` ↓ now starts
+  2026-11-18 (the 2031 record is last); `size` ↓ 304 MB → 201 MB; `rating` ↓
+  all 10s first; `title` and `author` A→Z; `myProjects` ↓ 2026-12-06 → 21 Nov,
+  ↑ 20 Nov → 21 Nov after its one 1969 record. In the page, the size sort
+  column reads 290.4, 285.8, 272.2, 214.9, 212.1 MB down the first five rows.
+- Service worker cache `cc-shell-v92` → `v93`. Help panel unchanged.
