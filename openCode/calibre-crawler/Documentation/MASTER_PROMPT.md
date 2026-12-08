@@ -232,7 +232,10 @@ an "Open in a new tab" link.
   (`GET /api/ui` restores them before the first search; an explicit URL wins).
 - The shelves band (`#strips`) is a square, theme-inverted panel:
   `margin:0 3px 10px`, no `border-radius`; `#strips.frozen` makes it sticky
-  with a shadow and a 62vh cap.
+  with a shadow and a 62vh cap. Each strip folds from its caret; its name is
+  a tooltip and the count stays. `#strips.view-list` switches the entries to
+  a compact scrollable list; `#stripsView` toggles it and persists as
+  `crawlerStripsView` / `stripsView` in `/api/ui`.
 
 ## 7. Files
 

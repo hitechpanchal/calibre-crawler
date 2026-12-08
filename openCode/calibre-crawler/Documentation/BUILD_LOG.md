@@ -1435,3 +1435,18 @@ combination nor a fixed key`; restoring it passes.
 - Service worker cache unchanged (no client asset changed). `OVERVIEW.md`,
   `OVERVIEW.html` and `MASTER_PROMPT.md` describe the new behaviour;
   `pack_ship.py`'s shipped README too.
+
+## Phase 51 - shelf labels as tooltips, plus a cards/list view (2026-12-08)
+
+- **Asked for:** the Favorites / To be read / Continue reading headings do not
+  need visible text (show them as tooltips), and an option to show the entries
+  as icons or as a list, the list scrollable.
+- **The fix.** `stripHead()` no longer prints the label after the caret; the
+  name is the caret's tooltip and the count keeps its own tooltip. A new
+  `#stripsView` button (☰ List / ▦ Cards) next to Freeze toggles
+  `#strips.view-list`, which turns each `.shelfrow` into a 150px scrollable
+  block of compact rows. State lives in `state.stripsView`, persisted as
+  `crawlerStripsView` and in `/api/ui` (`stripsView`), restored by
+  `applyUiLook()`. Help panel gained a Shelves block; OVERVIEW, MASTER_PROMPT
+  and BUILD_LOG/CHECKLIST updated. sw cache bumped v100 -> v101 (index.html changed).
+- Backup: `backups/index.pre-shelfdisplay.20261208-180857.html`.

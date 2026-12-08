@@ -112,10 +112,11 @@ goals here are:
   you mark with ★ or TBR on any row, or from the details panel. Each shelf
   draws its own cards and a ✕ takes a book back out; the keys live in
   `shelves.json` beside the app, never in Calibre's metadata. Each strip
-  (Favorites, To be read and Continue reading) folds from its own heading
-  and stays folded next visit; **Freeze** pins the whole area to the top of
-  the list so the books scroll underneath it. The panel has square corners,
-  frozen or not. The whole area inverts the app
+  (Favorites, To be read and Continue reading) folds from its caret; the
+  name shows as a tooltip and the count stays. **☰ List / ▦ Cards** switches
+  between the cover cards and a compact scrollable list. **Freeze** pins the
+  whole area to the top of the list so the books scroll underneath it. The
+  panel has square corners, frozen or not. The whole area inverts the app
   theme — a dark theme's light colour is the panel background with its dark
   colour as text, and a light theme's dark colour is the background — so the
   shelves stand apart from the page in every theme.

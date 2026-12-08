@@ -1,5 +1,5 @@
 /* Calibre Crawler service worker — offline app shell. */
-const CACHE = "cc-shell-v100";
+const CACHE = "cc-shell-v101";
 const SHELL = [
   "/",
   "/index.html",

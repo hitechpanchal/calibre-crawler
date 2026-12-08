@@ -483,3 +483,10 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | Start on 8765, but move to the first free port when it is busy | done | `server.py`: `find_free_port()` + `--port` default `None` resolved in `main()`; explicit `--port` still refused when busy |
 | House rule set | done | `BUILD_LOG` Phase 50; `OVERVIEW.md`/`OVERVIEW.html`; `MASTER_PROMPT.md`; `pack_ship.py` shipped README |
+
+## Batch 52 - shelf labels as tooltips, cards/list view (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Labels become tooltips; entries as icons or scrollable list | done | `index.html`: `stripHead()`, `#stripsView`, `state.stripsView`, `#strips.view-list` CSS; Help panel Shelves block |
+| House rule set | done | `BUILD_LOG` Phase 51; `OVERVIEW.md`/`.html`; `MASTER_PROMPT.md`; `FEATURE_BACKLOG.md` item 1 marked started |
