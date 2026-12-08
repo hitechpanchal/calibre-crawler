@@ -353,3 +353,13 @@ Last checked: 2026-12-01.
 | A Help row whose handler is unreachable must fail | done | handler run already required a reaction; kept |
 | Every Help key must normalise through `keyCombo` to a real binding | done | `FIXED_KEYS` + `DEFAULT_KEYS` assertion in `tools/check_help.py`, combos from `tools/check_keys.js` |
 | Drift like the old dead `Shift + -` fails | done | removing `down: ["Shift+-"]` fails with the normalised-combination message |
+
+## Batch 37 — publishing guide (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Baby-step steps for publishing on MobileRead and Reddit | done | `Documentation/PUBLISHING.md` §1–§8, in order, with paste-ready post text |
+| One file to hand out, with its size known | done | §1: `pack_ship.py` measured at 259 files / 4.2 MB, plus what must not be inside |
+| Screenshots to use, and what to check in them | done | §2 table names the existing `screenshot_*.png` / `focus_*.png` files |
+| Rules that will actually be applied | done | §4 MobileRead rules + Promotion Posting Guidelines, Related Tools vs Self-Promotions; §5 r/Calibre 1:10 and advertising rules |
+| Can it be installed on Linux | done | §6: Linux runs from the command line (`python3 server.py --open`), `~/.config/calibre` and `PATH` tools work; the Windows-only installer/browser-picker named. macOS dropped on request |

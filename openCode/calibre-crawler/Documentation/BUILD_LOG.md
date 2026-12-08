@@ -1096,3 +1096,25 @@ browser (`Ctrl/Cmd + F`) must not resolve to a binding. Removing
 `down: ["Shift+-"]` from `DEFAULT_KEYS` now fails the check with
 `'Shift + -' normalises to 'Shift+-', which is neither a DEFAULT_KEYS
 combination nor a fixed key`; restoring it passes.
+
+## Phase 36 — a publishing guide, and what Linux can really do (2026-12-08)
+
+- **`Documentation/PUBLISHING.md`** is new: the whole job of announcing the app
+  on MobileRead and Reddit in order, from `pack_ship.py` to "answer replies for
+  a week", with the post text ready to paste, the forum and subreddit rules that
+  actually apply, and a pre-flight checklist.
+- **Shipment measured for the post**: `pack_ship.py` writes 259 files, a 4.2 MB
+  zip, next to the app folder. That number is in the guide so the MobileRead
+  attachment decision is made with the size known rather than guessed.
+- **Platform audit, read from the code** (no Linux machine here, so this is a
+  code reading, not a test): imports are standard library only; Calibre's
+  settings are found at `~/.config/calibre` on non-Windows, so libraries appear
+  without editing `config.json`; `ebook-viewer` / `ebook-edit` / `ebook-convert`
+  come from `shutil.which`, which resolves `/usr/bin` on Linux; "Show folder"
+  calls `xdg-open`, the right command there. The Windows-only parts are
+  `install.bat`, `CC.bat`, the shortcut maker and the browser-picker, and the
+  guide names them as such. macOS was dropped from the guide on request — it is
+  not supported, not tested, and the post does not mention it. The guide says
+  "Windows installer; Linux from the command line", not "cross-platform".
+- Documentation only: no app code changed, so the Help overlay and the service
+  worker cache are untouched.

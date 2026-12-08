@@ -1,0 +1,304 @@
+# Publishing Calibre Crawler — baby steps
+
+> Last updated: 2026-12-08
+
+Two posts (MobileRead and Reddit) and one download. That is the whole job.
+Nothing here changes the app; it is all text, a zip and a few screenshots.
+
+Do the sections in order. Section 1 takes two minutes, sections 4 and 5 are the
+actual posting, and section 6 is what you say about Linux.
+
+---
+
+## 1. Make the one file other people download
+
+1. Open the `calibre-crawler` folder.
+2. Double-click **`pack-ship.bat`** (or run `py -3 pack_ship.py`).
+3. It prints `Created: ...\calibre-crawler-ship-<date>-<time>.zip`. The zip is
+   written **next to** the app folder, in `D:\myTraining\openCode\`, not inside it.
+   A current build is **259 files, about 4.2 MB**.
+4. Open the zip and check three things with your own eyes:
+   - `calibre-crawler/SHIP-README.txt` is there (that is the recipient's
+     instructions).
+   - `calibre-crawler/config.example.json` is there.
+   - There is **no** `config.json`, no `reader-state.json`, no `user/` folder,
+     no `shelves.json`. Those are yours and must not ship.
+5. Keep this exact zip. Both posts link to the same file.
+
+The packer is an allowlist: it only takes the program, the two pages, the
+icons, the launchers and `vendor/` + `js/`. If you ever add a file the app needs
+at runtime, add it to `INCLUDE_FILES` in `pack_ship.py` and to `REQUIRED`, or it
+will be silently left out.
+
+**One thing you have not done yet:** there is no `LICENSE` file in the zip.
+Decide before you post what people may do with it (for example "MIT licence" or
+"free to use, please ask before redistributing"). Say it in the post in one
+sentence. If you add a real `LICENSE` file, add it to `INCLUDE_FILES` in
+`pack_ship.py` and to `COPY_FILES` in `install.py` as well.
+
+---
+
+## 2. Gather 4–6 screenshots
+
+You already have usable ones in the app folder:
+
+| File | Shows |
+|------|-------|
+| `screenshot_theme2.png` | the library with a theme applied |
+| `screenshot_theme_dropdown.png` | the 67-theme gallery |
+| `screenshot_libraries_modal.png` | the multi-library view |
+| `screenshot_libs2.png` | library browsing |
+| `screenshot_theme3.png` | another theme |
+| `focus_v7.png` / `focus_final.png` | focus mode in the reader |
+
+Rules for the images:
+
+1. **Look at each one before uploading.** They are of your real library: if a
+   book title, author or a `D:\myEbooks\...` path is visible and you would
+   rather it were not, crop it or take a fresh screenshot with a throwaway
+   library.
+2. No desktop taskbar, no other windows, no personal file names.
+3. PNG is right; do not upscale. 1200–1600 px wide is plenty.
+4. Upload images **to the post itself** (MobileRead attachment / Reddit image
+   upload), do not link to `imgur`-style pages that can expire.
+
+---
+
+## 3. Write the announcement once, then paste it twice
+
+Keep the text in a plain file so you can edit and re-post it for the next
+version. Below is ready to paste; fill the four `[SQUARE BRACKETS]`.
+
+### Title
+
+- MobileRead: `[Windows] Calibre Crawler — fast faceted search and a study reader for a Calibre library (free, local)`
+- Reddit: `I built a local search + reader for my Calibre library — 67 themes, focus mode, flashcards, no cloud`
+
+### Body (long version, for MobileRead)
+
+```
+Calibre is a wonderful librarian but a heavy way to just look something up and
+read a chapter. Calibre Crawler is a small local app I wrote for my own library
+and have tidied up to share.
+
+WHAT IT IS
+- One Python process on your own computer; you use it in your browser at
+  127.0.0.1. No account, no cloud, no telemetry, no internet needed after install.
+- Python 3 standard library only. Nothing to pip install.
+- It only ever reads your libraries' metadata.db in read-only mode. It never
+  writes to your Calibre folders.
+
+LIBRARY
+- Faceted search across one library or all of them: author, series, tag,
+  publisher, language, format, dates, plus a query syntax (title:, author:,
+  tag:, pub:1960-1980, + / - and OR).
+- Saved searches, a book grid with covers, and a detail panel with the full
+  metadata record.
+- Continue-reading, Favorites and "To be read" shelves above the grid.
+- 67 app themes, every one checked for WCAG 4.5:1 text contrast.
+
+READER
+- Opens EPUB, MOBI, AZW3 and PDF from the same place you found them.
+- Paged or continuous layouts, 1–3 columns, typography controls, page-turn
+  animations, light/sepia/dark page themes, paper and texture backgrounds,
+  blue-light filter.
+- Focus mode: dims everything but the passage you are on, paragraph / sentence /
+  line / word, with auto-read at your own WPM.
+- Search inside the book (contains, whole words, regex, nearby words), highlights
+  in four colours, notes, flashcards with Anki/CSV export, word lookup with a
+  vocabulary builder, read-aloud, and a PDF page view with real pages, zoom and
+  text selection.
+- Everything is kept per book: position, marks, cards, fonts, theme.
+
+REQUIREMENTS
+- Windows 10 or 11, and Python 3.8 or newer.
+- Linux: it runs from the command line (python3 server.py --open) but there is
+  no installer yet — see the notes in the zip.
+
+INSTALL (Windows)
+1. Unzip anywhere.
+2. Install Python 3 from python.org once (tick "Add python.exe to PATH").
+3. Double-click install.bat. It copies the app to
+   %LOCALAPPDATA%\Calibre Crawler, finds your Calibre libraries, adds a desktop
+   and Start-menu shortcut, and opens the app.
+   Later: launch it from the "Calibre Crawler" shortcut. Re-running install.bat
+   updates the program and keeps your config and reading state.
+
+DOWNLOAD
+[SQUARE BRACKET: link to the zip, or attach it to this post]
+
+No administrator rights are needed and nothing is installed as a service. The
+.bat files are unsigned, so Windows SmartScreen may ask once — "More info" then
+"Run anyway"; or skip them and run `python server.py --open` yourself.
+
+KNOWN LIMITS
+- DRM-protected books cannot be opened.
+- MOBI/AZW3 opening uses Calibre's own ebook-convert, so Calibre must be installed.
+- Comics and other formats open in whichever external viewer you set.
+- Reader state is ordinary JSON next to the app, not encrypted.
+- [SQUARE BRACKET: licence, e.g. "MIT-licensed" / "free to use, please ask
+  before redistributing"]
+
+It is early and I would rather hear what breaks than keep polishing it in
+private. Bug reports, "this is how I would search" and screenshots of your own
+library are all welcome in this thread.
+```
+
+### Body (short version, for Reddit)
+
+```
+[One or two sentences on why you made it.]
+
+What it does: [3–5 bullets — search, shelves, themes, reader, focus mode,
+flashcards.]
+
+What it is not: no account, no cloud, no sync, no telemetry. One Python process
+on your machine, standard library only, libraries opened read-only.
+
+Windows: unzip, install Python 3 once, double-click install.bat. It finds your
+Calibre libraries and puts a shortcut on the desktop.
+Linux: `python3 server.py --open` for now (no installer yet).
+
+Download: [SQUARE BRACKET]
+Screenshots: [the ones from section 2]
+Licence: [SQUARE BRACKET]
+
+Happy to answer anything, and I would love to know what your library has that
+makes this fall over.
+```
+
+**Say it is yours.** "I wrote this" in the first two lines is what keeps these
+posts welcome; a promotional tone without that is what gets them removed.
+
+---
+
+## 4. MobileRead — step by step
+
+1. **Sign in** (or register and confirm the email) at
+   <https://www.mobileread.com/forums/>. Use a normal account, not a brand name.
+2. **Read the two rules pages before posting**, five minutes:
+   - The forum rules, section 5 "Advertising and Promotion", and section 8 on
+     links: <https://www.mobileread.com/forums/faq.php?faq=vb_faq>
+   - The **Promotion Posting Guidelines** thread linked from those rules. It is
+     short and it is the text a moderator will judge your post by.
+   The two things that matter: announcements are supposed to go through the
+   promotion area rather than being scattered, and URL shorteners are banned.
+3. **Pick the forum.** Comparable third-party Calibre tools live in
+   **Calibre → Related Tools**: <https://www.mobileread.com/forums/forumdisplay.php?f=238>
+   (it is described as "third party applications that integrate, or are used in
+   conjunction, with calibre"). If the guidelines tell you announcements belong
+   in **Self-Promotions** instead:
+   <https://www.mobileread.com/forums/forumdisplay.php?f=226>
+   Post it **once**, in the one you chose. If a moderator moves it, thank them
+   and carry on in the new place — do not open a second thread.
+4. **Check the title format used by neighbours** in that forum (they mostly read
+   like `[Windows] Name — one-line description`). Use it.
+5. **New Thread** → paste the title → paste the long body from section 3.
+6. **Add the screenshots** with the attachment manager, inline where they make
+   sense (library first, then the theme gallery, then the reader).
+7. **Add the zip** as an attachment if the forum accepts 4 MB, otherwise paste
+   the download link on its own line. Never a shortened link.
+8. **Post**, then open the thread and **subscribe to it** so replies reach you.
+9. **Come back the same day** and answer everything, even "does it work on
+   Kobo?" with a plain "no, it runs on the computer". Silence reads as
+   drive-by spam.
+10. **For the next version**, edit your first post (add
+    `Edit 2026-12-20: version 2 — ...` at the bottom) and post one short reply
+    saying what changed. Do not bump with "any interest?".
+
+---
+
+## 5. Reddit — step by step
+
+1. **Use your normal account.** A brand-new account posting one link is the
+   textbook spam pattern.
+2. **Read the rules of the sub you chose** before posting. For
+   **r/Calibre** (<https://www.reddit.com/r/Calibre/>) the ones that apply:
+   - self-promotion is allowed but the sub asks for Reddit's **1:10 guideline**
+     (about one post of your own content per nine ordinary contributions), and
+     it asks you to take part in the community;
+   - "no unapproved advertising or excessive promotion";
+   - posts must be about Calibre or tools for it — this one is, so say
+     "for Calibre libraries" early and clearly.
+3. **Be a person there first.** Before posting, spend a day or two answering a
+   couple of ordinary questions in the sub. That is the 1:10 rule in practice.
+4. **Choose the sub.** r/Calibre is the direct audience. A second sub (for
+   example a self-hosting or ebook one) only if the audience is genuinely
+   different — and **not on the same day**.
+5. **Create the post**: title from section 3, body from the short version, then
+   **upload the images to Reddit itself** rather than linking off-site, and put
+   the download link in the body (not the title).
+6. **Flair it** with whatever the sub offers for tools/software.
+7. **Answer every comment for the first day.** Edit the post to add a line like
+   `Edit: thanks — known issue on Windows 11 with X, fix coming` rather than
+   replying the same thing twenty times.
+8. **Do not**: post the same text in five subs at once, DM people the link,
+   ask for upvotes, or make a second account to praise it.
+
+---
+
+## 6. Linux — what is true today
+
+Read this before you write "cross-platform" in a post, because only Windows is
+packaged. **macOS is out of scope**: it is not supported, not tested, and the
+post should not mention it. Linux is supported from the command line.
+
+**Linux:** should work as-is. `python3 server.py --open` from the app folder;
+Calibre's own settings in `~/.config/calibre` are read, so the libraries appear
+without editing `config.json`. `ebook-viewer`, `ebook-edit` and `ebook-convert`
+are found on `PATH` (`/usr/bin`), so the external-viewer and MOBI/AZW3 paths
+work. "Show folder" uses `xdg-open`, which is the right command on Linux. The
+file-picker dialog needs `tkinter` (`sudo apt install python3-tk` on
+Debian/Ubuntu; `python3-tkinter` on Fedora).
+
+Things that are Windows-only, and are expected to answer "Windows-only" rather
+than work:
+
+- No installer: `install.bat`, `CC.bat` and the desktop shortcuts. Unzip and run
+  `python3 server.py --open` from the app folder.
+- The browser-picker (`CC.bat --choose-browser`) answers "browser picking is
+  Windows-only". Set `PREVIEW_BROWSER` in the environment, or just let the app
+  open your default browser.
+- The app theme store, shelves and reading state are plain files in the app
+  folder, so they work anywhere.
+
+None of the Linux path has been run on a real Linux machine here — it is read
+from the code (`os.name` guards, `shutil.which`, the `~/.config/calibre` branch).
+So in a post, say **"Windows installer; Linux from the command line"**, not
+"cross-platform".
+
+If you want real parity later, the small jobs are: a `run.sh` launcher (install
+it with a menu entry), and the same allowlist additions in `pack_ship.py` and
+`install.py` that the Windows files already have.
+
+---
+
+## 7. Pre-flight checklist
+
+Tick all of these before the first post goes up.
+
+- [ ] `pack_ship.py` ran and printed `Files packed: 259`.
+- [ ] The zip has `SHIP-README.txt` and no `config.json` / `user/` / `reader-state.json`.
+- [ ] I installed from that exact zip into a temp folder once and it opened.
+- [ ] Four to six screenshots, looked at one by one, nothing personal visible.
+- [ ] Title and body pasted into a text file, brackets filled in.
+- [ ] Licence sentence decided and present.
+- [ ] MobileRead rules + Promotion Posting Guidelines read.
+- [ ] r/Calibre rules read; I have contributed there before posting.
+- [ ] Download is a plain, permanent link (or a forum attachment) — no shortener,
+      no account wall, no expiring file host.
+- [ ] I have an hour free after posting to answer replies.
+
+---
+
+## 8. The first week after
+
+1. Answer every reply the same day if you can; a "not yet, but it is on the
+   list" is a good answer.
+2. Keep one list of reported bugs, in `Documentation/BUILD_LOG.md` or a note.
+3. Fix the small ones, bump the service-worker cache, re-run `pack_ship.py`,
+   and post a short reply with the new zip. Edit the first post so a newcomer
+   sees the latest version without reading the thread.
+4. Do not argue with "why not just use Calibre's content server?". Answer once,
+   factually (this reads the library directly and is a reading app, not a
+   server), and move on.

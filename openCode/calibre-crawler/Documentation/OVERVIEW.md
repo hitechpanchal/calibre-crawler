@@ -243,7 +243,8 @@ EPUB passes its format).
     .reader-cache/     copies of externally opened files (uploads/)
     vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
     config.json        roots, libraries, active library, external viewers, port
-    Documentation/     build log, roadmap, checklist, master prompt and this file
+    Documentation/     build log, roadmap, checklist, master prompt, publishing
+                       guide (PUBLISHING.md) and this file
 
 - **One process, loopback only.** The server binds `127.0.0.1` (default
   port
