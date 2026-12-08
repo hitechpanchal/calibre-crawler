@@ -14,15 +14,17 @@ files are never written; no cover caching; reader state lives in
 
 - Python 3 standard library only (`http.server`, `sqlite3`, `json`, `pathlib`,
   `zipfile`, `re`, `urllib`, …).
-- One process, one port (default 8765). Static files served from the same
-  directory as `server.py`.
+- One process, one port (8765 by default, or the first free port above it
+  when 8765 is busy). Static files served from the same directory as
+  `server.py`.
 - Read-only access to Calibre libraries. Writes are limited to `user/`
   (`reader-state.json`, `theme-images/`) and `.reader-cache/uploads/` for
   externally opened files.
 - Windows console is cp1252: print ASCII only (`encode("ascii", "replace")`).
 - Server recipe: find the listener PID, kill it, then start
-  `python -u server.py --port 8765 > run.log 2>&1` in the background from the
-  `calibre-crawler/` directory. Register the preview with that PID.
+  `python -u server.py > run.log 2>&1` in the background from the
+  `calibre-crawler/` directory (add `--port N` to pin one). Register the
+  preview with that PID.
 
 ## 2. Data model
 

@@ -145,7 +145,8 @@ Doing it by hand instead
 ------------------------
 - Rename config.example.json to config.json (optionally set "roots").
 - Double-click CC.bat (or run:  python server.py --open).
-- The page opens on http://127.0.0.1:8765
+- The page opens on the port the app prints (8765 when it is free, or
+  the first free port above it).
 
 Notes
 -----

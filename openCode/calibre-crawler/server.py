@@ -3981,6 +3981,21 @@ def _exclusive_bind(host: str, port: int) -> socket.socket | None:
     return s
 
 
+def find_free_port(host: str, start: int = 8765, limit: int = 10000) -> int:
+    """The first port at or after `start` that nothing is listening on.
+
+    Used when no port is given, so a busy port never stops the app from
+    starting. Scans upward and stops at 65535.
+    """
+    port = max(1024, int(start or 8765))
+    last = min(65535, port + max(1, limit))
+    while port <= last:
+        if not port_in_use(host, port):
+            return port
+        port += 1
+    raise RuntimeError(f"no free port found between {start} and {last}")
+
+
 def port_in_use(host: str, port: int) -> bool:
     s = _exclusive_bind(host, port)
     if s is None:
@@ -4097,7 +4112,8 @@ def main() -> int:
                     help="path to a Calibre library folder (repeatable)")
     ap.add_argument("--root", action="append", help="folder to scan for libraries")
     ap.add_argument("--all", action="store_true", help="start in all-libraries mode")
-    ap.add_argument("--port", type=int, default=int(cfg.get("port") or 8765))
+    ap.add_argument("--port", type=int, default=None,
+                    help="port to listen on (default: first free port from 8765)")
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--viewer", help="path to ebook-viewer(.exe)")
     ap.add_argument("--editor", help="path to ebook-edit(.exe)")
@@ -4114,6 +4130,16 @@ def main() -> int:
         cfg["editor"] = args.editor
     if args.all:
         cfg["active"] = "*"
+
+    # Resolve the port. With no --port, walk upward from the configured one
+    # (8765 by default) until a free port turns up. An explicit --port is
+    # honoured as-is and refused if something already holds it.
+    if args.port is None:
+        base = int(cfg.get("port") or 8765)
+        chosen = find_free_port(args.host, base)
+        if chosen != base:
+            print(f"Port {base} is busy; using {chosen}.")
+        args.port = chosen
 
     # who is on the port? never share it: two servers on one port means the
     # browser keeps talking to whichever one bound first (stale code).

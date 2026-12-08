@@ -534,8 +534,9 @@ Documentation/     build log, roadmap, checklist, master prompt, publishing
                        guide (PUBLISHING.md) and this file</code></pre>
 <ul>
 <li><strong>One process, loopback only.</strong> The server binds
-<code>127.0.0.1</code> (default port 8765) and refuses a second instance
-on the same port. It is not designed to be exposed to a network.</li>
+<code>127.0.0.1</code> (port 8765 by default) and, when that port is busy,
+walks upward to the first free one; it never shares a port. It is not
+designed to be exposed to a network.</li>
 <li><strong>Read-only libraries.</strong> <code>metadata.db</code> is
 opened read-only and book folders are never written. Reader state and
 copied theme images live in <code>user/</code>; state is written with a
@@ -565,8 +566,9 @@ app.</li>
 <h2 id="running-it">Running it</h2>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> calibre-crawler</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> server.py <span class="at">--port</span> 8765</span></code></pre></div>
-<p>Then open <code>http://127.0.0.1:8765/</code>. Configure the Calibre
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> server.py</span></code></pre></div>
+<p>Then open the URL it prints (port 8765 when free, otherwise the first free
+port above it). Configure the Calibre
 roots and libraries in <code>config.json</code> (or through the app’s
 library settings) and rescan. On Windows, <code>CC.bat</code> /
 <code>install.bat</code> wrap the same commands; on Linux <code>./run.sh</code>

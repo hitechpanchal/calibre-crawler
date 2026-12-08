@@ -268,10 +268,10 @@ EPUB passes its format).
     Documentation/     build log, roadmap, checklist, master prompt, publishing
                        guide (PUBLISHING.md) and this file
 
-- **One process, loopback only.** The server binds `127.0.0.1` (default
-  port
-  8765\) and refuses a second instance on the same port. It is not
-  designed to be exposed to a network.
+- **One process, loopback only.** The server binds `127.0.0.1` (port 8765
+  by default) and, when that port is busy, walks upward to the first free one
+  so the app still starts. It refuses to share a port with another instance
+  and is not designed to be exposed to a network.
 - **Read-only libraries.** `metadata.db` is opened read-only and book
   folders are never written. Reader state and copied theme images live in
   `user/`; state is written with a temp-file replace so a crash cannot
@@ -298,10 +298,11 @@ EPUB passes its format).
 
 ``` bash
 cd calibre-crawler
-python server.py --port 8765
+python server.py
 ```
 
-Then open `http://127.0.0.1:8765/`. Configure the Calibre roots and
+Then open the URL it prints (port 8765 when free, otherwise the first free
+port above it). Configure the Calibre roots and
 libraries in `config.json` (or through the app’s library settings) and
 rescan. On Windows, `CC.bat` / `install.bat` wrap the same commands; on Linux
 `./run.sh` does, and `./run.sh --install-menu` adds the app to the application
