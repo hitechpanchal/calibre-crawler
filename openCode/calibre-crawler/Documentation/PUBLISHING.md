@@ -16,7 +16,7 @@ actual posting, and section 6 is what you say about Linux.
 2. Double-click **`pack-ship.bat`** (or run `py -3 pack_ship.py`).
 3. It prints `Created: ...\calibre-crawler-ship-<date>-<time>.zip`. The zip is
    written **next to** the app folder, in `D:\myTraining\openCode\`, not inside it.
-   A current build is **259 files, about 4.2 MB**.
+   A current build is **260 files, about 4.2 MB**, including `run.sh` for Linux.
 4. Open the zip and check three things with your own eyes:
    - `calibre-crawler/SHIP-README.txt` is there (that is the recipient's
      instructions).
@@ -112,8 +112,9 @@ READER
 
 REQUIREMENTS
 - Windows 10 or 11, and Python 3.8 or newer.
-- Linux: it runs from the command line (python3 server.py --open) but there is
-  no installer yet — see the notes in the zip.
+- Linux: unzip and run `./run.sh`; `./run.sh --install-menu` puts it in the
+  application menu, and `python3 install.py` installs it the way install.bat
+  does on Windows.
 
 INSTALL (Windows)
 1. Unzip anywhere.
@@ -123,6 +124,14 @@ INSTALL (Windows)
    and Start-menu shortcut, and opens the app.
    Later: launch it from the "Calibre Crawler" shortcut. Re-running install.bat
    updates the program and keeps your config and reading state.
+
+INSTALL (Linux)
+1. Unzip anywhere.
+2. Run ./run.sh — it starts the app and opens the page in your browser.
+   ./run.sh --install-menu adds "Calibre Crawler" to the application menu (and
+   --remove-menu takes it out again).
+   python3 install.py does the whole install instead: it copies the app to
+   ~/.local/share/Calibre Crawler, adds the menu entry and starts it.
 
 DOWNLOAD
 [SQUARE BRACKET: link to the zip, or attach it to this post]
@@ -157,7 +166,7 @@ on your machine, standard library only, libraries opened read-only.
 
 Windows: unzip, install Python 3 once, double-click install.bat. It finds your
 Calibre libraries and puts a shortcut on the desktop.
-Linux: `python3 server.py --open` for now (no installer yet).
+Linux: unzip and run `./run.sh` (`./run.sh --install-menu` puts it in the menu).
 
 Download: [SQUARE BRACKET]
 Screenshots: [the ones from section 2]
@@ -239,37 +248,50 @@ posts welcome; a promotional tone without that is what gets them removed.
 
 ## 6. Linux — what is true today
 
-Read this before you write "cross-platform" in a post, because only Windows is
-packaged. **macOS is out of scope**: it is not supported, not tested, and the
-post should not mention it. Linux is supported from the command line.
+Read this before you write "cross-platform" in a post, because only Windows
+ships a double-click installer. **macOS is out of scope**: it is not supported,
+not tested, and the post should not mention it. Linux is supported, through
+`run.sh` rather than a `.bat`.
 
-**Linux:** should work as-is. `python3 server.py --open` from the app folder;
-Calibre's own settings in `~/.config/calibre` are read, so the libraries appear
-without editing `config.json`. `ebook-viewer`, `ebook-edit` and `ebook-convert`
-are found on `PATH` (`/usr/bin`), so the external-viewer and MOBI/AZW3 paths
-work. "Show folder" uses `xdg-open`, which is the right command on Linux. The
-file-picker dialog needs `tkinter` (`sudo apt install python3-tk` on
-Debian/Ubuntu; `python3-tkinter` on Fedora).
+**Starting it:** unzip, then from the `calibre-crawler` folder
 
-Things that are Windows-only, and are expected to answer "Windows-only" rather
-than work:
+``` bash
+./run.sh                    # start it and open the page in the browser
+./run.sh --port 9000        # anything server.py takes goes through
+./run.sh --install-menu     # "Calibre Crawler" in the application menu
+./run.sh --remove-menu      # take it out again
+```
 
-- No installer: `install.bat`, `CC.bat` and the desktop shortcuts. Unzip and run
-  `python3 server.py --open` from the app folder.
-- The browser-picker (`CC.bat --choose-browser`) answers "browser picking is
-  Windows-only". Set `PREVIEW_BROWSER` in the environment, or just let the app
-  open your default browser.
-- The app theme store, shelves and reading state are plain files in the app
-  folder, so they work anywhere.
+`run.sh` finds `python3` itself and, when there is none, prints the one-line
+package command for Debian/Ubuntu, Fedora and Arch instead of dying in a
+traceback. The menu entry is written to
+`~/.local/share/applications/calibre-crawler.desktop` (honouring
+`XDG_DATA_HOME`) with an absolute `Exec` back to that `run.sh`, so it keeps
+working even though the folder is not on `PATH`.
 
-None of the Linux path has been run on a real Linux machine here — it is read
-from the code (`os.name` guards, `shutil.which`, the `~/.config/calibre` branch).
-So in a post, say **"Windows installer; Linux from the command line"**, not
-"cross-platform".
+**Installing it:** `python3 install.py` is the Linux equivalent of
+`install.bat` — it copies the app to `~/.local/share/Calibre Crawler`, writes
+the same menu entry and starts it. `--dir`, `--roots`, `--ask`,
+`--no-shortcuts` and `--no-launch` behave as they do on Windows.
 
-If you want real parity later, the small jobs are: a `run.sh` launcher (install
-it with a menu entry), and the same allowlist additions in `pack_ship.py` and
-`install.py` that the Windows files already have.
+**What already works:** Calibre's settings in `~/.config/calibre` are read, so
+the libraries appear without editing `config.json`; `ebook-viewer`,
+`ebook-edit` and `ebook-convert` come off `PATH` (`/usr/bin`), so the
+external-viewer and MOBI/AZW3 paths work; "Show folder" calls `xdg-open`,
+the right command there. The file-picker dialog needs `tkinter`
+(`sudo apt install python3-tk` on Debian/Ubuntu, `python3-tkinter` on Fedora;
+`tk` ships it on Arch).
+
+**Still Windows-only:** `CC.bat`, `install.bat`, the PowerShell shortcut maker
+and the browser-picker (`CC.bat --choose-browser`, which answers "browser
+picking is Windows-only"). Set `PREVIEW_BROWSER` in the environment instead, or
+let the app open the default browser.
+
+`run.sh` and the Linux branch of `install.py` have not been run on a real Linux
+machine here — they are checked by reading them and by packing them (`bash -n`
+passes, and the zip carries LF endings and mode 755 for `run.sh`, which is what
+unpackers otherwise get wrong). So in a post, say **"Windows installer; Linux
+from `run.sh`"**, not "cross-platform".
 
 ---
 
@@ -277,7 +299,8 @@ it with a menu entry), and the same allowlist additions in `pack_ship.py` and
 
 Tick all of these before the first post goes up.
 
-- [ ] `pack_ship.py` ran and printed `Files packed: 259`.
+- [ ] `pack_ship.py` ran and printed `Files packed: 260`, and the zip has
+      `run.sh`.
 - [ ] The zip has `SHIP-README.txt` and no `config.json` / `user/` / `reader-state.json`.
 - [ ] I installed from that exact zip into a temp folder once and it opened.
 - [ ] Four to six screenshots, looked at one by one, nothing personal visible.

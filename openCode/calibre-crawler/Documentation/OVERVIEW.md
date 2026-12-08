@@ -281,7 +281,9 @@ python server.py --port 8765
 
 Then open `http://127.0.0.1:8765/`. Configure the Calibre roots and
 libraries in `config.json` (or through the app’s library settings) and
-rescan. On Windows, `CC.bat` / `install.bat` wrap the same commands. The
+rescan. On Windows, `CC.bat` / `install.bat` wrap the same commands; on Linux
+`./run.sh` does, and `./run.sh --install-menu` adds the app to the application
+menu (`python3 install.py` installs it into `~/.local/share` that way). The
 port can also be set in `config.json`.
 
 ## Keyboard quick reference

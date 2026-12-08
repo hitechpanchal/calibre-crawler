@@ -1118,3 +1118,33 @@ combination nor a fixed key`; restoring it passes.
   "Windows installer; Linux from the command line", not "cross-platform".
 - Documentation only: no app code changed, so the Help overlay and the service
   worker cache are untouched.
+
+## Phase 37 — a Linux launcher and a menu entry (2026-12-08)
+
+- **`run.sh`** starts the app on Linux the way `CC.bat` does on Windows: it
+  resolves its own folder, finds `python3` (3.8 or newer) and execs
+  `server.py --open` with every argument passed through. With no Python it
+  names the package command for Debian/Ubuntu, Fedora and Arch rather than
+  printing a traceback.
+- **`--install-menu` / `--remove-menu`** write and delete
+  `~/.local/share/applications/calibre-crawler.desktop` (honouring
+  `XDG_DATA_HOME`), with an absolute, quoted `Exec` back to that `run.sh`,   the app folder as `Path` and `favicon.png` as the icon. No hand-editing of
+  a `.desktop` file, and no second copy of the format.
+- **`install.py` on Linux** installs to `~/.local/share/Calibre Crawler`
+  instead of the `%LOCALAPPDATA%` fallback (`~/Calibre Crawler`), asks
+  `run.sh` for the menu entry, launches with `python3 server.py --open`
+  instead of `cmd /c start`, and normalises `run.sh` to LF with mode 755 after
+  copying. A Windows checkout or an unpacker that drops either would otherwise
+  stop bash at the first line with `$'\r': command not found`.
+- **`pack_ship.py`** carries `run.sh` in `INCLUDE_FILES` and `REQUIRED`, writes
+  it into the zip as LF with mode 755 (the mirror of the CRLF it already
+  forces on `.bat`), and `SHIP-README.txt` gains a Linux section: `./run.sh`,
+  `--install-menu`, and `python3 install.py`.
+- Documentation: the library `?` Help menu gains a "Starting it" note, and
+  `OVERVIEW.md` / `OVERVIEW.html` "Running it", `PUBLISHING.md` (requirements,
+  install, and §6 rewritten around `run.sh`) and `CHECKLIST.md` follow. Service
+  worker cache `cc-shell-v87` → `v88`.
+- Verified here: `bash -n run.sh`, `py_compile` on `pack_ship.py` and
+  `install.py`, and a real pack — `Files packed: 260`, with `run.sh` at mode
+  755 and not one CR byte in it. None of it has been run on a real Linux
+  machine.

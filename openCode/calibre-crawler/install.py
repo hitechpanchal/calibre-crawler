@@ -16,6 +16,10 @@ also why it never trips a pending-reboot check the way a real installer can.
     install.py --roots "A;B"   library folders to scan, instead of detecting
     install.py --no-shortcuts  skip the shortcuts
     install.py --no-launch     do not start the app afterwards
+
+On Linux the same script installs to ~/.local/share/Calibre Crawler and adds
+an application-menu entry (through run.sh --install-menu) instead of the two
+Windows shortcuts.
 """
 
 from __future__ import annotations
@@ -32,16 +36,26 @@ from pathlib import Path
 
 APP_NAME = "Calibre Crawler"
 HERE = Path(__file__).resolve().parent
-DEFAULT_DIR = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / APP_NAME
+
+
+def default_dir() -> Path:
+    """Where a per-user install belongs on this platform."""
+    if os.name == "nt":
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / APP_NAME
+    data = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(data) / APP_NAME
+
+
+DEFAULT_DIR = default_dir()
 
 # What an install is made of. Everything else in the shipped folder is data,
 # documentation or build tooling.
 COPY_FILES = {
     "server.py", "reader.py", "reader.html", "index.html",
     "favicon.svg", "cc.ico", "CC.bat", "open-browser.bat",
-    "choose-browser.bat", "install.bat", "install.py", "SHIP-README.txt",
-    "config.example.json", "manifest.webmanifest", "sw.js", "offline.html",
-    "favicon.png",
+    "choose-browser.bat", "install.bat", "install.py", "run.sh",
+    "SHIP-README.txt", "config.example.json", "manifest.webmanifest",
+    "sw.js", "offline.html", "favicon.png",
 }
 COPY_DIRS = {"vendor", "js"}
 SKIP_DIRS = {"__pycache__", ".reader-cache", ".freebuff", "myResources",
@@ -54,7 +68,7 @@ KEEP = {"config.json", "searches.json", "unread.json", "shelves.json",
 
 REQUIRED = (
     "server.py", "reader.py", "reader.html", "index.html", "favicon.svg",
-    "CC.bat", "open-browser.bat", "choose-browser.bat",
+    "CC.bat", "open-browser.bat", "choose-browser.bat", "run.sh",
     "manifest.webmanifest", "sw.js", "offline.html", "favicon.png",
     "js/reader-main.js",
     "vendor/quotecard/cardmaker.css", "vendor/quotecard/cardmaker.js",
@@ -244,7 +258,26 @@ def copy_app(target: Path) -> int:
                     continue
                 shutil.copy2(Path(root) / fn, target / rel / fn)
                 copied += 1
+    fix_launcher(target)
     return copied
+
+
+def fix_launcher(target: Path) -> None:
+    """Give run.sh Unix line endings and its executable bit.
+
+    A zip carries both badly (some unpackers drop the mode, and a checkout on
+    Windows can rewrite every line as CRLF), and either one stops bash with
+    "$'\r': command not found" before a single line of the app runs.
+    """
+    run = target / "run.sh"
+    if not run.is_file():
+        return
+    try:
+        body = run.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+        run.write_bytes(body)
+        os.chmod(run, 0o755)
+    except OSError:
+        pass
 
 
 def verify(target: Path) -> list[str]:
@@ -352,18 +385,43 @@ def hide_setup(folder: Path) -> list[str]:
 
 # ------------------------------------------------------------------- start ---
 
+def make_menu_entry(target: Path) -> list[str]:
+    """The application-menu entry, written by the launcher itself.
+
+    run.sh already knows the .desktop format, so asking it keeps one copy of
+    that knowledge rather than two that can drift apart.
+    """
+    run = target / "run.sh"
+    if not run.is_file():
+        return []
+    try:
+        res = subprocess.run(["bash", str(run), "--install-menu"],
+                             capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return []
+    if res.returncode != 0:
+        return []
+    return [ln.strip() for ln in res.stdout.splitlines()
+            if ln.strip().endswith(".desktop")]
+
+
 def launch(target: Path) -> None:
     try:
-        subprocess.Popen(["cmd", "/c", "start", "", str(target / "CC.bat")],
-                         cwd=str(target), close_fds=True)
+        if os.name == "nt":
+            subprocess.Popen(["cmd", "/c", "start", "", str(target / "CC.bat")],
+                             cwd=str(target), close_fds=True)
+        else:
+            subprocess.Popen([sys.executable, str(target / "server.py"), "--open"],
+                             cwd=str(target), close_fds=True)
     except OSError as exc:
-        say(f"Could not start it automatically ({exc}); double-click CC.bat.")
+        say(f"Could not start it automatically ({exc}); start it by hand.")
 
 
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(add_help=True, description="Set up Calibre Crawler.")
     ap.add_argument("--dir", default="",
-                    help="install folder (default: %%LOCALAPPDATA%%\\Calibre Crawler)")
+                    help="install folder (default: %%LOCALAPPDATA%%\\Calibre Crawler"
+                         " on Windows, ~/.local/share/Calibre Crawler on Linux)")
     ap.add_argument("--roots", default="",
                     help="library folder(s) to scan, separated by ;")
     ap.add_argument("--ask", action="store_true",
@@ -435,17 +493,19 @@ def main() -> None:
     else:
         say("      All required files are present and import cleanly.")
 
-    # 5. Shortcuts.
+    # 5. Shortcuts (Windows) or the application-menu entry (Linux).
     say("\n[5/5] Shortcuts")
     if args.no_shortcuts:
         say("      Skipped.")
     else:
-        made = make_shortcuts(target)
+        made = make_shortcuts(target) if os.name == "nt" else make_menu_entry(target)
         if made:
             for path in made:
                 say("      " + path)
-        else:
+        elif os.name == "nt":
             say("      Could not create shortcuts - start the app with CC.bat.")
+        else:
+            say("      Could not add the menu entry - start the app with ./run.sh.")
 
     # The setup files have done their job; leave the folder looking like the
     # app rather than the installer.
@@ -460,7 +520,10 @@ def main() -> None:
     if problems:
         say("Setup finished with problems (see above).")
         sys.exit(1)
-    say("Done. It starts from the \"Calibre Crawler\" shortcut, or CC.bat in")
+    if os.name == "nt":
+        say("Done. It starts from the \"Calibre Crawler\" shortcut, or CC.bat in")
+    else:
+        say("Done. It starts from the app menu, or run.sh in")
     say(str(target) + ".")
     if not args.no_launch:
         launch(target)

@@ -363,3 +363,13 @@ Last checked: 2026-12-01.
 | Screenshots to use, and what to check in them | done | §2 table names the existing `screenshot_*.png` / `focus_*.png` files |
 | Rules that will actually be applied | done | §4 MobileRead rules + Promotion Posting Guidelines, Related Tools vs Self-Promotions; §5 r/Calibre 1:10 and advertising rules |
 | Can it be installed on Linux | done | §6: Linux runs from the command line (`python3 server.py --open`), `~/.config/calibre` and `PATH` tools work; the Windows-only installer/browser-picker named. macOS dropped on request |
+
+## Batch 38 — run.sh and the Linux menu entry (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A Linux launcher | done | `run.sh`: finds `python3` 3.8+, passes arguments to `server.py --open`, gives package names when Python is absent |
+| A menu entry | done | `run.sh --install-menu` → `~/.local/share/applications/calibre-crawler.desktop` (quoted absolute `Exec`, `Path`, `favicon.png` icon); `--remove-menu` deletes it |
+| In the packer | done | `pack_ship.py` `INCLUDE_FILES` + `REQUIRED`, shipped as LF with mode 755; `SHIP-README.txt` Linux section |
+| In the installer | done | `install.py` `COPY_FILES` + `REQUIRED`; Linux default `~/.local/share/Calibre Crawler`, menu entry via `run.sh --install-menu`, launch without `cmd`; `fix_launcher()` forces LF + 755 on the copy |
+| House rule set | done | library `?` Help note; `OVERVIEW.md` / `OVERVIEW.html` "Running it"; `BUILD_LOG` Phase 37; `sw.js` `cc-shell-v88` |

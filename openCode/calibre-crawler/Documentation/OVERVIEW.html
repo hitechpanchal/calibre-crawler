@@ -549,8 +549,11 @@ class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="
 <p>Then open <code>http://127.0.0.1:8765/</code>. Configure the Calibre
 roots and libraries in <code>config.json</code> (or through the app’s
 library settings) and rescan. On Windows, <code>CC.bat</code> /
-<code>install.bat</code> wrap the same commands. The port can also be
-set in <code>config.json</code>.</p>
+<code>install.bat</code> wrap the same commands; on Linux <code>./run.sh</code>
+does, and <code>./run.sh --install-menu</code> adds the app to the
+application menu (<code>python3 install.py</code> installs it into
+<code>~/.local/share</code> that way). The port can also be set in
+<code>config.json</code>.</p>
 <h2 id="keyboard-quick-reference">Keyboard quick reference</h2>
 <p>Every shortcut is also listed in the app itself: the library’s <code>?</code> Help menu holds the search syntax and the library keys, and in the reader <code>?</code> (or the header <code>?</code> button) opens a Help overlay covering reading, text and light, focus mode, find, the PDF page view, the speed reader and the study cards. The reader’s letter keys and its size, theme and help keys can be rebound in Settings → Keyboard, with several combinations per action; the arrows, Space, Page Up/Down, Home and End are fixed.</p>
 <h3 id="library">Library (<code>/</code>)</h3>

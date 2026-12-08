@@ -41,6 +41,7 @@ INCLUDE_FILES = {
     "choose-browser.bat",
     "install.bat",
     "install.py",
+    "run.sh",
     "manifest.webmanifest",
     "sw.js",
     "offline.html",
@@ -66,6 +67,7 @@ REQUIRED = (
     "choose-browser.bat",
     "install.bat",
     "install.py",
+    "run.sh",
     "manifest.webmanifest",
     "sw.js",
     "offline.html",
@@ -124,6 +126,20 @@ CC.bat opens the Windows default browser and asks nothing. To pin a particular
 one, run this once; the answer is saved in browser.txt beside it:
 
     CC.bat --choose-browser
+
+Linux
+-----
+Unzip it, then from the calibre-crawler folder:
+
+    ./run.sh                     start it and open the page in the browser
+    ./run.sh --install-menu      add "Calibre Crawler" to the app menu
+    ./run.sh --remove-menu       take it out again
+
+python3 install.py does the same as install.bat: it copies the app to
+~/.local/share/Calibre Crawler, writes an application-menu entry and starts
+it. Python 3.8 or newer is needed; the file picker also needs tkinter
+(sudo apt install python3-tk on Debian/Ubuntu). CC.bat and install.bat do
+nothing here.
 
 Doing it by hand instead
 ------------------------
@@ -207,6 +223,16 @@ def main() -> None:
                 # working copy happens to use.
                 body = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
                 z.writestr("calibre-crawler/" + rel, body.replace(b"\n", b"\r\n"))
+            elif rel.lower().endswith(".sh"):
+                # The mirror image: bash reads a shebang ending in \r as
+                # "#!/usr/bin/env bash\r", so a shell script must ship as LF,
+                # and it needs its executable bit to be started from a
+                # .desktop entry.
+                body = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+                info = zipfile.ZipInfo("calibre-crawler/" + rel)
+                info.external_attr = 0o755 << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, body)
             else:
                 z.write(src, "calibre-crawler/" + rel)
         z.writestr("calibre-crawler/config.example.json",
