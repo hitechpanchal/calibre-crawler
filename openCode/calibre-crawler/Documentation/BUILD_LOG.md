@@ -1400,3 +1400,38 @@ combination nor a fixed key`; restoring it passes.
 - Service worker cache `cc-shell-v98` -> `v99` because `index.html` changed
   (the Help panel lives in it). Reader Help overlay unchanged — nothing in it
   moved today.
+
+## Phase 49 — the credit link is a plain new-tab link (2026-12-08)
+
+- **Asked for:** "@hitechpanchal" in "Calibre Crawler is developed by" should
+  open in a new tab. All three credit anchors (`index.html` footer,
+  `reader.html` footer, the reader's About panel in `js/reader-main.js`) were
+  `target="_blank"` but also carried
+  `onclick="window.open(this.href,'_blank');return false;"`. When the browser
+  refuses the scripted popup, `window.open` returns null and the `return false`
+  cancels the link's own default, so nothing opened at all.
+- **The fix.** The onclick is gone and the anchors keep
+  `target="_blank" rel="noopener noreferrer"`, so the browser itself opens the
+  new tab — it also works with Ctrl/Cmd-click and middle-click, and no popup
+  permission is involved.
+- Service worker cache `cc-shell-v99` -> `v100` because the shell files
+  changed. Help panel unchanged.
+
+## Phase 50 - pick the first free port on startup (2026-12-08)
+
+- **Asked for:** the app starts on 8765, but other programs may use that port,
+  so it should choose the first free port it finds instead of refusing to run.
+- **The fix.** `server.py` no longer refuses to start when 8765 is busy. With
+  no `--port`, it starts at the configured port (8765 by default) and walks
+  upward through `find_free_port()` until a port nothing is listening on
+  turns up, then binds that. An explicit `--port N` is still honoured exactly
+  and refused (with the usual `port_report`) when something already holds it,
+  so a pinned port keeps its old safety. `--port` now defaults to `None`
+  internally; the chosen port is printed when it differs from the base, and
+  `open_browser` uses it. `find_free_port()` uses the same exclusive bind as
+  `port_in_use()`, so a port in TIME_WAIT or held by another program is
+  skipped. Verified live: with 8765 occupied the app came up on 8766 and
+  served `/api/state`.
+- Service worker cache unchanged (no client asset changed). `OVERVIEW.md`,
+  `OVERVIEW.html` and `MASTER_PROMPT.md` describe the new behaviour;
+  `pack_ship.py`'s shipped README too.

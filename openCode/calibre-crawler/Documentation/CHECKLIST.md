@@ -469,3 +469,17 @@ Last checked: 2026-12-01.
 | OVERVIEW says how the list loads | done | `OVERVIEW.md` / `OVERVIEW.html` sorting bullet: 80 books at a time, next page at the bottom |
 | Rebuild notes up to date | done | `MASTER_PROMPT.md` §6: sentinel + generation-number paging (and the race it prevents), `DESC_SORTS`/`rowWhen()`/`syncURL()`/`/api/ui`, square 3px shelf band with sticky `.frozen` |
 | House rule set | done | this log entry; `BUILD_LOG` Phase 48; `sw.js` `cc-shell-v99`; reader Help overlay needs no edit |
+
+## Batch 50 — the credit opens in a new tab (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| "Calibre Crawler is developed by @hitechpanchal" opens a new tab | done | `index.html` footer, `reader.html` footer and the reader's About panel (`js/reader-main.js`) keep `target="_blank" rel="noopener noreferrer"`; the scripted `window.open` + `return false` that swallowed the click when popups were blocked is removed |
+| House rule set | done | `BUILD_LOG` Phase 49; `sw.js` `cc-shell-v100`; `OVERVIEW` and the Help panel need no edit (the credit line is not described there) |
+
+## Batch 51 - first free port on startup (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Start on 8765, but move to the first free port when it is busy | done | `server.py`: `find_free_port()` + `--port` default `None` resolved in `main()`; explicit `--port` still refused when busy |
+| House rule set | done | `BUILD_LOG` Phase 50; `OVERVIEW.md`/`OVERVIEW.html`; `MASTER_PROMPT.md`; `pack_ship.py` shipped README |

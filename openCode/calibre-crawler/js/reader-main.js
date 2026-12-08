@@ -6320,7 +6320,7 @@
       </div>
       <p><a href="/">Back to the library</a> · built by
         <a href="https://hitechpanchal.github.io/Profile/" target="_blank"
-           rel="noopener" onclick="window.open(this.href,'_blank');return false;">@hitechpanchal</a></p>
+           rel="noopener noreferrer">@hitechpanchal</a></p>
     </div>`;
     $("extopen").onclick = openExtPath;
     $("extbrowse").onclick = browseExt;
