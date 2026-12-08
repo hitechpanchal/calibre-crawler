@@ -57,7 +57,8 @@ goals here are:
   their own tab — with scripts, inline styling and images stripped out first.
   The panel is resizable.
 - **Reading list.** A “Reading” view collects books in progress with
-  their percentage, and resumes them.
+  their percentage — the same number the reader prints, saved when the page
+  moves — and resumes them.
 - **Open a book from disk.** EPUB/MOBI/AZW3/PDF files outside the
   library can be opened directly; a copy is kept in the reader cache and
   given an `ext:` key so marks and progress still work.

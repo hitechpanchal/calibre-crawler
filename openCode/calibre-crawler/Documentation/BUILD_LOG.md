@@ -1297,3 +1297,32 @@ combination nor a fixed key`; restoring it passes.
   ↑ 20 Nov → 21 Nov after its one 1969 record. In the page, the size sort
   column reads 290.4, 285.8, 272.2, 214.9, 212.1 MB down the first five rows.
 - Service worker cache `cc-shell-v92` → `v93`. Help panel unchanged.
+
+## Phase 43 — one percentage for a book, in the reader and in the strip (2026-12-08)
+
+- **The mismatch.** The reader printed a character-weighted percentage
+  (`bookPct()` in `js/reader-main.js`: chapters are sized by their character
+  counts), but it saved `((chapter - 1) + offset) / total` — a chapter count.
+  A book 62% through by characters was stored as 41% by chapters, and that
+  stored number is what the "Currently reading" sheet and the "Continue
+  reading" strip show. The library rows were also blind to the reader: they
+  read Calibre's `last_read_positions.pos_frac`, which only Calibre's own
+  viewer writes.
+- **The reader now sends what it shows.** `savePosition()` posts `percent`
+  (`bookPct() / 100` for an EPUB, `PDF.num / PDF.doc.numPages` for a PDF);
+  `save_position()` takes it, clamps it to 0..1 and rounds it to four places,
+  keeping the chapter formula only as a fallback for anything that does not
+  send one. `finished` follows the same number.
+- **The library prefers that number.** `reader.progress_of()` returns the
+  stored fraction and its timestamp, and `reading_state(con, ids, lib)` merges
+  it with Calibre's `pos_frac`/`epoch`, taking whichever was written last. The
+  rows, the detail panel and the reading views now agree with the reader.
+- **Checked** with a temporary state file: `save_position(..., percent=0.6234)`
+  stored 0.6234 and `progress_of()` returned it with its epoch; saving without
+  a percentage still produced the old 0.3167 for chapter 10, offset 0.5 of 30;
+  `reading_state()` on Default book 1 preferred the reader's newer value.
+  `server.py`, `reader.py` compile and `node --check js/reader-main.js` passes.
+  Books already read keep their old chapter-based number until they are opened
+  again (the next save corrects it).
+- Service worker cache `cc-shell-v93` → `v94` because `js/reader-main.js`
+  changed. Help panel unchanged.

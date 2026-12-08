@@ -653,8 +653,37 @@ def delete_master_vocab(card_id: str) -> bool:
     return bool(_mutate_master(work))
 
 
+def progress_of(key: str) -> tuple[float, float]:
+    """(fraction of the book read, epoch of the last update) for one book.
+
+    This is the percentage the reader itself shows, so the library's badges and
+    the Continue reading strip can agree with the page instead of guessing from
+    Calibre's resume data.
+    """
+    ent = _state()["books"].get(key)
+    prog = ent.get("progress") if isinstance(ent, dict) else None
+    if not isinstance(prog, dict) or not prog:
+        return 0.0, 0.0
+    try:
+        pct = min(1.0, max(0.0, float(prog.get("percent") or 0)))
+    except (TypeError, ValueError):
+        pct = 0.0
+    stamp = 0.0
+    for field in ("updated", "started"):
+        value = prog.get(field)
+        if not isinstance(value, str):
+            continue
+        try:
+            stamp = max(stamp, datetime.datetime.strptime(
+                value, "%Y-%m-%dT%H:%M:%S").replace(
+                tzinfo=datetime.timezone.utc).timestamp())
+        except ValueError:
+            pass
+    return pct, stamp
+
+
 def save_position(key: str, chapter: int, offset: float, total: int = 0,
-                  anchor=None) -> dict:
+                  anchor=None, percent=None) -> dict:
     """Remember where the reader is, and keep the progress of the book.
 
     Along with the fraction of the chapter, the reader may send an `anchor`:
@@ -692,16 +721,25 @@ def save_position(key: str, chapter: int, offset: float, total: int = 0,
             last["anchor"] = spot
         ent["last"] = last
         prog = ent.get("progress") if isinstance(ent.get("progress"), dict) else {}
-        percent = 0.0
-        if total:
-            percent = round(min(1.0, max(0.0, ((chapter - 1) + offset) / total)), 4)
+        # The reader sends the percentage it prints (characters of the book
+        # read, not chapters passed), so the strip cannot disagree with the
+        # page. The chapter-based estimate is only a fallback.
+        pct = None
+        try:
+            if percent is not None:
+                pct = min(1.0, max(0.0, float(percent)))
+        except (TypeError, ValueError):
+            pct = None
+        if pct is None:
+            pct = min(1.0, max(0.0, ((chapter - 1) + offset) / total)) if total else 0.0
+        pct = round(pct, 4)
         prog.update({"chapter": chapter, "offset": round(offset, 4), "total": total,
-                     "percent": percent, "updated": now})
+                     "percent": pct, "updated": now})
         prog.setdefault("started", now)
-        if total and percent >= 0.995:
+        if total and pct >= 0.995:
             prog["finished"] = True
         elif not prog.get("manual_finish"):
-            prog["finished"] = bool(total and percent >= 0.995)
+            prog["finished"] = bool(total and pct >= 0.995)
         ent["progress"] = prog
         return dict(prog)
 

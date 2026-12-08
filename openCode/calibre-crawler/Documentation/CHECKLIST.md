@@ -420,3 +420,12 @@ Last checked: 2026-12-01.
 | Individual library sorts must read as sorted | done | `index.html` `rowWhen()` shows the sort key in the row's right column (date added, size, ★ rating, last read, published year) |
 | Newest first must start with the newest published date | done | `_dated_sql()` mirrors `clean_date()`, so undated and junk-year records (empty, 0101, 9999, 2031) sort last both ways |
 | House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` sorting bullet; `BUILD_LOG` Phase 42; `sw.js` `cc-shell-v93`; Help panel needs no edit (search syntax and keys only) |
+
+## Batch 44 — the reader's percentage reaches the library (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Reader and Currently reading agree | done | `js/reader-main.js` posts `percent` from `bookPct()` / PDF page count; `reader.save_position()` stores it instead of the chapter-count estimate |
+| Library status agrees too | done | `reader.progress_of()` + `server.reading_state(con, ids, lib)` take the newer of Calibre's `pos_frac` and the reader's percentage |
+| Older books | done | their stored number is the old chapter estimate until the book is opened again, which rewrites it |
+| House rule set | done | this log entry; `sw.js` `cc-shell-v94`; Help panel needs no edit (search syntax and keys only) |

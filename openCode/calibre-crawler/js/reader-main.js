@@ -2978,7 +2978,8 @@
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ key: KEY, chapter: cur, offset: offset,
-                                 total: M.chapters.length, anchor: anchor }),
+                                 total: M.chapters.length, anchor: anchor,
+                                 percent: bookPct() / 100 }),
           keepalive: true,
         });
       } catch (e) {}
@@ -6927,7 +6928,8 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key: KEY, chapter: PDF.num, offset: 0,
-                               total: PDF.doc.numPages }),
+                               total: PDF.doc.numPages,
+                               percent: PDF.num / PDF.doc.numPages }),
         keepalive: true,
       });
     } catch (e) {}

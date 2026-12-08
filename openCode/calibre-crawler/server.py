@@ -1902,19 +1902,33 @@ def merge_parts(parts: list[dict]) -> dict:
     return parts[0] if parts else {}
 
 
-def reading_state(con: sqlite3.Connection,
-                  ids: list[int]) -> dict[int, tuple[float, float]]:
-    """book id -> (fraction read, last read epoch) from Calibre's resume data."""
+def reading_state(con: sqlite3.Connection, ids: list[int],
+                  lib: dict | None = None) -> dict[int, tuple[float, float]]:
+    """book id -> (fraction read, last read epoch).
+
+    Calibre's resume data is the base; this app's own reader keeps a more
+    accurate percentage for the books it opened (characters read, not chapters
+    passed), so whichever was written last wins.
+    """
     if not ids:
         return {}
-    marks = ",".join("?" * len(ids))
+    marks_tpl = ",".join("?" * len(ids))
     try:
         rows = con.execute(
             "SELECT book, MAX(pos_frac) AS p, MAX(epoch) AS e FROM last_read_positions "
-            f"WHERE book IN ({marks}) GROUP BY book", ids).fetchall()
+            f"WHERE book IN ({marks_tpl}) GROUP BY book", ids).fetchall()
+        marks = {r["book"]: (r["p"] or 0.0, r["e"] or 0.0) for r in rows}
     except sqlite3.Error:
-        return {}  # a library from an older Calibre has no such table
-    return {r["book"]: (r["p"] or 0.0, r["e"] or 0.0) for r in rows}
+        marks = {}  # a library from an older Calibre has no such table
+    if lib:
+        for book_id in ids:
+            pct, stamp = book_reader.progress_of(f"{lib['key']}:{book_id}")
+            if not pct:
+                continue
+            old_p, old_e = marks.get(book_id, (0.0, 0.0))
+            if stamp >= old_e:
+                marks[book_id] = (pct, stamp or old_e)
+    return marks
 
 
 def _search_lib_once(con: sqlite3.Connection, lib: dict, f: dict, offset: int,
@@ -1934,7 +1948,7 @@ def _search_lib_once(con: sqlite3.Connection, lib: dict, f: dict, offset: int,
            f"ORDER BY {order} LIMIT ? OFFSET ?")
     rows = con.execute(sql, params + [limit, offset]).fetchall()
     books = [book_dict(r, lib) for r in rows]
-    marks = reading_state(con, [b["id"] for b in books])
+    marks = reading_state(con, [b["id"] for b in books], lib)
     unread = set(f.get("unread") or ())
     for b in books:
         b["unread"] = b["id"] in unread
@@ -2242,7 +2256,7 @@ def book_detail(lib: dict, book_id: int) -> dict | None:
         book["unread"] = book_id in set(unread_ids(lib))
         book["progress"], book["lastread"] = (
             (0.0, 0.0) if book["unread"] else
-            reading_state(con, [book_id]).get(book_id, (0.0, 0.0)))
+            reading_state(con, [book_id], lib).get(book_id, (0.0, 0.0)))
         book["series_books"] = []
         if book["series"]:
             for r in con.execute(
@@ -3271,7 +3285,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, "unknown book")
         return self._json({"ok": True, "last": book_reader.save_position(
             key, payload.get("chapter"), payload.get("offset"),
-            payload.get("total") or 0, payload.get("anchor"))})
+            payload.get("total") or 0, payload.get("anchor"),
+            payload.get("percent"))})
 
     def _reader_prefs(self, payload):
         key = str(payload.get("key", ""))
