@@ -1200,3 +1200,32 @@ combination nor a fixed key`; restoring it passes.
   shows published years. `server.py` compiles.
 - Help panel unchanged (it documents keys, not sorts or columns). Service
   worker cache `cc-shell-v89` → `v90` because `index.html` changed.
+
+## Phase 40 — the description shows the book's own formatting (2026-12-08)
+
+- **The complaint.** The detail panel flattened every description to plain
+  text, so the separator rules, bold/italic runs, lists and links a record was
+  written with disappeared.
+- **Cause.** `book_detail()` ran the `comments` field through `html_to_text()`,
+  which strips every tag, and `index.html` only ever split the result into
+  paragraphs.
+- **The fix.** `server.py` now also returns `description_html`, produced by
+  `comments_html()` — an `HTMLParser` that keeps the structural tags Calibre
+  writes (`p`, `br`, `hr`, lists, `blockquote`, `div`, `span`, emphasis,
+  headings, `code`) and unwraps anything else, keeping its text. `<a href>` is
+  kept only for `http://`, `https://` and `mailto:` and gets
+  `target="_blank" rel="noopener noreferrer"`; script and style bodies, images,
+  inline CSS and every event handler are dropped, so pasted markup cannot run
+  or reach a local file. Calibre's `<!-- void -->` marker is a comment and
+  goes with them. The panel renders that HTML, with `.desc` styles for rules,
+  links, lists, quotes and headings; a record with plain text only keeps the
+  old paragraph folding. Plain `description` stays in the payload for the
+  reader, CSV and search.
+- **Checked** with `comments_html()` against three books that carry `<hr>` and
+  one that carries links: structure came back intact, and a hostile sample
+  (`<script>`, `<img onerror>`, `javascript:` href, `style=`, `onclick=`) lost
+  all of it while keeping its words and its `&nbsp;`/`&mdash;` entities.
+  `server.py` compiles; CRLF endings and the single-CR check on `index.html`
+  are clean.
+- Help panel unchanged (it documents search syntax and keys, not the panel).
+  Service worker cache `cc-shell-v90` → `v91` because `index.html` changed.

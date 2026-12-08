@@ -455,6 +455,18 @@
     overflow-wrap:anywhere}
   .desc p{margin:0 0 10px}
   .desc p:last-child{margin-bottom:0}
+  .desc div,.desc blockquote,.desc ul,.desc ol,.desc pre{margin:0 0 10px}
+  .desc blockquote{padding-left:12px;border-left:3px solid var(--line);color:var(--muted)}
+  .desc ul,.desc ol{padding-left:20px}
+  .desc li{margin:0 0 4px}
+  .desc hr{border:0;border-top:1px solid var(--row-line);margin:13px 0}
+  .desc a{color:var(--link);text-decoration:none;border-bottom:1px solid var(--accent-line)}
+  .desc a:hover{color:var(--accent);border-color:var(--accent)}
+  .desc h1,.desc h2,.desc h3,.desc h4{font-size:14px;font-weight:600;margin:0 0 8px}
+  .desc em,.desc i{font-style:italic}
+  .desc strong,.desc b{font-weight:600}
+  .desc sub,.desc sup{font-size:75%}
+  .desc code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
   .desc.clip{max-height:calc(1.68em * 9);overflow:hidden}
   .desc.clip::after{content:"";position:absolute;left:0;right:0;bottom:0;height:64px;
     background:linear-gradient(rgba(0,0,0,0),var(--panel) 78%)}
@@ -2041,10 +2053,11 @@ const APP_THEMES = {
          </div>` : "";
     const tags = b.tags.map((t) =>
       `<button class="tagp" data-facet="tag" data-v="${esc(t)}">${esc(t)}</button>`).join("");
-    // Calibre stores descriptions hard-wrapped: keep the blank-line paragraph
-    // breaks, but fold each paragraph's single newlines into spaces so the text
-    // reflows to the panel width instead of breaking mid-sentence.
-    const paras = String(b.description || "")
+    // Calibre keeps descriptions as HTML — paragraphs, rules, lists, links.
+    // The server hands back a cleaned copy, so show it as written; a record
+    // with plain text only still gets the paragraph folding below.
+    const descHtml = String(b.description_html || "");
+    const paras = String(descHtml ? "" : b.description || "")
       .replace(/\r\n?/g, "\n")
       .split(/\n\s*\n/)
       .map((p) => p.replace(/[ \t]*\n[ \t]*/g, " ").replace(/[ \t]{2,}/g, " ").trim())
@@ -2090,10 +2103,10 @@ const APP_THEMES = {
         </dl>
         ${tags ? `<div class="tbg">${tags}</div>` : ""}
         ${seriesCard}
-        ${paras.length ? `
+        ${descHtml || paras.length ? `
           <div class="d-sec">
             <div class="d-sec-h"><span>Description</span><i></i></div>
-            <div class="desc clip" id="desc">${paras.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
+            <div class="desc clip" id="desc">${descHtml || paras.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
             <button class="desc-more" id="desctog" aria-expanded="false">
               <span>Show more</span><i class="chev"></i></button>
           </div>` : ""}

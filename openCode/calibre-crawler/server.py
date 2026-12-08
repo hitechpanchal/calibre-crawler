@@ -40,6 +40,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -2003,6 +2004,100 @@ def csv_export(f: dict, cap: int = 20000) -> str:
     return out.getvalue()
 
 
+# Tags a book's comments use for structure. Anything else is unwrapped (its
+# text kept) so a stray <font> or a pasted <table> cannot break the panel.
+COMMENT_TAGS = {"p", "br", "hr", "a", "em", "i", "b", "strong", "u", "s",
+                "small", "sub", "sup", "blockquote", "ul", "ol", "li", "div",
+                "span", "q", "cite", "abbr", "code", "pre",
+                "h1", "h2", "h3", "h4", "h5", "h6"}
+LINK_SCHEMES = ("http://", "https://", "mailto:")
+
+
+class _CommentsHTML(HTMLParser):
+    """Keep the formatting comments were written with, drop the rest.
+
+    Paragraphs, rules, lists, emphasis and links survive as they are; script
+    and style bodies, images, inline CSS and event handlers never reach the
+    page, so a pasted description can neither run anything nor point the app
+    at a local file.
+    """
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=False)
+        self.parts: list[str] = []
+        self.stack: list[str | None] = []
+        self.muted = 0
+
+    def _emit(self, text: str) -> None:
+        if not self.muted:
+            self.parts.append(text)
+
+    def handle_starttag(self, tag, attrs):
+        if tag in ("script", "style"):
+            self.muted += 1
+            return
+        if self.muted or tag not in COMMENT_TAGS:
+            return
+        if tag in ("br", "hr"):
+            self._emit(f"<{tag}>")
+            return
+        if tag == "a":
+            href = next((v for k, v in attrs if k == "href" and v), "")
+            if not href.lower().startswith(LINK_SCHEMES):
+                self.stack.append(None)  # nothing safe to open: keep the words
+                return
+            self.stack.append("a")
+            self._emit(f'<a href="{html_mod.escape(href, quote=True)}" '
+                       'target="_blank" rel="noopener noreferrer">')
+            return
+        self.stack.append(tag)
+        self._emit(f"<{tag}>")
+
+    def handle_startendtag(self, tag, attrs):
+        self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if tag in ("script", "style"):
+            self.muted = max(0, self.muted - 1)
+            return
+        if self.muted or tag not in COMMENT_TAGS or tag in ("br", "hr"):
+            return
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i] == tag:  # close anything opened after it too
+                for open_tag in reversed(self.stack[i:]):
+                    if open_tag:
+                        self.parts.append(f"</{open_tag}>")
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        self._emit(html_mod.escape(data, quote=False))
+
+    def handle_entityref(self, name):
+        self._emit(f"&{name};")
+
+    def handle_charref(self, name):
+        self._emit(f"&#{name};")
+
+    def handle_comment(self, data):
+        pass  # Calibre's "<!-- void -->" placeholder and stale markup notes
+
+
+def comments_html(value: str | None) -> str:
+    """The comments field as HTML the detail panel can show as written."""
+    if not value:
+        return ""
+    out = _CommentsHTML()
+    out.feed(value)
+    out.close()
+    for tag in reversed(out.stack):
+        if tag:
+            out.parts.append(f"</{tag}>")
+    text = "".join(out.parts)
+    text = re.sub(r"<p>\s*</p>", "", text)  # Calibre leaves empty paragraphs
+    return text.strip()
+
+
 def html_to_text(value: str | None) -> str:
     if not value:
         return ""
@@ -2024,7 +2119,9 @@ def book_detail(lib: dict, book_id: int) -> dict | None:
             return None
         book = book_dict(row, lib)
         extra = con.execute("SELECT text FROM comments WHERE book=?", (book_id,)).fetchone()
-        book["description"] = html_to_text(extra["text"] if extra else "")
+        raw_comments = extra["text"] if extra else ""
+        book["description"] = html_to_text(raw_comments)
+        book["description_html"] = comments_html(raw_comments)
         book["identifiers"] = {r["type"]: r["val"] for r in con.execute(
             "SELECT type, val FROM identifiers WHERE book=?", (book_id,))}
         book["files"] = []

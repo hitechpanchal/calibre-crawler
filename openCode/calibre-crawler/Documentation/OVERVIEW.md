@@ -52,7 +52,10 @@ goals here are:
 - **Saved searches.** Named queries that reappear as one-click chips.
 - **Book grid and detail panel.** Covers, format badges, series and tag
   chips; the detail panel shows the full metadata record, identifiers,
-  description, formats and actions. The panel is resizable.
+  description, formats and actions. The description keeps Calibre's own
+  formatting — paragraphs, separator rules, lists, emphasis and links open in
+  the browser — with scripts, inline styling and images stripped out first.
+  The panel is resizable.
 - **Reading list.** A “Reading” view collects books in progress with
   their percentage, and resumes them.
 - **Open a book from disk.** EPUB/MOBI/AZW3/PDF files outside the

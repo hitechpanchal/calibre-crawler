@@ -391,3 +391,13 @@ Last checked: 2026-12-01.
 | Last added book first, same-day batches too | done | `server.py` `SORT_SQL["added"]` ties on `b.id` instead of title; `sort_books()` sorts merged libraries on `(added_ts, id)` with one key |
 | Verified live | done | ↓ first row *The Law of the Sublime* (2026-12-08); ↑ starts at 6 Nov 2010 in id order; title sort still shows published years |
 | House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` sorting bullet; this log entry; `sw.js` `cc-shell-v90`; Help panel needs no edit (keys only) |
+
+## Batch 41 — book descriptions keep their formatting (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Formatting shown as written | done | `server.py` `comments_html()` keeps paragraphs, `<hr>` rules, lists, quotes, emphasis and headings; `index.html` renders `description_html` inside `.desc` |
+| Links work | done | `http`/`https`/`mailto` anchors kept, opened in a new tab with `rel="noopener noreferrer"`; any other `href` is dropped and its words remain |
+| Nothing in a description can run | done | script/style bodies, images, `style=` and `on*` handlers stripped server-side; `javascript:` links unwrapped; Calibre's `<!-- void -->` comment removed |
+| Plain-text records still fine | done | an empty `description_html` falls back to the existing paragraph folding of `description` |
+| House rule set | done | `OVERVIEW.md` / `OVERVIEW.html` detail-panel bullet; Phase 40 above; `sw.js` `cc-shell-v91`; Help panel needs no edit (search syntax and keys only) |
