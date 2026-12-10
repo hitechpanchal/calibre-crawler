@@ -632,3 +632,14 @@ Last checked: 2026-12-01.
 | A library theme's footer colours paint the reader's status bar | done | `CUSTOM_APP_ALIASES`: `--foot-*` → `--r-foot-*`; `reader.html` `#status` rule |
 | Keep a reader theme in charge of those parts | done | the `html[data-rtheme]` rules are more specific, so they win |
 | House rule set | done | `BUILD_LOG` Phase 71; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v134` |
+
+## Batch 72 - root folder tidy (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Make the root folder clean | done | only the app's own files stay in the root |
+| Keep every file the app needs | done | code, pages, icons, `header-text.svg`, launchers, `browser.txt`, state JSON |
+| Keep the store screenshots | done | moved to `Documentation/screenshots/`; paths updated in `PUBLISHING.md` |
+| Keep the old reader-state backup | done | moved to `backups/` |
+| Remove unused files | done | `calib.png`, `browsers.txt`, `run.log`, `__pycache__/`, `.reader-cache/`, 8 old focus shots |
+| House rule set | done | `BUILD_LOG` Phase 72; no code change, so `sw.js` stays `cc-shell-v134` |

@@ -40,16 +40,16 @@ sentence. If you add a real `LICENSE` file, add it to `INCLUDE_FILES` in
 
 ## 2. Gather 4–6 screenshots
 
-You already have usable ones in the app folder:
+You already have usable ones in `Documentation/screenshots/`:
 
 | File | Shows |
 |------|-------|
-| `screenshot_theme2.png` | the library with a theme applied |
-| `screenshot_theme_dropdown.png` | the 67-theme gallery |
-| `screenshot_libraries_modal.png` | the multi-library view |
-| `screenshot_libs2.png` | library browsing |
-| `screenshot_theme3.png` | another theme |
-| `focus_v7.png` / `focus_final.png` | focus mode in the reader |
+| `Documentation/screenshots/screenshot_theme2.png` | the library with a theme applied |
+| `Documentation/screenshots/screenshot_theme_dropdown.png` | the 67-theme gallery |
+| `Documentation/screenshots/screenshot_libraries_modal.png` | the multi-library view |
+| `Documentation/screenshots/screenshot_libs2.png` | library browsing |
+| `Documentation/screenshots/screenshot_theme3.png` | another theme |
+| `Documentation/screenshots/focus_v7.png` / `focus_final.png` | focus mode in the reader |
 
 Rules for the images:
 

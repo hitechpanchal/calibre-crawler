@@ -222,7 +222,8 @@
   progress entries had been written under a retired library id (`6abe67`) while
   the same books now live in `bf8e0c` (Default); they were re-keyed onto the
   library that holds each id, merging the two entries where both existed. The
-  pre-repair file is kept beside it as `reader-state.json.bak-20261129-094901`.
+  pre-repair file is kept as `reader-state.json.bak-20261129-094901` (moved
+  to `backups/` on 2026-12-10).
   Edit that file only with the server stopped: `_state()` caches on mtime, so a
   running server writes its copy back over an out-of-band edit.
 - 2026-12-01: added a "Choose browser…" button in Settings and a choose-browser.bat
@@ -1655,3 +1656,23 @@ combination nor a fixed key`; restoring it passes.
   the app chrome's tokens as the fallback, so a built-in theme looks the same
   as before. A reader theme keeps its own values, because its rule is more
   specific. sw cache bumped v133 -> v134.
+
+## Phase 72 - root folder tidy (2026-12-10)
+
+- **Asked for:** the root folder has many files; make it clean and remove what
+  is no longer needed.
+- **Kept, and why.** Every file the app reads stays: the code, `index.html`,
+  `reader.html`, `sw.js`, `offline.html`, `manifest.webmanifest`, the icons,
+  `header-text.svg` (the page title mask), `run.sh`, the `.bat` launchers,
+  `browser.txt` (the browser the user picked) and the JSON state files.
+- **Moved.** The store screenshots (`screenshot_*.png`, `focus_v7.png`,
+  `focus_final.png`) went to `Documentation/screenshots/`, and
+  `PUBLISHING.md` now gives their paths there. The old
+  `reader-state.json.bak-20261129-094901` went to `backups/`.
+- **Deleted.** `calib.png` (unused image), `browsers.txt` (a hand list no code
+  reads), `run.log` (written again at each start), `__pycache__/` (written
+  again at each start), `.reader-cache/` (empty cache, written again on use),
+  and these old focus-mode shots: `focus_checkbox.png`, `focus_clean2.png`,
+  `focus_red.png`, `focus_v2.png`, `focus_v4.png`, `focus_v5.png`,
+  `focus_v6.png`, `focus_vertical.png`. No code change, so the cache name
+  stays `cc-shell-v134`.
