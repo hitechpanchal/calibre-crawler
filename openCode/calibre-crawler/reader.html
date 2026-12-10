@@ -192,6 +192,59 @@
     --bg:var(--app-bg); --panel:var(--app-panel); --panel2:var(--app-panel2); --line:var(--app-line); --text:var(--app-text); --muted:var(--app-muted); --dim:var(--app-dim); --accent:var(--app-accent); --accent-soft:var(--app-accent-soft); --accent-line:var(--app-accent-line); --accent-ink:var(--app-accent-ink); --press-bg:var(--app-press-bg); --press-text:var(--app-press-text); --btn-bg:var(--app-btn-bg); --btn-ink:var(--app-btn-ink); --btn-hover:var(--app-btn-hover); --btn-line:var(--app-btn-line); --link:var(--app-link); --hover:var(--app-hover); --sel:var(--app-sel); --sel-line:var(--app-sel-line); --thumb:var(--app-thumb); --shadow:var(--app-shadow); --head-bg:var(--app-head-bg); --head-text:var(--app-head-text); --head-dim:var(--app-head-dim); --head-item:var(--app-head-item); --head-item-line:var(--app-head-item-line); --search-bg:var(--app-search-bg); --search-text:var(--app-search-text); --tag-bg:var(--app-tag-bg); --tag-text:var(--app-tag-text); --tag-line:var(--app-tag-line); --chip-bg:var(--app-chip-bg); --chip-text:var(--app-chip-text); --chip-line:var(--app-chip-line); --badge-bg:var(--app-badge-bg); --badge-text:var(--app-badge-text); --badge-line:var(--app-badge-line); --overlay:var(--app-overlay); --scroll:var(--app-scroll); --scroll-hover:var(--app-scroll-hover); --err-text:var(--app-err-text); --row-line:var(--app-row-line); --ui:var(--app-ui, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   }
 
+  /* ---- reader custom themes ------------------------------------------
+     A reader theme of your own can give the side panel and the status bar
+     their own colours. These rules sit after the app chrome mapping above,
+     so the theme wins on a tie; with no theme the fallbacks keep the app
+     chrome's colours. */
+  html[data-apptheme] #side, html[data-rtheme] #side{
+    --panel:var(--r-side-bg,var(--app-panel));
+    --panel2:var(--r-side-bg,var(--app-panel2));
+    --text:var(--r-side-text,var(--app-text));
+    --muted:var(--r-side-dim,var(--app-muted));
+    --dim:var(--r-side-dim,var(--app-dim));
+  }
+  html[data-apptheme] #status, html[data-rtheme] #status{
+    --panel:var(--r-foot-bg,var(--app-panel)); --text:var(--r-foot-text,var(--app-text));
+    --dim:var(--r-foot-dim,var(--app-dim));
+    --muted:var(--r-foot-dim,var(--app-muted));
+  }
+  /* ---- reader theme maker ---- */
+  #rtmaker{position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);
+    display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;
+    overflow:auto;font-family:var(--ui)}
+  #rtmaker[hidden]{display:none}
+  #rtmaker .rtmcard{width:min(780px,96vw);background:var(--panel);color:var(--text);
+    border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+    padding:16px 18px 14px}
+  #rtmaker h2{margin:0 0 4px;font:600 17px/1.3 var(--ui)}
+  #rtmaker .rtmnote{margin:0 0 12px;font-size:12px;color:var(--muted);line-height:1.5}
+  #rtmaker .rtmname{display:flex;align-items:center;gap:10px;margin:0 0 12px;
+    font-size:12px;color:var(--muted)}
+  #rtmaker .rtmname input{flex:1;min-width:0;height:32px;padding:0 10px;
+    border-radius:8px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);font-size:13px}
+  #rtmaker .rtmcolors{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));
+    gap:10px}
+  #rtmaker .tmsec{border:1px solid var(--line);border-radius:10px;padding:9px 11px;
+    background:var(--panel2)}
+  #rtmaker .tmsec h3{margin:0 0 2px;font-size:11px;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--muted)}
+  #rtmaker .tmnote{margin:0;font-size:10.5px;color:var(--dim)}
+  #rtmaker .tmcolor{display:flex;align-items:center;gap:8px;margin:6px 0 0;
+    font-size:12px;cursor:pointer}
+  #rtmaker .tmcolor input[type=color]{width:34px;height:24px;padding:0;
+    border:1px solid var(--line);border-radius:6px;background:none;cursor:pointer}
+  #rtmaker .rtmfoot{display:flex;align-items:center;gap:8px;margin-top:14px}
+  #rtmaker .rtmgrow{flex:1}
+  #rtmaker button{height:34px;padding:0 14px;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font-size:13px;cursor:pointer}
+  #rtmaker button:hover{border-color:var(--accent)}
+  #rtmaker button.ghost{background:none}
+  #rtmaker #rtmsave{background:var(--btn-bg);border-color:var(--btn-line);
+    color:var(--btn-ink);font-weight:600}
+
   html[data-apptheme="nord"]{--app-bg:#2E3440; --app-panel:#3B4252; --app-panel2:#343B49; --app-line:#424854; --app-text:#D8DEE9; --app-muted:#8FBCBB; --app-dim:#abafb7; --app-accent:#88C0D0; --app-accent-soft:#7AABBA; --app-accent-line:#648896; --app-accent-ink:#0B0C0D; --app-press-bg:#7AABBA; --app-press-text:#2a3c40; --app-btn-bg:#88C0D0; --app-btn-ink:#0B0C0D; --app-btn-hover:#96C8D6; --app-btn-line:#88C0D0; --app-link:#98b2cc; --app-hover:#363C48; --app-sel:#363C48; --app-sel-line:#648896; --app-thumb:#424854; --app-shadow:0 2px 10px rgba(0,0,0,.55); --app-head-bg:#89c1d0; --app-head-text:#2E3440; --app-head-dim:#394b54; --app-head-item:rgba(46,52,64,0.09); --app-head-item-line:rgba(46,52,64,0.24); --app-search-bg:#3B4252; --app-search-text:#D8DEE9; --app-tag-bg:#343B49; --app-tag-text:#8FBCBB; --app-tag-line:#424854; --app-chip-bg:#7AABBA; --app-chip-text:#2a3c40; --app-chip-line:#648896; --app-badge-bg:#343B49; --app-badge-text:#8FBCBB; --app-badge-line:#424854; --app-overlay:rgba(0,0,0,.72); --app-scroll:#424854; --app-scroll-hover:#686E79; --app-err-text:#eb9b8d; --app-row-line:#383E4A;}
   html[data-apptheme="tokyo-night"]{--app-bg:#1A1B26; --app-panel:#24283B; --app-panel2:#1F2230; --app-line:#2E303F; --app-text:#C0CAF5; --app-muted:#898fac; --app-dim:#8c8fa2; --app-accent:#7AA2F7; --app-accent-soft:#6C8ED8; --app-accent-line:#546CA3; --app-accent-ink:#0B0C0D; --app-press-bg:#6C8ED8; --app-press-text:#1d273b; --app-btn-bg:#7AA2F7; --app-btn-ink:#0B0C0D; --app-btn-hover:#8AADF8; --app-btn-line:#7AA2F7; --app-link:#7DCFFF; --app-hover:#222430; --app-sel:#222430; --app-sel-line:#546CA3; --app-thumb:#2E303F; --app-shadow:0 2px 10px rgba(0,0,0,.55); --app-head-bg:#7AA2F7; --app-head-text:#1A1B26; --app-head-dim:#2d3955; --app-head-item:rgba(26,27,38,0.09); --app-head-item-line:rgba(26,27,38,0.24); --app-search-bg:#24283B; --app-search-text:#C0CAF5; --app-tag-bg:#1F2230; --app-tag-text:#8289a8; --app-tag-line:#2E303F; --app-chip-bg:#6C8ED8; --app-chip-text:#1d273b; --app-chip-line:#546CA3; --app-badge-bg:#1F2230; --app-badge-text:#8289a8; --app-badge-line:#2E303F; --app-overlay:rgba(0,0,0,.72); --app-scroll:#2E303F; --app-scroll-hover:#52566C; --app-err-text:#E2705C; --app-row-line:#242632;}
   html[data-apptheme="gruvbox"]{--app-bg:#282828; --app-panel:#3C3836; --app-panel2:#32302F; --app-line:#3F3D39; --app-text:#EBDBB2; --app-muted:#afa18e; --app-dim:#a7a395; --app-accent:#FABD2F; --app-accent-soft:#DAA72E; --app-accent-line:#A6812C; --app-accent-ink:#0B0C0D; --app-press-bg:#DAA72E; --app-press-text:#523e10; --app-btn-bg:#FABD2F; --app-btn-ink:#0B0C0D; --app-btn-hover:#FBC548; --app-btn-line:#FABD2F; --app-link:#89aa9d; --app-hover:#32312F; --app-sel:#32312F; --app-sel-line:#A6812C; --app-thumb:#3F3D39; --app-shadow:0 2px 10px rgba(0,0,0,.55); --app-head-bg:#FABD2F; --app-head-text:#282828; --app-head-dim:#635022; --app-head-item:rgba(40,40,40,0.09); --app-head-item-line:rgba(40,40,40,0.24); --app-search-bg:#3C3836; --app-search-text:#EBDBB2; --app-tag-bg:#32302F; --app-tag-text:#A89984; --app-tag-line:#3F3D39; --app-chip-bg:#DAA72E; --app-chip-text:#523e10; --app-chip-line:#A6812C; --app-badge-bg:#32302F; --app-badge-text:#A89984; --app-badge-line:#3F3D39; --app-overlay:rgba(0,0,0,.72); --app-scroll:#3F3D39; --app-scroll-hover:#6A6457; --app-err-text:#e78a79; --app-row-line:#343330;}
@@ -1178,6 +1231,9 @@
   #settings .keybtn,#themepanel .keybtn,#textsetmenu .keybtn{min-width:84px;height:25px;padding:0 8px;
     border-radius:7px;font-size:11px;background:var(--panel2);
     border:1px solid var(--line);color:var(--text)}
+  #themepanel .rtbtn{height:25px;padding:0 10px;border-radius:7px;font-size:11px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--text);cursor:pointer}
+  #themepanel .rtbtn:hover{border-color:var(--accent);color:var(--accent)}
   #settings .keybtn.live,#themepanel .keybtn.live,#textsetmenu .keybtn.live{outline:2px solid var(--accent);
     color:var(--accent);min-width:84px;width:auto;padding:0 8px}
   .keyrow{display:flex;align-items:center;gap:6px;padding:2px 8px;min-height:26px;

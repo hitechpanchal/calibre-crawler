@@ -232,10 +232,15 @@ an "Open in a new tab" link.
   (`GET /api/ui` restores them before the first search; an explicit URL wins).
 - The shelves band (`#strips`) is a square, theme-inverted panel:
   `margin:0 3px 10px`, no `border-radius`; `#strips.frozen` makes it sticky
-  with a shadow and a 62vh cap. Each strip folds from its caret; its name is
-  a tooltip and the count stays. `#strips.view-list` switches the entries to
-  a compact scrollable list; `#stripsView` toggles it and persists as
-  `crawlerStripsView` / `stripsView` in `/api/ui`.
+  with a shadow and a 62vh cap. Each strip folds from its caret and shows its
+  count as `Favorites (12)`. `#strips.view-list` switches the entries to a
+  compact scrollable list; `#stripsView` toggles it and persists as
+  `crawlerStripsView` / `stripsView` in `/api/ui`. The sidebar also holds three
+  shelf categories (Favorites / To be read / Continue reading); clicking one
+  hides the facets and renders that shelf's books as normal rows via
+  `/api/books`, with a "← Back to library" bar. `/shelves` redirects to
+  `/?shelf=...`. The main page shows only three entries per shelf plus a
+  "See all N" link that triggers the inline view.
 
 ## 7. Files
 

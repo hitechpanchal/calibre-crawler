@@ -136,6 +136,70 @@
 
   };
   const THEME_GROUPS = ["Classic", "Light", "Dark"];
+  // Themes you made in the library are kept in the same saved list there
+  // (`crawlerCustomThemes`). Their token names match the reader's `--app-*`
+  // names one for one, so the reader can paint them itself.
+  const CUSTOM_APP_KEY = "crawlerCustomThemes";
+  let customAppIds = [];
+  function customAppList() {
+    try {
+      const list = JSON.parse(localStorage.getItem(CUSTOM_APP_KEY) || "[]");
+      return Array.isArray(list) ? list.filter((t) =>
+        t && /^custom-[a-z0-9-]{1,60}$/.test(String(t.id || "")) &&
+        t.vars && t.vars["--bg"] && t.vars["--text"]) : [];
+    } catch (e) { return []; }
+  }
+  // A library theme's own part tokens paint the same part here.
+  const CUSTOM_APP_ALIASES = {
+    "--top-bg": "--app-head-bg", "--top-text": "--app-head-text",
+    "--top-dim": "--app-head-dim",
+    // Part tokens that the reader paints with its own names, so the library
+    // theme's side panel and footer also paint the reader's side panel and
+    // status bar. A reader theme still wins: its rules are more specific.
+    "--aside-bg": "--r-side-bg", "--aside-text": "--r-side-text",
+    "--aside-dim": "--r-side-dim",
+    "--foot-bg": "--r-foot-bg", "--foot-text": "--r-foot-text",
+    "--foot-dim": "--r-foot-dim",
+  };
+  function customAppCss(vars) {
+    const out = [];
+    Object.keys(vars || {}).forEach((k) => {
+      const v = String(vars[k] == null ? "" : vars[k]).trim();
+      if (!/^--[a-z0-9-]+$/i.test(k) || !v || /[;{}]/.test(v)) return;
+      if (k === "--ui" || k === "--serif") return;
+      out.push("--app-" + k.slice(2) + ":" + v);
+      if (CUSTOM_APP_ALIASES[k]) out.push(CUSTOM_APP_ALIASES[k] + ":" + v);
+    });
+    return out.join(";");
+  }
+  function adoptCustomAppThemes() {
+    const list = customAppList();
+    customAppIds.forEach((id) => {
+      if (!list.some((t) => t.id === id)) delete APP_THEMES[id];
+    });
+    list.forEach((t) => {
+      APP_THEMES[t.id] = {
+        name: String(t.name || "My theme").trim().slice(0, 60) || "My theme",
+        glyph: "✦", group: "Custom", custom: true,
+        colors: [t.vars["--bg"], t.vars["--accent"] || t.vars["--text"],
+          t.vars["--text"]],
+        font: t.vars["--ui"],
+      };
+    });
+    customAppIds = list.map((t) => t.id);
+    const at = THEME_GROUPS.indexOf("Custom");
+    if (list.length && at < 0) THEME_GROUPS.push("Custom");
+    if (!list.length && at >= 0) THEME_GROUPS.splice(at, 1);
+    let st = document.getElementById("customAppThemeCss");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "customAppThemeCss";
+      document.head.appendChild(st);
+    }
+    st.textContent = list.map((t) =>
+      `html[data-apptheme="${t.id}"]{${customAppCss(t.vars)}}`).join("\n");
+    if (window.__refreshAppThemeGrid) window.__refreshAppThemeGrid();
+  }
   // The reader keeps its own app theme: choosing one here must not repaint the
   // library, and the reader's choice is saved per user through /api/ui.
   const APP_THEME_KEY = "crawlerReaderTheme";
@@ -153,7 +217,7 @@
       try {
         fetch("/api/ui", {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ section: "reader", state: { theme: id } }),
+          body: JSON.stringify({ section: "reader", state: readerUiState() }),
         }).catch(() => {});
       } catch (e) {}
     }
@@ -175,11 +239,291 @@
     try {
       const d = await fetch("/api/ui").then((r) => r.json());
       const saved = d.state || {};
+      // The library's own themes arrive with the shared state, so the reader
+      // can show and use them under Custom.
+      const lib = saved.library;
+      if (lib && Array.isArray(lib.customThemes)) {
+        try {
+          localStorage.setItem(CUSTOM_APP_KEY, JSON.stringify(lib.customThemes));
+        } catch (e) {}
+        adoptCustomAppThemes();
+      }
       const id = (saved.reader && saved.reader.theme) || "";
       // Store it: applyPrefs() re-reads the browser copy later on.
       if (id && APP_THEMES[id]) applyAppTheme(id, true);
+      // Reader themes saved for this user come back when this browser has
+      // none of its own yet.
+      const mine = saved.reader && saved.reader.customThemes;
+      if (Array.isArray(mine) && mine.length && !rthemes().length) {
+        persistRThemes(mine);
+      }
     } catch (e) { /* the stored local choice stays */ }
   }
+  /* ------------------------ reader custom themes --------------------- */
+  // The reading page has its own colours: the sheet (paper and ink) and the
+  // chrome around it. A reader theme sets both, and it is saved apart from the
+  // library's themes, so the two pages keep their own look.
+  const RTHEMES_KEY = "crawlerReaderCustomThemes";
+  const RTHEME_DRAFT = "__rtdraft";
+  const RTHEME_TOKENS = {
+    paper: "--paper", ink: "--ink",
+    "head-bg": "--app-head-bg", "head-text": "--app-head-text",
+    "head-dim": "--app-head-dim",
+    "side-bg": "--r-side-bg", "side-text": "--r-side-text",
+    "side-dim": "--r-side-dim",
+    "foot-bg": "--r-foot-bg", "foot-dim": "--r-foot-dim",
+    "btn-bg": "--app-btn-bg", "btn-ink": "--app-btn-ink",
+    line: "--app-line",
+    accent: "--app-accent", link: "--app-link",
+  };
+  const RTHEME_SECTIONS = [
+    { title: "Reading page", note: "the sheet the book text sits on",
+      fields: [["paper", "Background"], ["ink", "Text"]] },
+    { title: "Top bar",
+      fields: [["head-bg", "Background"], ["head-text", "Text"],
+               ["head-dim", "Muted text"]] },
+    { title: "Side panel",
+      fields: [["side-bg", "Background"], ["side-text", "Text"],
+               ["side-dim", "Muted text"]] },
+    { title: "Status bar",
+      fields: [["foot-bg", "Background"], ["foot-dim", "Muted text"]] },
+    { title: "Buttons and borders",
+      fields: [["btn-bg", "Button"], ["btn-ink", "Button text"],
+               ["line", "Borders"]] },
+    { title: "Highlight and links",
+      fields: [["accent", "Highlight"], ["link", "Links"]] },
+  ];
+  const RTHEME_FIELDS = RTHEME_SECTIONS
+    .reduce((all, sec) => all.concat(sec.fields), []);
+  let rthemeEdit = null;
+  let rthemeOriginal = "";
+  let rthemeBase = {};
+
+  function rClean(v) {
+    v = String(v == null ? "" : v).trim();
+    return /[;{}]/.test(v) ? "" : v.slice(0, 80);
+  }
+  function rHex(v) {
+    v = String(v || "").trim();
+    if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase();
+    if (/^#[0-9a-f]{3}$/i.test(v)) {
+      return "#" + v.slice(1).split("").map((c) => c + c).join("").toLowerCase();
+    }
+    return "";
+  }
+  function cleanRTheme(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const id = String(raw.id || "");
+    if (!/^custom-[a-z0-9-]{1,60}$/.test(id)) return null;
+    const vars = {};
+    Object.entries(raw.vars || {}).forEach(([k, v]) => {
+      if (!RTHEME_TOKENS[k]) return;
+      const val = rClean(v);
+      if (val) vars[k] = val;
+    });
+    const name = String(raw.name || "").trim().slice(0, 60) || "My reader theme";
+    return { id, name, vars };
+  }
+  function rthemes() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RTHEMES_KEY) || "[]");
+      return Array.isArray(list) ? list.map(cleanRTheme).filter(Boolean) : [];
+    } catch (e) { return []; }
+  }
+  function rThemeById(id) { return rthemes().find((t) => t.id === id) || null; }
+  function rthemeCss(vars) {
+    return Object.keys(RTHEME_TOKENS)
+      .filter((k) => rClean(vars[k]))
+      .map((k) => RTHEME_TOKENS[k] + ":" + rClean(vars[k])).join(";");
+  }
+  function installRThemeCss() {
+    let st = document.getElementById("rthemeCss");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "rthemeCss";
+      document.head.appendChild(st);
+    }
+    st.textContent = rthemes().map((t) =>
+      `html[data-rtheme="${t.id}"][data-rtheme]{${rthemeCss(t.vars)}}`).join("\n");
+  }
+  function readerUiState() {
+    return { theme: document.documentElement.dataset.apptheme || "light",
+             customThemes: rthemes() };
+  }
+  function saveReaderUi() {
+    try {
+      fetch("/api/ui", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ section: "reader", state: readerUiState() }),
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  function persistRThemes(list) {
+    try { localStorage.setItem(RTHEMES_KEY, JSON.stringify(list || [])); } catch (e) {}
+    installRThemeCss();
+    syncRThemeSelect();
+    saveReaderUi();
+  }
+  function syncRThemeSelect() {
+    const sel = $("rthemesel");
+    if (!sel) return;
+    const want = prefs().rtheme || "";
+    sel.textContent = "";
+    sel.appendChild(mk("option", { value: "",
+      textContent: "None (app theme colours)" }));
+    rthemes().forEach((t) =>
+      sel.appendChild(mk("option", { value: t.id, textContent: t.name })));
+    sel.value = rThemeById(want) ? want : "";
+  }
+  function cssNow(name, fallback) {
+    const v = getComputedStyle(document.documentElement)
+      .getPropertyValue(name).trim();
+    return rHex(v) || rHex(fallback);
+  }
+  function rthemeMakerVars() {
+    const vars = { ...rthemeBase };
+    RTHEME_FIELDS.forEach(([k]) => {
+      const inp = $("rtcol-" + k);
+      if (inp && inp.value) vars[k] = inp.value;
+    });
+    return vars;
+  }
+  function previewRTheme() {
+    const vars = rthemeMakerVars();
+    let st = document.getElementById("rthemeDraftCss");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "rthemeDraftCss";
+      document.head.appendChild(st);
+    }
+    st.textContent =
+      `html[data-rtheme="${RTHEME_DRAFT}"][data-rtheme]{${rthemeCss(vars)}}`;
+    document.documentElement.dataset.rtheme = RTHEME_DRAFT;
+  }
+  function buildRThemeMaker() {
+    if ($("rtmaker")) return;
+    const wrap = mk("div", { id: "rtmaker", hidden: true });
+    const card = mk("div", { className: "rtmcard" });
+    const nameRow = mk("label", { className: "rtmname" });
+    nameRow.append(mk("span", { textContent: "Theme name" }),
+      mk("input", { id: "rtmname", type: "text", maxLength: 60,
+        placeholder: "My reader theme" }));
+    const cards = mk("div", { id: "rtmcolors", className: "rtmcolors" });
+    RTHEME_SECTIONS.forEach((sec) => {
+      const c = mk("div", { className: "tmsec" });
+      c.appendChild(mk("h3", { textContent: sec.title }));
+      if (sec.note) c.appendChild(mk("p", { className: "tmnote", textContent: sec.note }));
+      sec.fields.forEach(([key, label]) => {
+        const row = mk("label", { className: "tmcolor" });
+        const inp = mk("input", { type: "color", id: "rtcol-" + key });
+        inp.addEventListener("input", previewRTheme);
+        row.append(inp, mk("span", { textContent: label }));
+        c.appendChild(row);
+      });
+      cards.appendChild(c);
+    });
+    const foot = mk("div", { className: "rtmfoot" });
+    const del = mk("button", { type: "button", className: "ghost", id: "rtmdelete",
+      textContent: "Delete" });
+    const cancel = mk("button", { type: "button", className: "ghost", id: "rtmcancel",
+      textContent: "Cancel" });
+    const save = mk("button", { type: "button", id: "rtmsave",
+      textContent: "Save theme" });
+    foot.append(del, mk("span", { className: "rtmgrow" }), cancel, save);
+    card.append(mk("h2", { textContent: "Reader theme" }),
+      mk("p", { className: "rtmnote", textContent: "Each card is one part of " +
+        "the reading page. Pick its colours, then save it under My themes." }),
+      nameRow, cards, foot);
+    wrap.appendChild(card);
+    wrap.addEventListener("click", (e) => { if (e.target === wrap) closeRThemeMaker(true); });
+    del.addEventListener("click", deleteRTheme);
+    cancel.addEventListener("click", () => closeRThemeMaker(true));
+    save.addEventListener("click", saveRTheme);
+    document.body.appendChild(wrap);
+  }
+  function openRThemeMaker() {
+    buildRThemeMaker();
+    const cur = document.documentElement.dataset.rtheme || "";
+    rthemeOriginal = cur === RTHEME_DRAFT ? "" : cur;
+    const edit = rThemeById(rthemeOriginal);
+    rthemeEdit = edit ? edit.id : null;
+    if (edit) {
+      rthemeBase = { ...edit.vars };
+      $("rtmname").value = edit.name;
+    } else {
+      rthemeBase = {
+        paper: cssNow("--paper", "#ffffff") || "#ffffff",
+        ink: cssNow("--ink", "#1a1a1a") || "#1a1a1a",
+        "head-bg": cssNow("--app-head-bg", "#131921") || "#131921",
+        "head-text": cssNow("--app-head-text", "#ffffff") || "#ffffff",
+        "head-dim": cssNow("--app-head-dim", "#c6cbd1") || "#c6cbd1",
+        "side-bg": cssNow("--r-side-bg") || cssNow("--app-panel", "#ffffff") || "#ffffff",
+        "side-text": cssNow("--r-side-text") || cssNow("--app-text", "#111111") || "#111111",
+        "side-dim": cssNow("--r-side-dim") || cssNow("--app-muted", "#565959") || "#565959",
+        "foot-bg": cssNow("--r-foot-bg") || cssNow("--app-panel", "#ffffff") || "#ffffff",
+        "foot-dim": cssNow("--r-foot-dim") || cssNow("--app-dim", "#767676") || "#767676",
+        "btn-bg": cssNow("--app-btn-bg", "#ffd814") || "#ffd814",
+        "btn-ink": cssNow("--app-btn-ink", "#111111") || "#111111",
+        line: cssNow("--app-line", "#d5d9d9") || "#d5d9d9",
+        accent: cssNow("--app-accent", "#ff9900") || "#ff9900",
+        link: cssNow("--app-link", "#007185") || "#007185",
+      };
+      $("rtmname").value = "My reader theme";
+    }
+    RTHEME_FIELDS.forEach(([k]) => {
+      const inp = $("rtcol-" + k);
+      if (inp) inp.value = rHex(rthemeBase[k]) || "#000000";
+    });
+    $("rtmdelete").hidden = !rthemeEdit;
+    $("rtmaker").hidden = false;
+    previewRTheme();
+    setTimeout(() => $("rtmname").focus(), 0);
+  }
+  function closeRThemeMaker(restore) {
+    const box = $("rtmaker");
+    if (box) box.hidden = true;
+    const st = document.getElementById("rthemeDraftCss");
+    if (st) st.textContent = "";
+    if (restore) document.documentElement.dataset.rtheme = rthemeOriginal || "";
+    rthemeEdit = null;
+  }
+  function saveRTheme() {
+    const name = ($("rtmname").value || "").trim();
+    if (!name) {
+      toast("Give the theme a name first.");
+      $("rtmname").focus();
+      return;
+    }
+    const list = rthemes();
+    let id = rthemeEdit;
+    if (!id) {
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "").slice(0, 24) || "theme";
+      id = "custom-" + slug;
+      let n = 1;
+      while (list.some((t) => t.id === id)) id = "custom-" + slug + "-" + (++n);
+    }
+    const next = list.filter((t) => t.id !== id);
+    next.push({ id, name, vars: rthemeMakerVars() });
+    persistRThemes(next);
+    const p = prefs();
+    p.rtheme = id;
+    savePrefs(p);
+    applyPrefs();
+    closeRThemeMaker(false);
+    toast("Saved reader theme: " + name);
+  }
+  function deleteRTheme() {
+    if (!rthemeEdit) return;
+    if (!confirm("Delete this saved reader theme?")) return;
+    persistRThemes(rthemes().filter((t) => t.id !== rthemeEdit));
+    const p = prefs();
+    if (p.rtheme === rthemeEdit) { p.rtheme = ""; savePrefs(p); }
+    closeRThemeMaker(false);
+    applyPrefs();
+    toast("Reader theme deleted");
+  }
+
   const THEMES_KEY = "crawlerReaderThemes";
   function savedThemes() {
     try { return JSON.parse(localStorage.getItem(THEMES_KEY)) || []; } catch (e) { return []; }
@@ -454,6 +798,10 @@
     const font = fontId(p.font || p.face);
     document.documentElement.dataset.theme = theme;
     applyAppThemeFromStore();
+    // A saved reader theme adds its own colours over the base page theme.
+    installRThemeCss();
+    document.documentElement.dataset.rtheme =
+      (p.rtheme && rThemeById(p.rtheme)) ? p.rtheme : "";
     document.documentElement.style.setProperty("--fs", size + "px");
     document.documentElement.style.setProperty("--reading-font", fontStack(font));
     // "book" hands the page back to the book's own typography: the override
@@ -461,6 +809,8 @@
     // the chosen id otherwise (any value other than "book" enables it).
     document.documentElement.dataset.font = font;
     $("theme").value = theme;
+    const rthemesel = $("rthemesel");
+    if (rthemesel) rthemesel.value = document.documentElement.dataset.rtheme || "";
     $("face").value = font;
     const feel = ["classic", "play", "ibooks", "paper", "eink"].includes(p.feel)
       ? p.feel : "classic";
@@ -858,6 +1208,7 @@
     const grid = mk("div", { id: "appthemegrid", className: "themegrid" });
     box.append(groupFilter, search, grid);
     function renderGroupFilter() {
+      if (!THEME_GROUPS.includes(activeGroup)) activeGroup = THEME_GROUPS[0];
       groupFilter.textContent = "";
       THEME_GROUPS.forEach((g) => {
         const b = mk("button", { type: "button", className: "themegroupbtn" + (g === activeGroup ? " active" : ""),
@@ -904,6 +1255,7 @@
     renderGroupFilter();
     search.addEventListener("input", () => render(search.value));
     render("");
+    window.__refreshAppThemeGrid = () => { renderGroupFilter(); render(search.value); };
   }
 
   function buildSettings() {
@@ -919,6 +1271,57 @@
     addTheme(setRow("Feel", $("feel"),
       "Classic, Play Books, iBooks or Paper (grey pictures on a warm sheet)"));
     addTheme(setRow("Theme", $("theme"), "Light, sepia or dark page"));
+    // A reader theme of your own paints both the page and the chrome around
+    // it. It is kept here, apart from the library's app themes.
+    addTheme(heading("My themes"));
+    const rsel = mk("select", { id: "rthemesel", title: "A reader theme you made" });
+    addTheme(setRow("Reader theme", rsel,
+      "A theme you made here, or the app theme's own colours"));
+    const rrow = mk("div", { className: "setrow",
+      style: "justify-content:flex-end;gap:6px" });
+    const rNew = mk("button", { type: "button", className: "rtbtn",
+      textContent: "New theme…" });
+    const rEdit = mk("button", { type: "button", className: "rtbtn",
+      textContent: "Edit" });
+    const rDel = mk("button", { type: "button", className: "rtbtn",
+      textContent: "Delete" });
+    rNew.addEventListener("click", () => {
+      const p = prefs();
+      p.rtheme = "";
+      savePrefs(p);
+      applyPrefs();
+      openRThemeMaker();
+    });
+    rEdit.addEventListener("click", () => {
+      const id = rsel.value;
+      if (!id || !rThemeById(id)) { toast("Pick a saved theme first."); return; }
+      const p = prefs();
+      p.rtheme = id;
+      savePrefs(p);
+      applyPrefs();
+      openRThemeMaker();
+    });
+    rDel.addEventListener("click", () => {
+      const id = rsel.value;
+      if (!id) { toast("Pick a saved theme first."); return; }
+      if (!confirm("Delete this saved reader theme?")) return;
+      persistRThemes(rthemes().filter((t) => t.id !== id));
+      const p = prefs();
+      if (p.rtheme === id) { p.rtheme = ""; savePrefs(p); }
+      applyPrefs();
+      toast("Reader theme deleted");
+    });
+    rrow.append(rNew, rEdit, rDel);
+    addTheme(rrow);
+    rsel.addEventListener("change", () => {
+      const p = prefs();
+      p.rtheme = rsel.value;
+      savePrefs(p);
+      applyPrefs();
+      const t = rThemeById(rsel.value);
+      toast(t ? "Reader theme: " + t.name : "Reader theme off");
+    });
+    syncRThemeSelect();
     // Optional page colours on top of the theme. Empty values mean "use the
     // theme's own paper and ink", so Reset removes the overrides.
     addTheme(heading("Page colours"));
@@ -7482,6 +7885,7 @@
   })();
 
     async function start() {
+    adoptCustomAppThemes();
     applyPrefs();
     loadSavedAppTheme();
     renderMarks();

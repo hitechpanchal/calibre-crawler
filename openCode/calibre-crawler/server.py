@@ -514,6 +514,8 @@ def shelf_books() -> dict:
             "counts": {n: len(b) for n, b in shelves.items()}}
 
 
+
+
 def unread_ids(lib: dict) -> list[int]:
     """Book ids of one library the reader marked unread."""
     prefix = f"{lib['key']}:"
@@ -522,6 +524,46 @@ def unread_ids(lib: dict) -> list[int]:
         if key.startswith(prefix) and key[len(prefix):].isdigit():
             out.append(int(key[len(prefix):]))
     return out
+
+def books_by_keys(keys: list[str]) -> dict:
+    """Full book rows for the given keys, for the shelves page's library view."""
+    by_lib: dict[str, list[tuple[str, int]]] = {}
+    for key in keys:
+        if str(key).startswith("ext:"):
+            continue
+        lib, book_id = parse_key(str(key))
+        if lib:
+            by_lib.setdefault(lib["key"], []).append((str(key), book_id))
+    out: list[dict] = []
+    for lib_key, pairs in by_lib.items():
+        lib = lib_by_key(lib_key)
+        if not lib:
+            continue
+        ids = [p[1] for p in pairs]
+        con = connect(lib["path"])
+        try:
+            marks = reading_state(con, ids, lib)
+            unread = set(unread_ids(lib))
+            rows = con.execute(
+                f"SELECT {BOOK_COLUMNS} FROM books b WHERE b.id IN "
+                f"({','.join('?' * len(ids))})", ids).fetchall()
+            by_id = {r["id"]: r for r in rows}
+            for key, bid in pairs:
+                row = by_id.get(bid)
+                if not row:
+                    continue
+                book = book_dict(row, lib)
+                book["unread"] = bid in unread
+                book["progress"], book["lastread"] = (
+                    (0.0, 0.0) if book["unread"]
+                    else marks.get(bid, (0.0, 0.0)))
+                out.append(book)
+        except sqlite3.Error:
+            continue
+        finally:
+            con.close()
+    return {"books": out}
+
 
 
 def is_library(path: str | os.PathLike) -> bool:
@@ -2508,7 +2550,7 @@ class Handler(BaseHTTPRequestHandler):
         parsed = urllib.parse.urlparse(self.path)
         path, qs = parsed.path, urllib.parse.parse_qs(parsed.query)
 
-        if path in ("/", "/index.html"):
+        if path in ("/", "/index.html", "/shelves"):
             return self._send(200, (HERE / "index.html").read_bytes(),
                               "text/html; charset=utf-8")
         if path == "/favicon.svg":
@@ -2592,6 +2634,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/shelves":
             try:
                 return self._json(shelf_books())
+            except sqlite3.Error as exc:
+                return self._error(500, f"database error: {exc}")
+        if path == "/api/books":
+            try:
+                raw = (qs.get("keys") or [""])[0]
+                keys = [k for k in raw.split(",") if k.strip()]
+                return self._json(books_by_keys(keys))
             except sqlite3.Error as exc:
                 return self._error(500, f"database error: {exc}")
         if path == "/api/ui":

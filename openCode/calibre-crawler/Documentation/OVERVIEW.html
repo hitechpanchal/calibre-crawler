@@ -355,10 +355,27 @@ foreground in every theme is checked against the surfaces it is drawn on
 to meet WCAG 4.5:1, so body, muted, dim, link, button, chip, badge and
 error text stay readable in both the library and the reader. The choice
 is stored in <code>localStorage</code> under
-<code>crawlerTheme</code> and saved per user through <code>/api/ui</code>. The
-reader keeps its own app theme (<code>crawlerReaderTheme</code>, the reader
-section of <code>/api/ui</code>), so choosing a theme on one page never repaints
-the other. <code>tools/check_contrast.py</code> checks every
+<code>crawlerTheme</code> and saved per user through <code>/api/ui</code>. The
+reader keeps its own app theme (<code>crawlerReaderTheme</code>, the reader
+section of <code>/api/ui</code>), so choosing a theme on one page never repaints
+the other. The reader has its own maker in its Theme panel:
+<strong>New theme…</strong> opens the same kind of card list for the parts of
+the reading page — Reading page, Top bar, Side panel, Status bar, Buttons and
+borders, Highlight and links — previews it live, and saves it under
+<strong>My themes</strong> in <code>crawlerReaderCustomThemes</code> and the
+reader section of <code>/api/ui</code>. The reader's UI theme menu also lists
+the themes you made in the library, under <strong>Custom</strong>; a library
+theme's Aside and Footer colors paint the reader's side panel and status
+bar too, and a saved reader theme still wins on those two parts. A theme maker in the same menu starts from any built-in theme
+and groups the colors by the part of the app they paint: Page, Top bar,
+Main toolbar, Aside, Listing, Book information, Shelves, Footer, Buttons
+and borders, and Highlight and links. Each part sets its own background,
+text and muted text color, so a region can differ from the page. A part
+with no color of its own copies the token that painted it before, so the
+built-in themes do not change. The maker also sets the app and heading
+fonts, previews the result live, and saves it under Custom in
+<code>crawlerCustomThemes</code> and the library section of
+<code>/api/ui</code>. <code>tools/check_contrast.py</code> checks every
 pair in every theme and fails if any falls under the target.</li>
 <li><strong>Continue reading shelf.</strong> The books you have open in the
 reader sit in a strip above the grid with their cover, author, progress bar
@@ -370,12 +387,18 @@ keys live in <code>shelves.json</code> beside the app, never in Calibre’s
 metadata. The whole area inverts the app theme — a dark theme's light colour
 is the panel background with its dark colour as text, and a light theme's dark
 colour is the background — so the shelves stand apart from the page in every
-theme. Each strip (Favorites, To be read and Continue reading) folds from
-its caret, with its name as a tooltip and its count staying; <strong>☰ List /
-▦ Cards</strong> switches between the cover cards and a compact scrollable
-list; <strong>Freeze</strong> pins the whole area to the top of the list so
-the books scroll underneath it. The panel has square corners, frozen or
-not.</li>
+theme. Each strip (Favorites, To be read and Continue reading) folds from its
+caret; the count now reads as <code>Favorites (12)</code> instead of a bare
+number. <strong>☰ List / ▦ Cards</strong> switches between the cover cards and
+a compact scrollable list; <strong>Freeze</strong> pins the whole area to the
+top of the list so the books scroll underneath it. The main library page
+shows a "See all N →" link per shelf; clicking a shelf category in the
+sidebar renders that shelf's books as library rows in place, with a “← Back
+to library” button. The Continue reading strip sizes itself to the viewport,
+showing as many cards as fit (at least one) and keeping a trailing “See all
+N →” tile whenever there are more books than fit, re-rendering on resize; the
+reading pill's pressed state is preserved across inline shelf views. The panel
+has square corners, frozen or not.</li>
 <li><strong>Marks and notes search.</strong> The More menu has a Notes view
 that searches the quotes and notes written in every book at once and links
 each hit to its book.</li>

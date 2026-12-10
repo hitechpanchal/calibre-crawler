@@ -46,6 +46,7 @@ INCLUDE_FILES = {
     "sw.js",
     "offline.html",
     "favicon.png",
+    "LICENSE",
 }
 # ...and these folders, whole. vendor/ is the quote-card maker plus the fonts its
 # cards are drawn in, so every file under it is needed.

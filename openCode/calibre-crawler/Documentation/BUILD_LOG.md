@@ -1450,3 +1450,208 @@ combination nor a fixed key`; restoring it passes.
   `applyUiLook()`. Help panel gained a Shelves block; OVERVIEW, MASTER_PROMPT
   and BUILD_LOG/CHECKLIST updated. sw cache bumped v100 -> v101 (index.html changed).
 - Backup: `backups/index.pre-shelfdisplay.20261208-180857.html`.
+
+## Phase 52 - dedicated Shelves page and label-plus-count headings (2026-12-08)
+
+- **Asked for:** a separate page listing every Favorite / To be read / Continue
+  reading book, linked from the top panel, with only three entries per shelf
+  on the main library page; and shelf counts shown as `Favorites (n)` instead
+  of a bare number.
+- **The fix.** `/shelves` now serves `index.html`; the client detects
+  `SHELVES_PAGE` and hides the facets, result rows, detail pane and resizer,
+  leaving the shelves full-width. The main page renders only the first three
+  entries per shelf plus a "See all N →" card linking to `/shelves`; the
+  Shelves page renders all of them. A new `Shelves` button in the header
+  links to `/shelves`. `loadShelf()` no longer slices to ten, so the full
+  continue-reading list is available on the Shelves page. `stripHead()` now
+  prints `${label} (${count})` instead of a bare number. Help panel and sw
+  cache (v101 -> v102) updated.
+
+## Phase 53 - Shelves page becomes a library view (2026-12-08)
+
+- **Asked for:** the "See all N" page should look like the library, with its own
+  aside panel of clickable Favorites / To be read / Continue reading categories
+  that open that category's listing; and it should open in a new tab or offer a
+  way back to the main library.
+- **The fix.** `/shelves` no longer hides the sidebar, rows, detail pane or
+  resizer; the shelves strips are hidden instead. The aside is rebuilt as three
+  category buttons (with counts); clicking one fetches `/api/books?keys=...`
+  and renders that shelf's books as normal library rows. `loadShelves()` /
+  `loadShelf()` are awaited before rendering so the first non-empty category
+  loads. "See all N →" now opens in a new tab; a new **Library** button in the
+  header returns to `/`. Server gained `books_by_keys()` and `/api/books`.
+  Help, OVERVIEW and MASTER_PROMPT updated; sw cache bumped v102 -> v103.
+
+## Phase 54 - shelf categories inline on the library page (2026-12-08)
+
+- **Asked for:** the Favorites / To be read / Continue reading categories should
+  live on the library page itself instead of a dedicated page.
+- **The fix.** Removed the dedicated Shelves page: `/shelves` now redirects to
+  `/?shelf=...`. The library sidebar gained a `#shelfcats` block with the three
+  categories (counts included); clicking one calls `enterShelfView()`, which
+  hides the facets, shows a "Showing … (N)" bar with a "← Back to library"
+  button, fetches `/api/books` and renders those books as rows (with
+  `state.total`/`state.offset` adjusted so infinite scroll does not append the
+  main library). `exitShelfView()` restores the facets and re-runs the last
+  search. The "See all N →" cards now trigger the inline view. Help and
+  OVERVIEW updated; sw cache stays v103 (index.html already changed this
+  cycle).
+
+## Phase 55 - only Continue reading stays on the top strip (2026-12-08)
+
+- **Asked for:** remove the Favorites and To be read strips from the top panel;
+  keep only Continue reading.
+- **The fix.** `SHELF_ORDER` is now empty, so `renderShelves()` hides
+  `#myshelves`; `renderReadingStrip()` still draws `#shelf`. Favorites and To
+  be read remain reachable through the sidebar shelf categories and the
+  shelf cards' "See all". sw cache bumped v104 -> v105.
+
+## Phase 56 - remove Reading button/modal and top-menu cleanup (2026-12-08)
+
+- Removed the **Reading** top-menu button and the `#reading` modal it opened
+  (`openReading`, `closeReading`, `renderReading`, `agoText`, associated CSS/HTML
+  and listeners). Continue reading is still available via the shelf strip and
+  inline shelf view. sw cache bumped v115 -> v116.
+
+## Phase 57 - responsive Continue reading strip and reading-pill restore (2026-12-08)
+
+- **Asked for:** on a wide monitor the Continue reading strip should show as many
+  books as fit, with a trailing "See all" tile whenever there are more books than
+  fit; the reading pill's pressed state should survive entering/leaving an
+  inline shelf view.
+- **The fix.** `readingStripCapacity()` sizes the strip from the viewport width
+  (at least one card); `renderReadingStrip()` now shows `capacity - 1` books plus
+  a trailing "See all N →" tile when overflowing, or all books when they fit.
+  The strip re-renders on window resize. `enterShelfView()`/`exitShelfView()`
+  save and restore `state.reading` (and update the reading pill's `aria-pressed`)
+  instead of forcing it to false. sw cache bumped v118 -> v120.
+
+## Phase 58 - cleanup: hide empty shelf categories and readable server ordering (2026-12-08)
+
+- **Asked for:** hide `#shelfcats` when all shelf counts are zero; move
+  `books_by_keys()` after `unread_ids()` in `server.py` for readability.
+- **The fix.** `renderShelfCats()` now hides and clears `#shelfcats` when the
+  total of the three shelf counts is zero. `books_by_keys()` was relocated to
+  sit after `unread_ids()` (it depends on it). sw cache bumped v120 -> v121.
+
+## Phase 59 - unread removes book from Currently reading (2026-12-08)
+
+- **Reported:** marking a book unread left it in the Continue reading strip
+  and shelf view.
+- **The fix.** `setUnread()` and `markAllUnread()` now call `loadShelf()`
+  (and reload the reading shelf view when active) so `state.readingBooks`
+  and the strip stay in sync. sw cache bumped v121 -> v122.
+
+## Phase 60 - unread also clears Continue reading strip (2026-12-08)
+
+- **Reported:** marking a book unread left it in the Continue reading strip.
+- **The fix.** `setUnread()` now also calls `/api/reading-now` with
+  `op=remove` when the book is in `state.readingBooks`, so the app's own
+  reader progress is cleared alongside the Calibre unread mark. sw cache
+  bumped v122 -> v123.
+
+## Phase 61 - mark unread available for Continue reading books (2026-12-08)
+
+- **Reported:** a book shown only in the Continue reading strip had no
+  "mark unread" control, so unread did nothing.
+- **The fix.** The details panel now shows "mark unread" when the book is in
+  `state.readingBooks`, even without Calibre progress; `setUnread()` clears
+  the strip (Phase 60). sw cache bumped v123 -> v124.
+
+## Phase 62 - remove from continue reading control (2026-12-08)
+
+- **Reported:** an already-unread (or app-reader-only) book still showed in
+  the Continue reading strip with no way to remove it.
+- **The fix.** Details panel gains a "remove from continue reading" button
+  when the book is in `state.readingBooks`; it calls `/api/reading-now`
+  `op=remove` and refreshes the strip. sw cache bumped v124 -> v125.
+
+## Phase 63 - fix async click handler for remove control (2026-12-08)
+
+- **Reported:** `await` in the click handler broke all clicks.
+- **The fix.** Made the main click listener `async`. sw cache bumped
+  v125 -> v126.
+
+## Phase 64 - one remove control for Continue reading books (2026-12-09)
+
+- **Reported:** an unread book in the Continue reading strip showed both
+  "restore" and "remove from continue reading".
+- **The fix.** Books in the strip now show one "remove" control. Unread books
+  outside the strip still show "restore"; books with progress still show
+  "mark unread". sw cache bumped v126 -> v127.
+
+## Phase 65 - app theme maker (2026-12-09)
+
+- **Asked for:** a way to change colors and fonts for all elements and save
+  the result as an app theme.
+- **The feature.** The app theme menu gains **Create theme**. The maker starts
+  from any built-in theme, edits the main color tokens (background, panel,
+  text, muted text, accent, links, header, buttons, borders), and picks an app
+  font and a heading font. It previews live, saves under **Custom**, and can
+  edit or delete saved themes. Themes persist in `crawlerCustomThemes` and the
+  library section of `/api/ui`. sw cache bumped v127 -> v128.
+
+## Phase 66 - delete returns to the base theme (2026-12-09)
+
+- **The fix.** Deleting a custom theme now applies the built-in theme it was
+  based on, not always Light. sw cache bumped v128 -> v129.
+
+## Phase 67 - theme maker colors grouped by app section (2026-12-09)
+
+- **Reported:** the theme maker's flat list of colors made it hard to tell
+  which color paints which part of the app.
+- **The change.** The maker now shows ten cards - Page, Top bar, Main
+  toolbar, Aside, Listing, Book information, Shelves, Footer, Buttons and
+  borders, Highlight and links. Each card has a background, a text and a
+  muted text color (Footer has two, Highlight has two, Page also has panels
+  and menus). New region tokens (`--top-*`, `--bar-*`, `--aside-*`,
+  `--list-*`, `--detail-*`, `--shelf-*`, `--foot-*`) are read with the old
+  token as the fallback, so the built-in themes and old custom themes keep
+  their look. `withRegionDefaults()` fills a region from its old token when
+  the saved theme has none. sw cache bumped v129 -> v130.
+
+## Phase 68 - one rule per book information section (2026-12-09)
+
+- **Reported:** the description and series sections showed two separators, one
+  above the section and one next to its label.
+- **The change.** `.d-sec` keeps only a top margin; the `border-top` divider is
+  gone. The line next to the label (`.d-sec-h i`) is now the only separator, in
+  both the Description and In this series sections. sw cache bumped v130 ->
+  v131.
+
+## Phase 69 - reader theme maker (2026-12-09)
+
+- **Asked for:** the same theme maker on the reading page.
+- **The feature.** The reader's Theme panel gains **My themes**: a list of
+  saved reader themes, and **New theme…**, **Edit** and **Delete**. The maker
+  uses the same named-card layout as the library's: Reading page (paper and
+  ink), Top bar, Side panel, Status bar, Buttons and borders, Highlight and
+  links. It previews live and saves under `crawlerReaderCustomThemes` and the
+  reader section of `/api/ui`, apart from the library's themes. The side panel
+  and the status bar read their own tokens (`--r-side-*`, `--r-foot-*`) with
+  the app chrome's tokens as the fallback, so a reader theme can paint them
+  separately. Page colour overrides still win over a saved theme. sw cache
+  bumped v131 -> v132.
+
+## Phase 70 - library custom app themes on the reading page (2026-12-09)
+
+- **Reported:** the reader's UI theme menu has no Custom group, so a theme made
+  in the library cannot be picked there.
+- **The change.** The reader reads the library's `crawlerCustomThemes` list (the
+  browser copy at once, then the `library` section of `/api/ui`) and adds each
+  theme to its own list under **Custom**. A generated `customAppThemeCss` style
+  maps the library token names to the reader's `--app-*` names one for one, and
+  the top bar's part tokens (`--top-*`) paint the reader's top bar. Deleting a
+  library theme removes it from the reader too. sw cache bumped v132 -> v133.
+
+## Phase 71 - library theme side panel and footer colours on the reading page (2026-12-09)
+
+- **Asked for:** a library custom theme's side-panel and footer colours should
+  also paint the reader's side panel and status bar.
+- **The change.** `CUSTOM_APP_ALIASES` in `js/reader-main.js` now maps the
+  library's `--aside-*` tokens to the reader's `--r-side-*` tokens and its
+  `--foot-*` tokens to `--r-foot-*`. In `reader.html`, the `#side` and `#status`
+  rules that read those tokens now also apply under `html[data-apptheme]`, with
+  the app chrome's tokens as the fallback, so a built-in theme looks the same
+  as before. A reader theme keeps its own values, because its rule is more
+  specific. sw cache bumped v133 -> v134.

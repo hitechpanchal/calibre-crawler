@@ -102,9 +102,26 @@ goals here are:
   text stay readable in both the library and the reader. `tools/check_contrast.py`
   checks every pair in every theme and fails if any falls under the target.
   The choice is stored in `localStorage` under `crawlerTheme` and saved per user
-  through `/api/ui`. The reader keeps its own app theme (`crawlerReaderTheme`,
-  the reader section of `/api/ui`), so choosing a theme on one page never
-  repaints the other.
+  through `/api/ui`. A theme maker in the same menu starts from any built-in
+  theme and groups the colors by the part of the app they paint: Page, Top
+  bar, Main toolbar, Aside, Listing, Book information, Shelves, Footer,
+  Buttons and borders, and Highlight and links. Each part sets its own
+  background, text and muted text color, so a region can differ from the
+  page. A part with no color of its own copies the token that painted it
+  before, so the built-in themes do not change. The maker also sets the app
+  and heading fonts, previews the result live, and saves it under Custom in
+  `crawlerCustomThemes` and the library section of `/api/ui`. The reader keeps its own app theme
+  (`crawlerReaderTheme`, the reader section of `/api/ui`), so choosing a theme
+  on one page never repaints the other. The reader has its own maker in the
+  Theme panel: **New theme…** opens the same kind of card list for the parts
+  of the reading page — Reading page, Top bar, Side panel, Status bar,
+  Buttons and borders, Highlight and links. It previews live and saves under
+  **My themes** in `crawlerReaderCustomThemes` and the reader section of
+  `/api/ui`. A saved reader theme is picked beside the Light / Sepia / Dark
+  choice; the page colour overrides still win over it. The reader's UI theme
+  menu also lists the themes you made in the library, under **Custom**. A
+  library theme's Aside and Footer colours paint the reader's side panel and
+  status bar too; a saved reader theme still wins on those two parts.
 - **Continue reading shelf.** The books you have open in the reader sit in
   a strip above the grid with their cover, author, progress bar and chapter,
   newest first; each card opens the reader where you left off.
@@ -112,14 +129,22 @@ goals here are:
   you mark with ★ or TBR on any row, or from the details panel. Each shelf
   draws its own cards and a ✕ takes a book back out; the keys live in
   `shelves.json` beside the app, never in Calibre's metadata. Each strip
-  (Favorites, To be read and Continue reading) folds from its caret; the
-  name shows as a tooltip and the count stays. **☰ List / ▦ Cards** switches
-  between the cover cards and a compact scrollable list. **Freeze** pins the
-  whole area to the top of the list so the books scroll underneath it. The
-  panel has square corners, frozen or not. The whole area inverts the app
-  theme — a dark theme's light colour is the panel background with its dark
-  colour as text, and a light theme's dark colour is the background — so the
-  shelves stand apart from the page in every theme.
+  (Favorites, To be read and Continue reading) folds from its caret. The count
+  now reads as `Favorites (12)` rather than a bare number. **☰ List / ▦ Cards**
+  switches between the cover cards and a compact scrollable list. **Freeze**
+  pins the whole area to the top of the list so the books scroll underneath it.
+  The main library page shows only the first three entries per shelf plus a
+  "See all N →" link (or a shelf category in the sidebar) switches the sidebar
+  to three shelf categories and renders that shelf's books as library rows in
+  place, with a “← Back to library” button. The Continue reading strip now
+  sizes itself to the viewport: it shows as many cards as fit (at least one)
+  and keeps a trailing “See all N →” tile whenever there are more books than
+  fit, re-rendering on resize. The reading pill's pressed state is preserved
+  when entering and leaving an inline shelf view. The panel has square corners,
+  frozen or not. The
+  whole area inverts the app theme — a dark theme's light colour is the panel
+  background with its dark colour as text, and a light theme's dark colour is
+  the background — so the shelves stand apart from the page in every theme.
 - **Marks and notes search.** The More menu has a Notes view that searches
   the quotes and notes written in every book at once and links each hit to
   its book (the server resolves titles across libraries).

@@ -490,3 +490,145 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | Labels become tooltips; entries as icons or scrollable list | done | `index.html`: `stripHead()`, `#stripsView`, `state.stripsView`, `#strips.view-list` CSS; Help panel Shelves block |
 | House rule set | done | `BUILD_LOG` Phase 51; `OVERVIEW.md`/`.html`; `MASTER_PROMPT.md`; `FEATURE_BACKLOG.md` item 1 marked started |
+
+## Batch 53 - dedicated Shelves page and label-plus-count headings (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Separate page with all shelf entries, linked from top panel; 3 per shelf on main page | done | `server.py`: `/shelves` serves `index.html`; `index.html`: `SHELVES_PAGE`, `Shelves` header button, 3-entry slice + "See all N →", full list on Shelves page, `loadShelf()` no longer slices |
+| Counts shown as `Favorites (n)` | done | `index.html`: `stripHead()`; Help panel Shelves block |
+| House rule set | done | `BUILD_LOG` Phase 52; `sw.js` `cc-shell-v102`; OVERVIEW/MASTER_PROMPT to be updated |
+
+## Batch 54 - Shelves page as library view (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Shelves page looks like library with aside categories and row listings | done | `index.html`: `SHELVES_PAGE` keeps sidebar/rows/detail, hides strips; `renderShelfCategories`, `loadShelfCategory`, `/api/books`; `server.py`: `books_by_keys` |
+| See all opens in new tab / option to return to main library | done | `index.html`: shelfmore `target="_blank"`; header `Library` link |
+| House rule set | done | `BUILD_LOG` Phase 53; `sw.js` `cc-shell-v103`; Help/OVERVIEW/MASTER_PROMPT updated |
+
+## Batch 55 - inline shelf categories (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Shelf categories on the library page itself | done | `index.html`: `#shelfcats`, `renderShelfCats`, `enterShelfView`, `exitShelfView`; `/shelves` redirects to `/?shelf=...` |
+| House rule set | done | `BUILD_LOG` Phase 54; `sw.js` `cc-shell-v104` |
+
+## Batch 57 - responsive Continue reading strip and reading-pill restore (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Continue reading strip sizes to viewport, trailing "See all" tile on overflow | done | `index.html`: `readingStripCapacity()`, `renderReadingStrip()` |
+| Reading pill pressed state preserved across inline shelf views | done | `index.html`: `enterShelfView()`, `exitShelfView()` save/restore `state.reading` |
+| House rule set | done | `BUILD_LOG` Phase 57; `sw.js` `cc-shell-v120` |
+
+## Batch 58 - cleanup (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Hide `#shelfcats` when all shelf counts are zero | done | `index.html`: `renderShelfCats()` |
+| Move `books_by_keys()` after `unread_ids()` | done | `server.py` |
+| House rule set | done | `BUILD_LOG` Phase 58; `sw.js` `cc-shell-v121` |
+
+## Batch 59 - unread refresh (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Unread removes book from Continue reading strip/view | done | `index.html`: `setUnread()`, `markAllUnread()` |
+| House rule set | done | `BUILD_LOG` Phase 59; `sw.js` `cc-shell-v122` |
+
+## Batch 60 - unread clears strip (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Unread removes book from Continue reading strip | done | `index.html`: `setUnread()` |
+| House rule set | done | `BUILD_LOG` Phase 60; `sw.js` `cc-shell-v123` |
+
+## Batch 61 - mark unread in details for strip books (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Mark unread available for Continue reading books | done | `index.html`: `renderDetail()` |
+| House rule set | done | `BUILD_LOG` Phase 61; `sw.js` `cc-shell-v124` |
+
+## Batch 62 - remove from continue reading (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Remove control for Continue reading books | done | `index.html`: `renderDetail()`, click handler |
+| House rule set | done | `BUILD_LOG` Phase 62; `sw.js` `cc-shell-v125` |
+
+## Batch 63 - async click handler (2026-12-08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Fix async click handler | done | `index.html`: click listener |
+| House rule set | done | `BUILD_LOG` Phase 63; `sw.js` `cc-shell-v126` |
+
+## Batch 64 - one remove control (2026-12-09)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| One remove control for strip books | done | `index.html`: `renderDetail()` |
+| House rule set | done | `BUILD_LOG` Phase 64; `sw.js` `cc-shell-v127` |
+
+## Batch 65 - app theme maker (2026-12-09)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Create app themes with color controls | done | `index.html`: `#thememaker`, `openThemeMaker()` |
+| Change fonts | done | app font and heading font selects |
+| Save as my app themes | done | `crawlerCustomThemes` + `/api/ui` library section |
+| House rule set | done | `BUILD_LOG` Phase 65; `OVERVIEW.md/html`; `sw.js` `cc-shell-v128` |
+
+## Batch 66 - delete returns to base (2026-12-09)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Delete a custom theme without forcing Light | done | `index.html`: `deleteThemeMaker()` |
+| House rule set | done | `BUILD_LOG` Phase 66; `sw.js` `cc-shell-v129` |
+
+## Batch 67 - theme maker grouped by section (2026-12-09)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Name the sections in the theme maker | done | `THEME_COLOR_SECTIONS`; `#thememaker .tmsecs` cards |
+| Background / text / muted text per section | done | region tokens with fallback in the CSS; `withRegionDefaults()` |
+| Keep built-in and old themes unchanged | done | each region token falls back to the token it replaced |
+| House rule set | done | `BUILD_LOG` Phase 67; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v130` |
+
+## Batch 68 - one rule per book information section (2026-12-09)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Remove the divider above Description and In this series | done | `index.html`: `.d-sec` CSS |
+| Keep the line next to the label | done | `.d-sec-h i` unchanged |
+| House rule set | done | `BUILD_LOG` Phase 68; `sw.js` `cc-shell-v131` |
+
+## Batch 69 - reader theme maker (2026-12-09)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| The same theme maker on the reading page | done | `reader.html` `#rtmaker`; `js/reader-main.js` `openRThemeMaker()` |
+| Named sections with background, text and muted text | done | `RTHEME_SECTIONS`: Reading page, Top bar, Side panel, Status bar, Buttons and borders, Highlight and links |
+| Save, edit and delete reader themes | done | **My themes** in the Theme panel; `crawlerReaderCustomThemes` + reader section of `/api/ui` |
+| Keep the pages independent; page colour overrides still win | done | own tokens `--r-side-*`, `--r-foot-*`; CSS fallbacks |
+| House rule set | done | `BUILD_LOG` Phase 69; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v132` |
+
+## Batch 70 - library custom app themes on the reading page (2026-12-09)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| See Custom app themes in the reader's UI theme menu | done | `js/reader-main.js`: `adoptCustomAppThemes()` adds them under **Custom** |
+| Use one on the reading page | done | `customAppThemeCss` maps library tokens to the reader's `--app-*` tokens |
+| Get the list from the user's saved state | done | browser copy first, then the `library` section of `/api/ui` |
+| House rule set | done | `BUILD_LOG` Phase 70; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v133` |
+
+## Batch 71 - library theme side panel and footer colours on the reading page (2026-12-09)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A library theme's side-panel colours paint the reader's side panel | done | `CUSTOM_APP_ALIASES`: `--aside-*` → `--r-side-*`; `reader.html` `#side` rule |
+| A library theme's footer colours paint the reader's status bar | done | `CUSTOM_APP_ALIASES`: `--foot-*` → `--r-foot-*`; `reader.html` `#status` rule |
+| Keep a reader theme in charge of those parts | done | the `html[data-rtheme]` rules are more specific, so they win |
+| House rule set | done | `BUILD_LOG` Phase 71; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v134` |
