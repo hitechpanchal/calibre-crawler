@@ -865,6 +865,14 @@
     if (isHex(v)) return v;
     return FOLDCOLORS[v] || FOLD_DEFAULT;
   }
+  // A highlight wears a preset name or any #rrggbb. The presets are the same
+  // four the selection bar shows, so the blink matches its dot.
+  const HLCOLORS = { yellow: "#FFD84D", green: "#8FDD8F",
+                     blue: "#8FC0F5", pink: "#F5A6C8" };
+  function hlColor(v) {
+    if (isHex(v)) return v;
+    return HLCOLORS[v] || HLCOLORS.yellow;
+  }
   const DEFAULT_SIZE = 19;
   // Every reading action is rebindable. `help` ships with both forms of `?`:
   // on most layouts it needs Shift, on some it does not.
@@ -2303,12 +2311,31 @@
       if (window.CSS && CSS.highlights) CSS.highlights.delete(FLASH_NAME);
     } catch (e) {}
   }
+  // Any range can blink in a colour: a fold's preview words and the words of
+  // a highlight it opens use the same blink.
+  function blinkRange(range, color) {
+    if (!window.CSS || !CSS.highlights || !window.Highlight || !range) return;
+    stopFoldFlash();
+    if (page) page.style.setProperty("--foldflash", color);
+    // Half a second lit, half a second dark, for ten seconds.
+    const began = Date.now();
+    let lit = true;
+    const paint = () => {
+      try {
+        if (lit) CSS.highlights.set(FLASH_NAME, new Highlight(range));
+        else CSS.highlights.delete(FLASH_NAME);
+      } catch (e) { stopFoldFlash(); }
+    };
+    paint();
+    flashTimer = setInterval(() => {
+      if (Date.now() - began >= 10000) { stopFoldFlash(); return; }
+      lit = !lit;
+      paint();
+    }, 500);
+  }
+
   function flashFold(f) {
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
-    stopFoldFlash();
-    // The blink wears the fold's own colour, so the words and the corner it
-    // belongs to are one mark for the eye.
-    if (page) page.style.setProperty("--foldflash", foldColor(f && f.color));
     const a = f && f.anchor;
     if (!a || !Array.isArray(a.path) || !a.path.length) return;
     const node = nodeAt(a.path);
@@ -2326,21 +2353,7 @@
       range.setStart(node, start);
       range.setEnd(node, end);
     } catch (e) { return; }
-    // Half a second lit, half a second dark, for ten seconds.
-    const began = Date.now();
-    let lit = true;
-    const paint = () => {
-      try {
-        if (lit) CSS.highlights.set(FLASH_NAME, new Highlight(range));
-        else CSS.highlights.delete(FLASH_NAME);
-      } catch (e) { stopFoldFlash(); }
-    };
-    paint();
-    flashTimer = setInterval(() => {
-      if (Date.now() - began >= 10000) { stopFoldFlash(); return; }
-      lit = !lit;
-      paint();
-    }, 500);
+    blinkRange(range, foldColor(f && f.color));
   }
 
   function gotoFold(id) {
@@ -5013,14 +5026,22 @@
         const inBand = !!(ptBody && pageTransOn && ptBody.contains(r.commonAncestorContainer));
         if (!inBand && !page.contains(r.commonAncestorContainer)) return;
         const hit = inBand ? null : hitTest(e.clientX, e.clientY);
-        if (hit && r.collapsed) { showAnnPop(hit, e.clientX, e.clientY); return; }
+        if (hit && r.collapsed) {
+          showAnnPop(hit, e.clientX, e.clientY);
+          blinkRange(hit.range, hlColor(hit.ann.color));
+          return;
+        }
         if (!String(sel).trim()) return;
         showSelBar(r, inBand);
         return;
       }
       if (page.contains(e.target)) {
         const hit = hitTest(e.clientX, e.clientY);
-        if (hit) { showAnnPop(hit, e.clientX, e.clientY); return; }
+        if (hit) {
+          showAnnPop(hit, e.clientX, e.clientY);
+          blinkRange(hit.range, hlColor(hit.ann.color));
+          return;
+        }
         closeBars();
       }
     }, 0);
@@ -5065,6 +5086,8 @@
         const now = item.range.getBoundingClientRect();
         showAnnPop(item, Math.min(window.innerWidth - 40, now.left + 60),
           Math.max(120, now.top));
+        // The words blink in their own highlight colour, as a fold's do.
+        blinkRange(item.range, hlColor(ann.color));
       }, 320);
     };
     go();
