@@ -4951,6 +4951,39 @@
     }
   });
 
+  // A highlight's home is its exact words, not the top of its chapter. The
+  // chapter paints asynchronously, so wait for the mark to exist, put its page
+  // in view (a spread needs a page, a scroll needs a scroll), then place the
+  // card beside the words where they now sit.
+  function jumpToAnn(ann) {
+    let tries = 0;
+    const go = () => {
+      const item = live.find((x) => x.ann.id === ann.id);
+      if (!item) {
+        if (++tries > 30) { toast("That highlight is not in this chapter."); return; }
+        setTimeout(go, 100);
+        return;
+      }
+      const pane = scroller.getBoundingClientRect();
+      const rect = item.range.getBoundingClientRect();
+      if (spread) {
+        const g = colGeom();
+        const k = Math.floor((rect.left - pane.left + scroller.scrollLeft -
+          pageOriginX()) / (g.pitch * g.count) + 0.02);
+        goPage(Math.max(0, k));
+      } else {
+        scroller.scrollTop = Math.max(0, scroller.scrollTop + rect.top - pane.top -
+          pane.height * 0.3);
+      }
+      setTimeout(() => {
+        const now = item.range.getBoundingClientRect();
+        showAnnPop(item, Math.min(window.innerWidth - 40, now.left + 60),
+          Math.max(120, now.top));
+      }, 320);
+    };
+    go();
+  }
+
   $("selbar").addEventListener("click", async (e) => {
     const dot = e.target.closest("[data-c]");
     if (dot) { await addHighlight(dot.dataset.c, ""); return; }
@@ -5056,15 +5089,7 @@
       if (!ann) return;
       if (PDF) { await pdfGoto(Number(ann.page) || 1, ann.id); return; }
       if (ann.chapter !== cur) await openChapter(ann.chapter, false);
-      setTimeout(() => {
-        const item = live.find((x) => x.ann.id === ann.id);
-        if (item) {
-          const rect = item.range.getBoundingClientRect();
-          scroller.scrollBy({ top: rect.top - 130, behavior: "smooth" });
-          showAnnPop(item, Math.min(window.innerWidth - 40, rect.left + 60),
-            Math.max(120, rect.top));
-        }
-      }, 120);
+      setTimeout(() => jumpToAnn(ann), 150);
       return;
     }
     const rmAnn = e.target.closest("[data-rmann]");
