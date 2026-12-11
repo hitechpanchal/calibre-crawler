@@ -315,7 +315,9 @@ EPUB passes its format).
   A highlight blinks its words, in its own colour, when the reader opens
   it from the Highlights panel or clicks the words. The band has no extra Google button. Google Translate does the work,
   and only the text on screen is sent.
-- Flashcards with a study mode and Anki / CSV / JSON export.
+- Flashcards with a study mode and Anki / CSV / JSON export. A card made
+  from a selection starts with the selection as the answer, and two buttons
+  in the dialog put it on the front instead.
 - Word lookup and translation with a separate vocabulary builder and a
   master vocabulary view. Its panel buttons and export links share one
   height, and the long master heading keeps its two buttons on a second

@@ -4732,6 +4732,8 @@
       const sub = $("msub");
       sub.textContent = subtitle || "";
       sub.style.display = subtitle ? "block" : "none";
+      const cm = $("cmodes");
+      if (cm) cm.hidden = true;
       const ta = $("mtext");
       ta.value = value || "";
       ta.placeholder = placeholder || "Write a note…";
@@ -7192,28 +7194,93 @@
             <button class="rm" data-rmcard="${esc(c.id)}" title="Delete this card">Delete</button>
           </div>
         </div>`).join("")
-      : '<div class="noteempty">Select a passage, press Card, and type what the back should say.</div>';
+      : '<div class="noteempty">Select a passage, press Card, then write the question for the front.</div>';
   }
 
-  async function makeCard(frontText) {
-    let front = String(frontText || "").replace(/\s+/g, " ").trim();
-    if (!front) {
-      const asked = await askNote("New flashcard", "",
-        "The front — a passage, term or question", "What should the card ask?");
-      if (asked === null) return;
-      front = asked.replace(/\s+/g, " ").trim();
-      if (!front) { toast("A card needs a front."); return; }
-    }
-    const back = await askNote("Card answer", "", front.slice(0, 160),
-      "What should the back say?");
-    if (back === null) return;
+  // A card made from a selection asks which side the words take. The
+  // selected text is the answer by default: a passage is usually what the
+  // card should teach, and the reader writes the question in the box.
+  function askCardSide(quote) {
+    return new Promise((resolve) => {
+      const modal = $("modal");
+      const modes = $("cmodes");
+      $("mtitle").textContent = "New flashcard";
+      const mchap = $("mchap");
+      if (mchap) mchap.hidden = true;
+      const sub = $("msub");
+      sub.textContent = quote;
+      sub.style.display = "block";
+      const ta = $("mtext");
+      ta.value = "";
+      const side = () => modes.querySelector("input:checked").value;
+      const setSide = () => {
+        ta.placeholder = side() === "back"
+          ? "Write the question for the front"
+          : "Write the answer for the back";
+      };
+      modes.querySelector('input[value="back"]').checked = true;
+      modes.hidden = false;
+      modes.onchange = setSide;
+      setSide();
+      modal.classList.add("on");
+      setTimeout(() => ta.focus(), 30);
+      const done = (val) => {
+        modal.classList.remove("on");
+        modes.hidden = true;
+        modes.onchange = null;
+        $("msave").onclick = null;
+        $("mcancel").onclick = null;
+        modal.onclick = null;
+        document.removeEventListener("keydown", onKey);
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); done(null); }
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          done({ text: ta.value, side: side() });
+        }
+      };
+      $("msave").onclick = () => done({ text: ta.value, side: side() });
+      $("mcancel").onclick = () => done(null);
+      modal.onclick = (e) => { if (e.target === modal) done(null); };
+      document.addEventListener("keydown", onKey);
+    });
+  }
+
+  async function saveCard(front, back) {
     try {
       const data = await api("/api/reader/card", { key: KEY, op: "add", card: {
-        front: front, back: back.trim(), chapter: cur, chapter_title: currentTitle() } });
+        front: front, back: back, chapter: cur, chapter_title: currentTitle() } });
       st = data.state;
       renderMarks();
       toast("Card added.");
     } catch (err) { toast(err.message); }
+  }
+
+  async function makeCard(quoteText) {
+    const quote = String(quoteText || "").replace(/\s+/g, " ").trim();
+    if (!quote) {
+      const asked = await askNote("New flashcard", "",
+        "The front — a passage, term or question", "What should the card ask?");
+      if (asked === null) return;
+      const front = asked.replace(/\s+/g, " ").trim();
+      if (!front) { toast("A card needs a front."); return; }
+      const back = await askNote("Card answer", "", front.slice(0, 160),
+        "What should the back say?");
+      if (back === null) return;
+      await saveCard(front, back.trim());
+      return;
+    }
+    const picked = await askCardSide(quote);
+    if (!picked) return;
+    const other = String(picked.text || "").trim();
+    if (!other) {
+      toast(picked.side === "back" ? "A card needs a question." : "A card needs an answer.");
+      return;
+    }
+    await saveCard(picked.side === "back" ? other : quote,
+      picked.side === "back" ? quote : other);
   }
 
   async function editCardFront(id) {

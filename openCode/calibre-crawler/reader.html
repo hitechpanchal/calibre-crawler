@@ -1195,6 +1195,12 @@
   .sheet h3{margin:0 0 4px;font:600 15px var(--ui)}
   .sheet .sub{color:var(--muted);font-size:12px;margin-bottom:10px;max-height:80px;overflow:auto;
     border-left:3px solid var(--accent-line);padding-left:8px;font-family:var(--serif)}
+  /* Which side of a new card the selected text fills. */
+  #cmodes{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px;
+    font:12.5px/1.4 var(--ui);color:var(--text)}
+  #cmodes[hidden]{display:none}
+  #cmodes label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+  #cmodes input{accent-color:var(--accent);margin:0}
   .sheet textarea{
     width:100%;min-height:120px;resize:vertical;border-radius:9px;border:1px solid var(--line);
     background:var(--panel2);padding:10px;font:14px/1.5 var(--ui);outline:none;
@@ -2324,6 +2330,13 @@
     <h3 id="mtitle">Note</h3>
     <div class="sub" id="msub"></div>
     <select id="mchap" hidden aria-label="Chapter"></select>
+    <!-- Card only: which side the selected text takes. -->
+    <div id="cmodes" hidden>
+      <label><input type="radio" name="cside" value="back" checked>
+        The text is the answer (back)</label>
+      <label><input type="radio" name="cside" value="front">
+        The text is the question (front)</label>
+    </div>
     <textarea id="mtext" placeholder="Write a note…"></textarea>
     <div class="acts">
       <button id="mcancel">Cancel</button>
@@ -2441,6 +2454,10 @@
         <tr><td><kbd>←</kbd> / <kbd>→</kbd></td><td>Previous / next card (Page Up / Page Down too)</td></tr>
         <tr><td><kbd>Esc</kbd></td><td>Close</td></tr>
       </table>
+      <p style="margin:6px 0 0;font-size:12.5px;line-height:1.5">
+        A new card from a selection starts with the selected text as the
+        answer. The two choices above the box put it on the front instead,
+        as the question.</p>
       <h4 style="margin:10px 0 4px">Vocabulary</h4>
       <table style="width:100%;border-collapse:collapse">
         <tr><td style="width:42%"><kbd>Space</kbd> or <kbd>Enter</kbd></td><td>Flip the card</td></tr>

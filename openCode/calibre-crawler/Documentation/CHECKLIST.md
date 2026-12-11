@@ -807,3 +807,10 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | The Vocabulary buttons look different sizes | done | one 28 px height for `.sidehead button` and `.exportrow a`; `white-space:nowrap` stops `+ All` splitting; the master heading uses `.sidestack` for two rows |
 | House rule set | done | `BUILD_LOG` Phase 88; `OVERVIEW.md/html`; Help overlay needs no edit (sizes only); `sw.js` `cc-shell-v151` |
+
+## Batch 89 - the selected text is the card answer (2026-12-11)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| The selected text is the front of a new card | done | `makeCard()` asks `askCardSide()`; the selection is the back by default, and two radio buttons in the dialog move it to the front |
+| House rule set | done | `BUILD_LOG` Phase 89; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v152` |

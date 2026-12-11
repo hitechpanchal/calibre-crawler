@@ -1941,3 +1941,17 @@ combination nor a fixed key`; restoring it passes.
   row and `+ All` / `Review` take the second; the drawer caret sits with
   the name.
 - **Cache.** sw cache bumped v150 -> v151.
+
+## Phase 89 - a card starts with the selected text as its answer (2026-12-11)
+
+- **The selected text goes on the back.** A card made from a selection used
+  to put the words on the front, as a question. Now they are the answer,
+  and the box asks the reader to write the question.
+- **A choice in the dialog.** Two radio buttons sit above the box: the text
+  is the answer (back, the default) or the text is the question (front).
+  The box label follows the choice, so the reader always knows what to
+  write there.
+- **Same card, either side.** Both choices build one card through
+  `saveCard()`, so a card keeps its chapter and title.
+- **Help.** The Flashcards note says where the selected text lands.
+- **Cache.** sw cache bumped v151 -> v152.
