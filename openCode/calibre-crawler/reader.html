@@ -1213,9 +1213,12 @@
   html[data-theme="dark"] ::highlight(crawler-green){background-color:rgba(143,221,143,.28)}
   html[data-theme="dark"] ::highlight(crawler-blue){background-color:rgba(143,192,245,.3)}
   html[data-theme="dark"] ::highlight(crawler-pink){background-color:rgba(245,166,200,.3)}
-  /* Go on a fold blinks its words in this colour for ten seconds. */
-  ::highlight(crawler-foldflash){background-color:#00CCCC;color:inherit}
-  html[data-theme="dark"] ::highlight(crawler-foldflash){background-color:rgba(0,204,204,.72)}
+  /* Go on a fold blinks its words in the fold's own colour for ten seconds.
+     The colour comes in on the page as --foldflash, so every fold blinks in
+     the colour of its own corner. */
+  ::highlight(crawler-foldflash){background-color:var(--foldflash,#00CCCC);color:inherit}
+  html[data-theme="dark"] ::highlight(crawler-foldflash){
+    background-color:color-mix(in srgb,var(--foldflash,#00CCCC) 72%,transparent)}
   mark.hlf{background:rgba(255,216,77,.5);color:inherit;border-radius:2px}
 
   @media (max-width:820px){
@@ -2386,6 +2389,11 @@
         <tr><td><kbd>Ctrl + ↑</kbd> / <kbd>Ctrl + ↓</kbd></td><td>Increase / decrease words grouped (1–10)</td></tr>
         <tr><td><kbd>Esc</kbd> or <kbd>F</kbd></td><td>Leave focus mode</td></tr>
       </table>
+      <h4 style="margin:10px 0 4px">Folds</h4>
+      <p style="margin:0 0 4px"><b>B</b> folds the page at the passage you
+      read. Pick the colour in the fold menu. In the Folds panel, <b>Go</b>
+      opens a fold and blinks its words in that fold's own colour for ten
+      seconds.</p>
       <h4 style="margin:10px 0 4px">Find in book</h4>
       <table style="width:100%;border-collapse:collapse">
         <tr><td style="width:42%"><kbd>Enter</kbd></td><td>Next match</td></tr>

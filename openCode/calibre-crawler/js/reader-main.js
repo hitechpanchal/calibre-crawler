@@ -2305,6 +2305,9 @@
   function flashFold(f) {
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
     stopFoldFlash();
+    // The blink wears the fold's own colour, so the words and the corner it
+    // belongs to are one mark for the eye.
+    if (page) page.style.setProperty("--foldflash", foldColor(f && f.color));
     const a = f && f.anchor;
     if (!a || !Array.isArray(a.path) || !a.path.length) return;
     const node = nodeAt(a.path);
