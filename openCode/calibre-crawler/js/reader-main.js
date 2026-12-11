@@ -17,7 +17,8 @@
   if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
   let M = null;
-  let st = { annotations: [], notes: [], cards: [], last: {} };
+  let st = { annotations: [], notes: [], cards: [], last: {},
+             summary: { overview: "", chapters: [] } };
   let cur = 1;
   let spread = false, turning = false;
   // Focus mode's auto-read pace, shared because a chapter change re-arms it.
@@ -2599,6 +2600,7 @@
     renderBookmarks();
     renderCards();
     renderVocab();
+    renderSummary();
     const anns = st.annotations;
     $("markcount").textContent = anns.length ? "(" + anns.length + ")" : "";
     const list = $("annlist");
@@ -2769,6 +2771,8 @@
     scroller.scrollTo({ left: left, behavior: "instant" });
     updatePos();
     turn(dir, left);
+    // A turn from the keys or the band is a new page for the translation too.
+    if (pageTransOn) ptFollow();
     savePosition();
   }
 
@@ -3037,6 +3041,10 @@
     }
     loadingChapter = true;
     clearFind();
+    // A translation stays on across a chapter change: the new chapter keeps
+    // its own blocks, and the band is redrawn once the sheet has painted.
+    const keepTrans = pageTransOn;
+    if (!keepTrans) closePageTrans();
     const restore = typeof opts === "boolean" ? opts : !!(opts && opts.restore);
     const toEnd = !!(opts && typeof opts === "object" && opts.atEnd);
     n = Math.max(1, Math.min(M.chapters.length, n));
@@ -3119,6 +3127,9 @@
     // sheet swings at the outer edge. The sheet carries the old chapter.
     // Flip/blinds removed: just the plain turn (or none).
     turn(n >= from ? 1 : -1);
+    if (keepTrans) setTimeout(() => {
+      if (pageTransOn) { placePageTrans(); drawPageTrans(); }
+    }, 450);
     setTimeout(() => { loadingChapter = false; flushPendingChapter(); }, 120);
   }
 
@@ -3487,6 +3498,326 @@
         <a class="wd" target="_blank" rel="noopener"
           href="${esc(googleUrl(text, lang))}">Try Google Translate in a new tab ↗</a>`;
     }
+  }
+
+  /* ---------------------- translate the page in view ------------------ */
+  // The reading pane paints one page of the chapter. A caret at the two
+  // corners of that pane gives exactly the text in view, so the translation
+  // never touches the toolbar, the side panel or the rest of the chapter.
+  let pageTransText = "";
+  let pageTransOn = false;
+  let ptTimer = 0;
+  let ptToken = 0;
+  const ptCache = new Map();
+
+  function caretAt(x, y) {
+    if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
+    const p = document.caretPositionFromPoint
+      && document.caretPositionFromPoint(x, y);
+    if (!p) return null;
+    const r = document.createRange();
+    r.setStart(p.offsetNode, p.offset);
+    return r;
+  }
+
+  // The part of the page that is in view: the clip of the scroll box and the
+  // sheet, minus a small inset, so the toolbar and the side panel never get
+  // into the translation.
+  function pageClip() {
+    const sc = $("scroller");
+    const page = $("page");
+    if (!sc || !page) return null;
+    const r = sc.getBoundingClientRect();
+    const pr = page.getBoundingClientRect();
+    const left = Math.max(r.left, pr.left) + 4;
+    const right = Math.min(r.right, pr.right) - 4;
+    const top = Math.max(r.top, pr.top) + 6;
+    const bottom = Math.min(r.bottom, pr.bottom) - 6;
+    if (right <= left || bottom <= top) return null;
+    return { left: left, right: right, top: top, bottom: bottom };
+  }
+
+  // The band sits over the page, so the two caret probes would land in the
+  // translation itself. Hide it for the probes, then show it again.
+  function pageRange() {
+    const ov = $("pagetrans");
+    const wasOn = !!(ov && ov.classList.contains("on"));
+    if (wasOn) ov.style.visibility = "hidden";
+    try {
+      return pageRangeFromCaret();
+    } finally {
+      if (wasOn) ov.style.visibility = "";
+    }
+  }
+
+  function pageRangeFromCaret() {
+    const c = pageClip();
+    if (!c) return null;
+    const start = caretAt(c.left, c.top);
+    let end = null;
+    // The foot of a page is often blank; walk up to the last line of text.
+    for (let dy = 0; dy < 200 && !end; dy += 20) {
+      end = caretAt(c.right, c.bottom - dy);
+    }
+    if (start && end) {
+      const range = document.createRange();
+      try {
+        range.setStart(start.startContainer, start.startOffset);
+        range.setEnd(end.startContainer, end.startOffset);
+        if (range.toString().trim()) return range;
+      } catch (e) { /* the probes missed - use the boxes */ }
+    }
+    return pageRangeFromRects();
+  }
+
+  // A caret probe can land outside the sheet (a blank foot, a turn in
+  // flight), or both probes can fall on the same node. Then take the text
+  // boxes that sit in the clip: the first one starts the page, the last one
+  // ends it.
+  function pageRangeFromRects() {
+    const c = pageClip();
+    const page = $("page");
+    if (!c || !page) return null;
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+    let first = null;
+    let last = null;
+    let node;
+    while ((node = walker.nextNode())) {
+      if (!node.nodeValue || !node.nodeValue.trim()) continue;
+      const probe = document.createRange();
+      probe.selectNodeContents(node);
+      for (const r of probe.getClientRects()) {
+        if (!r.width && !r.height) continue;
+        if (r.right <= c.left || r.left >= c.right) continue;
+        if (r.bottom <= c.top || r.top >= c.bottom) continue;
+        if (!first) first = node;
+        last = node;
+      }
+    }
+    if (!first || !last) return null;
+    const range = document.createRange();
+    range.setStart(first, 0);
+    range.setEnd(last, last.nodeValue.length);
+    return range;
+  }
+
+  // Every block on the page, in reading order, one entry each: a paragraph,
+  // a heading, a list item, a quote, a table cell. The translator gets each
+  // block on its own, so the page keeps its shape instead of coming back as
+  // one paragraph.
+  const PT_BLOCK = "p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dd,dt,td,th,figcaption";
+
+  function pageBlocks() {
+    const range = pageRange();
+    if (!range) return [];
+    const frag = range.cloneContents();
+    const blocks = [];
+    for (const el of frag.querySelectorAll(PT_BLOCK)) {
+      let nested = false;
+      let anc = el.parentElement;
+      while (anc && anc !== frag) {
+        if (anc.matches && anc.matches(PT_BLOCK)) { nested = true; break; }
+        anc = anc.parentElement;
+      }
+      if (nested) continue;
+      const text = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (!text) continue;
+      const tag = el.tagName.toLowerCase();
+      let list = "";
+      if (tag === "li") {
+        const par = el.parentElement;
+        list = par && par.tagName === "OL" ? "ol" : "ul";
+      }
+      blocks.push({ tag: tag, text: text, list: list });
+    }
+    if (!blocks.length) {
+      const text = (frag.textContent || "").replace(/\s+/g, " ").trim();
+      if (text) blocks.push({ tag: "p", text: text, list: "" });
+    }
+    return blocks;
+  }
+
+  // The server takes 4000 characters at a time, so a very long block goes in
+  // pieces and comes back joined. Every answer is kept for the session: a page
+  // turns back to the same words, and the second look is instant.
+  async function ptOne(text, lang) {
+    if (text.length > 3800) {
+      const parts = [];
+      let rest = text;
+      while (rest.length > 3800) {
+        let cut = rest.lastIndexOf(" ", 3800);
+        if (cut < 1000) cut = 3800;
+        parts.push(rest.slice(0, cut));
+        rest = rest.slice(cut).replace(/^\s+/, "");
+      }
+      if (rest) parts.push(rest);
+      const out = [];
+      for (const part of parts) out.push(await ptOne(part, lang));
+      return out.join(" ");
+    }
+    const key = lang + "\u0000" + text;
+    if (ptCache.has(key)) return ptCache.get(key);
+    const res = await fetch("/api/reader/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text, lang: lang }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Google Translate did not answer.");
+    const out = String(data.text || text);
+    if (ptCache.size > 600) ptCache.clear();
+    ptCache.set(key, out);
+    return out;
+  }
+
+  async function translateBlocks(blocks, lang) {
+    const out = blocks.map((b) => b.text);
+    let i = 0;
+    let fail = null;
+    const work = async () => {
+      while (i < blocks.length) {
+        const k = i++;
+        try { out[k] = await ptOne(blocks[k].text, lang); }
+        catch (e) { fail = fail || e; }
+      }
+    };
+    // Four at a time: a page is a few blocks, and Google likes a steady rate.
+    await Promise.all([work(), work(), work(), work()]);
+    return { texts: out, fail: fail };
+  }
+
+  // The translation wears the page's own shape: the same tags, in the same
+  // order, with each list item under its own list.
+  function renderPageTrans(blocks, texts) {
+    const body = $("ptbody");
+    if (!body) return;
+    body.textContent = "";
+    let list = null;
+    blocks.forEach((b, k) => {
+      let el;
+      if (b.tag === "li") {
+        if (!list || list.tagName.toLowerCase() !== b.list) {
+          list = document.createElement(b.list || "ul");
+          body.appendChild(list);
+        }
+        el = document.createElement("li");
+        list.appendChild(el);
+      } else {
+        list = null;
+        const flat = /^(td|th|dd|dt|figcaption)$/.test(b.tag);
+        el = document.createElement(flat ? "p" : b.tag);
+        body.appendChild(el);
+      }
+      el.textContent = texts[k];
+    });
+    if (!body.childNodes.length) {
+      body.innerHTML = '<p class="pt-msg">No text to show.</p>';
+    }
+    body.scrollTop = 0;
+  }
+
+  async function drawPageTrans() {
+    const ov = $("pagetrans");
+    const body = $("ptbody");
+    if (!ov || !body || !pageTransOn) return;
+    const p = prefs();
+    const lang = LANGS.some((l) => l[0] === p.lang) ? p.lang : "hi";
+    const blocks = pageBlocks();
+    const token = ++ptToken;
+    if (!blocks.length) {
+      body.innerHTML = '<p class="pt-msg">No text in view.</p>';
+      return;
+    }
+    pageTransText = blocks.map((b) => b.text).join("\n\n");
+    const link = $("ptgoogle");
+    if (link) link.href = googleUrl(pageTransText, lang);
+    body.innerHTML = '<p class="pt-msg">Translating…</p>';
+    const got = await translateBlocks(blocks, lang);
+    if (token !== ptToken) return;   // a newer page has the floor
+    renderPageTrans(blocks, got.texts);
+    if (got.fail) toast(got.fail.message);
+  }
+
+  // The page turns, the translation follows it: a short pause, then the new
+  // page's own blocks. That is what keeps the reading going page after page.
+  function ptFollow() {
+    if (!pageTransOn) return;
+    clearTimeout(ptTimer);
+    ptTimer = setTimeout(() => {
+      if (!pageTransOn) return;
+      placePageTrans();
+      drawPageTrans();
+    }, 650);
+  }
+
+  function closePageTrans() {
+    pageTransOn = false;
+    ptToken++;
+    clearTimeout(ptTimer);
+    const ov = $("pagetrans");
+    if (ov) { ov.hidden = true; ov.classList.remove("on"); }
+    const body = $("ptbody");
+    if (body) body.textContent = "";
+    pageTransText = "";
+  }
+
+  function placePageTrans() {
+    const ov = $("pagetrans");
+    const sc = $("scroller");
+    if (!ov || !sc) return;
+    const r = sc.getBoundingClientRect();
+    ov.style.left = r.left + "px";
+    ov.style.top = r.top + "px";
+    ov.style.width = r.width + "px";
+    ov.style.height = r.height + "px";
+  }
+
+  function showPageTrans() {
+    const ov = $("pagetrans");
+    if (!ov) return;
+    if (!pageBlocks().length) { toast("No text in view to translate."); return; }
+    pageTransOn = true;
+    const p = prefs();
+    const lang = LANGS.some((l) => l[0] === p.lang) ? p.lang : "hi";
+    $("ptlang").innerHTML = LANGS.map(([v, label]) =>
+      '<option value="' + v + '"' + (v === lang ? " selected" : "") + ">" +
+      label + "</option>").join("");
+    placePageTrans();
+    ov.hidden = false;
+    ov.classList.add("on");
+    drawPageTrans();
+  }
+
+  const transBtn = $("transpagebtn");
+  if (transBtn) transBtn.onclick = showPageTrans;
+  const ptLang = $("ptlang");
+  if (ptLang) ptLang.onchange = (e) => {
+    const p = prefs(); p.lang = e.target.value; savePrefs(p);
+    drawPageTrans();
+  };
+  const ptClose = $("ptclose");
+  if (ptClose) ptClose.onclick = closePageTrans;
+  // A page turn in the band turns the book, and the translation follows it.
+  const ptPrev = $("ptprev");
+  if (ptPrev) ptPrev.onclick = () => { step(-1); ptFollow(); };
+  const ptNext = $("ptnext");
+  if (ptNext) ptNext.onclick = () => { step(1); ptFollow(); };
+  window.addEventListener("resize", () => {
+    if (!pageTransOn) return;
+    placePageTrans();
+    ptFollow();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("pagetrans") && !$("pagetrans").hidden) {
+      closePageTrans();
+    }
+  });
+  const scrollerTrans = $("scroller");
+  if (scrollerTrans) {
+    // Keys, the band buttons and the wheel all move the scroll box: wait for
+    // it to settle, then translate the page it stopped on.
+    scrollerTrans.addEventListener("scroll", () => { if (pageTransOn) ptFollow(); },
+      { passive: true });
   }
 
   /* ------------------------------ highlights ------------------------- */
@@ -4148,6 +4479,8 @@
     return new Promise((resolve) => {
       const modal = $("modal");
       $("mtitle").textContent = title;
+      const mchap = $("mchap");
+      if (mchap) mchap.hidden = true;
       const sub = $("msub");
       sub.textContent = subtitle || "";
       sub.style.display = subtitle ? "block" : "none";
@@ -4173,6 +4506,120 @@
       modal.onclick = (e) => { if (e.target === modal) done(null); };
       document.addEventListener("keydown", onKey);
     });
+  }
+
+  /* ------------------------------ summary notebook ------------------- */
+  // The notebook holds what another AI chat wrote: one block per chapter and
+  // one short whole-book block. The text is stored as pasted, so the download
+  // keeps the Markdown headings the model wrote.
+  function summaryChapters() {
+    const sm = (st && st.summary) || {};
+    return (sm.chapters || []).slice().sort((a, b) =>
+      (Number(a.chapter) - Number(b.chapter)) ||
+      String(a.created || "").localeCompare(String(b.created || "")));
+  }
+
+  function renderSummary() {
+    const list = $("sumlist");
+    if (!list) return;
+    const sm = (st && st.summary) || { overview: "", chapters: [] };
+    const chapters = summaryChapters();
+    const count = $("sumcount");
+    if (count) count.textContent = chapters.length ? "(" + chapters.length + ")" : "";
+    const ov = $("sumoverview");
+    if (ov) {
+      ov.innerHTML = sm.overview && sm.overview.trim()
+        ? '<div class="sumtext">' + esc(sm.overview) + "</div>"
+        : '<div class="sumempty">No whole-book summary yet.</div>';
+    }
+    list.innerHTML = chapters.length ? chapters.map((c) => `
+      <div class="markcard">
+        <div class="head"><b>${esc(c.chapter_title || ("Chapter " + c.chapter))}</b></div>
+        <div class="sumtext">${esc(c.text)}</div>
+        <div class="foot">
+          <span>${esc(String(c.updated || c.created || "").slice(0, 10))}</span>
+          <span>
+            <button class="rm" data-editsum="${esc(c.id)}" title="Edit this summary">edit</button>
+            <button class="rm" data-rmsum="${esc(c.id)}" title="Delete this summary">delete</button>
+          </span>
+        </div>
+      </div>`).join("")
+      : '<div class="noteempty">No chapter summaries yet. Paste one from your AI chat.</div>';
+    document.querySelectorAll("[data-sum]").forEach((a) => {
+      a.href = "/api/reader/export?key=" + ENC + "&fmt=" + a.dataset.sum;
+    });
+    const sumView = $("sumview");
+    if (sumView) {
+      sumView.href = "/api/reader/export?key=" + ENC
+        + "&fmt=summary-html&inline=1";
+    }
+  }
+
+  // One dialog for a paste and its chapter, so the summary lands in book order
+  // and you never type a chapter name the contents list already knows.
+  function askSummary(existing) {
+    return new Promise((resolve) => {
+      const modal = $("modal");
+      const editing = !!(existing && existing.id);
+      $("mtitle").textContent = editing ? "Edit summary" : "Chapter summary";
+      const sub = $("msub");
+      sub.textContent = editing
+        ? "Change the text or the chapter."
+        : "Paste the summary from your AI chat, then pick the chapter.";
+      sub.style.display = "block";
+      const sel = $("mchap");
+      const chapters = (M && M.chapters && M.chapters.length)
+        ? M.chapters
+        : [{ n: cur || 1, title: currentTitle() || "Untitled chapter" }];
+      sel.innerHTML = chapters.map((c) =>
+        `<option value="${esc(c.n)}">${esc(c.title || ("Chapter " + c.n))}</option>`).join("");
+      const want = existing && existing.chapter ? existing.chapter : (cur || 1);
+      sel.value = String(want);
+      if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+      sel.hidden = false;
+      const ta = $("mtext");
+      ta.value = (existing && existing.text) || "";
+      ta.placeholder = "Paste the chapter summary here…";
+      modal.classList.add("on");
+      setTimeout(() => ta.focus(), 30);
+      const collect = () => ({
+        text: ta.value,
+        chapter: Number(sel.value) || 1,
+        chapter_title: sel.options[sel.selectedIndex]
+          ? sel.options[sel.selectedIndex].textContent : "",
+      });
+      const done = (val) => {
+        modal.classList.remove("on");
+        sel.hidden = true;
+        $("msave").onclick = null;
+        $("mcancel").onclick = null;
+        modal.onclick = null;
+        document.removeEventListener("keydown", onKey);
+        resolve(val);
+      };
+      const onKey = (e) => {
+        if (e.key === "Escape") { e.preventDefault(); done(null); }
+        if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault(); done(collect());
+        }
+      };
+      $("msave").onclick = () => done(collect());
+      $("mcancel").onclick = () => done(null);
+      modal.onclick = (e) => { if (e.target === modal) done(null); };
+      document.addEventListener("keydown", onKey);
+    });
+  }
+
+  async function saveSummary(body, replaced) {
+    try {
+      const data = await api("/api/reader/summary", {
+        key: KEY, op: "chapter", summary: body,
+      });
+      st = data.state;
+      renderMarks();
+      toast(replaced ? "Summary replaced."
+        : (body.id ? "Summary updated." : "Summary saved."));
+    } catch (err) { toast(err.message); }
   }
 
   /* ------------------------------ dictionary ------------------------- */
@@ -4435,6 +4882,7 @@
       $("foldspane").hidden = tab.dataset.tab !== "folds";
       $("cardspane").hidden = tab.dataset.tab !== "cards";
       $("vocabpane").hidden = tab.dataset.tab !== "vocab";
+      $("summarypane").hidden = tab.dataset.tab !== "summary";
       placeTabMark();
       return;
     }
@@ -4451,6 +4899,59 @@
         renderMarks();
         document.querySelector('[data-tab="marks"]').click();
         toast("Note saved.");
+      } catch (err) { toast(err.message); }
+      return;
+    }
+    if (e.target.closest("#addsum")) {
+      const got = await askSummary(null);
+      if (!got || !got.text.trim()) return;
+      // One block per chapter: a second summary for the same chapter asks
+      // first, then replaces the text in the block that is already there.
+      const same = summaryChapters().find(
+        (c) => Number(c.chapter) === Number(got.chapter));
+      if (same && !confirm("Chapter " + got.chapter +
+          " already has a summary. Replace it?")) return;
+      await saveSummary(same ? { ...got, id: same.id } : got, !!same);
+      document.querySelector('[data-tab="summary"]').click();
+      return;
+    }
+    if (e.target.closest("#sumedit")) {
+      const sm = (st && st.summary) || {};
+      const text = await askNote("Whole-book summary", sm.overview || "", currentTitle(),
+        "Paste the whole-book summary here…");
+      if (text == null) return;
+      try {
+        const data = await api("/api/reader/summary", {
+          key: KEY, op: "overview", text: text,
+        });
+        st = data.state;
+        renderMarks();
+        toast("Whole-book summary saved.");
+      } catch (err) { toast(err.message); }
+      return;
+    }
+    const editSumBtn = e.target.closest("[data-editsum]");
+    if (editSumBtn) {
+      const item = summaryChapters().find((c) => c.id === editSumBtn.dataset.editsum);
+      if (!item) return;
+      const got = await askSummary(item);
+      if (!got || !got.text.trim()) return;
+      const other = summaryChapters().find(
+        (c) => c.id !== item.id && Number(c.chapter) === Number(got.chapter));
+      if (other && !confirm("Chapter " + got.chapter +
+          " already has a summary. Replace it?")) return;
+      await saveSummary({ ...got, id: item.id }, !!other);
+      return;
+    }
+    const rmSumBtn = e.target.closest("[data-rmsum]");
+    if (rmSumBtn) {
+      try {
+        const data = await api("/api/reader/summary", {
+          key: KEY, op: "chapter-delete", id: rmSumBtn.dataset.rmsum,
+        });
+        st = data.state;
+        renderMarks();
+        toast("Summary removed.");
       } catch (err) { toast(err.message); }
       return;
     }

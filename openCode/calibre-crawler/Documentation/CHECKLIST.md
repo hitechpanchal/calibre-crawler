@@ -643,3 +643,62 @@ Last checked: 2026-12-01.
 | Keep the old reader-state backup | done | moved to `backups/` |
 | Remove unused files | done | `calib.png`, `browsers.txt`, `run.log`, `__pycache__/`, `.reader-cache/`, 8 old focus shots |
 | House rule set | done | `BUILD_LOG` Phase 72; no code change, so `sw.js` stays `cc-shell-v134` |
+
+## Batch 73 - summary notebook (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A notebook for every book | done | side-panel tab `Summary notebook`; `summary` in `user/reader-state.json` |
+| Keep one summary per chapter | done | `+ Chapter`: paste box plus a chapter picker from the contents |
+| A short whole-book summary first | done | `Whole book` → `Edit`; saved as `summary.overview` |
+| Change or remove a summary later | done | `edit` / `delete` on each block; `POST /api/reader/summary` |
+| One summary per chapter | done | a second save for the same chapter asks, then replaces it; `save_summary_chapter` and `_clean_summary` keep one block per chapter |
+| Download the whole notebook | done | `Markdown` → `/api/reader/export?fmt=summary`, `<book> - summary.md` |
+| House rule set | done | `BUILD_LOG` Phase 73; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v136` |
+
+## Batch 74 - notebook from the library (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Open a notebook from a library book card | done | `Summary` button on every row, `Summary notebook` in the details panel |
+| Books the reader cannot open still get notes | done | `/notebook?key=...`; `GET /api/reader/notebook` returns an empty contents list when no file opens |
+| Same notebook as the reader | done | same `summary` entry; add, edit, delete, replace question, Markdown download |
+| House rule set | done | `BUILD_LOG` Phase 74; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v137` |
+
+## Batch 75 - summary as formatted text (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Markdown in a summary shows as formatting | done | `reader.md_to_html`; `html` fields from `GET /api/reader/notebook` |
+| Keep HTML tags the model already wrote | done | safe tag list in `_keep_html`; Markdown inside them still converts |
+| View the summary as HTML in a new tab | done | `View` in the reader Summary tab; `fmt=summary-html&inline=1` |
+| Download the summary as HTML | done | `HTML` link; `<book> - summary.html` |
+| House rule set | done | `BUILD_LOG` Phase 75; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v138` |
+
+## Batch 76 - translate the page in view (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Translate the page shown in the browser | done | `文A` button; caret range over the reading pane; `#pagetrans` over the same box |
+| Not the whole chapter | done | only the text between the pane corners is sent |
+| Not the toolbar or the panel | done | the range starts at `#page`; the panel is outside it |
+| Back to the original | done | `Show original`, Escape, a page turn, a scroll or a resize |
+| Google Translate | done | `POST /api/reader/translate`; same public endpoint; 4000-character limit |
+| House rule set | done | `BUILD_LOG` Phase 76; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v139` |
+
+## Batch 77 - side panel text follows its theme (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Side panel text follows a library theme | done | `aside{color:var(--text)}`; `--text` maps to `--r-side-text` from `--aside-text` |
+| Check it did not break a reader theme | done | default `gruvbox` panel text is `#EBDBB2`, the theme's text |
+| House rule set | done | `BUILD_LOG` Phase 77; `OVERVIEW.md/html`; `sw.js` `cc-shell-v140` |
+
+## Batch 78 - the translation keeps the page's shape (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Keep the page formatting | done | `pageBlocks()` returns one block per paragraph, heading, list item, quote or cell; `renderPageTrans()` rebuilds the tags |
+| Translate the next page on a turn | done | Prev/Next call `step()`; `ptFollow()` waits 650 ms after a scroll and translates the page it stopped on |
+| Keep translating as pages turn | done | keyboard turns and chapter changes keep `pageTransOn`, and the new chapter is redrawn after 450 ms |
+| House rule set | done | `BUILD_LOG` Phase 78; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v141` |

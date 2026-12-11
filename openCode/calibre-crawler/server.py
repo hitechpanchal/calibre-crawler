@@ -2655,6 +2655,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(book_reader.imports_summary())
         if path.startswith("/api/reader/"):
             return self._reader(path[len("/api/reader/"):], qs)
+        if path == "/notebook":
+            page = HERE / "notebook.html"
+            if not page.is_file():
+                return self._error(404, "notebook page missing")
+            return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
         if path == "/reader":
             page = HERE / "reader.html"
             if not page.is_file():
@@ -2757,6 +2762,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_master_vocab(payload)
         if path == "/api/reader/note":
             return self._reader_note(payload)
+        if path == "/api/reader/summary":
+            return self._reader_summary(payload)
+        if path == "/api/reader/translate":
+            return self._reader_translate(payload)
         if path == "/api/reader/position":
             return self._reader_position(payload)
         if path == "/api/reader/prefs":
@@ -3011,9 +3020,30 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, "book not found")
         if what == "state":
             return self._json({"key": key, "state": book_reader.book_state(key)})
+        if what == "notebook":
+            # The notebook must open even when this book has no file our
+            # reader can use, so the contents list is optional.
+            chapters = []
+            if target["fmt"]:
+                try:
+                    book = book_reader.open_book(target["fmt"], target["path"])
+                    chapters = [{"n": c["n"], "title": c.get("title") or ""}
+                                for c in book.chapters]
+                except book_reader.Unsupported:
+                    chapters = []
+            summary = book_reader.book_state(key)["summary"]
+            summary["overview_html"] = book_reader.md_to_html(summary["overview"])
+            for item in summary["chapters"]:
+                item["html"] = book_reader.md_to_html(item["text"])
+            return self._json({"key": key, "title": target["title"],
+                               "authors": target["authors"],
+                               "chapters": chapters, "summary": summary})
         if what == "export":
             fmt = (qs.get("fmt") or ["md"])[0]
             body, ctype, name = book_reader.export(key, target, fmt)
+            # A page opened in a new tab must show, not download.
+            if (qs.get("inline") or [""])[0] == "1" and ctype.startswith("text/html"):
+                return self._send(200, body.encode("utf-8"), ctype)
             return self._send_download(body.encode("utf-8"), ctype, name)
         if not target["fmt"]:
             return self._error(422, "this book has no EPUB, AZW3, MOBI or PDF file")
@@ -3260,6 +3290,32 @@ class Handler(BaseHTTPRequestHandler):
                 book_reader.add_note(key, payload.get("note") or {})
             elif op == "delete":
                 book_reader.delete_note(key, str(payload.get("id", "")))
+            else:
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "state": book_reader.book_state(key)})
+
+    def _reader_translate(self, payload):
+        """Translate a passage. POST, so a whole page fits without a long URL."""
+        try:
+            return self._json(book_reader.translate(str(payload.get("text") or ""),
+                                                    str(payload.get("lang") or "hi")))
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+
+    def _reader_summary(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        op = str(payload.get("op") or "chapter")
+        try:
+            if op == "chapter":
+                book_reader.save_summary_chapter(key, payload.get("summary") or {})
+            elif op == "chapter-delete":
+                book_reader.delete_summary_chapter(key, str(payload.get("id", "")))
+            elif op == "overview":
+                book_reader.save_summary_overview(key, str(payload.get("text") or ""))
             else:
                 return self._error(400, "unknown operation")
         except book_reader.Unsupported as exc:

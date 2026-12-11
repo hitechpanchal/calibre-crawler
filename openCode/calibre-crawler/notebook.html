@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Summary notebook · Calibre Crawler</title>
+<style>
+  :root {
+    --gold: #e8b23a;
+    --paper: #f6f0e4;
+    --ink: #2a2419;
+    --muted: #7a6f5c;
+    --line: #ddd2bd;
+    --card: #fffdf8;
+    --accent: #8a5a17;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 18px;
+    background: var(--gold);
+    color: #241c0c;
+    flex-wrap: wrap;
+  }
+  header a.back {
+    color: #241c0c;
+    text-decoration: none;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  header a.back:hover { text-decoration: underline; }
+  .who { flex: 1; min-width: 180px; }
+  .who h1 { font-size: 16px; margin: 0; }
+  .who p { margin: 0; font-size: 12px; opacity: .75; }
+  header .acts { display: flex; gap: 8px; }
+  button, .btn {
+    font: inherit;
+    border: 1px solid var(--line);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 7px;
+    padding: 5px 12px;
+    cursor: pointer;
+  }
+  button:hover, .btn:hover { border-color: var(--accent); }
+  header button, header .btn { border-color: #00000022; background: #fffdf8; }
+  main { max-width: 780px; margin: 0 auto; padding: 24px 18px 60px; }
+  .sec { margin-bottom: 26px; }
+  .head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; border-bottom: 1px solid var(--line);
+    padding-bottom: 6px; margin-bottom: 10px;
+  }
+  .head h2 { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; margin: 0; color: var(--muted); }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 12px;
+  }
+  .card b { display: block; margin-bottom: 4px; }
+  .text { overflow-wrap: anywhere; }
+  .text > :first-child { margin-top: 0; }
+  .text > :last-child { margin-bottom: 0; }
+  .text p { margin: 0 0 8px; }
+  .text h1, .text h2, .text h3, .text h4, .text h5, .text h6 {
+    font-size: 1.05em; margin: 12px 0 4px;
+  }
+  .text ul, .text ol { margin: 6px 0; padding-left: 22px; }
+  .text li { margin: 2px 0; }
+  .text pre {
+    background: #f2ead9; padding: 8px 10px; border-radius: 6px; overflow: auto;
+  }
+  .text code {
+    background: #f2ead9; padding: 1px 4px; border-radius: 4px; font-size: .92em;
+  }
+  .text pre code { background: none; padding: 0; }
+  .text blockquote {
+    margin: 8px 0; padding-left: 10px; border-left: 3px solid var(--line);
+    color: var(--muted);
+  }
+  .text a { color: var(--accent); }
+  .text hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
+  .text table { border-collapse: collapse; margin: 8px 0; }
+  .text th, .text td { border: 1px solid var(--line); padding: 3px 8px; }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); font-style: italic; }
+  .foot {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 10px; margin-top: 8px; font-size: 12px; color: var(--muted);
+  }
+  .foot button { padding: 1px 8px; font-size: 12px; border-color: transparent; background: none; color: var(--muted); }
+  .foot button:hover { color: var(--accent); border-color: var(--line); }
+  #modal[hidden] { display: none; }
+  #modal {
+    position: fixed; inset: 0; z-index: 20;
+    background: #1d160b66;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+  }
+  .sheet {
+    width: min(560px, 100%);
+    max-height: 90vh; overflow: auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 18px;
+    box-shadow: 0 18px 50px #00000033;
+  }
+  .sheet h2 { margin: 0 0 4px; font-size: 17px; }
+  .sheet p { margin: 0 0 12px; font-size: 13px; }
+  .sheet label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 3px; }
+  .sheet select, .sheet input, .sheet textarea {
+    width: 100%; font: inherit; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 9px;
+  }
+  .sheet textarea { min-height: 190px; resize: vertical; }
+  .mrow { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%);
+    background: #2a2419; color: #fff8ea; padding: 8px 16px;
+    border-radius: 8px; font-size: 13px; opacity: 0;
+    transition: opacity .2s; pointer-events: none;
+  }
+  #toast.on { opacity: 1; }
+  @media (max-width: 560px) {
+    header .acts { width: 100%; }
+    main { padding-top: 16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <a class="back" href="/">← Library</a>
+  <div class="who">
+    <h1 id="btitle">Summary notebook</h1>
+    <p id="bby"></p>
+  </div>
+  <div class="acts">
+    <button id="add" title="Paste a chapter summary">+ Chapter</button>
+    <a class="btn" id="dl" href="#" download
+       title="Download the whole notebook as one Markdown file">Markdown</a>
+  </div>
+</header>
+<main>
+  <div class="sec">
+    <div class="head"><h2>Whole book</h2>
+      <button id="ovedit" title="Write or change the whole-book summary">Edit</button></div>
+    <div id="overview" class="empty">No whole-book summary yet.</div>
+  </div>
+  <div class="sec">
+    <div class="head"><h2>Chapter summaries <span id="count"></span></h2></div>
+    <div id="list"></div>
+  </div>
+</main>
+
+<div id="modal" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+    <h2 id="mtitle">Chapter summary</h2>
+    <p id="msub" class="muted"></p>
+    <div id="chapfields">
+      <label id="chaplabel" for="mchap">Chapter</label>
+      <select id="mchap"></select>
+      <input id="mnum" type="number" min="1" value="1" hidden>
+      <input id="mname" type="text" maxlength="200" placeholder="Chapter title (optional)" hidden>
+    </div>
+    <label for="mtext">Summary</label>
+    <textarea id="mtext" placeholder="Paste the chapter summary here…"></textarea>
+    <div class="mrow">
+      <button id="mcancel" type="button">Cancel</button>
+      <button id="msave" type="button">Save</button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  "use strict";
+  var KEY = new URLSearchParams(location.search).get("key") || "";
+  var data = { chapters: [], summary: { overview: "", chapters: [] } };
+  var modal = document.getElementById("modal");
+  var editing = null;
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function toast(msg) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.classList.add("on");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { t.classList.remove("on"); }, 2200);
+  }
+  function api(url, body) {
+    return fetch(url, body ? {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    } : undefined).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (d) {
+        if (!res.ok) throw new Error(d.error || ("HTTP " + res.status));
+        return d;
+      });
+    });
+  }
+
+  function summaryChapters() {
+    return (data.summary.chapters || []).slice().sort(function (a, b) {
+      return (Number(a.chapter) - Number(b.chapter)) ||
+        String(a.created || "").localeCompare(String(b.created || ""));
+    });
+  }
+
+  function render() {
+    var sm = data.summary || {};
+    var chapters = summaryChapters();
+    $("count").textContent = chapters.length ? "(" + chapters.length + ")" : "";
+    var ov = $("overview");
+    if (sm.overview && sm.overview.trim()) {
+      ov.className = "text";
+      ov.innerHTML = sm.overview_html || esc(sm.overview);
+    } else {
+      ov.className = "empty";
+      ov.textContent = "No whole-book summary yet.";
+    }
+    $("list").innerHTML = chapters.length ? chapters.map(function (c) {
+      return '<div class="card">' +
+        '<b>' + esc(c.chapter_title || ("Chapter " + c.chapter)) + '</b>' +
+        '<div class="text">' + (c.html || esc(c.text)) + '</div>' +
+        '<div class="foot"><span>' + esc(String(c.updated || c.created || "").slice(0, 10)) + '</span>' +
+        '<span><button data-editsum="' + esc(c.id) + '" title="Edit this summary">edit</button>' +
+        '<button data-rmsum="' + esc(c.id) + '" title="Delete this summary">delete</button></span></div></div>';
+    }).join("")
+      : '<div class="empty">No chapter summaries yet. Paste one from your AI chat.</div>';
+    $("dl").href = "/api/reader/export?key=" + encodeURIComponent(KEY) + "&fmt=summary";
+  }
+
+  function setBook(meta) {
+    $("btitle").textContent = meta.title || "Summary notebook";
+    var by = (meta.authors || []).join(", ");
+    $("bby").textContent = by || "";
+    document.title = (meta.title || "Summary notebook") + " · Summary notebook";
+  }
+
+  function openDialog(existing) {
+    editing = existing || null;
+    delete modal.dataset.whole;
+    $("chapfields").hidden = false;
+    $("mtext").placeholder = "Paste the chapter summary here…";
+    var on = !!editing;
+    $("mtitle").textContent = on ? "Edit summary" : "Chapter summary";
+    var list = data.chapters || [];
+    var hasList = list.length > 0;
+    $("msub").textContent = on ? "Change the text or the chapter."
+      : (hasList
+        ? "Paste the summary from your AI chat, then pick the chapter."
+        : "Paste the summary from your AI chat, then type the chapter number.");
+    $("mchap").hidden = !hasList;
+    $("chaplabel").hidden = !hasList;
+    $("mnum").hidden = hasList;
+    $("mname").hidden = hasList;
+    $("mnum").value = (on && editing.chapter) || 1;
+    $("mname").value = (on && editing.chapter_title) || "";
+    if (list.length) {
+      $("mchap").innerHTML = list.map(function (c) {
+        return '<option value="' + esc(c.n) + '">' + esc(c.title || ("Chapter " + c.n)) + "</option>";
+      }).join("");
+      $("mchap").value = String((on && editing.chapter) || 1);
+      if ($("mchap").selectedIndex < 0) $("mchap").selectedIndex = 0;
+    }
+    $("mtext").value = (on && editing.text) || "";
+    modal.hidden = false;
+    setTimeout(function () { $("mtext").focus(); }, 30);
+  }
+
+  function closeDialog() {
+    modal.hidden = true;
+    delete modal.dataset.whole;
+    editing = null;
+  }
+
+  function collect() {
+    var list = data.chapters || [];
+    var chapter = 1;
+    var title = "";
+    if (list.length) {
+      chapter = Number($("mchap").value) || 1;
+      var opt = $("mchap").options[$("mchap").selectedIndex];
+      title = opt ? opt.textContent : "";
+    } else {
+      chapter = Math.max(1, Number($("mnum").value) || 1);
+      title = $("mname").value.trim() || ("Chapter " + chapter);
+    }
+    return { text: $("mtext").value, chapter: chapter, chapter_title: title };
+  }
+
+  function saveChapter(body, replaced) {
+    return api("/api/reader/summary", { key: KEY, op: "chapter", summary: body })
+      .then(function (d) {
+        data.summary = d.state.summary;
+        render();
+        toast(replaced ? "Summary replaced." : (body.id ? "Summary updated." : "Summary saved."));
+      });
+  }
+
+  $("add").onclick = function () { openDialog(null); };
+  $("ovedit").onclick = function () {
+    $("mtitle").textContent = "Whole-book summary";
+    $("msub").textContent = "Paste the short summary of the whole book.";
+    $("chapfields").hidden = true;
+    $("mtext").value = data.summary.overview || "";
+    $("mtext").placeholder = "Paste the whole-book summary here…";
+    modal.hidden = false;
+    editing = null;
+    modal.dataset.whole = "1";
+    setTimeout(function () { $("mtext").focus(); }, 30);
+  };
+  $("mcancel").onclick = function () { closeDialog(); };
+  modal.onclick = function (e) { if (e.target === modal) closeDialog(); };
+
+  $("msave").onclick = function () {
+    if (modal.dataset.whole) {
+      delete modal.dataset.whole;
+      var text = $("mtext").value;
+      api("/api/reader/summary", { key: KEY, op: "overview", text: text })
+        .then(function (d) {
+          data.summary = d.state.summary;
+          closeDialog();
+          render();
+          toast("Whole-book summary saved.");
+        }).catch(function (e) { toast(e.message); });
+      return;
+    }
+    var body = collect();
+    if (!body.text.trim()) { toast("Paste some text first."); return; }
+    var same = summaryChapters().filter(function (c) {
+      return Number(c.chapter) === Number(body.chapter) &&
+        (!editing || c.id !== editing.id);
+    })[0];
+    if (same) {
+      var q = "Chapter " + body.chapter + " already has a summary. Replace it?";
+      if (!confirm(q)) return;
+      if (!editing) body.id = same.id;
+    }
+    if (editing) body.id = editing.id;
+    saveChapter(body, !!same).then(closeDialog).catch(function (e) { toast(e.message); });
+  };
+
+  $("list").addEventListener("click", function (e) {
+    var edit = e.target.closest("[data-editsum]");
+    if (edit) {
+      var item = summaryChapters().filter(function (c) { return c.id === edit.dataset.editsum; })[0];
+      if (item) { $("chapfields").hidden = false; delete modal.dataset.whole; openDialog(item); }
+      return;
+    }
+    var rm = e.target.closest("[data-rmsum]");
+    if (rm) {
+      api("/api/reader/summary", { key: KEY, op: "chapter-delete", id: rm.dataset.rmsum })
+        .then(function (d) {
+          data.summary = d.state.summary;
+          render();
+          toast("Summary removed.");
+        }).catch(function (err) { toast(err.message); });
+    }
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && !modal.hidden) closeDialog();
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !modal.hidden) $("msave").click();
+  });
+
+  if (!KEY) {
+    $("btitle").textContent = "No book selected";
+    $("add").disabled = true;
+    $("ovedit").disabled = true;
+    return;
+  }
+  api("/api/reader/notebook?key=" + encodeURIComponent(KEY))
+    .then(function (d) {
+      data = d;
+      setBook(d);
+      render();
+    })
+    .catch(function (e) {
+      $("btitle").textContent = "Could not open this notebook";
+      $("bby").textContent = e.message;
+    });
+})();
+</script>
+</body>
+</html>

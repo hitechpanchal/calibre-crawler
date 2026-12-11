@@ -2202,6 +2202,7 @@ const APP_THEMES = {
         <div class="acts">
           <button data-open="viewer" title="Open in Calibre viewer (Enter)">Read</button>
           <button data-reader="1" title="Read here in the browser: highlights, notes, dictionary">Reader</button>
+          <button data-notebook="1" title="Paste chapter summaries from another AI chat">Summary</button>
           <button data-open="editor" title="Open in Calibre editor (E)">Edit</button>
           <button data-open="folder" title="Show book folder (F)">Folder</button>
           <button class="shbtn${inShelf("favorite", b.key) ? " on" : ""}" data-shelf="favorite"
@@ -2602,6 +2603,8 @@ const APP_THEMES = {
       <div class="d-act">
         <button data-reader="1" data-key="${esc(b.key)}"
                 title="Read here in the browser: highlights, notes, dictionary">Read here</button>
+        <button data-notebook="1" data-key="${esc(b.key)}" class="ghost"
+                title="Paste chapter summaries from another AI chat">Summary notebook</button>
         <button data-open="viewer" data-fmts="${esc(b.files.map((f) => f.format).join("|"))}"
                 title="Open with… (Enter)">Read</button>
         <button data-open="editor" data-fmts="${esc(b.files.map((f) => f.format).join("|"))}"
@@ -3267,7 +3270,7 @@ const APP_THEMES = {
       $("helpBtn").setAttribute("aria-expanded", "false");
     }
     if (!e.target.closest("#openMenu") && !e.target.closest("[data-open]")) closeOpenMenu();
-    const t = e.target.closest("[data-open],[data-reader],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-unread],[data-unread-all],[data-shelf],[data-select],[data-strip-toggle]");
+    const t = e.target.closest("[data-open],[data-reader],[data-notebook],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-unread],[data-unread-all],[data-shelf],[data-select],[data-strip-toggle]");
     if (!t) return;
     // Declared before any branch that needs it: a const further down would be
     // unreachable from here (and took the Reader button down with it).
@@ -3276,6 +3279,12 @@ const APP_THEMES = {
       e.preventDefault(); e.stopPropagation();
       const key = t.dataset.key || (row && row.dataset.key) || state.selected;
       if (key) window.open("/reader?key=" + encodeURIComponent(key), "_blank");
+      return;
+    }
+    if (t.dataset.notebook !== undefined) {
+      e.preventDefault(); e.stopPropagation();
+      const key = t.dataset.key || (row && row.dataset.key) || state.selected;
+      if (key) window.open("/notebook?key=" + encodeURIComponent(key), "_blank");
       return;
     }
     if (t.dataset.stripToggle !== undefined) {

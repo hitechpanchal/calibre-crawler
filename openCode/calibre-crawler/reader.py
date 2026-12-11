@@ -70,6 +70,8 @@ def norm_color(value) -> str:
     return c.lower() if _HEX.match(c) else "yellow"
 MAX_ANNOTATIONS = 2000
 MAX_NOTES = 500
+MAX_SUMMARY_CHAPTERS = 500
+SUMMARY_TEXT = 20000
 MAX_CARDS = 2000
 MAX_VOCAB = 2000
 MAX_MASTER_VOCAB = 20000
@@ -123,7 +125,56 @@ def _save(data: dict) -> None:
 
 def _empty_entry() -> dict:
     return {"annotations": [], "notes": [], "cards": [], "vocab": [],
-            "last": {}, "progress": {}, "prefs": {}}
+            "last": {}, "progress": {}, "prefs": {},
+            "summary": {"overview": "", "chapters": []}}
+
+
+def _summary_text(value) -> str:
+    return str(value or "").strip()[:SUMMARY_TEXT]
+
+
+def _clean_summary(raw) -> dict:
+    """The whole-book summary and one summary block per chapter.
+
+    The text comes from another AI chat, pasted by the reader, so it stays
+    plain text: nothing is parsed or rewritten.
+    """
+    raw = raw if isinstance(raw, dict) else {}
+    chapters: list[dict] = []
+    for item in (raw.get("chapters") or []):
+        if not isinstance(item, dict):
+            continue
+        text = _summary_text(item.get("text"))
+        if not text:
+            continue
+        try:
+            chapter = max(1, int(item.get("chapter") or 1))
+        except (TypeError, ValueError):
+            chapter = 1
+        chapters.append({
+            "id": str(item.get("id") or "")[:40],
+            "chapter": chapter,
+            "chapter_title": str(item.get("chapter_title") or "")[:200],
+            "text": text,
+            "created": str(item.get("created") or "")[:40],
+            "updated": str(item.get("updated") or "")[:40],
+        })
+        if len(chapters) >= MAX_SUMMARY_CHAPTERS:
+            break
+    # One block per chapter: if old data holds two for the same chapter,
+    # keep the one saved last.
+    seen: dict[int, int] = {}
+    unique: list[dict] = []
+    for item in chapters:
+        at = seen.get(item["chapter"])
+        if at is None:
+            seen[item["chapter"]] = len(unique)
+            unique.append(item)
+        elif (item["updated"] or item["created"]) > (unique[at]["updated"] or
+                                                     unique[at]["created"]):
+            unique[at] = item
+    return {"overview": _summary_text(raw.get("overview")),
+            "chapters": unique}
 
 
 def book_state(key: str) -> dict:
@@ -137,6 +188,7 @@ def book_state(key: str) -> dict:
         "last": dict(ent.get("last") or {}),
         "progress": dict(ent.get("progress") or {}),
         "prefs": dict(ent.get("prefs") or {}),
+        "summary": _clean_summary(ent.get("summary")),
     }
 
 
@@ -190,6 +242,7 @@ def _mutate(key: str, fn):
         ent.setdefault("cards", [])
         ent.setdefault("vocab", [])
         ent.setdefault("prefs", {})
+        ent.setdefault("summary", {"overview": "", "chapters": []})
         result = fn(ent)
         _save(data)
         return result
@@ -348,6 +401,76 @@ def delete_note(key: str, note_id: str) -> bool:
         before = len(ent["notes"])
         ent["notes"] = [n for n in ent["notes"] if n.get("id") != note_id]
         return len(ent["notes"]) != before
+
+    return bool(_mutate(key, work))
+
+
+def save_summary_chapter(key: str, raw: dict) -> dict:
+    """Add one pasted chapter summary, or replace the one for its chapter."""
+    text = _summary_text((raw or {}).get("text"))
+    if not text:
+        raise Unsupported("a summary needs some text")
+    try:
+        chapter = max(1, int((raw or {}).get("chapter") or 1))
+    except (TypeError, ValueError):
+        chapter = 1
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    item = {
+        "id": str((raw or {}).get("id") or "")[:40],
+        "chapter": chapter,
+        "chapter_title": str((raw or {}).get("chapter_title") or "")[:200],
+        "text": text,
+        "created": now,
+        "updated": now,
+    }
+
+    def work(ent: dict) -> dict:
+        sm = ent.setdefault("summary", {"overview": "", "chapters": []})
+        chapters = sm.setdefault("chapters", [])
+        # A chapter holds one block. A save for a chapter that already has
+        # one replaces its text instead of adding a second block.
+        same = next((c for c in chapters if c.get("chapter") == chapter), None)
+        if item["id"]:
+            for existing in chapters:
+                if existing.get("id") == item["id"]:
+                    if same is not None and same is not existing:
+                        chapters.remove(same)
+                    item["created"] = existing.get("created") or item["created"]
+                    existing.update(item)
+                    return dict(existing)
+        if same is not None:
+            same.update({"chapter_title": item["chapter_title"],
+                         "text": text, "updated": now})
+            return dict(same)
+        if len(chapters) >= MAX_SUMMARY_CHAPTERS:
+            raise ValueError("this book already has the maximum number of summaries")
+        item["id"] = item["id"] or f"s{int(time.time() * 1000):x}{len(chapters):x}"
+        chapters.append(dict(item))
+        return dict(item)
+
+    try:
+        return _mutate(key, work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+
+
+def save_summary_overview(key: str, text: str) -> str:
+    body = _summary_text(text)
+
+    def work(ent: dict) -> str:
+        sm = ent.setdefault("summary", {"overview": "", "chapters": []})
+        sm["overview"] = body
+        return body
+
+    return str(_mutate(key, work))
+
+
+def delete_summary_chapter(key: str, item_id: str) -> bool:
+    def work(ent: dict) -> bool:
+        sm = ent.setdefault("summary", {"overview": "", "chapters": []})
+        before = len(sm["chapters"])
+        sm["chapters"] = [c for c in sm["chapters"] if c.get("id") != item_id]
+        return len(sm["chapters"]) != before
 
     return bool(_mutate(key, work))
 
@@ -861,7 +984,7 @@ _TRANSLATE_LOCK = threading.Lock()
 
 def translate(text: str, target: str = "hi") -> dict:
     """Translate a passage with Google's public translate endpoint."""
-    text = " ".join(str(text or "").split())[:1800]
+    text = " ".join(str(text or "").split())[:4000]
     target = re.sub(r"[^A-Za-z-]", "", target or "hi")[:8] or "hi"
     if not text:
         raise Unsupported("select some text to translate")
@@ -889,10 +1012,13 @@ def translate(text: str, target: str = "hi") -> dict:
         raise Unsupported("Google Translate returned nothing for that text")
     result = {"text": out, "target": target,
               "detected": data[2] if len(data) > 2 and isinstance(data[2], str) else ""}
-    with _TRANSLATE_LOCK:
-        if len(_TRANSLATE_CACHE) > 200:
-            _TRANSLATE_CACHE.clear()
-        _TRANSLATE_CACHE[cache_key] = result
+    # Google sometimes hands the text back unchanged, for a glitch or because
+    # it thinks the text is already in that language. Do not keep that answer.
+    if out.strip().casefold() != text.strip().casefold():
+        with _TRANSLATE_LOCK:
+            if len(_TRANSLATE_CACHE) > 200:
+                _TRANSLATE_CACHE.clear()
+            _TRANSLATE_CACHE[cache_key] = result
     return result
 
 
@@ -1007,6 +1133,226 @@ def export_note(key: str, meta: dict, target: str) -> str:
     if not highlights and not notes and not vocab:
         out += ["_Nothing marked yet._", ""]
     return "\n".join(out).rstrip() + "\n"
+
+
+_HTML_TAGS = {"p", "br", "b", "strong", "i", "em", "u", "s", "del",
+              "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li",
+              "blockquote", "pre", "code", "hr", "table", "thead",
+              "tbody", "tr", "th", "td", "a"}
+_HTML_BLOCKS = {"p", "div", "ul", "ol", "li", "h1", "h2", "h3", "h4", "h5",
+                "h6", "blockquote", "pre", "table", "thead", "tbody", "tr",
+                "th", "td", "hr", "br"}
+_TAG = re.compile(r"</?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>")
+
+
+def _html_escape(value) -> str:
+    s = str(value or "")
+    s = re.sub(r"&(?!#?\w+;)", "&amp;", s)
+    return s.replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _keep_tag(match) -> str:
+    """One pasted tag: keep the safe ones, escape the rest."""
+    raw = match.group(0)
+    name = match.group(1).lower()
+    if name not in _HTML_TAGS:
+        return _html_escape(raw)
+    if raw.startswith("</"):
+        return f"</{name}>"
+    if name == "a":
+        href = re.search(r'href\s*=\s*["\'](https?://[^"\']+)["\']', raw, re.I)
+        if not href:
+            return "<a>"
+        return ('<a href="' + _html_escape(href.group(1))
+                + '" rel="noopener noreferrer">')
+    return f"<{name}>"
+
+
+def _keep_html(raw: str) -> str:
+    """Escape the text, but let a small set of HTML tags through as tags."""
+    parts = []
+    last = 0
+    for m in _TAG.finditer(raw):
+        parts.append(_html_escape(raw[last:m.start()]))
+        parts.append(_keep_tag(m))
+        last = m.end()
+    parts.append(_html_escape(raw[last:]))
+    return "".join(parts)
+
+
+def _md_inline(raw: str) -> str:
+    """Bold, italics, code, links and safe HTML tags, on escaped text."""
+    s = _keep_html(raw)
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", s)
+    s = re.sub(r"(?<![A-Za-z0-9*])\*([^*\n]+)\*(?![A-Za-z0-9*])",
+               r"<em>\1</em>", s)
+    s = re.sub(r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
+               r'<a href="\2" rel="noopener noreferrer">\1</a>', s)
+    return s
+
+
+def md_to_html(text) -> str:
+    """A small, safe renderer for the Markdown another AI chat writes.
+
+    Markdown becomes HTML, and HTML tags the model already wrote are kept
+    when they are on the safe list. Everything else is escaped, so a
+    summary can never put a script into the page.
+    """
+    lines = str(text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    out: list[str] = []
+    para: list[str] = []
+
+    def flush() -> None:
+        if para:
+            out.append("<p>" + "<br>".join(_md_inline(x) for x in para) + "</p>")
+            para.clear()
+
+    i = 0
+    while i < len(lines):
+        s = lines[i].strip()
+        if s.startswith("```"):
+            flush()
+            code = []
+            i += 1
+            while i < len(lines) and not lines[i].strip().startswith("```"):
+                code.append(lines[i])
+                i += 1
+            out.append("<pre><code>" + _html_escape("\n".join(code)) + "</code></pre>")
+            i += 1
+            continue
+        if not s:
+            flush()
+            i += 1
+            continue
+        head = re.match(r"(#{1,6})\s+(.*)", s)
+        if head:
+            flush()
+            n = len(head.group(1))
+            out.append(f"<h{n}>{_md_inline(head.group(2))}</h{n}>")
+            i += 1
+            continue
+        if re.fullmatch(r"(-{3,}|\*{3,}|_{3,})", s):
+            flush()
+            out.append("<hr>")
+            i += 1
+            continue
+        if re.match(r"[-*+]\s+", s) or re.match(r"\d+[.)]\s+", s):
+            flush()
+            ordered = bool(re.match(r"\d+[.)]\s+", s))
+            pattern = r"\d+[.)]\s+" if ordered else r"[-*+]\s+"
+            items = []
+            while i < len(lines) and re.match(pattern, lines[i].strip()):
+                items.append(_md_inline(re.sub(r"^" + pattern, "", lines[i].strip())))
+                i += 1
+            tag = "ol" if ordered else "ul"
+            out.append(f"<{tag}>" + "".join(f"<li>{x}</li>" for x in items)
+                       + f"</{tag}>")
+            continue
+        if s.startswith(">"):
+            flush()
+            quotes = []
+            while i < len(lines) and lines[i].strip().startswith(">"):
+                quotes.append(_md_inline(re.sub(r"^>\s?", "", lines[i].strip())))
+                i += 1
+            out.append("<blockquote>" + "<br>".join(quotes) + "</blockquote>")
+            continue
+        if re.match(r"</?(" + "|".join(sorted(_HTML_BLOCKS)) + r")\b", s, re.I):
+            # A block the model already wrote as HTML: keep its tags, and
+            # still turn any Markdown inside it into tags.
+            flush()
+            out.append(_md_inline(s))
+            i += 1
+            continue
+        para.append(s)
+        i += 1
+    flush()
+    return "\n".join(out)
+
+
+def export_summary(key: str, meta: dict) -> str:
+    """The whole notebook as one Markdown file: the book, then the chapters."""
+    sm = book_state(key)["summary"]
+    title = meta.get("title") or "Untitled"
+    authors = ", ".join(meta.get("authors") or [])
+    library = meta.get("library") or ""
+    chapters = sorted(sm["chapters"],
+                      key=lambda c: (c["chapter"], c["created"]))
+    out = [f"# {title}", ""]
+    if authors:
+        out.append(f"**{authors}**" + (f" · {library}" if library else ""))
+        out.append("")
+    word = "chapter summaries" if len(chapters) != 1 else "chapter summary"
+    out += [f"*Summary notebook · {len(chapters)} {word} · "
+            f"exported {time.strftime('%d %b %Y %H:%M')}*", ""]
+    out += ["## Whole book", "",
+            sm["overview"].strip() or "_No whole-book summary yet._", ""]
+    if chapters:
+        out += ["## Chapter summaries", ""]
+        for c in chapters:
+            heading = c["chapter_title"] or f"Chapter {c['chapter']}"
+            out += [f"### {heading}", "", c["text"], ""]
+    return "\n".join(out).rstrip() + "\n"
+
+SUMMARY_CSS = """
+:root { color-scheme: light dark; }
+body { margin: 0; background: #f6f0e4; color: #2a2419;
+  font: 16px/1.6 Georgia, "Times New Roman", serif; }
+main { max-width: 760px; margin: 0 auto; padding: 40px 20px 70px; }
+h1 { font-size: 1.7em; margin: 0 0 4px; }
+h2 { font-size: 1.15em; letter-spacing: .04em; text-transform: uppercase;
+  border-bottom: 1px solid #ddd2bd; padding-bottom: 4px; margin-top: 34px; }
+h3 { font-size: 1.1em; margin: 22px 0 6px; }
+.by { margin: 0 0 6px; font-style: italic; }
+.meta, .empty { color: #7a6f5c; font-size: .9em; }
+code { background: #efe6d4; padding: 1px 4px; border-radius: 4px;
+  font: .92em/1.4 Consolas, monospace; }
+pre { background: #efe6d4; padding: 10px 12px; border-radius: 8px; overflow: auto; }
+pre code { background: none; padding: 0; }
+blockquote { margin: 10px 0; padding-left: 12px; border-left: 3px solid #ddd2bd;
+  color: #5f5545; }
+a { color: #8a5a17; }
+hr { border: 0; border-top: 1px solid #ddd2bd; margin: 16px 0; }
+@media (prefers-color-scheme: dark) {
+  body { background: #201b12; color: #efe6d4; }
+  h2, pre, blockquote, hr { border-color: #4a4032; }
+  code, pre { background: #2c2519; }
+  .meta, .empty, blockquote { color: #b6a98f; }
+  a { color: #e8b23a; }
+}
+"""
+
+
+def export_summary_html(key: str, meta: dict) -> str:
+    """The whole notebook as one HTML page, safe to open or save."""
+    sm = book_state(key)["summary"]
+    title = _html_escape(meta.get("title") or "Untitled")
+    authors = _html_escape(", ".join(meta.get("authors") or []))
+    library = _html_escape(meta.get("library") or "")
+    chapters = sorted(sm["chapters"],
+                      key=lambda c: (c["chapter"], c["created"]))
+    byline = authors + (f" · {library}" if library else "")
+    word = "summaries" if len(chapters) != 1 else "summary"
+    parts = [
+        "<!doctype html>",
+        '<html lang="en"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width, initial-scale=1">',
+        f"<title>{title} · Summary notebook</title>",
+        "<style>", SUMMARY_CSS, "</style></head><body><main>",
+        f"<h1>{title}</h1>",
+        f'<p class="by">{byline}</p>' if byline else "",
+        f'<p class="meta">{len(chapters)} chapter {word}</p>',
+        "<h2>Whole book</h2>",
+        md_to_html(sm["overview"]) or '<p class="empty">No whole-book summary yet.</p>',
+    ]
+    if chapters:
+        parts.append("<h2>Chapter summaries</h2>")
+        for c in chapters:
+            heading = _html_escape(c["chapter_title"] or f"Chapter {c['chapter']}")
+            parts += [f"<h3>{heading}</h3>", md_to_html(c["text"])]
+    parts += ["</main></body></html>"]
+    return "\n".join(parts) + "\n"
+
 
 
 def export_text(key: str, meta: dict) -> str:
@@ -1239,6 +1585,12 @@ def export(key: str, meta: dict, fmt: str) -> tuple[str, str, str]:
     if fmt in ("obsidian", "joplin", "notion"):
         return (export_note(key, meta, fmt), "text/markdown; charset=utf-8",
                 f"{title} - {fmt}.md")
+    if fmt == "summary":
+        return (export_summary(key, meta), "text/markdown; charset=utf-8",
+                f"{title} - summary.md")
+    if fmt == "summary-html":
+        return (export_summary_html(key, meta), "text/html; charset=utf-8",
+                f"{title} - summary.html")
     if fmt in ("html", "htm"):
         return export_html(key, meta), "text/html; charset=utf-8", f"{title} - notes.html"
     if fmt == "txt":

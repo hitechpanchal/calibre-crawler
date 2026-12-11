@@ -120,8 +120,9 @@ goals here are:
   `/api/ui`. A saved reader theme is picked beside the Light / Sepia / Dark
   choice; the page colour overrides still win over it. The reader's UI theme
   menu also lists the themes you made in the library, under **Custom**. A
-  library theme's Aside and Footer colours paint the reader's side panel and
-  status bar too; a saved reader theme still wins on those two parts.
+  library theme's Aside and Footer colours paint the background and the
+  text of the reader's side panel and status bar too; a saved reader theme
+  still wins on those two parts.
 - **Continue reading shelf.** The books you have open in the reader sit in
   a strip above the grid with their cover, author, progress bar and chapter,
   newest first; each card opens the reader where you left off.
@@ -258,6 +259,18 @@ EPUB passes its format).
 - Highlights in four colours with notes; a marks list that jumps back
   and exports to Markdown, HTML or text.
 - Book notes.
+- A summary notebook per book: paste one summary per chapter from another
+  AI chat, keep a short whole-book summary, and download all of it as one
+  Markdown file. A second summary for a chapter asks first, then replaces
+  the old text. The `Summary` button on a library book row or details panel
+  opens the notebook on its own, even for a book the reader cannot open.
+  Markdown and HTML tags in a pasted summary show as formatting, and the
+  notebook downloads as Markdown or HTML, or opens as a web page.
+- Translate the page in view: one button in the reader covers the reading
+  pane with the translation, and a switch returns to the original text.
+  The page keeps its paragraphs, headings and lists; Prev and Next turn the
+  page and translate the new one. Google Translate does the work, and only
+  the text on screen is sent.
 - Flashcards with a study mode and Anki / CSV / JSON export.
 - Word lookup and translation with a separate vocabulary builder and a
   master vocabulary view.

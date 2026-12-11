@@ -1676,3 +1676,124 @@ combination nor a fixed key`; restoring it passes.
   `focus_red.png`, `focus_v2.png`, `focus_v4.png`, `focus_v5.png`,
   `focus_v6.png`, `focus_vertical.png`. No code change, so the cache name
   stays `cc-shell-v134`.
+
+## Phase 73 - summary notebook (2026-12-10)
+
+- **Asked for:** keep the chapter summaries another AI chat writes, one
+  book at a time, and download the whole notebook when the book is done.
+- **Where it lives.** A new side-panel tab, `Summary notebook`, after
+  Vocabulary. Each book keeps its own notebook in `user/reader-state.json`
+  under `summary`: an `overview` text and a `chapters` list.
+- **Adding one.** `+ Chapter` opens a paste box and a chapter picker
+  filled from the book's contents, so a summary lands in book order. The
+  same dialog edits an existing summary; each block can be edited or
+  deleted.
+- **One per chapter.** A chapter holds one block. Saving a second summary
+  for a chapter asks first, then replaces the old text in the block that
+  is already there. Old data with two blocks for one chapter is cut to the
+  one saved last.
+- **Whole book.** `Edit` under `Whole book` writes the short overall
+  summary that the download puts first.
+- **Download.** `Markdown` calls `/api/reader/export?fmt=summary` and saves
+  `<book> - summary.md`: book and author, `## Whole book`, then
+  `## Chapter summaries` in chapter order.
+- **No AI call.** The app stores text only; the summary still comes from
+  the chat the reader uses, so nothing leaves the machine. sw cache bumped
+  v134 -> v135.
+
+## Phase 74 - notebook from the library (2026-12-10)
+
+- **Asked for:** reach a book's summary notebook from the library book
+  card, so books the reader cannot open still get notes.
+- **Buttons.** Every library row now has a `Summary` button, and the book
+  details panel has `Summary notebook`. Both open `/notebook?key=...` in a
+  new tab.
+- **One page, no reading file.** `notebook.html` is a small page of its
+  own: whole-book summary first, then one block per chapter, with the same
+  add, edit, delete, replace question and `Markdown` download as the
+  reader panel.
+- **Data.** `GET /api/reader/notebook?key=...` returns the book title,
+  authors, the contents list when the file can be opened, and the saved
+  summary. Without a usable file the contents list is empty and the dialog
+  asks for a chapter number and an optional title instead.
+- **Where it writes.** The same `summary` entry in `user/reader-state.json`,
+  so a notebook looks the same in the reader and in the library.
+- **Cache.** sw cache bumped v135 -> v137, with `/notebook` in the shell
+  list.
+
+## Phase 75 - summary as formatted text (2026-12-10)
+
+- **Asked for:** show the Markdown in a pasted summary as formatting in the
+  library notebook, keep HTML tags the model already wrote, and add an HTML
+  view and download in the reader.
+- **One renderer.** `reader.md_to_html` turns headings, bold, italics, code,
+  lists, quotes, rules and http links into tags. A small safe list of HTML
+  tags passes through as tags, and Markdown inside them still converts.
+  Everything else is escaped, so a script or an `onerror` can never run.
+- **Library page.** `GET /api/reader/notebook` now also returns
+  `overview_html` and one `html` field per block, so the page shows the
+  formatted text and keeps the plain text for editing.
+- **Reader links.** The Summary tab has `Markdown`, `HTML` and `View`.
+  `View` opens `/api/reader/export?fmt=summary-html&inline=1` in a new tab;
+  the same file without `inline=1` downloads as `<book> - summary.html`.
+- **Cache.** sw cache bumped v137 -> v138.
+
+## Phase 76 - translate the page in view (2026-12-10)
+
+- **Asked for:** translate the page shown in the browser, not the whole
+  chapter, and not the toolbar or the side panel.
+- **Only the page.** The `文A` button reads the caret at the top-left and
+  the bottom-right of the reading pane, takes the range between them, and
+  joins its text with a line break between blocks. Only that text goes to
+  Google, so the panel and the toolbar are never part of it.
+- **In place.** `#pagetrans` covers the reading pane at the same place and
+  size, in the reading colours. It holds a language picker, a Google link
+  and `Show original`. Escape, a page turn, a scroll or a resize closes it.
+- **Server.** `POST /api/reader/translate` takes `{text, lang}`, so a whole
+  page fits without a very long URL. The public Google endpoint is the same
+  one the selection translation uses; the text limit is now 4000 characters.
+- **No saved page.** A page has no stable identity: its text moves when the
+  font or the window changes. The answer is kept in memory only.
+- **Cache.** sw cache bumped v138 -> v139.
+
+## Phase 77 - side panel text follows its theme (2026-12-10)
+
+- **Asked for:** a library theme's side panel text colour, not only its
+  background.
+- **Cause.** `aside` painted `background:var(--panel)` but set no `color`,
+  so the panel took the reading page's ink. The theme's `--aside-text`
+  reached only the rows that set their own colour.
+- **Fix.** `aside` now sets `color:var(--text)`. The side panel already
+  maps `--text` to `--r-side-text`, which `--aside-text` fills for a
+  library custom theme, so background and text now come from one theme.
+- **Cache.** sw cache bumped v139 -> v140.
+
+## Phase 78 - the translation keeps the page's shape (2026-12-10)
+
+- **Asked for:** the page translation was one plain paragraph, and it stopped
+  at the page it was started on.
+- **Blocks.** `pageBlocks()` clips the page the same way the old text reader
+  did, then takes each paragraph, heading, list item, quote, table cell and
+  caption in reading order (an outer block wins over a paragraph inside it).
+  A page with no blocks falls back to its whole text as one paragraph.
+- **Probes.** The band covers the page, so the two caret probes landed in the
+  translation ("No text in view."). `pageRange()` hides the band for the
+  probes and shows it again. If a probe still misses, `pageRangeFromRects()`
+  takes the text boxes inside the clip instead, so a blank foot or a turn in
+  flight cannot empty the page.
+- **One request per block.** `ptOne()` sends each block to the same
+  `/api/reader/translate`, four at a time, and keeps every answer for the
+  session. A block over 3800 characters is split on a space and the parts are
+  joined, because the server's limit is 4000. `renderPageTrans()` rebuilds the
+  tags, and list items go under their own `ul` or `ol`.
+- **It follows the page.** The band has Prev and Next, which call the reader's
+  own `step()`. A scroll of the reading pane, a key turn, a band turn or a
+  chapter change waits 650 ms for the sheet to settle, then translates the
+  page it stopped on. `goPage()` also calls it, so a key turn, the band and
+  the wheel all keep the translation moving. A counter drops a slow answer
+  when a newer page already has the floor. `Show original` and Esc stop the
+  mode.
+- **Styles.** `#pagetrans .pt-body` no longer keeps the source's line breaks
+  (`white-space: pre-wrap` went to `normal`) and now spaces headings, lists and
+  quotes like the chapter does.
+- **Cache.** sw cache bumped v140 -> v141.

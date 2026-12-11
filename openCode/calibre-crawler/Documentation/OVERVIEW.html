@@ -356,25 +356,49 @@ to meet WCAG 4.5:1, so body, muted, dim, link, button, chip, badge and
 error text stay readable in both the library and the reader. The choice
 is stored in <code>localStorage</code> under
 <code>crawlerTheme</code> and saved per user through <code>/api/ui</code>. The
+
 reader keeps its own app theme (<code>crawlerReaderTheme</code>, the reader
+
 section of <code>/api/ui</code>), so choosing a theme on one page never repaints
+
 the other. The reader has its own maker in its Theme panel:
+
 <strong>New theme…</strong> opens the same kind of card list for the parts of
+
 the reading page — Reading page, Top bar, Side panel, Status bar, Buttons and
+
 borders, Highlight and links — previews it live, and saves it under
+
 <strong>My themes</strong> in <code>crawlerReaderCustomThemes</code> and the
+
 reader section of <code>/api/ui</code>. The reader's UI theme menu also lists
+
 the themes you made in the library, under <strong>Custom</strong>; a library
-theme's Aside and Footer colors paint the reader's side panel and status
-bar too, and a saved reader theme still wins on those two parts. A theme maker in the same menu starts from any built-in theme
+
+theme's Aside and Footer colors paint the background and the text of the
+
+reader's side panel and status bar too, and a saved reader theme still wins
+
+on those two parts. A theme maker in the same menu starts from any built-in theme
+
+
+
 and groups the colors by the part of the app they paint: Page, Top bar,
+
 Main toolbar, Aside, Listing, Book information, Shelves, Footer, Buttons
+
 and borders, and Highlight and links. Each part sets its own background,
+
 text and muted text color, so a region can differ from the page. A part
+
 with no color of its own copies the token that painted it before, so the
+
 built-in themes do not change. The maker also sets the app and heading
+
 fonts, previews the result live, and saves it under Custom in
+
 <code>crawlerCustomThemes</code> and the library section of
+
 <code>/api/ui</code>. <code>tools/check_contrast.py</code> checks every
 pair in every theme and fails if any falls under the target.</li>
 <li><strong>Continue reading shelf.</strong> The books you have open in the
@@ -522,6 +546,18 @@ plus an RSVP speed-reader overlay.</li>
 <li>Highlights in four colours with notes; a marks list that jumps back
 and exports to Markdown, HTML or text.</li>
 <li>Book notes.</li>
+<li>A summary notebook per book: paste one summary per chapter from another
+AI chat, keep a short whole-book summary, and download all of it as one
+Markdown file. A second summary for a chapter asks first, then replaces
+the old text. The <code>Summary</code> button on a library book row or
+details panel opens the notebook on its own, even for a book the reader
+cannot open. Markdown and HTML tags in a pasted summary show as formatting,
+and the notebook downloads as Markdown or HTML, or opens as a web page.</li>
+<li>Translate the page in view: one button in the reader covers the reading
+pane with the translation, and a switch returns to the original text.
+The page keeps its paragraphs, headings and lists; Prev and Next turn the
+page and translate the new one. Google Translate does the work, and only
+the text on screen is sent.</li>
 <li>Flashcards with a study mode and Anki / CSV / JSON export.</li>
 <li>Word lookup and translation with a separate vocabulary builder and a
 master vocabulary view.</li>
