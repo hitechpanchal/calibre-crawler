@@ -4999,6 +4999,13 @@
     }
     const rmSumBtn = e.target.closest("[data-rmsum]");
     if (rmSumBtn) {
+      // Pasted text has no other copy: a delete asks first.
+      const gone = summaryChapters().find(
+        (c) => String(c.id) === rmSumBtn.dataset.rmsum);
+      const name = gone ? (gone.chapter_title || ("Chapter " + gone.chapter))
+        : "this summary";
+      if (!confirm("Delete the summary of " + name +
+          "? This cannot be undone.")) return;
       try {
         const data = await api("/api/reader/summary", {
           key: KEY, op: "chapter-delete", id: rmSumBtn.dataset.rmsum,

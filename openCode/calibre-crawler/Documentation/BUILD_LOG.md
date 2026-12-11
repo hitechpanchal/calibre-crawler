@@ -1814,3 +1814,14 @@ combination nor a fixed key`; restoring it passes.
   headings, lists, quotes, code and rules at the panel's size. The panel keeps
   its own scroll height of 220 px.
 - **Cache.** sw cache bumped v141 -> v142.
+
+## Phase 80 - a summary delete asks first (2026-12-10)
+
+- **Asked for:** one wrong click on a summary's delete must not lose pasted
+  text, in the reader and on the notebook page.
+- **The question.** Both handlers now name the chapter and say the delete
+  cannot be undone: "Delete the summary of Respect? This cannot be undone."
+  Cancel does nothing; only OK sends `chapter-delete`. The wording follows
+  the reader's other asks (a theme, a replaced summary), so there is one
+  habit and one look.
+- **Cache.** sw cache bumped v142 -> v143.

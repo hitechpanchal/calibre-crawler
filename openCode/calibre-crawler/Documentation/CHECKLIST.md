@@ -718,3 +718,20 @@ Last checked: 2026-12-01.
 | Same renderer | done | both use `reader.md_to_html`; no second formatter |
 
 | House rule set | done | `BUILD_LOG` Phase 79; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v142` |
+
+
+
+## Batch 80 - a summary delete asks first (2026-12-10)
+
+
+
+| Asked for | Status | Where |
+
+|-----------|--------|-------|
+
+| Ask before a summary delete | done | `confirm()` in the reader's `data-rmsum` handler and the notebook page's, with the chapter name |
+
+| One wrong click keeps the text | done | Cancel returns before `chapter-delete`; nothing is sent |
+
+| House rule set | done | `BUILD_LOG` Phase 80; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v143` |
+

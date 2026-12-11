@@ -369,6 +369,14 @@
     }
     var rm = e.target.closest("[data-rmsum]");
     if (rm) {
+      // Pasted text has no other copy: a delete asks first.
+      var gone = summaryChapters().filter(function (c) {
+        return String(c.id) === rm.dataset.rmsum;
+      })[0];
+      var name = gone ? (gone.chapter_title || ("Chapter " + gone.chapter))
+        : "this summary";
+      if (!confirm("Delete the summary of " + name +
+          "? This cannot be undone.")) return;
       api("/api/reader/summary", { key: KEY, op: "chapter-delete", id: rm.dataset.rmsum })
         .then(function (d) {
           data.summary = d.state.summary;
