@@ -786,3 +786,10 @@ Last checked: 2026-12-01.
 | The 1/2/3 page layout stays in translate mode | done | `drawPageTrans()` copies `column-count` and `column-gap`, and drops the measure on a spread |
 | The selection menu opens in translate mode | done | `showSelBar(range, band)` and the mouseup/dblclick handlers accept a range in `#ptbody`; colours and note are left out |
 | House rule set | done | `BUILD_LOG` Phase 85; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v148` |
+
+## Batch 86 - the same selection menu in the translation (2026-12-11)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| The same selection menu in translate mode | done | the band bar keeps every button; `bandToPageRange()` maps the translated selection to the book's words |
+| House rule set | done | `BUILD_LOG` Phase 86; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v149` |

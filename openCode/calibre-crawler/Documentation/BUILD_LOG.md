@@ -1902,3 +1902,17 @@ combination nor a fixed key`; restoring it passes.
   at words the book does not have. Double-click lookup works there too.
 - **Help.** The Translate note names the kept columns and the bar.
 - **Cache.** sw cache bumped v147 -> v148.
+
+## Phase 86 - the same selection menu in the translation (2026-12-11)
+
+- **The full bar.** A selection in the translated page now opens the same
+  bar as a selection in the book: the four colours, the picker, the note,
+  card, define, listen, translate and copy.
+- **Where the mark lands.** The band keeps the page block each translated
+  block came from, and each rendered block carries it. A highlight or a
+  note maps the selection to the same place in that block, by proportion,
+  so the book carries a real mark. A translation has no word-for-word
+  match, so the marked English words are the ones at that place.
+- **Help.** The Translate note says the bar is the same and where a mark
+  lands.
+- **Cache.** sw cache bumped v148 -> v149.
