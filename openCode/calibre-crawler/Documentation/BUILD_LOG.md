@@ -1888,3 +1888,17 @@ combination nor a fixed key`; restoring it passes.
   theme the colour is mixed at 72% so the words stay readable.
 - **Help.** A short Folds note names `B`, the colour menu and the blink.
 - **Cache.** sw cache bumped v146 -> v147.
+
+## Phase 85 - the translation keeps the page layout and the selection menu (2026-12-11)
+
+- **The page layout.** The band copies the page's column count and column
+  gap with the rest of the type, so one, two or three pages abreast read
+  the same in the translation as in the book, and a spread uses the whole
+  pane. A changed column count redraws it with no new network call.
+- **The selection menu.** A selection inside the translation opens the same
+  bar as a selection in the book, with card, define, listen, translate and
+  copy. The highlight colours and the note are left out: the band shows
+  translated words, which are not the book's text, so a mark would point
+  at words the book does not have. Double-click lookup works there too.
+- **Help.** The Translate note names the kept columns and the bar.
+- **Cache.** sw cache bumped v147 -> v148.

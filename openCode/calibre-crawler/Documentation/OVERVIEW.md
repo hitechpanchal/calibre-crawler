@@ -307,9 +307,11 @@ EPUB passes its format).
   pane with the translation, and a switch returns to the original text.
   The page keeps its paragraphs, headings, lists and its own type and
   spacing, because each block carries the page's styles, and every text,
-  spacing or page-layout setting shows in the translation as well. The same
+  spacing or page-layout setting shows in the translation as well, and the
+  translation keeps the page's columns, one to three pages abreast. The same
   keys, wheel and edge clicks turn the page, and the new page is translated
-  too. The band has no extra Google button. Google Translate does the work,
+  too. A selection in the translation opens the same bar, without the
+  highlight colours and the note. The band has no extra Google button. Google Translate does the work,
   and only the text on screen is sent.
 - Flashcards with a study mode and Anki / CSV / JSON export.
 - Word lookup and translation with a separate vocabulary builder and a
