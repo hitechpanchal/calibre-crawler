@@ -25,6 +25,7 @@
   let autoWpm = 0;
   let live = [];             // [{ann, range}] for the current chapter
   let pending = null;        // Range waiting for a highlight / note
+  let pendingBand = false;   // the range is in the page translation, not the book
   let annPopup = null;       // annotation shown in #annpop
   let saveTimer = 0;
 
@@ -4555,11 +4556,16 @@
     $("annpop").classList.remove("on");
     annPopup = null;
     pending = null;
+    pendingBand = false;
     pendingPdf = null;
   }
 
-  function showSelBar(range) {
+  // `band` marks a selection inside the page translation. Those words are a
+  // translation, not the book's text, so a highlight or a note cannot point at
+  // them; every action that works on a copy of the words still applies.
+  function showSelBar(range, band) {
     pending = range.cloneRange();
+    pendingBand = !!band;
     const rect = range.getBoundingClientRect();
     const bar = $("selbar");
     bar.innerHTML = HL.map((c) => `<button class="dot" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
@@ -4587,6 +4593,9 @@
       '<button class="abtn" data-do="copy" title="Copy the text" aria-label="Copy">' +
         '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/>' +
         '<path d="M5 15V6a2 2 0 012-2h8"/></svg></button>';
+    // No highlights and no note in the band: the colours and the note button
+    // would only promise a mark the book cannot carry.
+    if (band) bar.querySelectorAll(".dot, [data-do='note']").forEach((n) => n.remove());
     place(bar, rect.left + rect.width / 2, rect.top, true);
     // The picker reports the colour when it closes; that is the highlight.
     const hp = $("hlcustom");
@@ -4845,9 +4854,12 @@
     const sel = window.getSelection();
     if (!sel || sel.isCollapsed || !sel.rangeCount) return false;
     const r = sel.getRangeAt(0);
-    if (!page || !page.contains(r.commonAncestorContainer)) return false;
+    const ptBody = $("ptbody");
+    const inBand = !!(ptBody && pageTransOn && ptBody.contains(r.commonAncestorContainer));
+    if (inBand && (what === "highlight" || what === "note")) return false;
+    if (!page || !(page.contains(r.commonAncestorContainer) || inBand)) return false;
     if (!String(sel).trim()) return false;
-    showSelBar(r);
+    showSelBar(r, inBand);
     const bar = $("selbar");
     // The highlight dots carry the colours, so the first one is the default
     // rather than a colour name repeated here.
@@ -4931,11 +4943,15 @@
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed && sel.rangeCount) {
         const r = sel.getRangeAt(0);
-        if (!page.contains(r.commonAncestorContainer)) return;
-        const hit = hitTest(e.clientX, e.clientY);
+        // The translation is selectable too. It sits outside the page, so the
+        // page check below would drop it and no menu would appear.
+        const ptBody = $("ptbody");
+        const inBand = !!(ptBody && pageTransOn && ptBody.contains(r.commonAncestorContainer));
+        if (!inBand && !page.contains(r.commonAncestorContainer)) return;
+        const hit = inBand ? null : hitTest(e.clientX, e.clientY);
         if (hit && r.collapsed) { showAnnPop(hit, e.clientX, e.clientY); return; }
         if (!String(sel).trim()) return;
-        showSelBar(r);
+        showSelBar(r, inBand);
         return;
       }
       if (page.contains(e.target)) {
@@ -4947,7 +4963,9 @@
   });
 
   document.addEventListener("dblclick", (e) => {
-    if (!page.contains(e.target)) return;
+    const ptBody = $("ptbody");
+    const inBand = !!(ptBody && pageTransOn && ptBody.contains(e.target));
+    if (!inBand && !page.contains(e.target)) return;
     const sel = window.getSelection();
     const word = sel ? String(sel).trim() : "";
     if (word && /^[A-Za-z][A-Za-z'’-]*$/.test(word)) {
