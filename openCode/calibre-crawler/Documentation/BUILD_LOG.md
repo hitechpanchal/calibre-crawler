@@ -1840,3 +1840,51 @@ combination nor a fixed key`; restoring it passes.
 - **Keys.** Enter opens the first chapter found, Esc clears the box, and a
   card's own `open ↗` link goes to its chapter.
 - **Cache.** sw cache bumped v143 -> v144.
+
+## Phase 82 - highlights land on their words; the translation looks like the page (2026-12-10)
+
+- **Highlights.** The `open` button on a highlight used to scroll 120 ms
+  after the chapter was asked for. The chapter paints later than that, so the
+  mark often did not exist yet and nothing moved. `jumpToAnn()` now waits for
+  the mark (up to 3 s), turns to the page that holds it in a spread, or
+  scrolls it into the pane in a scroll layout, then places the card beside the
+  words where they now sit.
+- **The translation's type.** Each block keeps the page's own type: the live
+  block the range touches supplies font, size, weight, line-height, spacing,
+  alignment, indent, margins, colour and left border, and the block also
+  carries the book's class. The band takes the page's body classes, and the
+  fallback rules are wrapped in `:where()` so a book's own CSS always wins.
+  A block whose visible text is empty is paired with its live block by its
+  words.
+- **Navigation.** The band lost its Prev and Next buttons. The reader's own
+  page turns now work through it: the keys on the document, a wheel that
+  scrolls a long translation and turns the page at its end, and a click in the
+  outer 12% of the pane turns the page. `goPage` also tells the band a turn
+  happened, so the new page is translated.
+- **Cache.** sw cache bumped v144 -> v145.
+
+## Phase 83 - the page turns in the translation; every setting reaches it (2026-12-11)
+
+- **No text after a turn.** `pageClip()` cut the visible box at the sheet's
+  own border box. In a paged chapter the next pages are columns that overflow
+  that box to the right, so after the first turn the box was off screen, the
+  clip was empty and the band said "No text in view". The pane is the
+  boundary now, and only the top and foot come from the sheet.
+- **Space and the keys.** The band takes the keyboard when it opens, so a
+  key press no longer lands on the button that opened it. Space turns the
+  page from the band, and it goes back to the band after a language pick.
+- **Every setting.** The band copies the sheet's font, size, weight, line
+  height, letter spacing, colour and margins on each draw, and a changed
+  setting draws the page again. The text is cached, so no extra network call.
+- **One button less.** The band's own Google button is gone. The reader's
+  selection panel keeps its Google Translate link.
+- **Cache.** sw cache bumped v145 -> v146.
+
+## Phase 84 - a fold's words blink in the fold's colour (2026-12-11)
+
+- **The blink.** Go on a fold lit its words in one fixed teal, whichever
+  colour the fold had. The colour now comes to the page as `--foldflash`,
+  set from the fold's own colour, and the highlight rule uses it. In the dark
+  theme the colour is mixed at 72% so the words stay readable.
+- **Help.** A short Folds note names `B`, the colour menu and the blink.
+- **Cache.** sw cache bumped v146 -> v147.

@@ -360,7 +360,9 @@ is stored in <code>localStorage</code> under
 
 
 
+
 reader keeps its own app theme (<code>crawlerReaderTheme</code>, the reader
+
 
 
 
@@ -370,7 +372,9 @@ section of <code>/api/ui</code>), so choosing a theme on one page never repaints
 
 
 
+
 the other. The reader has its own maker in its Theme panel:
+
 
 
 
@@ -380,7 +384,9 @@ the other. The reader has its own maker in its Theme panel:
 
 
 
+
 the reading page — Reading page, Top bar, Side panel, Status bar, Buttons and
+
 
 
 
@@ -390,7 +396,9 @@ borders, Highlight and links — previews it live, and saves it under
 
 
 
+
 <strong>My themes</strong> in <code>crawlerReaderCustomThemes</code> and the
+
 
 
 
@@ -400,7 +408,9 @@ reader section of <code>/api/ui</code>. The reader's UI theme menu also lists
 
 
 
+
 the themes you made in the library, under <strong>Custom</strong>; a library
+
 
 
 
@@ -418,7 +428,9 @@ and groups the colors by the part of the app they paint: Page, Top bar,
 
 
 
+
 Main toolbar, Aside, Listing, Book information, Shelves, Footer, Buttons
+
 
 
 
@@ -428,7 +440,9 @@ and borders, and Highlight and links. Each part sets its own background,
 
 
 
+
 text and muted text color, so a region can differ from the page. A part
+
 
 
 
@@ -438,7 +452,9 @@ with no color of its own copies the token that painted it before, so the
 
 
 
+
 built-in themes do not change. The maker also sets the app and heading
+
 
 
 
@@ -448,7 +464,9 @@ fonts, previews the result live, and saves it under Custom in
 
 
 
+
 <code>crawlerCustomThemes</code> and the library section of
+
 
 
 
@@ -574,7 +592,9 @@ as soon as focus reading starts again. <code>F</code> or
 listing every shortcut.</li>
 <li><strong>Progress and place:</strong> chapter progress against the
 whole book, a status bar, resume-at-last-position, and rabbit-ear folds
-that mark a page and scroll offset in the chosen colour.</li>
+that mark a page and scroll offset in the chosen colour. The Go button in
+the Folds panel opens a fold and blinks its words in that fold’s own
+colour.</li>
 <li><strong>Search inside the book</strong> from one toolbar button that
 opens a search panel: Contains / Whole words / Regex / Nearby words,
 case sensitivity, accent handling, scope over the whole book or the
@@ -613,9 +633,12 @@ name or by a word in its summary, and a result opens that chapter in the
 reader.</li>
 <li>Translate the page in view: one button in the reader covers the reading
 pane with the translation, and a switch returns to the original text.
-The page keeps its paragraphs, headings and lists; Prev and Next turn the
-page and translate the new one. Google Translate does the work, and only
-the text on screen is sent.</li>
+The page keeps its paragraphs, headings, lists and its own type and
+spacing, because each block carries the page's styles, and every text,
+spacing or page-layout setting shows in the translation as well. The same
+keys, wheel and edge clicks turn the page, and the new page is translated
+too. The band has no extra Google button. Google Translate does the work,
+and only the text on screen is sent.</li>
 <li>Flashcards with a study mode and Anki / CSV / JSON export.</li>
 <li>Word lookup and translation with a separate vocabulary builder and a
 master vocabulary view.</li>

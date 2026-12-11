@@ -106,7 +106,9 @@ goals here are:
 
 
 
+
   theme and groups the colors by the part of the app they paint: Page, Top
+
 
 
 
@@ -114,7 +116,9 @@ goals here are:
 
 
 
+
   Buttons and borders, and Highlight and links. Each part sets its own
+
 
 
 
@@ -122,7 +126,9 @@ goals here are:
 
 
 
+
   page. A part with no color of its own copies the token that painted it
+
 
 
 
@@ -130,7 +136,9 @@ goals here are:
 
 
 
+
   and heading fonts, previews the result live, and saves it under Custom in
+
 
 
 
@@ -258,7 +266,8 @@ EPUB passes its format).
   Help overlay listing every shortcut.
 - **Progress and place:** chapter progress against the whole book, a
   status bar, resume-at-last-position, and rabbit-ear folds that mark a
-  page and scroll offset in the chosen colour.
+  page and scroll offset in the chosen colour. The Go button in the Folds
+  panel opens a fold and blinks its words in that fold's own colour.
 - **Search inside the book** from one toolbar button that opens a search
   panel: Contains / Whole words / Regex / Nearby words, case sensitivity,
   accent handling, scope over the whole book or the current chapter, and
@@ -296,9 +305,12 @@ EPUB passes its format).
   reader.
 - Translate the page in view: one button in the reader covers the reading
   pane with the translation, and a switch returns to the original text.
-  The page keeps its paragraphs, headings and lists; Prev and Next turn the
-  page and translate the new one. Google Translate does the work, and only
-  the text on screen is sent.
+  The page keeps its paragraphs, headings, lists and its own type and
+  spacing, because each block carries the page's styles, and every text,
+  spacing or page-layout setting shows in the translation as well. The same
+  keys, wheel and edge clicks turn the page, and the new page is translated
+  too. The band has no extra Google button. Google Translate does the work,
+  and only the text on screen is sent.
 - Flashcards with a study mode and Anki / CSV / JSON export.
 - Word lookup and translation with a separate vocabulary builder and a
   master vocabulary view.
