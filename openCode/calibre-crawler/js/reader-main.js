@@ -847,6 +847,9 @@
     }
     const ub = window.__focusUnitBtn;
     if (ub) ub.textContent = "Unit: " + (prefs().focusUnit || "paragraph");
+    // A setting changes the page's type, so the band that copies it has to
+    // draw again. The text is cached, so this costs no network.
+    if (window.__ptRefresh) window.__ptRefresh();
   }
 
   /* ------------------------------ look: spacing, light, fold --------- */
@@ -3529,8 +3532,20 @@
     if (!sc || !page) return null;
     const r = sc.getBoundingClientRect();
     const pr = page.getBoundingClientRect();
-    const left = Math.max(r.left, pr.left) + 4;
-    const right = Math.min(r.right, pr.right) - 4;
+    // The sheet's own box is only the first screen of a paged chapter: the
+    // next pages are columns that overflow it to the right. Clamping the clip
+    // to that box gave no clip at all after the first turn, which is why the
+    // band said "No text in view" on every page but the first. The pane is the
+    // real boundary; the rest of the page sits inside it.
+    const cs = getComputedStyle(sc);
+    const borderL = parseFloat(cs.borderLeftWidth) || 0;
+    const borderR = parseFloat(cs.borderRightWidth) || 0;
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const left = r.left + borderL + padL + 4;
+    const right = r.right - borderR - padR - 4;
+    // The top and foot stay with the sheet, so a page that ends above the pane
+    // does not hand back text that is not on screen.
     const top = Math.max(r.top, pr.top) + 6;
     const bottom = Math.min(r.bottom, pr.bottom) - 6;
     if (right <= left || bottom <= top) return null;
@@ -3607,11 +3622,26 @@
   // one paragraph.
   const PT_BLOCK = "p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dd,dt,td,th,figcaption";
 
+  // The type a block shows on the page. A cloned node is not rendered, so its
+  // computed style means nothing; these come from the live block.
+  const PT_COPY = ["font-family", "font-size", "font-style", "font-variant",
+    "font-weight", "line-height", "letter-spacing", "word-spacing",
+    "text-align", "text-indent", "text-transform", "white-space",
+    "margin-top", "margin-right", "margin-bottom", "margin-left",
+    "padding-top", "padding-bottom", "padding-left", "padding-right",
+    "border-left-width", "border-left-style", "border-left-color", "color"];
+
+  function blockStyle(el) {
+    const cs = getComputedStyle(el);
+    return PT_COPY.map((k) => k + ":" + cs.getPropertyValue(k)).join(";");
+  }
+
   function pageBlocks() {
     const range = pageRange();
     if (!range) return [];
+    const page = $("page");
     const frag = range.cloneContents();
-    const blocks = [];
+    const found = [];
     for (const el of frag.querySelectorAll(PT_BLOCK)) {
       let nested = false;
       let anc = el.parentElement;
@@ -3628,11 +3658,43 @@
         const par = el.parentElement;
         list = par && par.tagName === "OL" ? "ol" : "ul";
       }
-      blocks.push({ tag: tag, text: text, list: list });
+      found.push({ el: el, tag: tag, text: text, list: list });
     }
+    // The live blocks the range touches, in the same order, carry the type the
+    // page shows. Pair them by position; if the counts differ (a range that
+    // starts or ends inside a block), the classes still carry the book's CSS.
+    const live = [];
+    if (page) {
+      for (const el of page.querySelectorAll(PT_BLOCK)) {
+        if (!range.intersectsNode(el)) continue;
+        let nested = false;
+        let anc = el.parentElement;
+        while (anc && anc !== page) {
+          if (anc.matches && anc.matches(PT_BLOCK)) { nested = true; break; }
+          anc = anc.parentElement;
+        }
+        if (!nested) live.push(el);
+      }
+    }
+    // A block whose visible text is empty never reaches the clone list, so the
+    // counts can differ by one. Pair by position when they match, and fall
+    // back to the first live block that holds the same words.
+    const norm = (s) => String(s || "").replace(/\s+/g, " ").trim();
+    const blocks = found.map((b, i) => {
+      let src = live.length === found.length ? live[i] : null;
+      if (!src) {
+        const probe = norm(b.text).slice(0, 24);
+        src = live.find((el) => norm(el.textContent).includes(probe)) || null;
+      }
+      return {
+        tag: b.tag, text: b.text, list: b.list,
+        cls: b.el.getAttribute("class") || "",
+        sty: src ? blockStyle(src) : "",
+      };
+    });
     if (!blocks.length) {
       const text = (frag.textContent || "").replace(/\s+/g, " ").trim();
-      if (text) blocks.push({ tag: "p", text: text, list: "" });
+      if (text) blocks.push({ tag: "p", text: text, list: "", cls: "", sty: "" });
     }
     return blocks;
   }
@@ -3709,6 +3771,10 @@
         body.appendChild(el);
       }
       el.textContent = texts[k];
+      // The page's own type comes across, so the translation is laid out as
+      // the chapter is: same font, size, spacing, alignment and indent.
+      if (b.cls) el.className = b.cls;
+      if (b.sty) el.setAttribute("style", b.sty);
     });
     if (!body.childNodes.length) {
       body.innerHTML = '<p class="pt-msg">No text to show.</p>';
@@ -3729,8 +3795,26 @@
       return;
     }
     pageTransText = blocks.map((b) => b.text).join("\n\n");
-    const link = $("ptgoogle");
-    if (link) link.href = googleUrl(pageTransText, lang);
+    // The page's own body classes (a Calibre style sheet, a font, alignment)
+    // move to the band, so the chapter's CSS reaches the translation.
+    const pg = $("page");
+    if (pg) {
+      const keep = Array.from(pg.classList).filter((c) =>
+        c !== "spread" && c !== "empty" && c !== "coverpage" &&
+        !c.startsWith("turn-") && !c.startsWith("fade-"));
+      body.className = "pt-body" + (keep.length ? " " + keep.join(" ") : "");
+      // The sheet's own type and margins, for the words that have no block of
+      // their own and for the space around them. Every reader setting writes
+      // these on the page, so the band follows each one.
+      const pc = getComputedStyle(pg);
+      ["font-family", "font-size", "font-weight", "font-style",
+        "line-height", "letter-spacing", "word-spacing", "color",
+        "text-align", "padding-top", "padding-right", "padding-bottom",
+        "padding-left"].forEach((k) => {
+        const v = pc.getPropertyValue(k);
+        if (v) body.style.setProperty(k, v);
+      });
+    }
     body.innerHTML = '<p class="pt-msg">Translating…</p>';
     const got = await translateBlocks(blocks, lang);
     if (token !== ptToken) return;   // a newer page has the floor
@@ -3749,6 +3833,20 @@
       drawPageTrans();
     }, 650);
   }
+
+  // The band is a copy of the page, so it must follow a changed setting: line
+  // spacing, paragraph spacing, font, size, margins and colour all come from
+  // the live page each time it draws. A short wait lets a slider finish.
+  let ptRestyleTimer = 0;
+  window.__ptRefresh = () => {
+    if (!pageTransOn) return;
+    clearTimeout(ptRestyleTimer);
+    ptRestyleTimer = setTimeout(() => {
+      if (!pageTransOn) return;
+      placePageTrans();
+      drawPageTrans();
+    }, 260);
+  };
 
   function closePageTrans() {
     pageTransOn = false;
@@ -3785,6 +3883,15 @@
     placePageTrans();
     ov.hidden = false;
     ov.classList.add("on");
+    // The band takes the keyboard. Without this the button that opened it
+    // keeps focus, so Space pressed that button again and the page did not
+    // turn. The translation is not a control: it only needs the keys.
+    const band = $("ptbody");
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (band) {
+      band.setAttribute("tabindex", "-1");
+      try { band.focus({ preventScroll: true }); } catch (e) { band.focus(); }
+    }
     drawPageTrans();
   }
 
@@ -3794,14 +3901,13 @@
   if (ptLang) ptLang.onchange = (e) => {
     const p = prefs(); p.lang = e.target.value; savePrefs(p);
     drawPageTrans();
+    // Back to the band, so Space turns the page again after a language pick.
+    e.target.blur();
+    const band = $("ptbody");
+    if (band) band.focus({ preventScroll: true });
   };
   const ptClose = $("ptclose");
   if (ptClose) ptClose.onclick = closePageTrans;
-  // A page turn in the band turns the book, and the translation follows it.
-  const ptPrev = $("ptprev");
-  if (ptPrev) ptPrev.onclick = () => { step(-1); ptFollow(); };
-  const ptNext = $("ptnext");
-  if (ptNext) ptNext.onclick = () => { step(1); ptFollow(); };
   window.addEventListener("resize", () => {
     if (!pageTransOn) return;
     placePageTrans();
@@ -3814,10 +3920,58 @@
   });
   const scrollerTrans = $("scroller");
   if (scrollerTrans) {
-    // Keys, the band buttons and the wheel all move the scroll box: wait for
-    // it to settle, then translate the page it stopped on.
+    // A key turn, the toolbar's own page buttons and the wheel all move the
+    // scroll box: wait for it to settle, then translate the page it stopped on.
     scrollerTrans.addEventListener("scroll", () => { if (pageTransOn) ptFollow(); },
       { passive: true });
+  }
+
+  // The band is not a reader of its own. The wheel turns the page under it
+  // once the translation no longer scrolls, and a click at either edge turns
+  // it the way the reading pane does. The keys already work, because the
+  // reader listens for them on the document.
+  let ptWheelLock = 0;
+  let ptEdgeTurn = null;
+  const ptOv = $("pagetrans");
+  if (ptOv) {
+    // A key press inside the band still belongs to the reader, and the page
+    // turns as it does in the pane. Space is the one key a focused control
+    // would eat, so the band keeps it for a page turn.
+    ptOv.addEventListener("keydown", (e) => {
+      const el = e.target;
+      const inControl = el && el.closest && el.closest("button,input,textarea,select,a");
+      if (inControl || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === " ") { e.preventDefault(); step(1); }
+    });
+    ptOv.addEventListener("wheel", (e) => {
+      if (!pageTransOn) return;
+      const body = $("ptbody");
+      const down = (e.deltaY || e.deltaX) > 0;
+      const max = body ? body.scrollHeight - body.clientHeight : 0;
+      const atEnd = down ? (body.scrollTop >= max - 2)
+        : (body.scrollTop <= 2);
+      if (max > 2 && !atEnd) return;   // the translation itself scrolls
+      const now = Date.now();
+      e.preventDefault();
+      if (now < ptWheelLock) return;
+      ptWheelLock = now + 420;
+      step(down ? 1 : -1);
+    }, { passive: false });
+
+    ptOv.addEventListener("click", (e) => {
+      if (!pageTransOn) return;
+      if (e.target.closest("a,button,input,textarea,select")) return;
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) return;
+      if (e.detail > 1) { clearTimeout(ptEdgeTurn); ptEdgeTurn = null; return; }
+      const r = scrollerTrans.getBoundingClientRect();
+      if (!r.width) return;
+      const frac = (e.clientX - r.left) / r.width;
+      const dir = frac < 0.12 ? -1 : frac > 0.88 ? 1 : 0;
+      if (!dir) return;
+      clearTimeout(ptEdgeTurn);
+      ptEdgeTurn = setTimeout(() => { ptEdgeTurn = null; step(dir); }, 280);
+    });
   }
 
   /* ------------------------------ highlights ------------------------- */
