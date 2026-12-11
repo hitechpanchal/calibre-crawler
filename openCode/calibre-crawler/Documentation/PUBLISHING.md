@@ -1,6 +1,6 @@
 # Publishing Calibre Crawler — baby steps
 
-> Last updated: 2026-12-08
+> Last updated: 2026-12-11
 
 Two posts (MobileRead and Reddit) and one download. That is the whole job.
 Nothing here changes the app; it is all text, a zip and a few screenshots.
@@ -16,7 +16,7 @@ actual posting, and section 6 is what you say about Linux.
 2. Double-click **`pack-ship.bat`** (or run `py -3 pack_ship.py`).
 3. It prints `Created: ...\calibre-crawler-ship-<date>-<time>.zip`. The zip is
    written **next to** the app folder, in `D:\myTraining\openCode\`, not inside it.
-   A current build is **260 files, about 4.2 MB**, including `run.sh` for Linux.
+   A current build is **263 files, about 4.0 MB**, including `run.sh` for Linux.
 4. Open the zip and check three things with your own eyes:
    - `calibre-crawler/SHIP-README.txt` is there (that is the recipient's
      instructions).
@@ -25,16 +25,17 @@ actual posting, and section 6 is what you say about Linux.
      no `shelves.json`. Those are yours and must not ship.
 5. Keep this exact zip. Both posts link to the same file.
 
-The packer is an allowlist: it only takes the program, the two pages, the
-icons, the launchers and `vendor/` + `js/`. If you ever add a file the app needs
-at runtime, add it to `INCLUDE_FILES` in `pack_ship.py` and to `REQUIRED`, or it
-will be silently left out.
+The packer is an allowlist: it only takes the program, the three pages
+(library, reader and summary notebook), the header wordmark, the icons, the
+launchers and `vendor/` + `js/`. If you ever add a file the app needs at
+runtime, add it to `INCLUDE_FILES` in `pack_ship.py` and to `REQUIRED`, and to
+`COPY_FILES` in `install.py`, or it will be silently left out. `notebook.html`
+and `header-text.svg` were left out once, and a ported copy lost its notebook
+page and its header wordmark.
 
-**One thing you have not done yet:** there is no `LICENSE` file in the zip.
-Decide before you post what people may do with it (for example "MIT licence" or
-"free to use, please ask before redistributing"). Say it in the post in one
-sentence. If you add a real `LICENSE` file, add it to `INCLUDE_FILES` in
-`pack_ship.py` and to `COPY_FILES` in `install.py` as well.
+`LICENSE` ships in the zip. Say in the post in one sentence what people may do
+with the app (for example "MIT licence" or "free to use, please ask before
+redistributing").
 
 ---
 
@@ -299,8 +300,8 @@ from `run.sh`"**, not "cross-platform".
 
 Tick all of these before the first post goes up.
 
-- [ ] `pack_ship.py` ran and printed `Files packed: 260`, and the zip has
-      `run.sh`.
+- [ ] `pack_ship.py` ran and printed `Files packed: 263`, and the zip has
+      `run.sh`, `notebook.html` and `header-text.svg`.
 - [ ] The zip has `SHIP-README.txt` and no `config.json` / `user/` / `reader-state.json`.
 - [ ] I installed from that exact zip into a temp folder once and it opened.
 - [ ] Four to six screenshots, looked at one by one, nothing personal visible.

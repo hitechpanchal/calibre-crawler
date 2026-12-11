@@ -814,3 +814,11 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | The selected text is the front of a new card | done | `makeCard()` asks `askCardSide()`; the selection is the back by default, and two radio buttons in the dialog move it to the front |
 | House rule set | done | `BUILD_LOG` Phase 89; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v152` |
+
+## Batch 90 - packer fix and day backup (2026-12-11)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup everything | done | the full-day zip in `backups/` (310 files, 16.7 MB): the app folder plus `user/` state and `Documentation/` |
+| Packer ships everything a port needs | fixed | `notebook.html` and `header-text.svg` added to `pack_ship.py` and `install.py`; the 263-file zip was unpacked and started from a temp folder, and every page answered 200 |
+| House rule set | done | `BUILD_LOG` Phase 90; this batch; `PUBLISHING.md` counts and file list; no app change, so no Help or `sw.js` edit |

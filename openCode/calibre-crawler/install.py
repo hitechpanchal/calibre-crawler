@@ -52,6 +52,7 @@ DEFAULT_DIR = default_dir()
 # documentation or build tooling.
 COPY_FILES = {
     "server.py", "reader.py", "reader.html", "index.html",
+    "notebook.html", "header-text.svg",
     "favicon.svg", "cc.ico", "CC.bat", "open-browser.bat",
     "choose-browser.bat", "install.bat", "install.py", "run.sh",
     "SHIP-README.txt", "config.example.json", "manifest.webmanifest",
@@ -67,7 +68,8 @@ KEEP = {"config.json", "searches.json", "unread.json", "shelves.json",
         "reader-state.json", "reader-state.json.bak"}
 
 REQUIRED = (
-    "server.py", "reader.py", "reader.html", "index.html", "favicon.svg",
+    "server.py", "reader.py", "reader.html", "index.html",
+    "notebook.html", "header-text.svg", "favicon.svg",
     "CC.bat", "open-browser.bat", "choose-browser.bat", "run.sh",
     "manifest.webmanifest", "sw.js", "offline.html", "favicon.png",
     "js/reader-main.js",

@@ -3,8 +3,9 @@
 
 Runs from the calibre-crawler folder and writes a zip beside it (in the parent
 directory) holding only what the application needs to run: the two Python
-modules, the two pages, the icons, the two launchers and the vendor front-end
-code (the quote-card maker and its fonts).
+modules, the three pages (library, reader and summary notebook), the header
+wordmark, the icons, the launchers and the vendor front-end code (the
+quote-card maker and its fonts).
 
 Everything else stays behind - documentation, config.json, saved searches,
 unread marks, reader state, the converted-book cache, __pycache__, the personal
@@ -34,6 +35,8 @@ INCLUDE_FILES = {
     "reader.py",
     "reader.html",
     "index.html",
+    "notebook.html",
+    "header-text.svg",
     "favicon.svg",
     "cc.ico",
     "CC.bat",
@@ -62,7 +65,10 @@ REQUIRED = (
     "reader.py",
     "reader.html",
     "index.html",
+    "notebook.html",
+    "header-text.svg",
     "favicon.svg",
+    "cc.ico",
     "CC.bat",
     "open-browser.bat",
     "choose-browser.bat",

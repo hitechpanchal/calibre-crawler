@@ -1955,3 +1955,24 @@ combination nor a fixed key`; restoring it passes.
   `saveCard()`, so a card keeps its chapter and title.
 - **Help.** The Flashcards note says where the selected text lands.
 - **Cache.** sw cache bumped v151 -> v152.
+
+## Phase 90 - the packer carries every page, and the day is backed up (2026-12-11)
+
+- **Two files were missing from a shipment.** `server.py` also serves
+  `notebook.html` and `header-text.svg`, and neither the packer nor the
+  installer copied them. A ported copy lost the summary notebook page and
+  the header wordmark.
+- **Fixed in both places.** `pack_ship.py` and `install.py` now list both
+  files in their include and required sets, so a missing one stops the
+  build instead of shipping a broken copy.
+- **Checked for real.** The packer wrote 263 files, 4.0 MB. The zip was
+  unpacked in a temp folder and its own `server.py` answered 200 for the
+  library page, the reader, the notebook, the wordmark, the manifest and
+  the reader script. The temp copy was then deleted.
+- **Day backup.** The full-day zip in `backups/` holds
+  the whole app folder: 310 files, 16.7 MB, with `user/` state,
+  `Documentation/`, `myResources/` and `tools/`. The previous backups and
+  `__pycache__` are the only things left out.
+- **Publishing guide.** `PUBLISHING.md` gives the new count (263), names
+  the notebook page and the wordmark, and says `LICENSE` now ships.
+- **Cache.** No app change, so `sw.js` stays at v152.
