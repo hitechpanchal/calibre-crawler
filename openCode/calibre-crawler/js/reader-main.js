@@ -4533,7 +4533,7 @@
         : '<div class="sumempty">No whole-book summary yet.</div>';
     }
     list.innerHTML = chapters.length ? chapters.map((c) => `
-      <div class="markcard">
+      <div class="markcard" data-sumid="${esc(c.id)}">
         <div class="head"><b>${esc(c.chapter_title || ("Chapter " + c.chapter))}</b></div>
         <div class="sumtext">${esc(c.text)}</div>
         <div class="foot">
@@ -4553,6 +4553,60 @@
       sumView.href = "/api/reader/export?key=" + ENC
         + "&fmt=summary-html&inline=1";
     }
+    fillSummaryHtml();
+  }
+
+  // The notebook page shows a summary as formatted text. The panel asks the
+  // same endpoint for the same HTML (the server's `md_to_html`) and swaps it
+  // in, so both places read the same. The plain text is the first paint and
+  // the fallback while the request is in flight; the answers are kept until a
+  // summary changes.
+  let sumHtml = { sig: "", summary: null };
+  let sumToken = 0;
+
+  function sumSignature(sm) {
+    return JSON.stringify([sm.overview || "",
+      (sm.chapters || []).map((c) =>
+        [c.id, c.chapter, c.updated || c.created || "", c.text])]);
+  }
+
+  function paintSummaryHtml(sm) {
+    const ov = $("sumoverview");
+    if (ov && sm.overview && String(sm.overview).trim()) {
+      const box = ov.querySelector(".sumtext");
+      if (box) box.innerHTML = sm.overview_html || esc(sm.overview);
+    }
+    const list = $("sumlist");
+    if (!list) return;
+    const byId = {};
+    (sm.chapters || []).forEach((c) => { byId[String(c.id)] = c; });
+    list.querySelectorAll(".markcard[data-sumid]").forEach((card) => {
+      const c = byId[card.dataset.sumid];
+      const box = card.querySelector(".sumtext");
+      if (c && box && c.html) box.innerHTML = c.html;
+    });
+  }
+
+  async function fillSummaryHtml() {
+    const sm = (st && st.summary) || { overview: "", chapters: [] };
+    if (!sm.overview && !(sm.chapters || []).length) return;
+    const sig = sumSignature(sm);
+    if (sumHtml.sig === sig && sumHtml.summary) {
+      paintSummaryHtml(sumHtml.summary);
+      return;
+    }
+    const token = ++sumToken;
+    let data = null;
+    try {
+      const res = await fetch("/api/reader/notebook?key=" + ENC);
+      const got = await res.json().catch(() => ({}));
+      if (res.ok) data = got.summary || null;
+    } catch (e) { data = null; }
+    if (!data || token !== sumToken) return;
+    // A save may have landed while this request was in flight.
+    if (!st || !st.summary || sumSignature(st.summary) !== sig) return;
+    sumHtml = { sig: sig, summary: data };
+    paintSummaryHtml(data);
   }
 
   // One dialog for a paste and its chapter, so the summary lands in book order

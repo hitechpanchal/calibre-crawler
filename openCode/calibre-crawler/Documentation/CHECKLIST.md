@@ -702,3 +702,19 @@ Last checked: 2026-12-01.
 | Translate the next page on a turn | done | Prev/Next call `step()`; `ptFollow()` waits 650 ms after a scroll and translates the page it stopped on |
 | Keep translating as pages turn | done | keyboard turns and chapter changes keep `pageTransOn`, and the new chapter is redrawn after 450 ms |
 | House rule set | done | `BUILD_LOG` Phase 78; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v141` |
+
+
+
+## Batch 79 - the side panel shows the summary as formatted text (2026-12-10)
+
+
+
+| Asked for | Status | Where |
+
+|-----------|--------|-------|
+
+| Same look in the side panel as the notebook page | done | the panel paints `overview_html` and each `html` from `/api/reader/notebook`, the notebook page's endpoint |
+
+| Same renderer | done | both use `reader.md_to_html`; no second formatter |
+
+| House rule set | done | `BUILD_LOG` Phase 79; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v142` |

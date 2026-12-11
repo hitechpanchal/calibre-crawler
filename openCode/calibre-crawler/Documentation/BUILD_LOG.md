@@ -1797,3 +1797,20 @@ combination nor a fixed key`; restoring it passes.
   (`white-space: pre-wrap` went to `normal`) and now spaces headings, lists and
   quotes like the chapter does.
 - **Cache.** sw cache bumped v140 -> v141.
+
+## Phase 79 - the side panel shows the summary as formatted text (2026-12-10)
+
+- **Asked for:** the summary in the reader's side panel should look like the
+  library notebook page, through the same renderer.
+- **Same HTML.** The panel asked `/api/reader/notebook`, the endpoint the
+  notebook page uses, and painted `overview_html` and each chapter's `html`
+  from `reader.md_to_html`. It paints the plain text first, so the panel is
+  never empty, then swaps in the HTML.
+- **Kept until a change.** `sumSignature()` covers the text, the chapter and
+  the update time. A matching signature repaints the kept answer without a
+  request; an edit or a save changes it and asks again. A request that lands
+  after a newer save is dropped.
+- **Styles.** `.sumtext` dropped `white-space: pre-wrap` and now spaces
+  headings, lists, quotes, code and rules at the panel's size. The panel keeps
+  its own scroll height of 220 px.
+- **Cache.** sw cache bumped v141 -> v142.

@@ -103,13 +103,37 @@ goals here are:
   checks every pair in every theme and fails if any falls under the target.
   The choice is stored in `localStorage` under `crawlerTheme` and saved per user
   through `/api/ui`. A theme maker in the same menu starts from any built-in
+
+
+
   theme and groups the colors by the part of the app they paint: Page, Top
+
+
+
   bar, Main toolbar, Aside, Listing, Book information, Shelves, Footer,
+
+
+
   Buttons and borders, and Highlight and links. Each part sets its own
+
+
+
   background, text and muted text color, so a region can differ from the
+
+
+
   page. A part with no color of its own copies the token that painted it
+
+
+
   before, so the built-in themes do not change. The maker also sets the app
+
+
+
   and heading fonts, previews the result live, and saves it under Custom in
+
+
+
   `crawlerCustomThemes` and the library section of `/api/ui`. The reader keeps its own app theme
   (`crawlerReaderTheme`, the reader section of `/api/ui`), so choosing a theme
   on one page never repaints the other. The reader has its own maker in the
@@ -264,8 +288,9 @@ EPUB passes its format).
   Markdown file. A second summary for a chapter asks first, then replaces
   the old text. The `Summary` button on a library book row or details panel
   opens the notebook on its own, even for a book the reader cannot open.
-  Markdown and HTML tags in a pasted summary show as formatting, and the
-  notebook downloads as Markdown or HTML, or opens as a web page.
+  Markdown and HTML tags in a pasted summary show as formatting, in the
+  reader's side panel and on the notebook page, and the notebook downloads
+  as Markdown or HTML, or opens as a web page.
 - Translate the page in view: one button in the reader covers the reading
   pane with the translation, and a switch returns to the original text.
   The page keeps its paragraphs, headings and lists; Prev and Next turn the

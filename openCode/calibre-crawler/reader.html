@@ -622,8 +622,30 @@
   .markcard .foot .acts{display:flex;align-items:center;gap:8px}
   .markcard .foot button.rm{color:var(--err,#B12704)}
   #sumoverview .sumtext,#sumlist .sumtext{color:var(--text);font-size:12.5px;
-    line-height:1.5;white-space:pre-wrap;word-break:break-word;max-height:220px;
+    line-height:1.5;white-space:normal;word-break:break-word;max-height:220px;
     overflow:auto}
+  /* A summary is formatted text, as on the notebook page: same blocks, same
+     spacing, at the side panel's size. */
+  #sumoverview .sumtext p,#sumlist .sumtext p{margin:0 0 6px}
+  #sumoverview .sumtext h1,#sumoverview .sumtext h2,#sumoverview .sumtext h3,
+  #sumoverview .sumtext h4,#sumoverview .sumtext h5,#sumoverview .sumtext h6,
+  #sumlist .sumtext h1,#sumlist .sumtext h2,#sumlist .sumtext h3,
+  #sumlist .sumtext h4,#sumlist .sumtext h5,#sumlist .sumtext h6{
+    font-size:1.05em;margin:8px 0 3px;font-weight:600}
+  #sumoverview .sumtext ul,#sumoverview .sumtext ol,
+  #sumlist .sumtext ul,#sumlist .sumtext ol{margin:5px 0;padding-left:20px}
+  #sumoverview .sumtext li,#sumlist .sumtext li{margin:2px 0}
+  #sumoverview .sumtext pre,#sumlist .sumtext pre{
+    background:rgba(0,0,0,.05);padding:6px 8px;border-radius:6px;overflow:auto}
+  #sumoverview .sumtext code,#sumlist .sumtext code{
+    background:rgba(0,0,0,.05);padding:1px 4px;border-radius:4px;font-size:.92em}
+  #sumoverview .sumtext pre code,#sumlist .sumtext pre code{
+    background:none;padding:0}
+  #sumoverview .sumtext blockquote,#sumlist .sumtext blockquote{
+    margin:6px 0;padding-left:9px;border-left:3px solid var(--line);color:var(--dim)}
+  #sumoverview .sumtext hr,#sumlist .sumtext hr{
+    border:0;border-top:1px solid var(--line);margin:9px 0}
+  #sumoverview .sumtext a,#sumlist .sumtext a{color:var(--link)}
   #sumlist .markcard .head{font-size:12.5px;margin-bottom:3px}
   .sumempty{color:var(--dim);font-size:12px;line-height:1.5;padding:2px 0 6px}
   .swatch{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}
@@ -2322,7 +2344,8 @@
       whole notebook, and <b>View</b> opens it as a web page in a new tab.
       The <b>Summary</b> button on a library book row or details panel opens the
       same notebook on its own, so a book this reader cannot open still keeps
-      its summary.</p>
+      its summary. A summary shows as formatted text here, in the side panel,
+      and on the notebook page.</p>
       <h4 style="margin:10px 0 4px">Translate the page</h4>
       <p style="margin:0 0 4px">The <b>文A</b> button in the top bar translates
       only the text on the page you see, not the panel or the whole chapter.
