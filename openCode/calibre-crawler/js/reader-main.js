@@ -3813,10 +3813,14 @@
       ["font-family", "font-size", "font-weight", "font-style",
         "line-height", "letter-spacing", "word-spacing", "color",
         "text-align", "padding-top", "padding-right", "padding-bottom",
-        "padding-left"].forEach((k) => {
+        "padding-left", "column-count", "column-gap"].forEach((k) => {
         const v = pc.getPropertyValue(k);
         if (v) body.style.setProperty(k, v);
       });
+      // A spread uses the whole pane, so the band does too. The page's own
+      // column count then fills it the way the chapter does.
+      const cc = parseInt(pc.getPropertyValue("column-count"), 10);
+      body.style.maxWidth = cc > 1 ? "none" : "";
     }
     body.innerHTML = '<p class="pt-msg">Translating…</p>';
     const got = await translateBlocks(blocks, lang);
