@@ -317,7 +317,9 @@ EPUB passes its format).
   and only the text on screen is sent.
 - Flashcards with a study mode and Anki / CSV / JSON export.
 - Word lookup and translation with a separate vocabulary builder and a
-  master vocabulary view.
+  master vocabulary view. Its panel buttons and export links share one
+  height, and the long master heading keeps its two buttons on a second
+  row.
 - Keyboard actions for a selection: `H` highlights it, `Shift+N` highlights
   and notes it, `C` makes a card, `D` looks the word up — the same buttons as
   the selection bar, so there is one implementation of each.

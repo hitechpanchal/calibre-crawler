@@ -1930,3 +1930,14 @@ combination nor a fixed key`; restoring it passes.
   the highlight.
 - **Help.** The Folds note says a highlight blinks in its own colour.
 - **Cache.** sw cache bumped v149 -> v150.
+
+## Phase 88 - the vocabulary panel buttons line up (2026-12-11)
+
+- **One height.** Every heading button and export link in the Vocabulary
+  panel is 28 px high, so a row of controls reads as one row.
+- **No split labels.** A heading button keeps its text on one line, so
+  `+ All` no longer breaks into two lines and grows tall.
+- **The master heading.** Its name is long, so the name takes the first
+  row and `+ All` / `Review` take the second; the drawer caret sits with
+  the name.
+- **Cache.** sw cache bumped v150 -> v151.

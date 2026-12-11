@@ -800,3 +800,10 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | The fold blink for highlights | done | `blinkRange()` serves both; `jumpToAnn()` and a click on the words blink in `hlColor()` |
 | House rule set | done | `BUILD_LOG` Phase 87; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v150` |
+
+## Batch 88 - the vocabulary panel buttons line up (2026-12-11)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| The Vocabulary buttons look different sizes | done | one 28 px height for `.sidehead button` and `.exportrow a`; `white-space:nowrap` stops `+ All` splitting; the master heading uses `.sidestack` for two rows |
+| House rule set | done | `BUILD_LOG` Phase 88; `OVERVIEW.md/html`; Help overlay needs no edit (sizes only); `sw.js` `cc-shell-v151` |

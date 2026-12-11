@@ -556,18 +556,31 @@
   }
   /* The master list is a drawer: its heading carries a caret to open it, so
      every book's words are only fetched when the reader asks for them. */
-  .sidehead .sideacts{display:flex;align-items:center;gap:4px}
-  .sidehead .accbtn{display:inline-flex;align-items:center;padding:0 2px;
-    background:none;border:0;color:var(--muted);cursor:pointer;line-height:1}
-  .sidehead .accbtn svg{width:11px;height:11px;stroke:currentColor;fill:none;
+  .sidehead .sideacts{display:flex;align-items:center;gap:6px}
+  /* A long heading (the master list names itself) keeps its name on one row
+     and drops its two buttons onto the next, so the name stays readable and
+     the buttons keep the same size as every other heading button. */
+  .sidehead.sidestack{flex-wrap:wrap;row-gap:6px}
+  .sidehead.sidestack .sideacts{flex:0 0 100%;justify-content:flex-start}
+  .sidehead .accbtn{display:inline-flex;align-items:center;justify-content:center;
+    width:24px;height:28px;padding:0;background:none;border:0;border-radius:7px;
+    color:var(--muted);cursor:pointer;line-height:1}
+  .sidehead .accbtn:hover,.sidehead .accbtn:focus-visible{background:var(--hover);
+    color:var(--text)}
+  .sidehead .accbtn svg{width:12px;height:12px;stroke:currentColor;fill:none;
     stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;display:block;
     transition:transform .15s}
   .sidehead .accbtn[aria-expanded="true"] svg{transform:rotate(90deg)}
+  /* One height and one padding for every heading button, so a row of them
+     lines up as a row and not as a jumble. */
   .sidehead button{
-    padding:4px 8px;border-radius:7px;background:var(--accent-soft);
-    border:1px solid var(--accent-line);color:var(--text);font-size:12px;
-    text-transform:none;letter-spacing:0;
+    display:inline-flex;align-items:center;justify-content:center;
+    height:28px;padding:0 10px;border-radius:7px;background:var(--accent-soft);
+    border:1px solid var(--accent-line);color:var(--text);
+    font:500 12px/1 var(--ui);text-transform:none;letter-spacing:0;
+    white-space:nowrap;
   }
+  .sidehead button:hover{background:var(--hover)}
   .tocitem{
     display:flex;gap:8px;width:100%;text-align:left;padding:8px 9px;border-radius:8px;
     font-size:13px;line-height:1.35;color:var(--text);align-items:baseline;
@@ -653,8 +666,11 @@
   .sw-blue{background:#5B9BE8}.sw-pink{background:#E86AA0}
   .noteempty{color:var(--dim);font-size:12px;padding:6px 8px;font-style:italic}
   .exportrow{display:flex;gap:6px;padding:12px 6px 18px;flex-wrap:wrap}
+  /* The export links sit under a heading, so they take the button height and
+     share the row evenly - three links or four make no difference. */
   .exportrow a{
-    flex:1;text-align:center;padding:7px 4px;border-radius:8px;font-size:12px;
+    flex:1 1 0;min-width:0;display:flex;align-items:center;justify-content:center;
+    height:28px;padding:0 4px;border-radius:7px;font-size:12px;white-space:nowrap;
     background:var(--panel2);border:1px solid var(--line);color:var(--text);
   }
   .exportrow a:hover{background:var(--hover);text-decoration:none}
@@ -2137,9 +2153,9 @@
           <a data-vocab="vocab-csv" download title="CSV for a spreadsheet">CSV</a>
           <a data-vocab="vocab-json" download title="JSON for other tools">JSON</a>
         </div>
-        <div class="sidehead"><span>Master vocabulary (all books)</span>
+        <div class="sidehead sidestack"><span>Master vocabulary (all books)
+            <span id="mastervocabcount"></span></span>
           <div class="sideacts">
-            <span id="mastervocabcount"></span>
             <button id="mastertoggle" class="accbtn" aria-expanded="false"
                     aria-controls="masterwrap" title="Show the master list">
               <svg viewBox="0 0 24 24" aria-hidden="true">
