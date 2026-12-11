@@ -22,7 +22,33 @@ button and a copy of the record.
 
 ---
 
-## 2. Review boxes for flashcards - small
+## 2. A loading banner while the libraries load - small
+
+**What.** Show a moving wordmark and a line of progress while the server
+counts the books.
+
+**Why it is worth it.** The browser opens only after the count. On a slow
+disk the screen shows a black window for a long time, and a user can think
+the PC has hung. `CC.bat` runs `python server.py --open`, the server takes the
+port, then `resolve_libraries()` and `counts_for()` read every `metadata.db`
+(lines 4267-4268), and the browser opens last (line 4296). The count already
+walks each library in a loop, so it can print "3 of 7" as it goes.
+
+**Three ways, in order of cost:**
+1. Console banner and a spinner while the count runs. No new files. A turning
+   line in an old Windows console can look rough.
+2. A splash page with an animated wordmark, opened first. It asks the port
+   every second and jumps to the app when the answer comes. Two tabs open, or
+   one tab that changes address.
+3. The page answers at once and counts in the background, and the banner
+   lives inside the app (see idea 13). One tab, real progress, and a phone on
+   the network sees the same wait.
+
+**Start with 1.** It is half a day of work and it removes the worry.
+
+---
+
+## 3. Review boxes for flashcards - small
 
 **What.** Give the book's flashcards the same review boxes the vocabulary
 already has: Again / Hard / Good, with a due date and a "cards due today"
@@ -34,7 +60,7 @@ forward and back, so nothing tells you when to study.
 
 ---
 
-## 3. A translation cache per chapter - small
+## 4. A translation cache per chapter - small
 
 **What.** Keep every translated block by book, chapter and language, and
 redraw from the cache.
@@ -46,7 +72,7 @@ instant, works after a short network drop, and sends fewer words to Google.
 
 ---
 
-## 4. One-file export and import of your own data - small
+## 5. One-file export and import of your own data - small
 
 **What.** One button that writes a single zip with `user/reader-state.json`
 (highlights, notes, cards, vocabulary, folds, positions), `shelves.json`,
@@ -59,7 +85,7 @@ cheapest safety net: one file to keep before any risky change or a new PC.
 
 ---
 
-## 5. A small reading record - small
+## 6. A small reading record - small
 
 **What.** Pages read, minutes read and a simple streak, kept per book and per
 day, shown in the Marks panel.
@@ -70,7 +96,24 @@ how well you read or study, so it sits below the ideas that do.
 
 ---
 
-## 6. Bulk actions in the side panel - medium
+## 7. Open the app in its own window - small
+
+**What.** Start the app in a window with no tabs and no address bar. Edge and
+Chrome both take `--app=<url>`, so `CC.bat` can pass the browser it already
+remembers in `browser.txt` plus `--app=http://127.0.0.1:8765/reader`.
+
+**Why it is worth it.** This is most of the "small browser of our own" feel
+for almost no work. The bloat you see is the browser frame, not the page.
+`browser.txt` and `PREVIEW_BROWSER` already pick the browser, and
+`open_browser()` already starts an external program with the address.
+
+**The catch.** The window still belongs to Edge or Chrome. It has no back
+button and no way to keep a second book open in a second window unless we ask
+for another process.
+
+---
+
+## 8. Bulk actions in the side panel - medium
 
 **What.** A select box on each card, plus "select all", then one Delete or one
 Move for the chosen rows. Start with flashcards and vocabulary.
@@ -80,7 +123,7 @@ slow. The panels are already lists of cards, so this is mostly UI.
 
 ---
 
-## 7. Start with the machine and keep running - medium
+## 9. Start with the machine and keep running - medium
 
 **What.** An option to start the server when the machine starts, and keep it
 running with no window open (a Windows scheduled task, a systemd unit on
@@ -92,7 +135,7 @@ an update, and it needs a clear "how to remove it" note.
 
 ---
 
-## 8. HTTPS with a self-made certificate - medium
+## 10. HTTPS with a self-made certificate - medium
 
 **What.** An optional secure mode: a certificate made on first run, trusted
 once per device.
@@ -105,19 +148,19 @@ is the real cost.
 
 ---
 
-## 9. Read a chapter offline - medium
+## 11. Read a chapter offline - medium
 
 **What.** Store the current chapter's HTML in the browser (IndexedDB) so the
 reader opens it when the server is off or the network is gone.
 
 **Why it is worth it.** The service worker caches the page shell only, not
 the book. On a laptop away from the house, the reader shows an empty page.
-This is what makes the app a real offline reader. It needs idea 8 on any
+This is what makes the app a real offline reader. It needs idea 10 on any
 address other than `localhost`.
 
 ---
 
-## 10. Serve the app to the local network - medium
+## 12. Serve the app to the local network - medium
 
 **What.** Run the app on one machine as a small server, and open it from
 another device on the same Wi-Fi or cable network.
@@ -147,12 +190,43 @@ and write a short setup note in `OVERVIEW` and `PUBLISHING`.
 
 ---
 
-## 11. A reader layout for small screens - large
+## 13. The loading screen inside the app - medium
+
+**What.** Start the web server before the count, do the count in a background
+thread, and serve the page at once. The page shows the banner from idea 2 and
+asks a small status route for progress, then hides the banner when the
+libraries are ready.
+
+**Why it is worth it.** This is the proper fix for the "has it hung?" worry:
+one tab, one animation, and true progress. It also serves the phone case,
+where a device on the network cannot see the console at all. The count is
+about ten lines of code today; it only needs to move off the start path and
+keep a small "ready" flag.
+
+---
+
+## 14. A wrapper window with WebView2 - medium to large
+
+**What.** A tiny Windows program that opens one window and puts the page in
+it, with our own icon and title. It uses WebView2, the browser part of Edge
+that is already on Windows 10 and 11, so the file stays small.
+
+**Why it is worth it.** It gives a real "our app, not a browser" window: our
+name in the taskbar, no address bar, no tabs, no update prompt. The program
+is a few hundred lines, and the runtime is already on the machine.
+
+**The catch.** It is Windows only. It needs a compiler at build time, or a
+ready-made `.exe` in the zip. A Linux or Mac build needs its own wrapper, with
+its own engine. The page itself stays the same.
+
+---
+
+## 15. A reader layout for small screens - large
 
 **What.** Make the reading page work on a phone: a slide-in side panel instead
 of the fixed 318 px one, touch swipe to turn pages, and one quiet toolbar.
 
-**Why it is worth it.** Idea 10 is only half useful if the page needs a mouse
+**Why it is worth it.** Idea 12 is only half useful if the page needs a mouse
 and a wide screen. This is the difference between "the app loads on my phone"
 and "I read on my phone".
 
@@ -161,7 +235,7 @@ row of buttons, and page turns use the wheel, keys and edge clicks.
 
 ---
 
-## 12. Sync between devices - large
+## 16. Sync between devices - large
 
 **What.** Two devices that see the same book show the same position,
 highlights and cards. One rule for a clash: the newest change wins, and the
@@ -169,16 +243,30 @@ older one stays in a short history list.
 
 **Why it is worth it.** This is the real prize of running one server: start a
 chapter on the desktop, finish it on the phone. It changes how
-`user/reader-state.json` is written, so it comes after idea 4 (the one-file
-export) and after idea 10.
+`user/reader-state.json` is written, so it comes after idea 5 (the one-file
+export) and after idea 12.
+
+---
+
+## 17. Write our own browser engine - do not do it
+
+**What.** A browser built from zero: HTML parse, CSS layout, JavaScript
+engine, fonts, images, and the many edge cases of each.
+
+**Why it is not worth it.** This is years of work for a large team, not a
+solo project. The reader page uses modern CSS and a lot of JavaScript, plus a
+service worker and IndexedDB. One missing feature breaks the app, not one
+pixel. The two ideas above (7 and 14) give the "small browser" feel without
+that cost.
 
 ---
 
 ## The order in one line
 
-1 undo, 2 card review, 3 translation cache, 4 export/import, 5 reading
-record, 6 bulk actions, 7 auto-start, 8 HTTPS, 9 offline chapters, 10 the LAN
-server, 11 a phone layout, 12 sync.
+1 undo, 2 loading banner, 3 card review, 4 translation cache, 5 export/import,
+6 reading record, 7 app window, 8 bulk actions, 9 auto-start, 10 HTTPS,
+11 offline chapters, 12 the LAN server, 13 the in-app loading screen,
+14 the WebView2 wrapper, 15 a phone layout, 16 sync. Idea 17 is off the list.
 
 ---
 
@@ -197,6 +285,24 @@ check and hiding the server-only buttons. The very costly parts are the phone
 layout, HTTPS and sync. So do not push the word "server" to the very end;
 push the full package to the end.
 
-**One thing to keep in mind:** idea 4, the one-file export, is small now and
+**One thing to keep in mind:** idea 5, the one-file export, is small now and
 becomes a prerequisite for sync later. Doing it early costs little and saves
 work later.
+
+---
+
+## About your question: our own small browser?
+
+Short answer: a browser **window** of our own is cheap. A browser **engine** of
+our own is not.
+
+- Idea 7 gives the window in a day: Edge or Chrome opens the page with no
+  tabs and no address bar.
+- Idea 14 gives our own icon and name in a small program that uses WebView2,
+  the Edge part already on Windows.
+- Idea 17 is the engine, and I advise against it.
+
+One point to note: on Linux, there is no WebView2, and on a phone there is no
+wrapper at all. There, the app must be a good web page and the system browser
+is the right host. So the wrapper is a nice Windows detail, not the base of
+the app.
