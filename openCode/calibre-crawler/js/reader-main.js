@@ -3694,6 +3694,7 @@
         tag: b.tag, text: b.text, list: b.list,
         cls: b.el.getAttribute("class") || "",
         sty: src ? blockStyle(src) : "",
+        src: src,
       };
     });
     if (!blocks.length) {
@@ -3779,6 +3780,8 @@
       // the chapter is: same font, size, spacing, alignment and indent.
       if (b.cls) el.className = b.cls;
       if (b.sty) el.setAttribute("style", b.sty);
+      // The block it came from, so a highlight made here can mark the book.
+      el._ptBlock = b;
     });
     if (!body.childNodes.length) {
       body.innerHTML = '<p class="pt-msg">No text to show.</p>';
@@ -4484,9 +4487,74 @@
     return null;
   }
 
+  // A selection in the translated page holds translated words, which are not
+  // in the book. Each translated block remembers the page block it came from,
+  // so the same part of that block can be marked in the book.
+  function bandBlock(node) {
+    let el = node && node.nodeType === 3 ? node.parentElement : node;
+    while (el && !el._ptBlock) el = el.parentElement;
+    return el && el._ptBlock && el._ptBlock.src ? el : null;
+  }
+
+  function pointAtChar(root, index) {
+    let left = Math.max(0, index);
+    const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    let n, last = null;
+    while ((n = walk.nextNode())) {
+      if (left <= n.data.length) return { node: n, offset: left };
+      left -= n.data.length;
+      last = n;
+    }
+    return last ? { node: last, offset: last.data.length } : null;
+  }
+
+  function charAtPoint(root, node, offset) {
+    try {
+      const r = document.createRange();
+      r.selectNodeContents(root);
+      r.setEnd(node, offset);
+      return r.toString().length;
+    } catch (e) { return 0; }
+  }
+
+  function bandToPageRange(range) {
+    const sEl = bandBlock(range.startContainer);
+    if (!sEl) return null;
+    const eEl = bandBlock(range.endContainer) || sEl;
+    const sSrc = sEl._ptBlock.src;
+    const eSrc = eEl._ptBlock.src || sSrc;
+    const sLen = (sEl.textContent || "").length || 1;
+    const eLen = (eEl.textContent || "").length || 1;
+    const sAt = charAtPoint(sEl, range.startContainer, range.startOffset);
+    const eAt = charAtPoint(eEl, range.endContainer, range.endOffset);
+    const a = pointAtChar(sSrc,
+      Math.round(sAt / sLen * (sSrc.textContent || "").length));
+    const bTry = Math.round(eAt / eLen * (eSrc.textContent || "").length);
+    const same = sSrc === eSrc;
+    const b = pointAtChar(eSrc, same ? Math.max(bTry, 1) : bTry);
+    if (!a || !b) return null;
+    try {
+      const out = document.createRange();
+      out.setStart(a.node, a.offset);
+      out.setEnd(b.node, b.offset);
+      if (out.collapsed) {
+        out.setEnd(b.node, Math.min(b.node.data.length, b.offset + 1));
+      }
+      return out.collapsed ? null : out;
+    } catch (e) { return null; }
+  }
+
   async function addHighlight(color, note) {
     if (pendingPdf) return pdfAddHighlight(color, note);
     if (!pending) return;
+    // The bar in the band is the same bar. Here the selection is turned into
+    // the book's words first, because a mark can only live in the page.
+    if (pendingBand) {
+      const mapped = bandToPageRange(pending);
+      if (!mapped) { toast("That selection cannot be anchored."); return; }
+      pending = mapped;
+      pendingBand = false;
+    }
     const quote = pending.toString().replace(/\s+/g, " ").trim();
     if (!quote) { toast("Select some text first."); return; }
     const ann = {
@@ -4593,9 +4661,6 @@
       '<button class="abtn" data-do="copy" title="Copy the text" aria-label="Copy">' +
         '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/>' +
         '<path d="M5 15V6a2 2 0 012-2h8"/></svg></button>';
-    // No highlights and no note in the band: the colours and the note button
-    // would only promise a mark the book cannot carry.
-    if (band) bar.querySelectorAll(".dot, [data-do='note']").forEach((n) => n.remove());
     place(bar, rect.left + rect.width / 2, rect.top, true);
     // The picker reports the colour when it closes; that is the highlight.
     const hp = $("hlcustom");
@@ -4856,7 +4921,6 @@
     const r = sel.getRangeAt(0);
     const ptBody = $("ptbody");
     const inBand = !!(ptBody && pageTransOn && ptBody.contains(r.commonAncestorContainer));
-    if (inBand && (what === "highlight" || what === "note")) return false;
     if (!page || !(page.contains(r.commonAncestorContainer) || inBand)) return false;
     if (!String(sel).trim()) return false;
     showSelBar(r, inBand);
