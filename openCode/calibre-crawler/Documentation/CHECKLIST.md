@@ -735,3 +735,11 @@ Last checked: 2026-12-01.
 
 | House rule set | done | `BUILD_LOG` Phase 80; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v143` |
 
+## Batch 81 - the notebook finds a chapter (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Search box in the summary notebook | done | `#find` in `notebook.html`; filters cards by chapter title and summary text |
+| Find a chapter in a long book | done | the book's contents list is searched too, so a chapter with no summary is found |
+| A result opens the chapter in the reader | done | "Chapters in this book" rows and each card's `open ↗` link go to `/reader?key=…&c=<chapter>` |
+| House rule set | done | `BUILD_LOG` Phase 81; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v144` |

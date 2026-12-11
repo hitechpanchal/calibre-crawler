@@ -1825,3 +1825,18 @@ combination nor a fixed key`; restoring it passes.
   the reader's other asks (a theme, a replaced summary), so there is one
   habit and one look.
 - **Cache.** sw cache bumped v142 -> v143.
+
+## Phase 81 - the notebook finds a chapter (2026-12-10)
+
+- **Asked for:** a search box on the summary notebook, to find a chapter in a
+  long book, and a result that opens that chapter in the reader.
+- **The box.** `#find` sits in the "Chapter summaries" head. Typing filters
+  the summary cards by chapter title or summary text, and the count stays at
+  the total. With no match the list says which word found nothing.
+- **Whole book.** The contents list the notebook already receives is searched
+  too, so a chapter with no summary yet can still be found. Matches show in
+  "Chapters in this book" as rows that open `/reader?key=…&c=<chapter>` in a
+  new tab.
+- **Keys.** Enter opens the first chapter found, Esc clears the box, and a
+  card's own `open ↗` link goes to its chapter.
+- **Cache.** sw cache bumped v143 -> v144.

@@ -100,6 +100,23 @@
   }
   .foot button { padding: 1px 8px; font-size: 12px; border-color: transparent; background: none; color: var(--muted); }
   .foot button:hover { color: var(--accent); border-color: var(--line); }
+  .foot a {
+    padding: 1px 8px; font-size: 12px; color: var(--muted);
+    text-decoration: none; border: 1px solid transparent; border-radius: 6px;
+  }
+  .foot a:hover { color: var(--accent); border-color: var(--line); }
+  .head input[type="search"] {
+    font: inherit; font-size: 13px; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 7px; padding: 4px 9px; min-width: 210px;
+  }
+  .chaprow {
+    display: flex; justify-content: space-between; gap: 10px;
+    padding: 6px 10px; margin-bottom: 6px; font-size: 13.5px;
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 8px; color: var(--ink); text-decoration: none;
+  }
+  .chaprow:hover { border-color: var(--accent); }
   #modal[hidden] { display: none; }
   #modal {
     position: fixed; inset: 0; z-index: 20;
@@ -158,8 +175,15 @@
       <button id="ovedit" title="Write or change the whole-book summary">Edit</button></div>
     <div id="overview" class="empty">No whole-book summary yet.</div>
   </div>
+  <div class="sec" id="chaptersec" hidden>
+    <div class="head"><h2>Chapters in this book</h2>
+      <span class="muted" style="font-size:12px">opening the reader</span></div>
+    <div id="chapmatches"></div>
+  </div>
   <div class="sec">
-    <div class="head"><h2>Chapter summaries <span id="count"></span></h2></div>
+    <div class="head"><h2>Chapter summaries <span id="count"></span></h2>
+      <input id="find" type="search" placeholder="Find a chapter or a word"
+             aria-label="Find a chapter or a word in a summary"></div>
     <div id="list"></div>
   </div>
 </main>
@@ -191,6 +215,7 @@
   var data = { chapters: [], summary: { overview: "", chapters: [] } };
   var modal = document.getElementById("modal");
   var editing = null;
+  var query = "";
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -225,9 +250,37 @@
     });
   }
 
+  // A result opens the chapter where it belongs, not the top of the book.
+  function chapterUrl(n) {
+    return "/reader?key=" + encodeURIComponent(KEY) + "&c=" +
+      encodeURIComponent(n);
+  }
+
+  // The book's own contents list, narrowed to what the box asked for. These
+  // rows work for a chapter with no summary yet.
+  function renderChapterMatches(q) {
+    var sec = $("chaptersec");
+    var box = $("chapmatches");
+    if (!sec || !box) return;
+    if (!q) { sec.hidden = true; box.innerHTML = ""; return; }
+    var list = (data.chapters || []).filter(function (c) {
+      return String(c.title || ("Chapter " + c.n)).toLowerCase()
+        .indexOf(q) >= 0;
+    }).slice(0, 12);
+    if (!list.length) { sec.hidden = true; box.innerHTML = ""; return; }
+    sec.hidden = false;
+    box.innerHTML = list.map(function (c) {
+      return '<a class="chaprow" href="' + esc(chapterUrl(c.n)) +
+        '" target="_blank" rel="noopener">' +
+        '<span>' + esc(c.title || ("Chapter " + c.n)) + '</span>' +
+        '<span class="muted">Chapter ' + esc(c.n) + " ↗</span></a>";
+    }).join("");
+  }
+
   function render() {
     var sm = data.summary || {};
     var chapters = summaryChapters();
+    var q = query.trim().toLowerCase();
     $("count").textContent = chapters.length ? "(" + chapters.length + ")" : "";
     var ov = $("overview");
     if (sm.overview && sm.overview.trim()) {
@@ -237,15 +290,26 @@
       ov.className = "empty";
       ov.textContent = "No whole-book summary yet.";
     }
-    $("list").innerHTML = chapters.length ? chapters.map(function (c) {
+    var shown = chapters.filter(function (c) {
+      if (!q) return true;
+      return ((c.chapter_title || "") + " " + (c.text || "")).toLowerCase()
+        .indexOf(q) >= 0;
+    });
+    $("list").innerHTML = shown.length ? shown.map(function (c) {
       return '<div class="card">' +
         '<b>' + esc(c.chapter_title || ("Chapter " + c.chapter)) + '</b>' +
         '<div class="text">' + (c.html || esc(c.text)) + '</div>' +
         '<div class="foot"><span>' + esc(String(c.updated || c.created || "").slice(0, 10)) + '</span>' +
-        '<span><button data-editsum="' + esc(c.id) + '" title="Edit this summary">edit</button>' +
+        '<span><a class="open" href="' + esc(chapterUrl(c.chapter)) +
+        '" target="_blank" rel="noopener" title="Open this chapter in the reader">open ↗</a>' +
+        '<button data-editsum="' + esc(c.id) + '" title="Edit this summary">edit</button>' +
         '<button data-rmsum="' + esc(c.id) + '" title="Delete this summary">delete</button></span></div></div>';
     }).join("")
-      : '<div class="empty">No chapter summaries yet. Paste one from your AI chat.</div>';
+      : (chapters.length
+        ? '<div class="empty">No summary matches “' + esc(query.trim()) +
+          '”.</div>'
+        : '<div class="empty">No chapter summaries yet. Paste one from your AI chat.</div>');
+    renderChapterMatches(q);
     $("dl").href = "/api/reader/export?key=" + encodeURIComponent(KEY) + "&fmt=summary";
   }
 
@@ -316,6 +380,26 @@
         toast(replaced ? "Summary replaced." : (body.id ? "Summary updated." : "Summary saved."));
       });
   }
+
+  // The box filters the summaries and names chapters that have none yet.
+  // Enter opens the first chapter found; Esc clears the box.
+  var find = $("find");
+  find.addEventListener("input", function () { query = find.value; render(); });
+  find.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      find.value = "";
+      query = "";
+      render();
+      return;
+    }
+    if (e.key !== "Enter") return;
+    var row = document.querySelector("#chapmatches .chaprow") ||
+      document.querySelector("#list a.open");
+    if (!row) { toast("No chapter matches that."); return; }
+    e.preventDefault();
+    window.open(row.href, "_blank");
+  });
 
   $("add").onclick = function () { openDialog(null); };
   $("ovedit").onclick = function () {

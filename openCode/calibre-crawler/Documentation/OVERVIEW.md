@@ -291,7 +291,9 @@ EPUB passes its format).
   Markdown and HTML tags in a pasted summary show as formatting, in the
   reader's side panel and on the notebook page, and the notebook downloads
   as Markdown or HTML, or opens as a web page. A delete asks first, so a
-  wrong click keeps the pasted text.
+  wrong click keeps the pasted text. A search box finds a chapter by its name
+  or by a word in its summary, and a result opens that chapter in the
+  reader.
 - Translate the page in view: one button in the reader covers the reading
   pane with the translation, and a switch returns to the original text.
   The page keeps its paragraphs, headings and lists; Prev and Next turn the
