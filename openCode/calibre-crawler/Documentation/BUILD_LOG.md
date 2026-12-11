@@ -1916,3 +1916,17 @@ combination nor a fixed key`; restoring it passes.
 - **Help.** The Translate note says the bar is the same and where a mark
   lands.
 - **Cache.** sw cache bumped v148 -> v149.
+
+## Phase 87 - a highlight's words blink too (2026-12-11)
+
+- **One blink for two marks.** `flashFold()` built its own timer. The
+  blink now lives in `blinkRange(range, colour)`, and both the fold's Go
+  and a highlight use it.
+- **When a highlight blinks.** Opening a highlight from the Highlights
+  panel (`jumpToAnn()`) or clicking its words in the page blinks the
+  marked words for ten seconds, like a fold.
+- **Its own colour.** The preset colours map to the same hex the bar's
+  dots show, and a picked colour is used as it is, so the blink matches
+  the highlight.
+- **Help.** The Folds note says a highlight blinks in its own colour.
+- **Cache.** sw cache bumped v149 -> v150.

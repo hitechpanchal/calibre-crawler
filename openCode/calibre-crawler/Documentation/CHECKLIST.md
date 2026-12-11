@@ -793,3 +793,10 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | The same selection menu in translate mode | done | the band bar keeps every button; `bandToPageRange()` maps the translated selection to the book's words |
 | House rule set | done | `BUILD_LOG` Phase 86; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v149` |
+
+## Batch 87 - a highlight blinks like a fold (2026-12-11)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| The fold blink for highlights | done | `blinkRange()` serves both; `jumpToAnn()` and a click on the words blink in `hlColor()` |
+| House rule set | done | `BUILD_LOG` Phase 87; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v150` |
