@@ -41,7 +41,7 @@ walks each library in a loop, so it can print "3 of 7" as it goes.
    every second and jumps to the app when the answer comes. Two tabs open, or
    one tab that changes address.
 3. The page answers at once and counts in the background, and the banner
-   lives inside the app (see idea 13). One tab, real progress, and a phone on
+   lives inside the app (see idea 14). One tab, real progress, and a phone on
    the network sees the same wait.
 
 **Start with 1.** It is half a day of work and it removes the worry.
@@ -96,7 +96,29 @@ how well you read or study, so it sits below the ideas that do.
 
 ---
 
-## 7. Open the app in its own window - small
+## 7. Download the summary as an EPUB - small
+
+**What.** One button in the Summary panel that writes a small EPUB of the
+whole-book summary and the chapter summaries, with the book's title, author
+and a contents list, saved to the downloads folder.
+
+**Why it is worth it.** The summaries are the part you wrote to read again
+later, and today they live only inside this app. An EPUB opens on a phone, on
+an e-reader and in Calibre, and it keeps the chapter order. The text is
+already on the server (`summary.overview` and `summary.chapters`), so the work
+is a writer of the format, not a new place to keep data: `mimetype`,
+`META-INF/container.xml`, `content.opf`, `nav.xhtml`, one XHTML page per
+chapter. Python's `zipfile` is in the standard library, and the export routes
+(`/api/reader/export`) already write a file to the browser.
+
+**The catch.** An EPUB has rules. The `mimetype` file must be the first entry
+and stored without compression, or some readers refuse the file. The chapter
+text is pasted plain text, so blank lines become paragraphs and `&`, `<` and
+`>` must be escaped. A cover can wait.
+
+---
+
+## 8. Open the app in its own window - small - DONE
 
 **What.** Start the app in a window with no tabs and no address bar. Edge and
 Chrome both take `--app=<url>`, so `CC.bat` can pass the browser it already
@@ -113,7 +135,7 @@ for another process.
 
 ---
 
-## 8. Bulk actions in the side panel - medium
+## 9. Bulk actions in the side panel - medium
 
 **What.** A select box on each card, plus "select all", then one Delete or one
 Move for the chosen rows. Start with flashcards and vocabulary.
@@ -123,7 +145,7 @@ slow. The panels are already lists of cards, so this is mostly UI.
 
 ---
 
-## 9. Start with the machine and keep running - medium
+## 10. Start with the machine and keep running - medium
 
 **What.** An option to start the server when the machine starts, and keep it
 running with no window open (a Windows scheduled task, a systemd unit on
@@ -135,7 +157,7 @@ an update, and it needs a clear "how to remove it" note.
 
 ---
 
-## 10. HTTPS with a self-made certificate - medium
+## 11. HTTPS with a self-made certificate - medium
 
 **What.** An optional secure mode: a certificate made on first run, trusted
 once per device.
@@ -148,19 +170,19 @@ is the real cost.
 
 ---
 
-## 11. Read a chapter offline - medium
+## 12. Read a chapter offline - medium
 
 **What.** Store the current chapter's HTML in the browser (IndexedDB) so the
 reader opens it when the server is off or the network is gone.
 
 **Why it is worth it.** The service worker caches the page shell only, not
 the book. On a laptop away from the house, the reader shows an empty page.
-This is what makes the app a real offline reader. It needs idea 10 on any
+This is what makes the app a real offline reader. It needs idea 11 on any
 address other than `localhost`.
 
 ---
 
-## 12. Serve the app to the local network - medium
+## 13. Serve the app to the local network - medium
 
 **What.** Run the app on one machine as a small server, and open it from
 another device on the same Wi-Fi or cable network.
@@ -190,7 +212,7 @@ and write a short setup note in `OVERVIEW` and `PUBLISHING`.
 
 ---
 
-## 13. The loading screen inside the app - medium
+## 14. The loading screen inside the app - medium
 
 **What.** Start the web server before the count, do the count in a background
 thread, and serve the page at once. The page shows the banner from idea 2 and
@@ -205,7 +227,7 @@ keep a small "ready" flag.
 
 ---
 
-## 14. A wrapper window with WebView2 - medium to large
+## 15. A wrapper window with WebView2 - medium to large
 
 **What.** A tiny Windows program that opens one window and puts the page in
 it, with our own icon and title. It uses WebView2, the browser part of Edge
@@ -221,7 +243,7 @@ its own engine. The page itself stays the same.
 
 ---
 
-## 15. A reader layout for small screens - large
+## 16. A reader layout for small screens - large
 
 **What.** Make the reading page work on a phone: a slide-in side panel instead
 of the fixed 318 px one, touch swipe to turn pages, and one quiet toolbar.
@@ -235,7 +257,7 @@ row of buttons, and page turns use the wheel, keys and edge clicks.
 
 ---
 
-## 16. Sync between devices - large
+## 17. Sync between devices - large
 
 **What.** Two devices that see the same book show the same position,
 highlights and cards. One rule for a clash: the newest change wins, and the
@@ -244,11 +266,11 @@ older one stays in a short history list.
 **Why it is worth it.** This is the real prize of running one server: start a
 chapter on the desktop, finish it on the phone. It changes how
 `user/reader-state.json` is written, so it comes after idea 5 (the one-file
-export) and after idea 12.
+export) and after idea 13.
 
 ---
 
-## 17. Write our own browser engine - do not do it
+## 18. Write our own browser engine - do not do it
 
 **What.** A browser built from zero: HTML parse, CSS layout, JavaScript
 engine, fonts, images, and the many edge cases of each.
@@ -256,7 +278,7 @@ engine, fonts, images, and the many edge cases of each.
 **Why it is not worth it.** This is years of work for a large team, not a
 solo project. The reader page uses modern CSS and a lot of JavaScript, plus a
 service worker and IndexedDB. One missing feature breaks the app, not one
-pixel. The two ideas above (7 and 14) give the "small browser" feel without
+pixel. The two ideas above (8 and 15) give the "small browser" feel without
 that cost.
 
 ---
@@ -264,9 +286,10 @@ that cost.
 ## The order in one line
 
 1 undo, 2 loading banner, 3 card review, 4 translation cache, 5 export/import,
-6 reading record, 7 app window, 8 bulk actions, 9 auto-start, 10 HTTPS,
-11 offline chapters, 12 the LAN server, 13 the in-app loading screen,
-14 the WebView2 wrapper, 15 a phone layout, 16 sync. Idea 17 is off the list.
+6 reading record, 7 the summary EPUB, 8 app window, 9 bulk actions, 10
+auto-start, 11 HTTPS, 12 offline chapters, 13 the LAN server, 14 the in-app
+loading screen, 15 the WebView2 wrapper, 16 a phone layout, 17 sync. Idea 18
+is off the list.
 
 ---
 
