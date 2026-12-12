@@ -2042,3 +2042,25 @@ combination nor a fixed key`; restoring it passes.
   A folds, B folds, both stay; B recolours its fold and A's colour is kept; A
   unfolds and B's fold stays; a bad id in `remove` is ignored; the cap keeps
   the newest 500. `sw.js` is at `cc-shell-v157`.
+
+## Phase 94 - the page translation keeps the page (2026-12-12)
+
+- **The bug.** The translation band built itself from the text of the blocks
+  only, so a page with pictures came back as words: every image, table rule
+  and divider between the blocks was gone.
+- **The page is cloned, not rebuilt.** `pageBlocks()` now keeps the clone of
+  the page in view (`ptFrag`), `renderPageTrans()` puts that clone in the
+  band, and `ptSetText()` gives the first text node of each block the new
+  words and empties the rest. Pictures, links, emphasis, line breaks, tables
+  and the space between blocks stay where the book put them, and only the
+  words change.
+- **The book's CSS reaches the band.** `ptApplyCss()` copies the chapter and
+  book CSS, which is written for `#page`, with `#page` changed to `#ptbody`,
+  so a picture keeps its size, a table its borders and a heading its place.
+  A block still carries the computed style of the live block, as before.
+- **Seen in the browser** on *Numerology* (12 pictures in chapter 7, a 10-row
+  table in chapter 5): the diagram is shown above the translated heading, the
+  table keeps its rows and cells and their words are translated, a page turn
+  redraws the band, and closing and reopening it draws again. A highlight
+  made in the band still maps back to the book block.
+- **Cache.** `sw.js` is at `cc-shell-v158`.

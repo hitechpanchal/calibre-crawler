@@ -735,6 +735,12 @@
   :where(#pagetrans .pt-body) blockquote{
     padding-left:14px;border-left:3px solid rgba(0,0,0,.18)}
   :where(#pagetrans .pt-body) pre{white-space:pre-wrap;font-size:.9em}
+  /* The band now holds a copy of the page, so a picture or a table in it must
+     fit the pane. The book's own width still wins when it is smaller. */
+  #pagetrans .pt-body img,
+  #pagetrans .pt-body svg,
+  #pagetrans .pt-body video,
+  #pagetrans .pt-body table { max-width:100%; height:auto; }
   #pagetrans .pt-body:focus{outline:none}
   #pagetrans .pt-msg{color:#8a7f6a;font-style:italic}
 

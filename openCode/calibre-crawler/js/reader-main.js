@@ -3096,13 +3096,15 @@
     } catch (e) {}
   }
 
+  let chapCssText = "";
   function applyChapterCss(css) {
+    chapCssText = css || "";
     if (!chapCssEl) {
       chapCssEl = document.createElement("style");
       chapCssEl.id = "chapcss";
       document.head.insertBefore(chapCssEl, document.head.firstChild);
     }
-    chapCssEl.textContent = css || "";
+    chapCssEl.textContent = chapCssText;
   }
 
   /* ------------------------------ chapters --------------------------- */
@@ -3607,6 +3609,8 @@
   let pageTransOn = false;
   let ptTimer = 0;
   let ptToken = 0;
+  let ptFrag = null;      // the page in view, cloned, pictures and all
+  let ptCssEl = null;
   const ptCache = new Map();
 
   // Every block translated for this book is kept on disk, so a page turn, a
@@ -3780,9 +3784,13 @@
 
   function pageBlocks() {
     const range = pageRange();
+    ptFrag = null;
     if (!range) return [];
     const page = $("page");
+    // The page is cloned whole, so the band can show it as it is: pictures,
+    // tables, rules and spacing stay, and only the words are swapped.
     const frag = range.cloneContents();
+    ptFrag = frag;
     const found = [];
     for (const el of frag.querySelectorAll(PT_BLOCK)) {
       let nested = false;
@@ -3832,7 +3840,7 @@
         tag: b.tag, text: b.text, list: b.list,
         cls: b.el.getAttribute("class") || "",
         sty: src ? blockStyle(src) : "",
-        src: src,
+        src: src, el: b.el,
       };
     });
     if (!blocks.length) {
@@ -3900,36 +3908,78 @@
     return { texts: out, fail: fail };
   }
 
-  // The translation wears the page's own shape: the same tags, in the same
-  // order, with each list item under its own list.
+  // The chapter's CSS is written for #page. The band shows a copy of the page,
+  // so the same rules are repeated for #ptbody: pictures, tables, rules and
+  // spacing then keep the shape they have in the book.
+  function ptApplyCss() {
+    const css = ((bookCss || "") + "\n" + (chapCssText || ""))
+      .replace(/#page(?![A-Za-z0-9_-])/g, "#ptbody");
+    if (!ptCssEl) {
+      ptCssEl = document.createElement("style");
+      ptCssEl.id = "ptcss";
+      document.head.insertBefore(ptCssEl, document.head.firstChild);
+    }
+    ptCssEl.textContent = css;
+  }
+
+  // The words change, the block stays: one text node takes the new words and
+  // the rest are emptied, so the pictures, links, emphasis and line breaks in
+  // the block keep their place.
+  function ptSetText(el, text) {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let n;
+    while ((n = walk.nextNode())) nodes.push(n);
+    if (!nodes.length) {
+      el.appendChild(document.createTextNode(text));
+      return;
+    }
+    nodes[0].nodeValue = text;
+    for (let i = 1; i < nodes.length; i++) nodes[i].nodeValue = "";
+  }
+
+  // The translation wears the page's own shape: the cloned page goes in whole,
+  // and each block keeps its pictures and layout while its words are swapped.
+  // The old way built the band from the text alone, so every image vanished.
   function renderPageTrans(blocks, texts) {
     const body = $("ptbody");
     if (!body) return;
     body.textContent = "";
-    let list = null;
-    blocks.forEach((b, k) => {
-      let el;
-      if (b.tag === "li") {
-        if (!list || list.tagName.toLowerCase() !== b.list) {
-          list = document.createElement(b.list || "ul");
-          body.appendChild(list);
+    const frag = ptFrag;
+    ptFrag = null;
+    if (frag && blocks.length && blocks.every((b) => b.el)) {
+      body.appendChild(frag);
+      blocks.forEach((b, k) => {
+        if (b.cls) b.el.className = b.cls;
+        if (b.sty) b.el.setAttribute("style", b.sty);
+        ptSetText(b.el, texts[k]);
+        // The block it came from, so a highlight made here can mark the book.
+        b.el._ptBlock = b;
+      });
+    } else {
+      // A page with no blocks at all: fall back to plain paragraphs.
+      let list = null;
+      blocks.forEach((b, k) => {
+        let el;
+        if (b.tag === "li") {
+          if (!list || list.tagName.toLowerCase() !== b.list) {
+            list = document.createElement(b.list || "ul");
+            body.appendChild(list);
+          }
+          el = document.createElement("li");
+          list.appendChild(el);
+        } else {
+          list = null;
+          const flat = /^(td|th|dd|dt|figcaption)$/.test(b.tag);
+          el = document.createElement(flat ? "p" : b.tag);
+          body.appendChild(el);
         }
-        el = document.createElement("li");
-        list.appendChild(el);
-      } else {
-        list = null;
-        const flat = /^(td|th|dd|dt|figcaption)$/.test(b.tag);
-        el = document.createElement(flat ? "p" : b.tag);
-        body.appendChild(el);
-      }
-      el.textContent = texts[k];
-      // The page's own type comes across, so the translation is laid out as
-      // the chapter is: same font, size, spacing, alignment and indent.
-      if (b.cls) el.className = b.cls;
-      if (b.sty) el.setAttribute("style", b.sty);
-      // The block it came from, so a highlight made here can mark the book.
-      el._ptBlock = b;
-    });
+        el.textContent = texts[k];
+        if (b.cls) el.className = b.cls;
+        if (b.sty) el.setAttribute("style", b.sty);
+        el._ptBlock = b;
+      });
+    }
     if (!body.childNodes.length) {
       body.innerHTML = '<p class="pt-msg">No text to show.</p>';
     }
@@ -3942,6 +3992,7 @@
     if (!ov || !body || !pageTransOn) return;
     const p = prefs();
     const lang = LANGS.some((l) => l[0] === p.lang) ? p.lang : "hi";
+    ptApplyCss();
     const blocks = pageBlocks();
     const token = ++ptToken;
     if (!blocks.length) {
