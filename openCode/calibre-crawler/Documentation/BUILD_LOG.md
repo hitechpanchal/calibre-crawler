@@ -2000,3 +2000,25 @@ combination nor a fixed key`; restoring it passes.
   `CC.bat`, and the new `.gitignore` keeps it, `browser.txt` and
   `browser-flags.txt` out of git.
 - **Cache.** No app change, so `sw.js` stays at v152.
+
+## Phase 92 - folds travel with the book, five ideas in (2026-12-12)
+
+- **The fold bug is fixed.** The rabbit-ear list lived only in one browser, so
+  another browser, or a cleared profile, opened the same book with no folds.
+  `reader.py` now keeps `folds` in the book record with the highlights and
+  notes, `POST /api/reader/folds` takes the list, and the reader sends it after
+  every change and reads it back on open.
+- **Undo.** A deleted highlight, note, card or word shows Undo in the toast
+  for ten seconds and comes back with the same id.
+- **Loading banner.** `startup_banner()` and a line per library in
+  `counts_for()`. Seen against the real 14 libraries.
+- **Translation cache.** A translated block is kept per book, chapter and
+  language in localStorage, 400 entries at most.
+- **Summary EPUB.** A new EPUB button in the Summary panel; `reader.py` writes
+  the whole notebook as an EPUB 3 with the book's title and authors.
+- **Backup first.** `tools/backup_now.py` wrote
+  `backups/ideas-20261212-0943.zip` (314 files) before the first change.
+- **The list.** `NEXT_IDEAS.md` has the new idea 7 (the summary EPUB), ideas 1,
+  2, 4 and 7 marked done, and every number and cross-reference moved by one.
+  `IMPLEMENTED.md` is the record of this run.
+- **Cache.** `sw.js` is at `cc-shell-v156`.

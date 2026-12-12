@@ -10,7 +10,11 @@ undo.
 
 ---
 
-## 1. Undo for a delete - small
+## 1. Undo for a delete - small - DONE
+
+**State.** Done in `js/reader-main.js`: `toastUndo()` puts an Undo button in
+the toast for ten seconds, and a deleted highlight, note, card or word comes
+back with the same id.
 
 **What.** After you delete a highlight, a note, a card or a word, show
 "Deleted - Undo" in the toast for about ten seconds. Keep the record in
@@ -22,7 +26,11 @@ button and a copy of the record.
 
 ---
 
-## 2. A loading banner while the libraries load - small
+## 2. A loading banner while the libraries load - small - DONE (console)
+
+**State.** Done in `server.py`: `startup_banner()` prints the wordmark, then
+`counts_for()` prints one line per library. Steps 2 and 3 of this idea (a
+splash page, then the in-app banner) are still open, and idea 14 covers them.
 
 **What.** Show a moving wordmark and a line of progress while the server
 counts the books.
@@ -60,7 +68,10 @@ forward and back, so nothing tells you when to study.
 
 ---
 
-## 4. A translation cache per chapter - small
+## 4. A translation cache per chapter - small - DONE
+
+**State.** Done in `js/reader-main.js`: every translated block is kept per
+book, chapter and language in localStorage, capped at 400 entries.
 
 **What.** Keep every translated block by book, chapter and language, and
 redraw from the cache.
@@ -96,7 +107,10 @@ how well you read or study, so it sits below the ideas that do.
 
 ---
 
-## 7. Download the summary as an EPUB - small
+## 7. Download the summary as an EPUB - small - DONE
+
+**State.** Done: `reader.py` builds the EPUB, and the Summary panel has an
+EPUB button beside Markdown and HTML.
 
 **What.** One button in the Summary panel that writes a small EPUB of the
 whole-book summary and the chapter summaries, with the book's title, author
