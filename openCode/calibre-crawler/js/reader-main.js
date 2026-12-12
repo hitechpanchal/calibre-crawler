@@ -3586,6 +3586,52 @@
   let ptToken = 0;
   const ptCache = new Map();
 
+  // Every block translated for this book is kept on disk, so a page turn, a
+  // column change or a theme change redraws the band from the cache instead
+  // of calling Google again for words you already saw. It also keeps working
+  // after a short network drop. The list is capped: the oldest entry goes.
+  const PT_STORE = "crawler.pt." + ENC;
+  const PT_MAX = 400;
+  let ptStore = null;
+
+  function ptLoad() {
+    if (ptStore) return ptStore;
+    try {
+      const v = JSON.parse(localStorage.getItem(PT_STORE));
+      ptStore = v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    } catch (e) { ptStore = {}; }
+    return ptStore;
+  }
+
+  function ptSaveStore() {
+    try {
+      const keys = Object.keys(ptStore);
+      if (keys.length > PT_MAX) {
+        keys.sort((a, b) => (ptStore[a].t || 0) - (ptStore[b].t || 0));
+        keys.slice(0, keys.length - PT_MAX).forEach((k) => { delete ptStore[k]; });
+      }
+      localStorage.setItem(PT_STORE, JSON.stringify(ptStore));
+    } catch (e) {
+      // A full disk is not worth a broken page: start the list again.
+      try { localStorage.removeItem(PT_STORE); } catch (e2) {}
+      ptStore = {};
+    }
+  }
+
+  // The text itself is too long to use as a key, so the key is a hash and the
+  // length. Two different blocks would have to agree on both to clash.
+  function ptHash(text) {
+    let h = 5381;
+    for (let i = 0; i < text.length; i++) {
+      h = ((h * 33) ^ text.charCodeAt(i)) >>> 0;
+    }
+    return h.toString(36) + ":" + text.length.toString(36);
+  }
+
+  function ptStoreKey(lang, text) {
+    return lang + ":" + (cur || 1) + ":" + ptHash(text);
+  }
+
   function caretAt(x, y) {
     if (document.caretRangeFromPoint) return document.caretRangeFromPoint(x, y);
     const p = document.caretPositionFromPoint
@@ -3793,6 +3839,13 @@
     }
     const key = lang + "\u0000" + text;
     if (ptCache.has(key)) return ptCache.get(key);
+    const store = ptLoad();
+    const saved = ptStoreKey(lang, text);
+    if (store[saved] && typeof store[saved].x === "string") {
+      if (ptCache.size > 600) ptCache.clear();
+      ptCache.set(key, store[saved].x);
+      return store[saved].x;
+    }
     const res = await fetch("/api/reader/translate", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -3803,6 +3856,8 @@
     const out = String(data.text || text);
     if (ptCache.size > 600) ptCache.clear();
     ptCache.set(key, out);
+    store[saved] = { x: out, t: Date.now() };
+    ptSaveStore();
     return out;
   }
 
