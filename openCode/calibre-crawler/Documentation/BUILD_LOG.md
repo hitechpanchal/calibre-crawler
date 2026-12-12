@@ -1976,3 +1976,27 @@ combination nor a fixed key`; restoring it passes.
 - **Publishing guide.** `PUBLISHING.md` gives the new count (263), names
   the notebook page and the wordmark, and says `LICENSE` now ships.
 - **Cache.** No app change, so `sw.js` stays at v152.
+
+## Phase 91 - an app window, ungoogled Chromium, and one page about browsers (2026-12-11)
+
+- **The browser list grew.** `choose-browser.bat` now lists Google Chrome,
+  Google Chrome as an app window, Edge, Brave, ungoogled Chromium, ungoogled
+  Chromium as an app window, Firefox, the Windows default browser and an
+  "other path" entry. Ungoogled Chromium is found in the two folders its
+  Windows builds use.
+- **Two entries open an app window.** They save their switches in
+  `browser-flags.txt` beside `browser.txt`, with `$URL` where the address
+  goes: `--app`, an own profile in `profile\`, `--no-first-run`,
+  `--no-default-browser-check`, `--disable-extensions`, `--disable-sync` and
+  `--disable-features=Translate,MediaRouter,OptimizationHints`.
+- **`open_browser()` reads the switches.** `server.py` now also reads
+  `PREVIEW_BROWSER_FLAGS` and starts the browser with one command line, so a
+  quoted profile path survives. With no switches it behaves as before.
+- **One bug, found by a test.** The `$URL` swap in `open-browser.bat` lost its
+  closing `%`, so the whole line was passed as text. Fixed and re-tested: a
+  stand-in browser received `--app=<url>` and the quoted `--user-data-dir`.
+- **One line to change.** The app-window switches live in the `:ob_appmode`
+  label of `open-browser.bat`. The profile folder is `profile\` beside
+  `CC.bat`, and the new `.gitignore` keeps it, `browser.txt` and
+  `browser-flags.txt` out of git.
+- **Cache.** No app change, so `sw.js` stays at v152.

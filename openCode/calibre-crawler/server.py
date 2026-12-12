@@ -4195,12 +4195,20 @@ def open_browser(url: str) -> None:
     """Open url in the browser the launcher picked, else the Windows default.
 
     open-browser.bat exports PREVIEW_BROWSER with the .exe the user chose;
-    webbrowser.open alone would always land in the default browser.
+    webbrowser.open alone would always land in the default browser. A pick
+    that wanted an app window also exports PREVIEW_BROWSER_FLAGS: the extra
+    switches, with $URL where the address goes.
     """
     exe = os.environ.get("PREVIEW_BROWSER", "").strip()
+    flags = os.environ.get("PREVIEW_BROWSER_FLAGS", "").strip()
     if exe:
         try:
-            subprocess.Popen([exe, url])
+            if flags:
+                # one string, not a list: Windows keeps the quotes inside it
+                # as typed, and the flags may hold a quoted profile path.
+                subprocess.Popen(f'"{exe}" ' + flags.replace("$URL", url))
+            else:
+                subprocess.Popen([exe, url])
             return
         except OSError:
             pass

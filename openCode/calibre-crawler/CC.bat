@@ -8,7 +8,8 @@ rem  running anything, so a plain "where python" says yes when the answer is no.
 rem  Every candidate is therefore asked to run a line of Python before it is used.
 rem
 rem  It asks nothing. The page opens in the browser picked last time (browser.txt)
-rem  or in the Windows default. To choose one:
+rem  or in the Windows default. An app-window choice also leaves its switches in
+rem  browser-flags.txt. To choose one:
 rem
 rem      CC.bat --choose-browser
 rem ---------------------------------------------------------------------------
@@ -27,12 +28,15 @@ call "%~dp0open-browser.bat" --choose
 rem echo. keeps an empty answer (the Windows default) an empty line instead of
 rem writing "ECHO is off." into the file.
 >"%~dp0browser.txt" echo.%PREVIEW_BROWSER%
+>"%~dp0browser-flags.txt" echo.%PREVIEW_BROWSER_FLAGS%
 shift
 
 :usebrowser
 if defined PREVIEW_BROWSER goto :run
 if not exist "%~dp0browser.txt" goto :run
 for /f "usebackq delims=" %%B in ("%~dp0browser.txt") do set "PREVIEW_BROWSER=%%B"
+if not exist "%~dp0browser-flags.txt" goto :run
+for /f "usebackq delims=" %%F in ("%~dp0browser-flags.txt") do set "PREVIEW_BROWSER_FLAGS=%%F"
 
 :run
 %PY% server.py --open %*

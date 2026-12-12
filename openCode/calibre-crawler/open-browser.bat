@@ -14,9 +14,17 @@ rem  --choose sets BROWSER_EXE in the caller ("" = Windows default) and exports
 rem  PREVIEW_BROWSER, which the Python apps here read. That lets a launcher ask
 rem  first and open the page a few seconds later, once the server is up.
 rem
+rem  The two "app window" entries also export PREVIEW_BROWSER_FLAGS: extra
+rem  switches for the browser, with $URL where the address goes. CC.bat saves
+rem  that line in browser-flags.txt. An app window has no tabs and no address
+rem  bar, and the flags give it its own profile folder (profile\ beside this
+rem  file), so it never mixes with your normal browsing.
+rem
 rem  Skip the question for one run:
 rem    set PREVIEW_BROWSER=default
 rem    set PREVIEW_BROWSER=D:\path\to\another-browser.exe
+rem    set PREVIEW_BROWSER=D:\path\to\chrome.exe
+rem    set PREVIEW_BROWSER_FLAGS=--app=$URL --no-first-run
 rem ===========================================================================
 
 if /i "%~1"=="--choose" goto :ob_choose_only
@@ -44,11 +52,20 @@ goto :ob_launch
 rem a start/cmd/call chain can arrive as ""http://..."" - drop stray quotes
 set "OPEN_URL=%OPEN_URL:"=%"
 if defined OPEN_DELAY call :ob_wait %OPEN_DELAY%
-if defined BROWSER_EXE (
-  start "" "%BROWSER_EXE%" "%OPEN_URL%"
-) else (
-  start "" "%OPEN_URL%"
-)
+if not defined BROWSER_EXE goto :ob_launch_default
+if not defined PREVIEW_BROWSER_FLAGS goto :ob_launch_plain
+rem call set does the $URL swap: the first pass fills in the address, the second
+rem one replaces $URL inside the saved switch line.
+call set "OB_LAUNCH=%%PREVIEW_BROWSER_FLAGS:$URL=%OPEN_URL%%%"
+start "" "%BROWSER_EXE%" %OB_LAUNCH%
+exit /b 0
+
+:ob_launch_plain
+start "" "%BROWSER_EXE%" "%OPEN_URL%"
+exit /b 0
+
+:ob_launch_default
+start "" "%OPEN_URL%"
 exit /b 0
 
 :ob_usage
@@ -70,43 +87,64 @@ if defined PREVIEW_BROWSER goto :ob_env_pick
 call :ob_find OB_CHROME chrome.exe "%ProgramFiles%\Google\Chrome\Application\chrome.exe" "%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe" "%LocalAppData%\Google\Chrome\Application\chrome.exe"
 call :ob_find OB_EDGE msedge.exe "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" "%LocalAppData%\Microsoft\Edge\Application\msedge.exe"
 call :ob_find OB_BRAVE brave.exe "%ProgramFiles%\BraveSoftware\Brave-Browser\Application\brave.exe" "%ProgramFiles(x86)%\BraveSoftware\Brave-Browser\Application\brave.exe" "%LocalAppData%\BraveSoftware\Brave-Browser\Application\brave.exe"
+rem ungoogled-chromium keeps Google's file name (chrome.exe) and uses one of
+rem these two folders on Windows. chromium.exe is the name of the odd build.
+call :ob_find OB_CHROMIUM chromium.exe "%LocalAppData%\Chromium\Application\chrome.exe" "%ProgramFiles%\Chromium\Application\chrome.exe" "%LocalAppData%\ungoogled-chromium\chrome.exe" "%ProgramFiles%\ungoogled-chromium\chrome.exe" "%LocalAppData%\Chromium\Application\chromium.exe"
 call :ob_find OB_FIREFOX firefox.exe "%ProgramFiles%\Mozilla Firefox\firefox.exe" "%ProgramFiles(x86)%\Mozilla Firefox\firefox.exe"
 
 :ob_menu
+set "OB_ARGS="
 echo.
 echo   Which browser should the preview open in?
 echo.
 call :ob_row 1 "Google Chrome" OB_CHROME
-call :ob_row 2 "Microsoft Edge" OB_EDGE
-call :ob_row 3 "Brave" OB_BRAVE
-call :ob_row 4 "Firefox" OB_FIREFOX
-echo     5  Windows default browser
-echo     6  Other browser - type its .exe path
+call :ob_row 2 "Google Chrome - app window, own profile" OB_CHROME
+call :ob_row 3 "Microsoft Edge" OB_EDGE
+call :ob_row 4 "Brave" OB_BRAVE
+call :ob_row 5 "Ungoogled Chromium" OB_CHROMIUM
+call :ob_row 6 "Ungoogled Chromium - app window, own profile" OB_CHROMIUM
+call :ob_row 7 "Firefox" OB_FIREFOX
+echo     8  Windows default browser
+echo     9  Other browser - type its .exe path
 echo.
 set "OB_PICK="
-set /p "OB_PICK=  Choice [1-6, Enter = 5]: "
-if not defined OB_PICK set "OB_PICK=5"
+set /p "OB_PICK=  Choice [1-9, Enter = 8]: "
+if not defined OB_PICK set "OB_PICK=8"
 
 if "%OB_PICK%"=="1" (
   call :ob_use OB_CHROME "Google Chrome"
   if errorlevel 1 goto :ob_menu
 )
 if "%OB_PICK%"=="2" (
+  call :ob_use OB_CHROME "Google Chrome, app window"
+  if errorlevel 1 goto :ob_menu
+  call :ob_appmode
+)
+if "%OB_PICK%"=="3" (
   call :ob_use OB_EDGE "Microsoft Edge"
   if errorlevel 1 goto :ob_menu
 )
-if "%OB_PICK%"=="3" (
+if "%OB_PICK%"=="4" (
   call :ob_use OB_BRAVE "Brave"
   if errorlevel 1 goto :ob_menu
 )
-if "%OB_PICK%"=="4" (
+if "%OB_PICK%"=="5" (
+  call :ob_use OB_CHROMIUM "Ungoogled Chromium"
+  if errorlevel 1 goto :ob_menu
+)
+if "%OB_PICK%"=="6" (
+  call :ob_use OB_CHROMIUM "Ungoogled Chromium, app window"
+  if errorlevel 1 goto :ob_menu
+  call :ob_appmode
+)
+if "%OB_PICK%"=="7" (
   call :ob_use OB_FIREFOX "Firefox"
   if errorlevel 1 goto :ob_menu
 )
-if "%OB_PICK%"=="6" goto :ob_other
+if "%OB_PICK%"=="9" goto :ob_other
 
-if not "%OB_PICK%"=="1" if not "%OB_PICK%"=="2" if not "%OB_PICK%"=="3" if not "%OB_PICK%"=="4" if not "%OB_PICK%"=="5" (
-  echo   Please type a number from 1 to 6.
+if not "%OB_PICK%"=="1" if not "%OB_PICK%"=="2" if not "%OB_PICK%"=="3" if not "%OB_PICK%"=="4" if not "%OB_PICK%"=="5" if not "%OB_PICK%"=="6" if not "%OB_PICK%"=="7" if not "%OB_PICK%"=="8" (
+  echo   Please type a number from 1 to 9.
   goto :ob_menu
 )
 
@@ -114,6 +152,16 @@ if not "%OB_PICK%"=="1" if not "%OB_PICK%"=="2" if not "%OB_PICK%"=="3" if not "
 echo.
 echo   Opening in %BROWSER_NAME%.
 set "PREVIEW_BROWSER=%BROWSER_EXE%"
+set "PREVIEW_BROWSER_FLAGS=%OB_ARGS%"
+goto :eof
+
+rem ---------------------------------------------------------------------------
+rem  The app-window switches. $URL is replaced by the address at launch.
+rem  Edit this line to add or remove a switch; the rest are plain Chrome
+rem  switches, so they work in Chrome, Edge and ungoogled-chromium.
+rem ---------------------------------------------------------------------------
+:ob_appmode
+set "OB_ARGS=--app=$URL --user-data-dir="%~dp0profile" --no-first-run --no-default-browser-check --disable-extensions --disable-sync --disable-features=Translate,MediaRouter,OptimizationHints"
 goto :eof
 
 :ob_other
