@@ -2766,6 +2766,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_summary(payload)
         if path == "/api/reader/translate":
             return self._reader_translate(payload)
+        if path == "/api/reader/folds":
+            return self._reader_folds(payload)
         if path == "/api/reader/position":
             return self._reader_position(payload)
         if path == "/api/reader/prefs":
@@ -3383,6 +3385,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(400, str(exc))
         return self._json({"ok": True, "imported": imported,
                            "state": book_reader.book_state(key)})
+
+    def _reader_folds(self, payload):
+        """Save this book's folds, so every browser shows the same corners."""
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        try:
+            return self._json({"ok": True, "folds": book_reader.save_folds(
+                key, payload.get("folds") or [])})
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
 
     def _reader_position(self, payload):
         key = str(payload.get("key", ""))

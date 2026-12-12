@@ -2011,8 +2011,37 @@
     } catch (e) {}
     return [];
   }
-  function saveFolds(arr) { try { localStorage.setItem(FOLDS_KEY,
-    JSON.stringify(arr || [])); } catch (e) {} }
+  // A fold belongs to the book, not to one browser. The list is saved with
+  // the highlights and notes on the server, and the browser copy below stays
+  // only as a fast first paint. Without this, a second browser (or a cleared
+  // profile) opened the same book with no corners folded.
+  let foldPushTimer = 0;
+  function pushFolds(list) {
+    if (!KEY) return;
+    const copy = (list || []).slice();
+    clearTimeout(foldPushTimer);
+    foldPushTimer = setTimeout(() => {
+      api("/api/reader/folds", { key: KEY, folds: copy }).catch(() => {});
+    }, 500);
+  }
+  function saveFolds(arr) {
+    const list = arr || [];
+    try { localStorage.setItem(FOLDS_KEY, JSON.stringify(list)); } catch (e) {}
+    pushFolds(list);
+  }
+  // Called once when the book opens. The book record wins, because it is the
+  // list every browser sees; the first time, this browser's own list goes up.
+  function adoptServerFolds(remote) {
+    let local = [];
+    try { local = JSON.parse(localStorage.getItem(FOLDS_KEY)) || []; } catch (e) {}
+    if (Array.isArray(remote) && remote.length) {
+      try {
+        localStorage.setItem(FOLDS_KEY, JSON.stringify(remote));
+      } catch (e) {}
+      return;
+    }
+    if (Array.isArray(local) && local.length) pushFolds(local);
+  }
 
   function foldPage() {
     const g = colGeom();
@@ -8822,6 +8851,8 @@
     }
     M = data;
     st = data.state || st;
+    // Folds come back with the book, so another browser sees the same corners.
+    adoptServerFolds(st && st.folds);
     // This book's settings win over the browser-wide copy. On first open the
     // global look is copied to the book so later changes stay book-specific.
     bookPrefsReady = true;

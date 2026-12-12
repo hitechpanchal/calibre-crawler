@@ -125,7 +125,7 @@ def _save(data: dict) -> None:
 
 def _empty_entry() -> dict:
     return {"annotations": [], "notes": [], "cards": [], "vocab": [],
-            "last": {}, "progress": {}, "prefs": {},
+            "folds": [], "last": {}, "progress": {}, "prefs": {},
             "summary": {"overview": "", "chapters": []}}
 
 
@@ -185,6 +185,7 @@ def book_state(key: str) -> dict:
         "notes": [dict(n) for n in (ent.get("notes") or [])],
         "cards": [dict(c) for c in (ent.get("cards") or [])],
         "vocab": [_normalize_vocab(v) for v in (ent.get("vocab") or [])],
+        "folds": [dict(f) for f in (ent.get("folds") or [])],
         "last": dict(ent.get("last") or {}),
         "progress": dict(ent.get("progress") or {}),
         "prefs": dict(ent.get("prefs") or {}),
@@ -241,6 +242,7 @@ def _mutate(key: str, fn):
         ent.setdefault("notes", [])
         ent.setdefault("cards", [])
         ent.setdefault("vocab", [])
+        ent.setdefault("folds", [])
         ent.setdefault("prefs", {})
         ent.setdefault("summary", {"overview": "", "chapters": []})
         result = fn(ent)
@@ -805,6 +807,32 @@ def progress_of(key: str) -> tuple[float, float]:
     return pct, stamp
 
 
+def _clean_anchor(anchor) -> dict | None:
+    """A text-node path and offset, as the reader sends it.
+
+    The path says where the words are in the chapter and the offset says which
+    character; `dy` and the first words of the text are hints for a second
+    try. Anything outside the limits is dropped, because this comes from the
+    browser.
+    """
+    if not isinstance(anchor, dict):
+        return None
+    path = anchor.get("path")
+    if not isinstance(path, list) or not path or len(path) > 64:
+        return None
+    if not all(isinstance(i, int) and not isinstance(i, bool)
+               and 0 <= i < 100000 for i in path):
+        return None
+    try:
+        at = max(0, min(1000000, int(anchor.get("offset") or 0)))
+        dy = max(-100000.0, min(100000.0, float(anchor.get("dy") or 0)))
+    except (TypeError, ValueError):
+        at, dy = 0, 0.0
+    text = anchor.get("text")
+    text = text[:40] if isinstance(text, str) else ""
+    return {"path": path, "offset": at, "dy": round(dy, 1), "text": text}
+
+
 def save_position(key: str, chapter: int, offset: float, total: int = 0,
                   anchor=None, percent=None) -> dict:
     """Remember where the reader is, and keep the progress of the book.
@@ -821,21 +849,7 @@ def save_position(key: str, chapter: int, offset: float, total: int = 0,
     except (TypeError, ValueError):
         chapter, offset, total = 1, 0.0, 0
 
-    spot = None
-    if isinstance(anchor, dict):
-        path = anchor.get("path")
-        if isinstance(path, list) and 0 < len(path) <= 64 and all(
-                isinstance(i, int) and not isinstance(i, bool)
-                and 0 <= i < 100000 for i in path):
-            try:
-                at = max(0, min(1000000, int(anchor.get("offset") or 0)))
-                dy = max(-100000.0, min(100000.0, float(anchor.get("dy") or 0)))
-            except (TypeError, ValueError):
-                at, dy = 0, 0.0
-            text = anchor.get("text")
-            text = text[:40] if isinstance(text, str) else ""
-            spot = {"path": path, "offset": at, "dy": round(dy, 1),
-                    "text": text}
+    spot = _clean_anchor(anchor)
 
     def work(ent: dict) -> dict:
         now = time.strftime("%Y-%m-%dT%H:%M:%S")
@@ -877,6 +891,49 @@ def set_finished(key: str, on: bool = True) -> dict:
         prog.setdefault("updated", time.strftime("%Y-%m-%dT%H:%M:%S"))
         ent["progress"] = prog
         return dict(prog)
+
+    return _mutate(key, work)
+
+
+MAX_FOLDS = 500
+MAX_FOLD_PREVIEW = 120
+
+
+def save_folds(key: str, raw) -> list[dict]:
+    """Keep this book's rabbit-ear folds in the book record.
+
+    A fold used to live only in the browser that made it (localStorage), so a
+    second browser, or a cleared profile, lost every corner. The list now
+    travels in reader-state.json beside the highlights and notes, and the
+    reader keeps its browser copy as a fast first paint.
+    """
+    items = raw if isinstance(raw, list) else []
+    out: list[dict] = []
+    for item in items[:MAX_FOLDS]:
+        if not isinstance(item, dict):
+            continue
+        try:
+            fid = int(item.get("id") or 0)
+            chapter = max(1, int(item.get("c") or 1))
+            ratio = min(1.0, max(0.0, float(item.get("r") or 0)))
+            page = max(0, int(item.get("p") or 0))
+            left = max(0.0, float(item.get("sl") or 0))
+            created = max(0, int(item.get("created") or 0))
+        except (TypeError, ValueError):
+            continue
+        fold = {"id": fid, "c": chapter, "r": round(ratio, 4), "p": page,
+                "sl": round(left, 1),
+                "color": str(item.get("color") or "red")[:24],
+                "created": created,
+                "preview": str(item.get("preview") or "")[:MAX_FOLD_PREVIEW]}
+        anchor = _clean_anchor(item.get("anchor"))
+        if anchor:
+            fold["anchor"] = anchor
+        out.append(fold)
+
+    def work(ent: dict) -> list[dict]:
+        ent["folds"] = [dict(f) for f in out]
+        return [dict(f) for f in out]
 
     return _mutate(key, work)
 
