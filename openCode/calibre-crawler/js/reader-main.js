@@ -41,12 +41,39 @@
     el.title = on ? onTitle : offTitle;
   }
 
+  let toastSeq = 0;
   function toast(msg) {
     const t = $("toast");
+    toastSeq++;
     t.textContent = msg;
     t.classList.add("on");
     clearTimeout(toast._t);
     toast._t = setTimeout(() => t.classList.remove("on"), 2600);
+  }
+
+  // A delete can be taken back. The toast holds one button and the record
+  // waits in memory, so one wrong click does not cost a highlight you wrote.
+  function toastUndo(msg, label, run, ms) {
+    const t = $("toast");
+    if (!t) { toast(msg); return; }
+    const mine = ++toastSeq;
+    clearTimeout(toast._t);
+    t.innerHTML = '<span>' + esc(msg) + '</span> ' +
+      '<button type="button" class="undobtn">' + esc(label) + '</button>';
+    t.classList.add("on");
+    const end = () => {
+      if (toastSeq !== mine) return;
+      t.classList.remove("on");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => { if (toastSeq === mine) t.innerHTML = ""; }, 260);
+    };
+    const btn = t.querySelector(".undobtn");
+    if (btn) btn.addEventListener("click", () => {
+      if (toastSeq !== mine) return;
+      end();
+      run();
+    });
+    toast._t = setTimeout(end, ms || 10000);
   }
 
   async function api(url, body) {
@@ -4630,22 +4657,47 @@
   }
 
   async function removeAnn(id) {
+    const gone = ((st && st.annotations) || []).find((a) => a.id === id);
     try {
       const data = await api("/api/reader/annotation", { key: KEY, op: "delete", id: id });
       st = data.state;
       applyHighlights();
       renderMarks();
       closeBars();
-      toast("Highlight removed.");
+      if (gone) toastUndo("Highlight removed.", "Undo", () => restoreAnn(gone));
+      else toast("Highlight removed.");
+    } catch (e) { toast(e.message); }
+  }
+
+  async function restoreAnn(ann) {
+    try {
+      const data = await api("/api/reader/annotation",
+        { key: KEY, op: "add", ann: ann });
+      st = data.state;
+      applyHighlights();
+      renderMarks();
+      toast("Highlight is back.");
     } catch (e) { toast(e.message); }
   }
 
   async function removeNote(id) {
+    const gone = ((st && st.notes) || []).find((n) => n.id === id);
     try {
       const data = await api("/api/reader/note", { key: KEY, op: "delete", id: id });
       st = data.state;
       renderMarks();
-      toast("Note removed.");
+      if (gone) toastUndo("Note removed.", "Undo", () => restoreNote(gone));
+      else toast("Note removed.");
+    } catch (e) { toast(e.message); }
+  }
+
+  async function restoreNote(note) {
+    try {
+      const data = await api("/api/reader/note",
+        { key: KEY, op: "add", note: note });
+      st = data.state;
+      renderMarks();
+      toast("Note is back.");
     } catch (e) { toast(e.message); }
   }
 
@@ -7341,11 +7393,23 @@
   }
 
   async function removeCard(id) {
+    const gone = cards().find((c) => c.id === id);
     try {
       const data = await api("/api/reader/card", { key: KEY, op: "delete", id: id });
       st = data.state;
       renderMarks();
-      toast("Card deleted.");
+      if (gone) toastUndo("Card deleted.", "Undo", () => restoreCard(gone));
+      else toast("Card deleted.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function restoreCard(card) {
+    try {
+      const data = await api("/api/reader/card",
+        { key: KEY, op: "add", card: card });
+      st = data.state;
+      renderMarks();
+      toast("Card is back.");
     } catch (err) { toast(err.message); }
   }
 
@@ -7527,12 +7591,24 @@
   }
 
   async function removeVocab(id) {
+    const gone = vocab().find((v) => v.id === id);
     try {
       const data = await api("/api/reader/vocab",
         { key: KEY, op: "delete", id: id });
       st = data.state;
       renderMarks();
-      toast("Word removed.");
+      if (gone) toastUndo("Word removed.", "Undo", () => restoreVocab(gone));
+      else toast("Word removed.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function restoreVocab(word) {
+    try {
+      const data = await api("/api/reader/vocab",
+        { key: KEY, op: "add", card: word });
+      st = data.state;
+      renderMarks();
+      toast("Word is back.");
     } catch (err) { toast(err.message); }
   }
 
