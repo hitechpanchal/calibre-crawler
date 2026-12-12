@@ -900,39 +900,68 @@ MAX_FOLDS = 500
 MAX_FOLD_PREVIEW = 120
 
 
-def save_folds(key: str, raw) -> list[dict]:
-    """Keep this book's rabbit-ear folds in the book record.
+def _clean_fold(item) -> dict | None:
+    """One fold as the reader sends it, or None when it is not usable."""
+    if not isinstance(item, dict):
+        return None
+    try:
+        fid = int(item.get("id") or 0)
+        chapter = max(1, int(item.get("c") or 1))
+        ratio = min(1.0, max(0.0, float(item.get("r") or 0)))
+        page = max(0, int(item.get("p") or 0))
+        left = max(0.0, float(item.get("sl") or 0))
+        created = max(0, int(item.get("created") or 0))
+    except (TypeError, ValueError):
+        return None
+    if fid <= 0:
+        return None
+    fold = {"id": fid, "c": chapter, "r": round(ratio, 4), "p": page,
+            "sl": round(left, 1),
+            "color": str(item.get("color") or "red")[:24],
+            "created": created,
+            "preview": str(item.get("preview") or "")[:MAX_FOLD_PREVIEW]}
+    anchor = _clean_anchor(item.get("anchor"))
+    if anchor:
+        fold["anchor"] = anchor
+    return fold
+
+
+def save_folds(key: str, raw, remove=None) -> list[dict]:
+    """Merge this book's rabbit-ear folds by id into the book record.
 
     A fold used to live only in the browser that made it (localStorage), so a
     second browser, or a cleared profile, lost every corner. The list now
     travels in reader-state.json beside the highlights and notes, and the
     reader keeps its browser copy as a fast first paint.
+
+    The list merges instead of replacing it: each fold arrives with its own
+    id, and `remove` names the ids this browser took away. Two browsers open
+    on one book can then fold and unfold apart without wiping each other.
     """
     items = raw if isinstance(raw, list) else []
-    out: list[dict] = []
+    changed: dict[int, dict] = {}
     for item in items[:MAX_FOLDS]:
-        if not isinstance(item, dict):
-            continue
+        fold = _clean_fold(item)
+        if fold:
+            changed[fold["id"]] = fold
+    gone: set[int] = set()
+    for value in (remove if isinstance(remove, list) else [])[:MAX_FOLDS]:
         try:
-            fid = int(item.get("id") or 0)
-            chapter = max(1, int(item.get("c") or 1))
-            ratio = min(1.0, max(0.0, float(item.get("r") or 0)))
-            page = max(0, int(item.get("p") or 0))
-            left = max(0.0, float(item.get("sl") or 0))
-            created = max(0, int(item.get("created") or 0))
+            gone.add(int(value))
         except (TypeError, ValueError):
             continue
-        fold = {"id": fid, "c": chapter, "r": round(ratio, 4), "p": page,
-                "sl": round(left, 1),
-                "color": str(item.get("color") or "red")[:24],
-                "created": created,
-                "preview": str(item.get("preview") or "")[:MAX_FOLD_PREVIEW]}
-        anchor = _clean_anchor(item.get("anchor"))
-        if anchor:
-            fold["anchor"] = anchor
-        out.append(fold)
 
     def work(ent: dict) -> list[dict]:
+        merged: dict[int, dict] = {}
+        for old in (ent.get("folds") or []):
+            keep = _clean_fold(old)
+            if keep:
+                merged[keep["id"]] = keep
+        merged.update(changed)
+        for fid in gone:
+            merged.pop(fid, None)
+        out = sorted(merged.values(), key=lambda f: f.get("created") or 0)
+        out = out[-MAX_FOLDS:]
         ent["folds"] = [dict(f) for f in out]
         return [dict(f) for f in out]
 

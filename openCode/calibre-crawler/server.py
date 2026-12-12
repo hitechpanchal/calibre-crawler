@@ -3425,7 +3425,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, "unknown book")
         try:
             return self._json({"ok": True, "folds": book_reader.save_folds(
-                key, payload.get("folds") or [])})
+                key, payload.get("folds") or [],
+                payload.get("remove") or [])})
         except book_reader.Unsupported as exc:
             return self._error(400, str(exc))
 

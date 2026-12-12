@@ -2033,7 +2033,7 @@
     } catch (e) {}
     try {
       const old = JSON.parse(localStorage.getItem("crawler.fold." + ENC));
-      if (old) { const arr = [old]; saveFolds(arr);
+      if (old) { const arr = [old]; saveFolds(arr, arr);
         localStorage.removeItem("crawler.fold." + ENC); return arr; }
     } catch (e) {}
     return [];
@@ -2042,19 +2042,40 @@
   // the highlights and notes on the server, and the browser copy below stays
   // only as a fast first paint. Without this, a second browser (or a cleared
   // profile) opened the same book with no corners folded.
+  // Only this browser's own changes go up: the folds it made or recoloured,
+  // and the ids it took away. A whole list from a stale browser would put back
+  // a corner the other one removed, so the two cannot wipe each other.
   let foldPushTimer = 0;
-  function pushFolds(list) {
+  let foldTouch = new Map();
+  let foldRemove = new Set();
+  function flushFolds() {
     if (!KEY) return;
-    const copy = (list || []).slice();
-    clearTimeout(foldPushTimer);
-    foldPushTimer = setTimeout(() => {
-      api("/api/reader/folds", { key: KEY, folds: copy }).catch(() => {});
-    }, 500);
+    const touch = Array.from(foldTouch.values());
+    const remove = Array.from(foldRemove);
+    foldTouch = new Map();
+    foldRemove = new Set();
+    if (!touch.length && !remove.length) return;
+    api("/api/reader/folds", { key: KEY, folds: touch, remove: remove })
+      .catch(() => {});
   }
-  function saveFolds(arr) {
+  function pushFolds(changed, remove) {
+    if (!KEY) return;
+    (changed || []).forEach((f) => {
+      if (f && f.id) foldTouch.set(f.id, f);
+    });
+    (remove || []).forEach((id) => {
+      foldRemove.add(id);
+      foldTouch.delete(id);
+    });
+    clearTimeout(foldPushTimer);
+    foldPushTimer = setTimeout(flushFolds, 500);
+  }
+  // `changed` holds the folds this browser just made or recoloured, and
+  // `remove` the ids it just unfolded.
+  function saveFolds(arr, changed, remove) {
     const list = arr || [];
     try { localStorage.setItem(FOLDS_KEY, JSON.stringify(list)); } catch (e) {}
-    pushFolds(list);
+    pushFolds(changed, remove);
   }
   // Called once when the book opens. The book record wins, because it is the
   // list every browser sees; the first time, this browser's own list goes up.
@@ -2137,7 +2158,7 @@
     if (f) {
       const list = loadFolds();
       const hit = list.find((x) => x.id === f.id);
-      if (hit) { hit.color = value; saveFolds(list); }
+      if (hit) { hit.color = value; saveFolds(list, [hit]); }
       if (!quiet) toast("Fold colour changed.");
     } else if (!quiet) {
       toast("New folds will use this colour.");
@@ -2203,22 +2224,24 @@
     const ratio = scrollRatio();
     const idx = list.findIndex((f) => foldIsHere(f));
     if (idx >= 0) {
+      const gone = list[idx].id;
       list.splice(idx, 1);
-      saveFolds(list);
+      saveFolds(list, null, [gone]);
       toast("Fold removed");
     } else {
-      list.push({ id: Date.now(), c: cur, r: ratio,
+      const made = { id: Date.now(), c: cur, r: ratio,
         p: spread ? foldPage() : 1, sl: scroller.scrollLeft,
         color: prefs().foldcolor || "red",
-        created: Date.now(), preview: pageSnippet(), anchor: positionAnchor() });
-      saveFolds(list);
+        created: Date.now(), preview: pageSnippet(), anchor: positionAnchor() };
+      list.push(made);
+      saveFolds(list, [made]);
       toast("Corner folded · " + bookPct() + "% of the book");
     }
     paintFold();
   }
 
   function removeFold(id) {
-    saveFolds(loadFolds().filter((f) => f.id !== id));
+    saveFolds(loadFolds().filter((f) => f.id !== id), null, [id]);
     paintFold(); toast("Bookmark removed");
   }
 

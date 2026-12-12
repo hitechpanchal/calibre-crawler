@@ -2022,3 +2022,23 @@ combination nor a fixed key`; restoring it passes.
   2, 4 and 7 marked done, and every number and cross-reference moved by one.
   `IMPLEMENTED.md` is the record of this run.
 - **Cache.** `sw.js` is at `cc-shell-v156`.
+
+## Phase 93 - folds merge by id, so two browsers cannot wipe each other (2026-12-12)
+
+- **The hole.** `POST /api/reader/folds` replaced the whole list with what one
+  browser sent. Two browsers on one book, each with its own copy, overwrote
+  each other: the last to save won and the other's folds went.
+- **Merge on the server.** `save_folds()` keeps the folds already in the book
+  record, adds or changes the folds it is given by their `id`, and drops the
+  ids named in `remove` (the route passes `payload["remove"]`). `_clean_fold()`
+  is the one place a fold is checked, and an id of 0 or less is refused. The
+  list stays sorted by `created` and stays capped at `MAX_FOLDS`.
+- **Only the change goes up.** `saveFolds()` takes the folds this browser just
+  made or recoloured and the ids it unfolded; `pushFolds()` buffers both for
+  half a second and sends them together. A stale full list can no longer put
+  back a corner the other browser removed; an old client that still sends a
+  full list now merges instead of wiping.
+- **Checked with two clients** through the real route on a temp state file:
+  A folds, B folds, both stay; B recolours its fold and A's colour is kept; A
+  unfolds and B's fold stays; a bad id in `remove` is ignored; the cap keeps
+  the newest 500. `sw.js` is at `cc-shell-v157`.

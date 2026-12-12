@@ -20,15 +20,24 @@ folds. Now:
   `user/reader-state.json`, beside the highlights, notes, cards and words.
 - `save_folds()` checks every field before it is written, and
   `book_state()` returns the list with the rest of the book.
-- `POST /api/reader/folds` is the new route; the reader sends the whole list
-  half a second after a change.
+- `POST /api/reader/folds` is the new route.
 - On open, the book copy wins. The first time, the browser's own list goes up,
   so the folds already in this browser are not lost.
 
 The browser copy stays as a fast first paint. It is no longer the truth.
 
+**Later fix, two browsers.** The first version had the reader send its whole
+list, so the last browser to save replaced the list of the other one. Now the
+server merges by fold id: each fold carries its own id, `save_folds()` keeps
+the folds it already has and only adds or changes the ones it is given, and a
+list of `remove` ids takes folds away. `removeFold()` in the reader marks that
+one id, and the reader sends only the folds it made or recoloured and the ids
+it unfolded. Two browsers can then fold and unfold apart, and a stale list
+cannot put a removed corner back.
+
 **To check by hand:** fold a corner in one browser, open the same book in a
-second browser, and look at the Folds panel.
+second browser, and look at the Folds panel. Fold one page there, then reload
+the first browser: both corners are there.
 
 ## 2. Undo for a delete - idea 1
 
