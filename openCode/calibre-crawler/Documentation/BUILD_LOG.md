@@ -2064,3 +2064,29 @@ combination nor a fixed key`; restoring it passes.
   redraws the band, and closing and reopening it draws again. A highlight
   made in the band still maps back to the book block.
 - **Cache.** `sw.js` is at `cc-shell-v158`.
+
+## Phase 95 - the emphasis and the link keep their words (2026-12-12)
+
+- **The bug.** The words of a block all went into its first text place, so a
+  bold word, an italic word or a link lost its place: the emphasis stayed on
+  a word at the start and the rest of the sentence came after it.
+- **The inline parts go to Google inside markers.** `ptPlan()` finds the
+  outermost inline part of each text place (a bold, an italic, a link, a
+  span) and builds the same words with every part inside `<xN>...</xN>`.
+  Google keeps those markers and puts them around the words that belong to
+  the part; a test of the real endpoint kept them in place.
+- **The answer says where the words go.** `ptFill()` takes the words between
+  each marker pair and gives them to that part alone, so the italic holds the
+  translation of the italic word. The words outside the markers go to the
+  plain runs between them.
+- **No marker, no harm.** A block over 3700 characters, or an answer that
+  lost or moved a marker, falls back to `ptSpread()`, which shares the words
+  by the length of the parts and keeps every part in order. Marker text is
+  removed from the page in both paths.
+- **Space between parts.** A part keeps the leading and trailing space of the
+  words it replaced, so two parts never run one word into the next.
+- **Seen in the browser** on *Numerology*: the italic around *kshatriya* now
+  reads the Hindi word for *kshatriya*, in the middle of the sentence where
+  the book put it; the paragraph above it keeps its space and its line
+  breaks, no marker text shows, and the console has no error.
+- **Cache.** `sw.js` is at `cc-shell-v162`.

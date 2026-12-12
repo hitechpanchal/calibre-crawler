@@ -698,7 +698,8 @@ Last checked: 2026-12-01.
 
 | Asked for | Status | Where |
 |-----------|--------|-------|
-| Keep the page formatting | done | `pageBlocks()` returns one block per paragraph, heading, list item, quote or cell; `renderPageTrans()` rebuilds the tags |
+| Keep the page formatting | done | `pageBlocks()` clones the page in view; `renderPageTrans()` puts the clone in the band and `ptSetText()` swaps only the words |
+| Keep a bold word, an italic word or a link in its place | done | `ptPlan()` sends each inline part inside `<xN>` markers; `ptFill()` puts the words Google gives back into that part, and shares by length if a marker is lost |
 | Translate the next page on a turn | done | Prev/Next call `step()`; `ptFollow()` waits 650 ms after a scroll and translates the page it stopped on |
 | Keep translating as pages turn | done | keyboard turns and chapter changes keep `pageTransOn`, and the new chapter is redrawn after 450 ms |
 | House rule set | done | `BUILD_LOG` Phase 78; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v141` |

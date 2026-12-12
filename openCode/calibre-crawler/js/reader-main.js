@@ -3782,6 +3782,52 @@
     return PT_COPY.map((k) => k + ":" + cs.getPropertyValue(k)).join(";");
   }
 
+  // The inline parts of a block: a bold word, an italic word, a link. The
+  // outermost one of each is a group, and the text nodes inside it share its
+  // words. A block with nothing inline in it needs no plan.
+  const PT_INLINE = "a,b,strong,em,i,u,s,span,sup,sub,small,mark,cite,q,code,abbr,ins,del,font";
+
+  function ptPlan(el) {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const parts = [];
+    const groups = new Map();
+    let n;
+    while ((n = walk.nextNode())) {
+      if (!n.nodeValue) continue;
+      let top = null;
+      for (let p = n.parentElement; p && p !== el; p = p.parentElement) {
+        if (p.matches && p.matches(PT_INLINE)) top = p;
+      }
+      let part;
+      if (top) {
+        part = groups.get(top);
+        if (!part) {
+          part = { kind: "g", el: top, idx: groups.size, nodes: [] };
+          groups.set(top, part);
+          parts.push(part);
+        }
+      } else {
+        const prev = parts[parts.length - 1];
+        if (prev && prev.kind === "p") {
+          part = prev;
+        } else {
+          part = { kind: "p", nodes: [] };
+          parts.push(part);
+        }
+      }
+      part.nodes.push(n);
+    }
+    if (!groups.size) return null;
+    // The same words, with each inline part inside its own marker.
+    const marked = parts.map((part) => {
+      const body = part.nodes.map((nd) => nd.nodeValue).join("");
+      return part.kind === "g"
+        ? "<x" + part.idx + ">" + body + "</x" + part.idx + ">"
+        : body;
+    }).join("");
+    return { parts: parts, marked: marked };
+  }
+
   function pageBlocks() {
     const range = pageRange();
     ptFrag = null;
@@ -3836,11 +3882,14 @@
         const probe = norm(b.text).slice(0, 24);
         src = live.find((el) => norm(el.textContent).includes(probe)) || null;
       }
+      // The inline parts go to Google inside markers, so the answer says
+      // which words belong to the bold word, the italic word or the link.
+      const plan = ptPlan(b.el);
       return {
         tag: b.tag, text: b.text, list: b.list,
         cls: b.el.getAttribute("class") || "",
         sty: src ? blockStyle(src) : "",
-        src: src, el: b.el,
+        src: src, el: b.el, plan: plan, mark: plan ? plan.marked : "",
       };
     });
     if (!blocks.length) {
@@ -3899,7 +3948,11 @@
     const work = async () => {
       while (i < blocks.length) {
         const k = i++;
-        try { out[k] = await ptOne(blocks[k].text, lang); }
+        // A long block goes to Google in pieces, and a piece can cut a
+        // marker in two: then the plain words go, and the plan is skipped.
+        const src = blocks[k].mark && blocks[k].mark.length <= 3700
+          ? blocks[k].mark : blocks[k].text;
+        try { out[k] = await ptOne(src, lang); }
         catch (e) { fail = fail || e; }
       }
     };
@@ -3922,20 +3975,103 @@
     ptCssEl.textContent = css;
   }
 
-  // The words change, the block stays: one text node takes the new words and
-  // the rest are emptied, so the pictures, links, emphasis and line breaks in
-  // the block keep their place.
-  function ptSetText(el, text) {
+  function ptWords(text) {
+    return String(text || "").trim().split(/\s+/).filter(Boolean);
+  }
+
+  const PT_INLINE_TAG = /<\/?x\d+>/g;
+
+  // Markers stay in the answer only if Google kept them in order. Anything
+  // else (a lost tag, a moved tag) drops the plan and the words are shared
+  // out by length, which still keeps the block in one piece.
+  function ptFill(plan, text) {
+    const groups = plan.parts.filter((p) => p.kind === "g");
+    const marks = [];
+    let cur = 0;
+    for (const g of groups) {
+      const open = "<x" + g.idx + ">";
+      const close = "</x" + g.idx + ">";
+      const a = text.indexOf(open, cur);
+      const b = a < 0 ? -1 : text.indexOf(close, a + open.length);
+      if (a < 0 || b < 0) return false;
+      marks.push({ g: g, a: a, body: text.slice(a + open.length, b) });
+      cur = b + close.length;
+    }
+    // The words outside the marked parts go to the plain runs between them.
+    let from = 0;
+    for (const part of plan.parts) {
+      const mark = part.kind === "g" ? marks.find((m) => m.g === part) : null;
+      if (mark) {
+        ptSpread(part.nodes, ptClean(mark.body));
+        from = mark.a + ("<x" + part.idx + ">").length + mark.body.length
+          + ("</x" + part.idx + ">").length;
+        continue;
+      }
+      const nextMark = marks.find((m) => m.a >= from);
+      const end = nextMark ? nextMark.a : text.length;
+      ptSpread(part.nodes, ptClean(text.slice(from, end)));
+      from = end;
+    }
+    return true;
+  }
+
+  function ptClean(text) {
+    return String(text || "").replace(PT_INLINE_TAG, " ");
+  }
+
+  // Share the words of one run over the text places it came from, in the same
+  // amount, so every place keeps the width of the words it held.
+  function ptSpread(nodes, text) {
+    const words = ptWords(text);
+    const weights = nodes.map((nd) => ptWords(nd.nodeValue).length);
+    const total = weights.reduce((a, b) => a + b, 0);
+    // Nothing to share it out by: the first place takes it all.
+    if (!total) {
+      nodes[0].nodeValue = words.join(" ");
+      for (let i = 1; i < nodes.length; i++) nodes[i].nodeValue = "";
+      return;
+    }
+    const last = weights.reduce((best, w, i) => (w > weights[best] ? i : best), 0);
+    let at = 0;
+    nodes.forEach((nd, i) => {
+      const orig = nd.nodeValue || "";
+      let body = "";
+      if (at < words.length) {
+        if (i === last) {
+          body = words.slice(at).join(" ");
+          at = words.length;
+        } else {
+          let take = Math.round(words.length * weights[i] / total);
+          // A part that held words gets at least one of the new words.
+          if (weights[i] && take < 1) take = 1;
+          take = Math.min(take, words.length - at);
+          body = take ? words.slice(at, at + take).join(" ") : "";
+          at += take;
+        }
+      }
+      // The space between two parts stays where the book had one, so two
+      // parts never run one word into the next.
+      const lead = /^\s/.test(orig) ? " " : "";
+      const trail = /\s$/.test(orig) ? " " : "";
+      nd.nodeValue = lead + body + trail;
+    });
+  }
+
+  // The words change, the block stays. The inline parts of a block (a bold
+  // word, an italic word, a link) go to Google inside markers, so the answer
+  // says which words belong to which part. The emphasis and the link then sit
+  // under their own words, and the pictures and line breaks never move.
+  function ptSetText(el, text, plan) {
     const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const nodes = [];
     let n;
     while ((n = walk.nextNode())) nodes.push(n);
     if (!nodes.length) {
-      el.appendChild(document.createTextNode(text));
+      el.appendChild(document.createTextNode(ptClean(text)));
       return;
     }
-    nodes[0].nodeValue = text;
-    for (let i = 1; i < nodes.length; i++) nodes[i].nodeValue = "";
+    if (plan && ptFill(plan, text)) return;
+    ptSpread(nodes, ptClean(text));
   }
 
   // The translation wears the page's own shape: the cloned page goes in whole,
@@ -3952,7 +4088,7 @@
       blocks.forEach((b, k) => {
         if (b.cls) b.el.className = b.cls;
         if (b.sty) b.el.setAttribute("style", b.sty);
-        ptSetText(b.el, texts[k]);
+        ptSetText(b.el, texts[k], b.plan);
         // The block it came from, so a highlight made here can mark the book.
         b.el._ptBlock = b;
       });
@@ -3974,7 +4110,7 @@
           el = document.createElement(flat ? "p" : b.tag);
           body.appendChild(el);
         }
-        el.textContent = texts[k];
+        el.textContent = ptClean(texts[k]);
         if (b.cls) el.className = b.cls;
         if (b.sty) el.setAttribute("style", b.sty);
         el._ptBlock = b;
