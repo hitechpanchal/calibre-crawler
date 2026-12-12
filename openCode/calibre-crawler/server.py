@@ -701,10 +701,15 @@ def resolve_libraries(cfg: dict) -> list[dict]:
     return libs
 
 
-def counts_for(libs: list[dict]) -> None:
+def counts_for(libs: list[dict], progress=None) -> None:
     """Book counts per library. A library Calibre is busy writing keeps its
-    previous count instead of dropping to zero."""
-    for lib in libs:
+    previous count instead of dropping to zero.
+
+    `progress(done, total, lib)` is called after each library, so the launcher
+    can print how far the count has come.
+    """
+    total = len(libs)
+    for done, lib in enumerate(libs, 1):
         for _ in range(3):
             try:
                 con = sqlite3.connect(f"file:{db_uri(lib['path'])}?mode=ro", uri=True,
@@ -714,6 +719,28 @@ def counts_for(libs: list[dict]) -> None:
                 break
             except Exception:
                 time.sleep(0.15)
+        if progress:
+            progress(done, total, lib)
+
+
+def startup_banner() -> None:
+    """A wordmark at the top of the console, before the slow part.
+
+    The browser opens only after the libraries are found and counted, so on a
+    slow disk the screen stays black for a long time and a reader can think
+    the program has hung. This banner says what is happening, and counts_for
+    prints one line per library under it.
+    """
+    print()
+    print("  C A L I B R E   C R A W L E R")
+    print("  " + "-" * 29)
+    print("  Looking for your libraries...", flush=True)
+
+
+def count_line(done: int, total: int, lib: dict) -> None:
+    name = str(lib.get("name") or "")[:30]
+    books = int(lib.get("books") or 0)
+    print(f"  [{done}/{total}] {name:<30} {books:>7} books", flush=True)
 
 
 def active_libraries() -> list[dict]:
@@ -4285,8 +4312,12 @@ def main() -> int:
                         ["Another process took the port after it was checked; rerun to see it."]))
         return 1
 
+    startup_banner()
     LIBRARIES = resolve_libraries(cfg)
-    counts_for(LIBRARIES)
+    if LIBRARIES:
+        print(f"  Counting books in {len(LIBRARIES)} "
+              f"librar{'y' if len(LIBRARIES) == 1 else 'ies'}...", flush=True)
+    counts_for(LIBRARIES, count_line)
 
     ACTIVE = cfg.get("active") or "*"
     if isinstance(ACTIVE, str):
