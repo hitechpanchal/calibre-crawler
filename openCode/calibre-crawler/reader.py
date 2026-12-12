@@ -19,6 +19,7 @@ from __future__ import annotations
 import base64
 import csv
 import datetime
+import hashlib
 import html
 import io
 import json
@@ -1412,6 +1413,121 @@ def export_summary_html(key: str, meta: dict) -> str:
 
 
 
+EPUB_CSS = """
+body { margin: 1em 1.2em; font: 1em/1.6 Georgia, "Times New Roman", serif;
+  color: #2a2419; }
+h1 { font-size: 1.5em; margin: 0 0 .2em; }
+.by { margin: 0 0 1.2em; font-style: italic; color: #6a6050; }
+h2 { font-size: 1.1em; margin: 1.6em 0 .4em; }
+p { margin: .7em 0; }
+blockquote { margin: 1em 0; padding-left: .8em; border-left: 3px solid #ddd2bd;
+  color: #5f5545; }
+code { font-family: Consolas, monospace; font-size: .92em; }
+hr { border: 0; border-top: 1px solid #ddd2bd; margin: 1.2em 0; }
+.empty { color: #7a6f5c; font-style: italic; }
+"""
+
+EPUB_CONTAINER = """<?xml version="1.0" encoding="utf-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>
+"""
+
+
+def _xhtml_page(title: str, body: str) -> str:
+    """One XHTML file. `hr` and `br` are closed the XML way, or a strict
+    reader stops at the first one."""
+    frag = re.sub(r"<(hr|br)\s*>", r"<\1/>", body or "")
+    return ('<?xml version="1.0" encoding="utf-8"?>\n'
+            "<!DOCTYPE html>\n"
+            '<html xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">\n'
+            f'<head><meta charset="utf-8"/><title>{html.escape(title)}</title>'
+            '<link rel="stylesheet" type="text/css" href="style.css"/></head>\n'
+            f"<body>{frag}</body></html>\n")
+
+
+def summary_epub_name(meta: dict) -> str:
+    title = re.sub(r"[^A-Za-z0-9 ._-]+", " ", meta.get("title") or "book")
+    title = re.sub(r"\s+", " ", title).strip()
+    return (title[:60].strip() or "book") + " - summary.epub"
+
+
+def export_summary_epub(key: str, meta: dict) -> bytes:
+    """The whole notebook as one small EPUB, for a phone or an e-reader.
+
+    The text is the same as the Markdown and HTML exports: the whole-book
+    summary, then one page per chapter summary. `mimetype` comes first and
+    uncompressed, as the format asks, or some readers refuse the file.
+    """
+    sm = book_state(key)["summary"]
+    title = meta.get("title") or "Untitled"
+    authors = [str(a) for a in (meta.get("authors") or []) if str(a).strip()]
+    chapters = sorted(sm["chapters"], key=lambda c: (c["chapter"], c["created"]))
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    book_id = "urn:uuid:" + hashlib.md5(
+        (key + title).encode("utf-8")).hexdigest()
+
+    # (manifest id, file name, page title, body)
+    docs: list[tuple[str, str, str, str]] = []
+    head = f"<h1>{html.escape(title)}</h1>"
+    if authors:
+        head += f'<p class="by">{html.escape(", ".join(authors))}</p>'
+    overview = md_to_html(sm["overview"]) or \
+        '<p class="empty">No whole-book summary yet.</p>'
+    docs.append(("overview", "overview.xhtml", "Whole book", head + overview))
+    for i, c in enumerate(chapters, 1):
+        name = c["chapter_title"] or f"Chapter {c['chapter']}"
+        docs.append((f"ch{i}", f"ch{i}.xhtml", name,
+                     f"<h1>{html.escape(name)}</h1>" + md_to_html(c["text"])))
+
+    nav = ['<?xml version="1.0" encoding="utf-8"?>', "<!DOCTYPE html>",
+           '<html xmlns="http://www.w3.org/1999/xhtml" '
+           'xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">',
+           f'<head><meta charset="utf-8"/><title>{html.escape(title)}'
+           '</title></head><body>',
+           '<nav epub:type="toc" id="toc"><h1>Contents</h1><ol>']
+    for _, href, name, _ in docs:
+        nav.append(f'<li><a href="{href}">{html.escape(name)}</a></li>')
+    nav.append("</ol></nav></body></html>")
+
+    manifest = ['<item id="nav" href="nav.xhtml" '
+                'media-type="application/xhtml+xml" properties="nav"/>',
+                '<item id="css" href="style.css" media-type="text/css"/>']
+    spine = []
+    for did, href, _, _ in docs:
+        manifest.append(f'<item id="{did}" href="{href}" '
+                        'media-type="application/xhtml+xml"/>')
+        spine.append(f'<itemref idref="{did}"/>')
+    creator = "\n".join(f"<dc:creator>{html.escape(a)}</dc:creator>" for a in authors)
+    opf = ('<?xml version="1.0" encoding="utf-8"?>\n'
+           '<package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+           'unique-identifier="bookid">\n'
+           '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">\n'
+           f'<dc:identifier id="bookid">{book_id}</dc:identifier>\n'
+           f"<dc:title>{html.escape(title)}</dc:title>\n"
+           "<dc:language>en</dc:language>\n" + (creator + "\n" if creator else "") +
+           f'<meta property="dcterms:modified">{stamp}</meta>\n'
+           "</metadata>\n<manifest>\n" + "\n".join(manifest) +
+           "\n</manifest>\n<spine>\n" + "\n".join(spine) + "\n</spine>\n</package>\n")
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        info = zipfile.ZipInfo("mimetype")
+        info.compress_type = zipfile.ZIP_STORED
+        zf.writestr(info, "application/epub+zip")
+        zf.writestr("META-INF/container.xml", EPUB_CONTAINER,
+                    zipfile.ZIP_DEFLATED)
+        zf.writestr("OEBPS/content.opf", opf, zipfile.ZIP_DEFLATED)
+        zf.writestr("OEBPS/nav.xhtml", "\n".join(nav), zipfile.ZIP_DEFLATED)
+        zf.writestr("OEBPS/style.css", EPUB_CSS, zipfile.ZIP_DEFLATED)
+        for _, href, name, body in docs:
+            zf.writestr(f"OEBPS/{href}", _xhtml_page(name, body), zipfile.ZIP_DEFLATED)
+    return buf.getvalue()
+
+
 def export_text(key: str, meta: dict) -> str:
     st = book_state(key)
     anns = st["annotations"]
@@ -1648,6 +1764,9 @@ def export(key: str, meta: dict, fmt: str) -> tuple[str, str, str]:
     if fmt == "summary-html":
         return (export_summary_html(key, meta), "text/html; charset=utf-8",
                 f"{title} - summary.html")
+    if fmt == "summary-epub":
+        # EPUB is a zip, so it goes out as bytes; the server sends it as is.
+        return ("", "application/epub+zip", summary_epub_name(meta))
     if fmt in ("html", "htm"):
         return export_html(key, meta), "text/html; charset=utf-8", f"{title} - notes.html"
     if fmt == "txt":

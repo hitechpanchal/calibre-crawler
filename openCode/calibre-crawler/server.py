@@ -3069,6 +3069,11 @@ class Handler(BaseHTTPRequestHandler):
                                "chapters": chapters, "summary": summary})
         if what == "export":
             fmt = (qs.get("fmt") or ["md"])[0]
+            if fmt == "summary-epub":
+                # An EPUB is a zip: bytes, not text.
+                return self._send_download(
+                    book_reader.export_summary_epub(key, target),
+                    "application/epub+zip", book_reader.summary_epub_name(target))
             body, ctype, name = book_reader.export(key, target, fmt)
             # A page opened in a new tab must show, not download.
             if (qs.get("inline") or [""])[0] == "1" and ctype.startswith("text/html"):
