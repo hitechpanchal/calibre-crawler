@@ -2090,3 +2090,18 @@ combination nor a fixed key`; restoring it passes.
   the book put it; the paragraph above it keeps its space and its line
   breaks, no marker text shows, and the console has no error.
 - **Cache.** `sw.js` is at `cc-shell-v162`.
+
+## Phase 96 - a footnote link in the translation works (2026-12-13)
+
+- **The bug.** The reader turned a book link into its own panel only for a
+  link in the page or in the link panel. The band holds a copy of the page, so
+  a footnote link in it fell through to the browser, which had nothing to jump
+  to: the click did nothing.
+- **The fix.** The click handler now also takes `#ptbody a[href^='#c']`, so a
+  footnote in the band opens the same chapter panel as the same link in the
+  page. Nothing else changed.
+- **Seen in the browser** on *Numerology*, chapter 24 (Footnotes), translation
+  on: clicking the "1" and then the "2" link in the band opened the panel with
+  the Introduction chapter, the address stayed the same, and the translated
+  band stayed in place behind the panel.
+- **Cache.** `sw.js` is at `cc-shell-v163`.

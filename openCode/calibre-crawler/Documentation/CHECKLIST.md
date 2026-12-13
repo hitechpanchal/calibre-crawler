@@ -823,3 +823,11 @@ Last checked: 2026-12-01.
 | Backup everything | done | the full-day zip in `backups/` (310 files, 16.7 MB): the app folder plus `user/` state and `Documentation/` |
 | Packer ships everything a port needs | fixed | `notebook.html` and `header-text.svg` added to `pack_ship.py` and `install.py`; the 263-file zip was unpacked and started from a temp folder, and every page answered 200 |
 | House rule set | done | `BUILD_LOG` Phase 90; this batch; `PUBLISHING.md` counts and file list; no app change, so no Help or `sw.js` edit |
+
+## Batch 91 - footnote link in the translation (2026-12-13)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A link in the translated page does nothing | fixed | `#ptbody a[href^='#c']` added to the link click handler in `js/reader-main.js`; `BUILD_LOG` Phase 96 |
+| Check | done | *Numerology* chapter 24: the "1" and "2" links in the band open the chapter panel; no address change |
+| Cache | done | `sw.js` `cc-shell-v163` |

@@ -5674,7 +5674,10 @@
     }
     if (e.target.closest("#dclose")) { hideDict(); return; }
 
-    const a = e.target.closest("#page a[href^='#c'], #linkpage a[href^='#c']");
+    // The translation band holds a copy of the same page, so a footnote link
+    // there must open the same panel as it does in the page.
+    const a = e.target.closest(
+      "#page a[href^='#c'], #linkpage a[href^='#c'], #ptbody a[href^='#c']");
     if (a) {
       e.preventDefault();
       const n = Number(a.dataset.jumpChapter || a.getAttribute("href").slice(2));
