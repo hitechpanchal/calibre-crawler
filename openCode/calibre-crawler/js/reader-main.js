@@ -5674,6 +5674,19 @@
     }
     if (e.target.closest("#dclose")) { hideDict(); return; }
 
+    // A web link is outside the book: it opens in a new tab, so the reader
+    // keeps the page, the reading place and the translation band.
+    const web = e.target.closest(
+      "#page a[href], #linkpage a[href], #ptbody a[href]");
+    if (web) {
+      const href = web.getAttribute("href") || "";
+      if (/^(https?:|mailto:|\/\/)/i.test(href)) {
+        e.preventDefault();
+        window.open(web.href, "_blank", "noopener,noreferrer");
+        return;
+      }
+    }
+
     // The translation band holds a copy of the same page, so a footnote link
     // there must open the same panel as it does in the page.
     const a = e.target.closest(

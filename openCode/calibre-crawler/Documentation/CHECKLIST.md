@@ -831,3 +831,11 @@ Last checked: 2026-12-01.
 | A link in the translated page does nothing | fixed | `#ptbody a[href^='#c']` added to the link click handler in `js/reader-main.js`; `BUILD_LOG` Phase 96 |
 | Check | done | *Numerology* chapter 24: the "1" and "2" links in the band open the chapter panel; no address change |
 | Cache | done | `sw.js` `cc-shell-v163` |
+
+## Batch 92 - a web link opens in a new tab (2026-12-13)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Any external link must open in a new tab | done | link click handler in `js/reader-main.js` takes `http:`, `https:`, `mailto:` and `//` links in `#page`, `#linkpage` and `#ptbody` and opens them with `window.open(..., "_blank", "noopener,noreferrer")`; `BUILD_LOG` Phase 97 |
+| Check | done | *Numerology* chapter 24: a web link in the page and in the band opens with `_blank`; a `mailto:` link too; a book link still opens the panel and the address stays |
+| Cache | done | `sw.js` `cc-shell-v164` |

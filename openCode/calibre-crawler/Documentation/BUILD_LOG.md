@@ -2105,3 +2105,18 @@ combination nor a fixed key`; restoring it passes.
   the Introduction chapter, the address stayed the same, and the translated
   band stayed in place behind the panel.
 - **Cache.** `sw.js` is at `cc-shell-v163`.
+
+## Phase 97 - a web link opens in a new tab (2026-12-13)
+
+- **The bug.** A web link in the book took the reader tab away from the book.
+  The page, the reading place and the translation band were gone.
+- **The fix.** The click handler now looks at every link in the page, in the
+  link panel and in the translation band. A link that starts with `http:`,
+  `https:`, `mailto:` or `//` opens with `window.open(href, "_blank",
+  "noopener,noreferrer")`, and the reader stays on its page. A book link
+  (`#c...`) still opens the chapter panel as before.
+- **Seen in the browser** on *Numerology*, chapter 24: a web link put in the
+  page and in the translation band asked for a new tab (`_blank`), and a
+  `mailto:` link did the same. A book link still opened the chapter panel, and
+  the reader address did not change.
+- **Cache.** `sw.js` is at `cc-shell-v164`.
