@@ -2169,3 +2169,16 @@ combination nor a fixed key`; restoring it passes.
 - **Where it sits.** The words our page puts at the place match the Moon+
   character offset within 8 characters (Moon+ 63279, ours 63271).
 - **Cache.** `sw.js` is at `cc-shell-v167`.
+
+## Phase 100 - one click for the Moon+ sync (2026-12-14)
+
+- **The ask.** A file to run instead of typing the import command.
+- **The file.** `Moon-Sync.bat` runs `moon_import.py` for *Three Blind Mice and
+  Other Stories* with both Moon+ files (`myfile.txt` for the highlights and the
+  `.an` file for the bookmarks). It looks for Python first, keeps the window
+  open, and says what is missing when the Dropbox folder or a file is not
+  there. A mark already in the reader is skipped, so a second run changes
+  nothing.
+- **Seen on this computer.** Run from the folder, it printed
+  `added 0, already there 3, not found 0` and `added 0 fold(s), already there
+  1, not found 0`, and stopped for a key press.
