@@ -848,3 +848,12 @@ Last checked: 2026-12-01.
 | Show the highlights on the page and in the Marks panel | done | `anchorLooseHighlights()` in `js/reader-main.js` finds the words and saves `start`/`end`; `update_annotation()` in `reader.py` takes them |
 | Check | done | *Three Blind Mice and Other Stories* chapter 5: 3 highlights painted, 3 cards in the Marks panel, kept after a reload; a second run of the tool added 0 |
 | Cache | done | `sw.js` `cc-shell-v165` |
+
+## Batch 94 - Moon+ Reader bookmarks become folds (2026-12-14)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Read the bookmark place from Moon+ Reader | done | `parse_annotations()` in `moon_import.py` reads the zlib `.an` file; a negative `length` marks a bookmark, `*DELETED*` records are skipped; `BUILD_LOG` Phase 99 |
+| Show the bookmark as a fold in this reader | done | `moon_import.py --annotations` saves a fold with the page snippet as its preview; `anchorLooseFolds()` in `js/reader-main.js` finds the words and saves the anchor |
+| Check | done | *Three Blind Mice and Other Stories* chapter 5: the fold is listed in the Folds panel, "Go" lands on the bookmarked words, the corner paints as folded, and both stay after a reload |
+| Cache | done | `sw.js` `cc-shell-v167` |

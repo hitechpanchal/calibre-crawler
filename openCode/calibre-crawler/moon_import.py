@@ -31,6 +31,7 @@ import json
 import re
 import sqlite3
 import sys
+import zlib
 from pathlib import Path
 
 import reader
@@ -79,6 +80,71 @@ def parse_export(text: str) -> list[dict]:
             item["note"] = (item["note"] + " " + line).strip()
         # Any other line is the book header and is not a highlight.
     return out
+
+
+# -- the annotations file ---------------------------------------------------
+
+def _bookmark_words(text: str) -> str:
+    """The words a bookmark names: its page snippet without the page number."""
+    value = _norm(text or "")
+    value = re.sub(r"^\(\s*\d+\s*/\s*\d+\s*\)\s*", "", value)
+    return re.sub(r"[\s.…·]+$", "", value)
+
+
+def parse_annotations(path) -> list[dict]:
+    """The bookmarks of a Moon+ ``.an`` file.
+
+    The file is zlib-compressed text. A record gives ten fields on their own
+    lines, then the words of the mark, then three zeros, and a ``#`` ends it.
+    A bookmark has a negative ``length``; a highlight holds the length of its
+    words. Records Moon+ marked ``*DELETED*`` are skipped.
+    """
+    raw = zlib.decompress(Path(path).read_bytes())
+    text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
+    out: list[dict] = []
+    for block in text.split("\n#\n")[1:]:
+        lines = block.split("\n")
+        if len(lines) < 11:
+            continue
+        try:
+            aid = int(lines[0])
+            ncx = int(lines[4])
+            offset = int(lines[6])
+            length = int(lines[7])
+            created = int(lines[9])
+        except ValueError:
+            continue
+        if aid <= 0 or length >= 0:
+            continue  # a removed record, or a highlight
+        snippet = ""
+        for line in lines[10:]:
+            line = line.strip()
+            if line and line not in ("0", "*DELETED*"):
+                snippet = line
+                break
+        words = _bookmark_words(snippet)
+        if len(words) < 6:
+            continue
+        out.append({"id": aid, "ncx": ncx, "offset": offset,
+                    "created": created, "words": words})
+    return out
+
+
+def find_words(chapters: list[dict], words: str):
+    """The chapter and the place that holds these words, or (None, -1).
+
+    A snippet can stop in the middle of its last word, so the search drops
+    that word and tries again.
+    """
+    probe = words
+    while len(probe.split()) >= 4 and len(probe) >= 12:
+        low = probe.lower()
+        for chapter in chapters:
+            at = chapter["text"].lower().find(low)
+            if at >= 0:
+                return chapter, at
+        probe = " ".join(probe.split()[:-1])
+    return None, -1
 
 
 # -- the book ---------------------------------------------------------------
@@ -145,16 +211,17 @@ def title_stem(value: str) -> str:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description="Add Moon+ highlights to a book.")
-    ap.add_argument("--file", required=True, help="the Moon+ notes export")
+    ap.add_argument("--file", default="", help="the Moon+ notes export")
+    ap.add_argument("--annotations", action="append", default=[],
+                    help="a Moon+ .an file, for its bookmarks (can repeat)")
     ap.add_argument("--key", default="", help="book key, like b0c11b:1360")
     ap.add_argument("--library", default="", help="library folder instead of --key")
     ap.add_argument("--book-id", type=int, default=0, help="Calibre book id")
     ap.add_argument("--dry-run", action="store_true", help="show, do not save")
     args = ap.parse_args()
 
-    export = Path(args.file)
-    if not export.is_file():
-        raise SystemExit(f"no such file: {export}")
+    if not args.file and not args.annotations:
+        raise SystemExit("give --file, --annotations, or both")
 
     key = args.key.strip()
     library, book_id = args.library.strip(), args.book_id
@@ -170,9 +237,22 @@ def main() -> int:
     if not library:
         raise SystemExit("that key does not match a library in config.json")
 
-    wanted = parse_export(export.read_text(encoding="utf-8", errors="replace"))
-    if not any(ch["items"] for ch in wanted):
-        raise SystemExit("no highlights found in that file")
+    wanted: list[dict] = []
+    if args.file:
+        export = Path(args.file)
+        if not export.is_file():
+            raise SystemExit(f"no such file: {export}")
+        wanted = parse_export(export.read_text(encoding="utf-8", errors="replace"))
+        if not any(ch["items"] for ch in wanted):
+            raise SystemExit("no highlights found in that file")
+    marks: list[dict] = []
+    for name in args.annotations:
+        file = Path(name)
+        if not file.is_file():
+            raise SystemExit(f"no such file: {file}")
+        marks.extend(parse_annotations(file))
+    if args.annotations and not marks:
+        raise SystemExit("no bookmarks found in that file")
 
     book = reader.EpubBook(epub_for(library, book_id))
     try:
@@ -218,9 +298,40 @@ def main() -> int:
             added += 1
 
     verb = "would add" if args.dry_run else "added"
-    print(f"{verb} {added}, already there {skipped}, not found {missing} "
-          f"in {key}")
-    return 0 if not missing else 1
+    if args.file:
+        print(f"{verb} {added}, already there {skipped}, not found {missing} "
+              f"in {key}")
+
+    # A bookmark becomes a fold. It carries the words of its page, not a place
+    # in the markup, because that place only exists in a browser; the reader
+    # finds the words on the page once and then keeps the corner there.
+    folds_added = folds_skipped = folds_missing = 0
+    have_folds = reader.book_state(key)["folds"] if marks else []
+    for mark in marks:
+        chapter, at = find_words(chapters, mark["words"])
+        if chapter is None:
+            print(f"bookmark not found in the book: {mark['words'][:70]}")
+            folds_missing += 1
+            continue
+        preview = mark["words"][:reader.MAX_FOLD_PREVIEW]
+        if any(f.get("c") == chapter["n"]
+               and _norm(f.get("preview") or "").lower() == preview.lower()
+               for f in have_folds):
+            folds_skipped += 1
+            continue
+        print(f"fold at chapter {chapter['n']} ({chapter['title']}): "
+              f"{preview[:70]}")
+        fold = {"id": mark["id"], "c": chapter["n"],
+                "r": round(at / max(1, len(chapter["text"])), 4),
+                "p": 0, "sl": 0, "color": "red",
+                "created": mark["created"], "preview": preview}
+        if not args.dry_run:
+            have_folds = reader.save_folds(key, [fold])
+        folds_added += 1
+    if marks:
+        print(f"{verb} {folds_added} fold(s), already there {folds_skipped}, "
+              f"not found {folds_missing} in {key}")
+    return 0 if not missing and not folds_missing else 1
 
 
 if __name__ == "__main__":

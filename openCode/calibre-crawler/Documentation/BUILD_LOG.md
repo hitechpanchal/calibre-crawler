@@ -2140,3 +2140,32 @@ combination nor a fixed key`; restoring it passes.
   in the Marks panel, they stayed after a reload, and "open" put the quote card
   beside the words.
 - **Cache.** `sw.js` is at `cc-shell-v165`.
+
+## Phase 99 - Moon+ Reader bookmarks become folds (2026-12-14)
+
+- **The ask.** The reading place from Moon+ came in already. The bookmarks
+  stayed in Moon+.
+- **The records.** The `.an` file in `Dropbox/Apps/Books/.Moon+/Cache` is
+  zlib-compressed text. Each record gives ten fields on their own lines, then
+  the words of the mark, then three zeros, and a `#` ends it. A highlight
+  holds the length of its words in the `length` field; a bookmark holds a
+  negative number there (`-65536` in the one seen). A removed record has id
+  `0` and ends with `*DELETED*`, so it is skipped.
+- **The import.** `moon_import.py` takes `--annotations <file.an>`, reads the
+  bookmarks, finds the chapter that holds the words of the page snippet (the
+  snippet is cut with a `(48/243)` page mark in front and an ellipsis at the
+  end, and the search drops the last word when a word is cut), and saves a fold
+  for it with the snippet as its preview. A bookmark already in the book is
+  skipped, so the tool is safe to run again.
+- **The corner on the page.** A fold needs a place in the markup, which only a
+  browser has. `anchorLooseFolds()` in `js/reader-main.js` finds the words of
+  the preview on the page the first time the chapter is drawn, and saves the
+  anchor through the folds route. No vertical hint is stored: the words alone
+  place the corner.
+- **Seen in the browser** on *Three Blind Mice and Other Stories*, chapter 5
+  (Fiction 1360): the fold showed in the Folds panel ("#1 Fold", with the
+  preview), "Go" put the page on the bookmarked words, the corner painted as
+  folded there, and both stayed after a reload.
+- **Where it sits.** The words our page puts at the place match the Moon+
+  character offset within 8 characters (Moon+ 63279, ours 63271).
+- **Cache.** `sw.js` is at `cc-shell-v167`.

@@ -3181,6 +3181,7 @@
       });
             applyHighlights();
       anchorLooseHighlights();
+      anchorLooseFolds();
       try { if (window.__applyFocusBookmark) window.__applyFocusBookmark(); } catch (e) {}
       renderToc();
       updatePos();
@@ -4538,6 +4539,46 @@
       } catch (e) { /* the next visit tries again */ }
     }
     if (saved) { applyHighlights(); renderMarks(); }
+  }
+
+  // A fold brought in from Moon+ Reader carries the words of its page but no
+  // place in the markup, because that place only exists in a browser. The
+  // first time its chapter is shown the words are found on the page and the
+  // fold is saved with an anchor, so a change of font or columns keeps it true.
+  function anchorAtWords(words) {
+    const want = flatText(words);
+    if (want.length < 6) return null;
+    const idx = pageTextIndex();
+    if (!idx.str) return null;
+    const hit = idx.str.toLowerCase().indexOf(want.toLowerCase());
+    if (hit < 0) return null;
+    const node = idx.nodes[hit];
+    if (!node || !node.data) return null;
+    const at = Math.min(idx.at[hit], node.data.length);
+    const pos = posOf(node, at);
+    if (!pos) return null;
+    pos.text = node.data.slice(at, at + 32);
+    // No vertical hint: the words themselves place the fold. A hint measured
+    // here would describe the whole chapter, not the page the corner names.
+    pos.dy = 0;
+    return pos;
+  }
+
+  async function anchorLooseFolds() {
+    const list = loadFolds();
+    const loose = list.filter((f) => f && f.c === cur && !f.anchor &&
+      f.preview && flatText(f.preview).length >= 6);
+    if (!loose.length) return;
+    const done = [];
+    for (const f of loose) {
+      const at = anchorAtWords(f.preview);
+      if (!at) continue;
+      f.anchor = at;
+      done.push(f);
+    }
+    if (!done.length) return;
+    saveFolds(list, done);
+    paintFold();
   }
 
   let findState = { q: "", results: [], curMark: -1 };
