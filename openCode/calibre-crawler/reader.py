@@ -360,6 +360,13 @@ def update_annotation(key: str, ann_id: str, patch: dict) -> dict | None:
                     a["note"] = str(patch.get("note") or "")[:4000]
                 if patch.get("color"):
                     a["color"] = norm_color(patch["color"])
+                # A highlight imported from Moon+ arrives with its words but no
+                # place. The reader finds the words on the page and sends the
+                # place here once, so the mark paints now and on every visit.
+                start = _clean_pos(patch.get("start"))
+                end = _clean_pos(patch.get("end"))
+                if start and end:
+                    a["start"], a["end"] = start, end
                 return dict(a)
         return None
 

@@ -2120,3 +2120,23 @@ combination nor a fixed key`; restoring it passes.
   `mailto:` link did the same. A book link still opened the chapter panel, and
   the reader address did not change.
 - **Cache.** `sw.js` is at `cc-shell-v164`.
+
+## Phase 98 - Moon+ Reader highlights come in by text file (2026-12-14)
+
+- **The ask.** The reader already showed the Moon+ reading place file, but the
+  highlights stayed in Moon+.
+- **The import.** `moon_import.py` reads the plain-text notes export from
+  Moon+ Reader Pro (`myfile.txt`), matches each quote to the chapter whose text
+  holds it, and saves it as a highlight of that book. It takes the book key, or
+  a library folder and a Calibre book id. A quote already there is skipped, so
+  the tool is safe to run again.
+- **The place on the page.** The export has no page numbers. A highlight
+  arrives with its words and no node paths, so `anchorLooseHighlights()` in
+  `js/reader-main.js` finds the words on the page the first time the chapter is
+  drawn, and saves the places through the annotation update route, which now
+  takes `start` and `end`.
+- **Seen in the browser** on *Three Blind Mice and Other Stories*, chapter 5
+  (Fiction 1360): the three highlights from `myfile.txt` showed in the page and
+  in the Marks panel, they stayed after a reload, and "open" put the quote card
+  beside the words.
+- **Cache.** `sw.js` is at `cc-shell-v165`.

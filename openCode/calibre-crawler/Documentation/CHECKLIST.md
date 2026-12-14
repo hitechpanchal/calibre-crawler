@@ -839,3 +839,12 @@ Last checked: 2026-12-01.
 | Any external link must open in a new tab | done | link click handler in `js/reader-main.js` takes `http:`, `https:`, `mailto:` and `//` links in `#page`, `#linkpage` and `#ptbody` and opens them with `window.open(..., "_blank", "noopener,noreferrer")`; `BUILD_LOG` Phase 97 |
 | Check | done | *Numerology* chapter 24: a web link in the page and in the band opens with `_blank`; a `mailto:` link too; a book link still opens the panel and the address stays |
 | Cache | done | `sw.js` `cc-shell-v164` |
+
+## Batch 93 - Moon+ Reader highlights come in by text file (2026-12-14)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Read the Moon+ export `myfile.txt` and add its 3 highlights to *Three Blind Mice and Other Stories* (Fiction 1360) | done | `moon_import.py` matches each quote to its chapter and saves it; `BUILD_LOG` Phase 98 |
+| Show the highlights on the page and in the Marks panel | done | `anchorLooseHighlights()` in `js/reader-main.js` finds the words and saves `start`/`end`; `update_annotation()` in `reader.py` takes them |
+| Check | done | *Three Blind Mice and Other Stories* chapter 5: 3 highlights painted, 3 cards in the Marks panel, kept after a reload; a second run of the tool added 0 |
+| Cache | done | `sw.js` `cc-shell-v165` |

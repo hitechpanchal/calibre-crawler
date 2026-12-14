@@ -3180,6 +3180,7 @@
         a.dataset.jumpChapter = a.getAttribute("href").slice(2);
       });
             applyHighlights();
+      anchorLooseHighlights();
       try { if (window.__applyFocusBookmark) window.__applyFocusBookmark(); } catch (e) {}
       renderToc();
       updatePos();
@@ -4471,6 +4472,72 @@
       CSS.highlights.set(n, new Highlight(...groups[n]));
     });
     hlCustomUsed = custom;
+  }
+
+  // A highlight imported from Moon+ has its words but no place on the page:
+  // the place is a node path, and those exist only once a chapter is drawn.
+  // Find the words here, keep the paths, and the mark paints from now on.
+  function pageTextIndex() {
+    const chars = [], nodes = [], at = [];
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, null);
+    let node;
+    while ((node = walker.nextNode())) {
+      const data = node.data;
+      for (let i = 0; i < data.length; i++) {
+        if (/\s/.test(data[i])) {
+          if (chars.length && chars[chars.length - 1] !== " ") {
+            chars.push(" "); nodes.push(node); at.push(i);
+          }
+        } else {
+          chars.push(data[i]); nodes.push(node); at.push(i);
+        }
+      }
+    }
+    return { str: chars.join(""), nodes: nodes, at: at };
+  }
+
+  function flatText(value) {
+    return String(value || "").replace(/\s+/g, " ").trim();
+  }
+
+  function rangeForQuote(quote) {
+    const want = flatText(quote);
+    if (want.length < 3) return null;
+    const idx = pageTextIndex();
+    if (!idx.str) return null;
+    const hit = idx.str.toLowerCase().indexOf(want.toLowerCase());
+    if (hit < 0) return null;
+    const last = hit + want.length - 1;
+    const a = idx.nodes[hit], b = idx.nodes[last];
+    if (!a || !b) return null;
+    try {
+      const r = document.createRange();
+      r.setStart(a, Math.min(idx.at[hit], a.data.length));
+      r.setEnd(b, Math.min(idx.at[last] + 1, b.data.length));
+      return r.collapsed ? null : r;
+    } catch (e) { return null; }
+  }
+
+  async function anchorLooseHighlights() {
+    const loose = (st.annotations || []).filter((a) =>
+      a.kind === "highlight" && a.chapter === cur && a.quote &&
+      (!a.start || !a.end));
+    if (!loose.length) return;
+    let saved = 0;
+    for (const ann of loose) {
+      const range = rangeForQuote(ann.quote);
+      if (!range) continue;
+      const start = posOf(range.startContainer, range.startOffset);
+      const end = posOf(range.endContainer, range.endOffset);
+      if (!start || !end) continue;
+      try {
+        const data = await api("/api/reader/annotation",
+          { key: KEY, op: "update", id: ann.id, patch: { start: start, end: end } });
+        st = data.state;
+        saved++;
+      } catch (e) { /* the next visit tries again */ }
+    }
+    if (saved) { applyHighlights(); renderMarks(); }
   }
 
   let findState = { q: "", results: [], curMark: -1 };
