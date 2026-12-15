@@ -39,6 +39,9 @@ if not exist "%~dp0browser-flags.txt" goto :run
 for /f "usebackq delims=" %%F in ("%~dp0browser-flags.txt") do set "PREVIEW_BROWSER_FLAGS=%%F"
 
 :run
+rem Bring in new Moon+ Reader highlights and bookmarks before the book opens.
+rem A problem here does not stop the server from starting.
+call "%~dp0Moon-Sync.bat" --quiet
 %PY% server.py --open %*
 if errorlevel 1 pause
 goto :eof

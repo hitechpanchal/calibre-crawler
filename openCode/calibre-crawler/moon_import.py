@@ -38,6 +38,8 @@ import reader
 
 HERE = Path(__file__).resolve().parent
 CONFIG = HERE / "config.json"
+# A fold entry in the panel shows about this many words of its page.
+FOLD_PREVIEW_WORDS = 12
 
 
 # -- the export file --------------------------------------------------------
@@ -83,6 +85,11 @@ def parse_export(text: str) -> list[dict]:
 
 
 # -- the annotations file ---------------------------------------------------
+
+def _open_words(value: str) -> str:
+    """The first few words of a preview, to tell whether two name one place."""
+    return " ".join(_norm(value).lower().split()[:6])
+
 
 def _bookmark_words(text: str) -> str:
     """The words a bookmark names: its page snippet without the page number."""
@@ -313,20 +320,24 @@ def main() -> int:
             print(f"bookmark not found in the book: {mark['words'][:70]}")
             folds_missing += 1
             continue
-        preview = mark["words"][:reader.MAX_FOLD_PREVIEW]
-        if any(f.get("c") == chapter["n"]
-               and _norm(f.get("preview") or "").lower() == preview.lower()
-               for f in have_folds):
+        preview = " ".join(mark["words"].split()[:FOLD_PREVIEW_WORDS])
+        open_words = _open_words(mark["words"])
+        same = [f for f in have_folds if f.get("c") == chapter["n"]
+                and _open_words(f.get("preview") or "") == open_words]
+        keep = [f for f in same if f.get("id") == mark["id"]
+                and _norm(f.get("preview") or "") == preview]
+        drop = [f["id"] for f in same if f not in keep]
+        if keep and not drop:
             folds_skipped += 1
             continue
         print(f"fold at chapter {chapter['n']} ({chapter['title']}): "
-              f"{preview[:70]}")
+              f"{preview}")
         fold = {"id": mark["id"], "c": chapter["n"],
                 "r": round(at / max(1, len(chapter["text"])), 4),
                 "p": 0, "sl": 0, "color": "red",
                 "created": mark["created"], "preview": preview}
         if not args.dry_run:
-            have_folds = reader.save_folds(key, [fold])
+            have_folds = reader.save_folds(key, [fold], drop)
         folds_added += 1
     if marks:
         print(f"{verb} {folds_added} fold(s), already there {folds_skipped}, "

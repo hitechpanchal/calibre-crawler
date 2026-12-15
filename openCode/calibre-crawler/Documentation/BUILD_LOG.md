@@ -2182,3 +2182,24 @@ combination nor a fixed key`; restoring it passes.
 - **Seen on this computer.** Run from the folder, it printed
   `added 0, already there 3, not found 0` and `added 0 fold(s), already there
   1, not found 0`, and stopped for a key press.
+
+## Phase 101 - Moon+ sync runs from CC.bat, shorter fold text (2026-12-15)
+
+- **The ask.** The Moon+ import did not run by itself. Put the sync in
+  `CC.bat`, and make a fold entry show 10 to 15 words.
+- **Sync on start.** `CC.bat` calls `Moon-Sync.bat --quiet` before it starts
+  the server. The quiet run prints the same lines but does not pause. It
+  reuses the Python that `CC.bat` found. A sync problem does not stop the
+  reader from opening.
+- **Shorter fold text.** `moon_import.py` keeps the first 12 words of the
+  bookmark page as the fold preview (`FOLD_PREVIEW_WORDS`). The browser's own
+  fold entry and the live words in the panel also show 12 words now.
+- **Same place, new bookmark id.** Moon+ gave the bookmark a new id (1798)
+  for the same words. The import matches a fold by its first 6 words, so the
+  old fold 1796 was replaced, not doubled.
+- **Simpler code.** `anchorLooseFolds()` is no longer `async`, and
+  `Moon-Sync.bat` uses the `PY` from `CC.bat` when there is one.
+- **Seen on this computer.** The quiet run printed `added 0, already there 3`
+  and `added 1 fold(s)`, then `added 0 fold(s), already there 1` on the second
+  run. The book record holds one fold with a 12-word preview.
+- **Cache.** `sw.js` is at `cc-shell-v168`.

@@ -2105,13 +2105,13 @@
       if (vis && vis.node && vis.node.data) {
         const words = vis.node.data.slice(vis.off).trim()
           .split(/\s+/).filter(Boolean);
-        if (words.length) return words.slice(0, 6).join(" ");
+        if (words.length) return words.slice(0, 12).join(" ");
       }
     } catch (e) {}
     try {
       const t = (page && page.innerText ? page.innerText : (page.textContent || ""))
         .replace(/\s+/g, " ").trim();
-      return t.split(" ").filter(Boolean).slice(0, 6).join(" ");
+      return t.split(" ").filter(Boolean).slice(0, 12).join(" ");
     } catch (e) { return ""; }
   }
 
@@ -2346,7 +2346,7 @@
     const probe = String(a.text || "");
     if (probe && node.data.slice(at, at + probe.length) !== probe) return "";
     return node.data.slice(at).trim().split(/\s+/).filter(Boolean)
-      .slice(0, 6).join(" ");
+      .slice(0, 12).join(" ");
   }
 
   function previewOf(f) {
@@ -4564,13 +4564,11 @@
     return pos;
   }
 
-  async function anchorLooseFolds() {
+  function anchorLooseFolds() {
     const list = loadFolds();
-    const loose = list.filter((f) => f && f.c === cur && !f.anchor &&
-      f.preview && flatText(f.preview).length >= 6);
-    if (!loose.length) return;
     const done = [];
-    for (const f of loose) {
+    for (const f of list) {
+      if (!f || f.c !== cur || f.anchor) continue;
       const at = anchorAtWords(f.preview);
       if (!at) continue;
       f.anchor = at;

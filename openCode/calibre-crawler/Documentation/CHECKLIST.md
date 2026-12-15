@@ -857,3 +857,12 @@ Last checked: 2026-12-01.
 | Show the bookmark as a fold in this reader | done | `moon_import.py --annotations` saves a fold with the page snippet as its preview; `anchorLooseFolds()` in `js/reader-main.js` finds the words and saves the anchor |
 | Check | done | *Three Blind Mice and Other Stories* chapter 5: the fold is listed in the Folds panel, "Go" lands on the bookmarked words, the corner paints as folded, and both stay after a reload |
 | Cache | done | `sw.js` `cc-shell-v167` |
+
+## Batch 95 - Moon+ sync in CC.bat, shorter fold text (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Run the Moon+ sync when the reader starts | done | `CC.bat` calls `Moon-Sync.bat --quiet` before `server.py`; `BUILD_LOG` Phase 101 |
+| Make a fold entry 10 to 15 words | done | `FOLD_PREVIEW_WORDS = 12` in `moon_import.py`; 12 words in `anchorWords()` and `pageSnippet()` in `js/reader-main.js` |
+| Check | done | Quiet run of `Moon-Sync.bat` on the book: one fold, 12-word preview, second run adds nothing |
+| Cache | done | `sw.js` `cc-shell-v168` |

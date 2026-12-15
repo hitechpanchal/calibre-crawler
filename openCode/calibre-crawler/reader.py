@@ -904,7 +904,7 @@ def set_finished(key: str, on: bool = True) -> dict:
 
 
 MAX_FOLDS = 500
-MAX_FOLD_PREVIEW = 120
+MAX_FOLD_PREVIEW = 200
 
 
 def _clean_fold(item) -> dict | None:
