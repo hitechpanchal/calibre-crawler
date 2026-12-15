@@ -2274,3 +2274,16 @@ combination nor a fixed key`; restoring it passes.
   cleared. A reload with no note showed no toast. The test fold was removed
   and the state was put back.
 - **Cache.** `sw.js` is at `cc-shell-v170`.
+
+## Phase 106 - a clear line when Dropbox is not installed (2026-12-15)
+
+- **The ask.** If Dropbox is not installed, do not stop the sync. Say
+  "No drop box installed, Install to sync with Moon Reader" and go on.
+- **The change.** `force_dropbox_sync()` in `moon_import.py` prints that
+  line when it finds no `Dropbox.exe`, then returns. The import runs on the
+  files on disk as before.
+- **Why a restart when Dropbox is open.** Windows Dropbox has no command that
+  asks it to check the server now. A restart makes it check at once. Without
+  the restart, Dropbox checks on its own schedule and may be late.
+- **Seen.** A test with `_dropbox_exe` returning None printed the line and
+  returned False.

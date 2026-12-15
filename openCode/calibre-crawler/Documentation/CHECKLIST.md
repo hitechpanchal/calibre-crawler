@@ -897,3 +897,10 @@ Last checked: 2026-12-01.
 | Show nothing when nothing is new | done | No `moon_sync` note means no toast |
 | Check | done | Test sync: reader showed "Moon+ sync: 1 new fold"; reload with no note showed no toast |
 | Cache | done | `sw.js` `cc-shell-v170` |
+
+## Batch 100 - no Dropbox installed (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Go on with a simple line when Dropbox is not installed | done | `force_dropbox_sync()` in `moon_import.py` prints "No drop box installed, Install to sync with Moon Reader" and returns; `BUILD_LOG` Phase 106 |
+| Check | done | Test with no Dropbox executable printed the line and returned False |

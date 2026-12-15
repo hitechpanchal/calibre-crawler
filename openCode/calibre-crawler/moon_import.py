@@ -223,7 +223,7 @@ def force_dropbox_sync(moon_dir: Path, wait: int = 20) -> bool:
     """
     exe = _dropbox_exe()
     if not exe:
-        print("Dropbox desktop app not found; Moon+ files are used as they are.")
+        print("No drop box installed, Install to sync with Moon Reader")
         return False
     before = _moon_stamp(moon_dir)
     print("Restarting Dropbox to check for new Moon+ marks...")
