@@ -431,6 +431,47 @@ def _backup_file(path: Path) -> Path:
     return dest
 
 
+def _measure_delta(texts: dict, marks: list[dict], gen, moon_chapter: int,
+                   ours: int):
+    """Learn the Moon+ offset count for one generation from the .an marks.
+
+    Returns ``(delta, from_chapter)``, or ``(None, None)`` when no mark of
+    that generation can measure it. First try the same chapter and use the
+    mark nearest to our place. Then try another chapter, because the offset
+    difference is fixed for each generation.
+    """
+    delta = None
+    nearest = None
+    delta_from = None
+    for same_chapter in (True, False):
+        if delta is not None:
+            break
+        for mark in marks:
+            if mark.get("gen") != gen:
+                continue
+            mark_chapter = mark.get("chapter")
+            if same_chapter and mark_chapter != moon_chapter:
+                continue
+            if not same_chapter and mark_chapter == moon_chapter:
+                continue
+            mark_text = texts.get(mark_chapter + 1)
+            if mark_text is None:
+                continue
+            words = mark.get("quote") or mark.get("words") or ""
+            at = _find_in(mark_text.lower(), words)
+            if at < 0:
+                continue
+            d = at - int(mark.get("offset") or 0)
+            if same_chapter:
+                gap = abs(at - ours)
+                if nearest is None or gap < nearest:
+                    nearest, delta, delta_from = gap, d, mark_chapter
+            else:
+                delta, delta_from = d, mark_chapter
+                break
+    return delta, delta_from
+
+
 def write_place(key: str, moon: Path | None = None) -> dict:
     """Write our reader's saved place into the book's Moon+ ``.po`` file.
 
@@ -495,42 +536,14 @@ def write_place(key: str, moon: Path | None = None) -> dict:
     # the same generation is a safe fallback when this chapter has no mark.
     moon_chapter = chapter_n - 1
     gen = pos.get("gen")
-    delta = None
-    nearest = None
-    delta_from = None
     an = po.with_suffix(".an")
+    marks = []
     if an.is_file():
         try:
             marks = parse_annotations(an)
         except Exception:
             marks = []
-        # Pass 1: marks in the same chapter. Pass 2: marks in other chapters.
-        for same_chapter in (True, False):
-            if delta is not None:
-                break
-            for mark in marks:
-                if mark.get("gen") != gen:
-                    continue
-                mark_chapter = mark.get("chapter")
-                if same_chapter and mark_chapter != moon_chapter:
-                    continue
-                if not same_chapter and mark_chapter == moon_chapter:
-                    continue
-                mark_text = texts.get(mark_chapter + 1)
-                if mark_text is None:
-                    continue
-                words = mark.get("quote") or mark.get("words") or ""
-                at = _find_in(mark_text.lower(), words)
-                if at < 0:
-                    continue
-                d = at - int(mark.get("offset") or 0)
-                if same_chapter:
-                    gap = abs(at - ours)
-                    if nearest is None or gap < nearest:
-                        nearest, delta, delta_from = gap, d, mark_chapter
-                else:
-                    delta, delta_from = d, mark_chapter
-                    break
+    delta, delta_from = _measure_delta(texts, marks, gen, moon_chapter, ours)
     if delta is None:
         why = (f"no .an mark in generation {gen} to measure the "
                f"Moon+ offset; Moon+ file not changed")
@@ -579,6 +592,157 @@ def write_place(key: str, moon: Path | None = None) -> dict:
               "backup": str(backup)}
     if delta_from is not None and delta_from != moon_chapter:
         result["measured_from_chapter"] = delta_from + 1
+    return result
+
+
+def write_folds(key: str, moon: Path | None = None) -> dict:
+    """Add our reader's folds to the book's Moon+ ``.an`` file as bookmarks.
+
+    Moon+ keeps bookmarks as records in the compressed ``.an`` file, with a
+    negative ``length`` and the page words with the book percent in front.
+    A fold is added only when its id and its first words are not there yet.
+    The offset count is measured from the .an marks of the same generation,
+    as in ``write_place()``. The file is backed up first. If no mark can
+    measure the offset, nothing is written.
+    """
+    moon = Path(moon) if moon else MOON_DEFAULT
+    head, sep, tail = key.partition(":")
+    if not sep or not tail.isdigit():
+        return {"ok": False, "why": "not a library book"}
+    state = reader.book_state(key)
+    folds = [f for f in (state.get("folds") or [])
+             if isinstance(f, dict) and int(f.get("id") or 0) > 0]
+    if not folds:
+        return {"ok": True, "unchanged": True, "added": 0}
+    library = library_from_key(key)
+    if not library:
+        return {"ok": False, "why": "no library for this key"}
+    cache = moon / "Cache"
+    if not cache.is_dir():
+        return {"ok": False, "why": "no Moon+ folder"}
+    index = library_index()
+    target = (library, int(tail))
+    an = po = None
+    for file in sorted(cache.glob("*.an")):
+        if book_for_an(file, index) == target:
+            an = file
+            break
+    for file in sorted(cache.glob("*.po")):
+        if book_for_an(file, index) == target:
+            po = file
+            break
+    if an is None:
+        return {"ok": False, "why": "no Moon+ .an file for this book"}
+    if po is None:
+        po = an.with_suffix(".po")
+    pos = parse_position(po) if po.is_file() else None
+    if not pos:
+        return {"ok": False, "why": "unknown .po format; .an not changed",
+                "file": an.name}
+    gen = pos.get("gen")
+    try:
+        marks = parse_annotations(an)
+    except Exception as exc:
+        return {"ok": False, "why": f"cannot read .an: {exc}",
+                "file": an.name}
+    have_ids = {m["id"] for m in marks if m["kind"] == "bookmark"}
+    have_places = {(m["chapter"], _open_words(m["words"]))
+                   for m in marks if m["kind"] == "bookmark"}
+    todo = []
+    for fold in folds:
+        try:
+            fid = int(fold.get("id") or 0)
+            chapter_n = max(1, int(fold.get("c") or 1))
+            ratio = min(1.0, max(0.0, float(fold.get("r") or 0)))
+        except (TypeError, ValueError):
+            continue
+        preview = _norm(fold.get("preview")
+                        or (fold.get("anchor") or {}).get("text") or "")
+        if fid in have_ids:
+            continue
+        if (chapter_n - 1, _open_words(preview)) in have_places:
+            continue
+        todo.append((fold, fid, chapter_n, ratio, preview))
+    if not todo:
+        return {"ok": True, "unchanged": True, "added": 0, "file": an.name}
+
+    book = reader.EpubBook(epub_for(library, int(tail)))
+    try:
+        texts = {c["n"]: plain(book.chapter_html(c["n"]))
+                 for c in book.chapters}
+        sizes = [max(0, int(c.get("chars") or 0)) for c in book.chapters]
+    finally:
+        book.close()
+    total_chars = sum(sizes)
+    try:
+        raw = zlib.decompress(an.read_bytes()).decode("utf-8")
+    except Exception as exc:
+        return {"ok": False, "why": f"cannot read .an: {exc}",
+                "file": an.name}
+    raw = raw.replace("\r\n", "\n")
+    parts = raw.split("\n#\n")
+    template = None
+    for block in reversed(parts[1:]):
+        lines = block.split("\n")
+        if len(lines) >= 10:
+            template = lines
+            break
+    if template is None:
+        return {"ok": False,
+                "why": "no record in .an to copy the book paths from",
+                "file": an.name}
+    title, path1, path2 = template[1], template[2], template[3]
+    color = template[8] if len(template) > 8 else "1996532479"
+
+    added = []
+    records = []
+    missed = 0
+    for fold, fid, chapter_n, ratio, preview in todo:
+        text = texts.get(chapter_n)
+        if text is None:
+            missed += 1
+            continue
+        ours = int(round(ratio * len(text)))
+        if preview:
+            ours = _refine_place(text, ours, preview)
+        moon_chapter = chapter_n - 1
+        delta, delta_from = _measure_delta(texts, marks, gen,
+                                           moon_chapter, ours)
+        if delta is None:
+            missed += 1
+            continue
+        moon_offset = max(0, int(round(ours - delta)))
+        before = sum(sizes[:chapter_n - 1])
+        here = sizes[chapter_n - 1] if chapter_n - 1 < len(sizes) else 0
+        pct = (((before + here * (ours / max(1, len(text)))) / total_chars
+                * 100.0) if total_chars else ratio * 100.0)
+        pct = min(100.0, max(0.0, pct))
+        snippet = (" ".join(text[ours:ours + 240].split()[:12]) or preview)
+        snippet = snippet.rstrip(".… ")
+        created = int(fold.get("created") or fid)
+        lines = [str(fid), title, path1, path2, str(moon_chapter), str(gen),
+                 str(moon_offset), "-65536", str(color), str(created),
+                 f"({pct:.1f}%) {snippet}...", "", "", "0", "0", "0"]
+        records.append("\n".join(lines) + "\n")
+        added.append({"id": fid, "chapter": chapter_n,
+                      "offset": moon_offset, "percent": round(pct, 1),
+                      "measured_from_chapter": delta_from + 1})
+    if not records:
+        why = (f"no .an mark in generation {gen} to measure the "
+               f"Moon+ offset; .an file not changed")
+        print(f"{key}: {why}")
+        return {"ok": False, "why": why, "file": an.name}
+    if not raw.endswith("\n"):
+        raw += "\n"
+    new_raw = raw + "#\n" + "".join(records)
+    backup = _backup_file(an)
+    tmp = an.with_name(an.name + ".tmp")
+    tmp.write_bytes(zlib.compress(new_raw.encode("utf-8")))
+    os.replace(tmp, an)
+    result = {"ok": True, "file": an.name, "added": len(added),
+              "folds": added, "backup": str(backup)}
+    if missed:
+        result["skipped"] = missed
     return result
 
 

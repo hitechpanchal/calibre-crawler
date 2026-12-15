@@ -931,3 +931,15 @@ Last checked: 2026-12-01.
 | Fall back safely to another chapter's mark | done | `write_place()` uses a mark of the same generation in another chapter; returns `measured_from_chapter`; `BUILD_LOG` Phase 109 |
 | Test close write-back end to end | done | Restarted server on `127.0.0.1:8765`; `POST /api/reader/close` wrote `.po` `1748191498052*4@1#17416:30.5%`, made a backup, saved `moon_pos`; second call `unchanged` |
 | Check on phone | not done | Moon+ Reader on Android was not opened to see it resume |
+
+## Batch 103 - write our folds back to Moon+ (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Send a fold made in our reader to Moon+ on the phone | done | `write_folds()` in `moon_import.py` adds a Moon+ bookmark record to the book's `.an`; `_reader_folds()` and `_reader_close()` in `server.py` call it; `BUILD_LOG` Phase 110 |
+| Keep the `.an` format safe and back up first | done | Copies title, paths and colour from the last record; backs up to `backups/moon-plus/`; atomic replace; clear line when no mark can measure the offset |
+| No duplicate bookmarks | done | Skips a fold when its id or its first words are already in the `.an` |
+| Import the phone bookmark that was missing | done | Ran `moon_import.py --all`; fold `1810` added to reader state |
+| Temp tests | done | Temp copy of the `.an`/`.po`/state: 1 fold added, all marks parsed, backup equal, second call unchanged, no-mark case unchanged; syntax checks passed |
+| Real write | done | Added fold `1797330544449` at offset 20711, 30.9% to the real `.an`; backup made |
+| Check on phone | not done | Moon+ Reader on Android was not opened to see the new bookmark |

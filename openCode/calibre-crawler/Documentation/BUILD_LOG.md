@@ -2371,3 +2371,36 @@ combination nor a fixed key`; restoring it passes.
   A second close returned `unchanged` and made no new backup.
 - **Not checked on the phone.** Moon+ Reader on Android was not opened to
   see it resume from the written `.po` file.
+
+## Phase 110 — write our folds back to Moon+ (2026-12-15)
+- **The problem.** A fold made in our reader stayed only in
+  `user/reader-state.json`. Moon+ on Android still showed its old bookmark.
+  The phone bookmark also had not come into the reader, because the sync did
+  not run after it arrived.
+- **Backup first.** Copied `moon_import.py`, `server.py`,
+  `user/reader-state.json` and the real `.an`/`.po` files to
+  `backups/pre-fold-write-20261215/`.
+- **The change.** `write_folds()` in `moon_import.py` adds each reader fold
+  to the book's `.an` file as a Moon+ bookmark record: negative length
+  `-65536`, the chapter, the generation, the offset and the percent-prefixed
+  page words. It copies the book title and storage paths from the last
+  record in the file. The offset difference is measured by
+  `_measure_delta()`, shared with `write_place()`. The `.an` file is backed
+  up first and replaced in one step.
+- **No repeats.** A fold is skipped when its id or its first words are
+  already a bookmark in the `.an` file. If no mark of the generation can
+  measure the offset, nothing is written and a clear line is printed.
+- **When it runs.** `_reader_folds()` in `server.py` calls `write_folds()`
+  after a fold is saved; `_reader_close()` calls it too as a retry, then
+  writes the place.
+- **Temp tests.** One fold added, file made from 6 to 7 records, all 4
+  highlights and 2 bookmarks still parsed, backup equal to the old file,
+  bookmark words found in chapter 5 at the right offset (delta 82601).
+  Second call `unchanged` with no new backup. `write_place()` still works.
+  Generation 9 with no mark gave the clear line and left the file unchanged.
+- **Real files.** Ran the sync to bring the phone bookmark `1810` into the
+  reader, then `write_folds()` added fold `1797330544449` (offset 20711,
+  30.9%) to the real `.an`. Backup is
+  `backups/moon-plus/...epub.an.20261215-162040.bak`.
+- **Not checked on the phone.** Moon+ Reader on Android was not opened to
+  see the new bookmark, and Dropbox on the phone was not checked.

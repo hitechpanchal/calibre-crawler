@@ -3427,11 +3427,18 @@ class Handler(BaseHTTPRequestHandler):
         if not valid_key(key):
             return self._error(404, "unknown book")
         try:
-            return self._json({"ok": True, "folds": book_reader.save_folds(
+            folds = book_reader.save_folds(
                 key, payload.get("folds") or [],
-                payload.get("remove") or [])})
+                payload.get("remove") or [])
         except book_reader.Unsupported as exc:
             return self._error(400, str(exc))
+        wrote = None
+        if not key.startswith("ext:"):
+            try:
+                wrote = moon_import.write_folds(key)
+            except Exception as exc:
+                wrote = {"ok": False, "why": str(exc)}
+        return self._json({"ok": True, "folds": folds, "moon": wrote})
 
     def _reader_position(self, payload):
         key = str(payload.get("key", ""))
@@ -3581,7 +3588,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception:
                 pass
         wrote = None
+        wrote_folds = None
         if not key.startswith("ext:"):
+            try:
+                wrote_folds = moon_import.write_folds(key)
+            except Exception as exc:
+                wrote_folds = {"ok": False, "why": str(exc)}
             try:
                 wrote = moon_import.write_place(key)
             except Exception as exc:
@@ -3591,7 +3603,8 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             target = None
         released = book_reader.forget_book(target["path"]) if target else 0
-        return self._json({"ok": True, "released": released, "moon": wrote})
+        return self._json({"ok": True, "released": released, "moon": wrote,
+                           "moon_folds": wrote_folds})
 
     def _set_reading_now(self, payload):
         key = str(payload.get("key", ""))
