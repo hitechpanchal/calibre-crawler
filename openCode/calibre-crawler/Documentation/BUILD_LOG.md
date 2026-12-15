@@ -2313,3 +2313,35 @@ combination nor a fixed key`; restoring it passes.
   `already up to date`. The running test server read the new `last` and
   `progress` from the state file.
 - **Cache.** `sw.js` is at `cc-shell-v171`.
+
+## Phase 108 - write our place back to Moon+ on close (2026-12-15)
+
+- **The ask.** When a book closes in our reader, write our place into the
+  Moon+ files in Dropbox, so Moon+ Reader resumes there. Back up first and
+  keep the Moon+ format safe.
+- **What is written.** `write_place()` in `moon_import.py` changes only one
+  line of the book's `.po` file in the Moon+ `Cache` folder:
+  `<book stamp>*<chapter>@<generation>#<offset>:<percent>%`. The book stamp
+  and the generation stay the same. The old file is copied to
+  `calibre-crawler/backups/moon-plus/` before the change, and the new file is
+  written to a temp name and then swapped in. The newest 20 backups are kept.
+- **How the offset is safe.** Moon+ counts chapter offsets differently from
+  our chapter text by a fixed amount for each generation. `write_place()`
+  reads the book's `.an` marks of the same chapter and generation, finds
+  their words in our text, and learns that amount from the nearest mark. If
+  the `.po` format is unknown or no mark can measure the offset, nothing is
+  written.
+- **When it runs.** The reader page sends its place in the same
+  `/api/reader/close` call as the close. `server._reader_close()` saves that
+  place, then calls `write_place(key)`. The `.po` file stamp is saved in
+  `moon_pos` with `reader.set_moon_seen()`, so the next sync does not bring
+  our own write back as a new place.
+- **Seen in a temp copy.** The test copied the real Moon+ folder and the
+  state to a temp folder. `write_place()` made one backup equal to the old
+  file and wrote `1748191498052*4@1#17198:30.5%` (the place moved slightly
+  with the page). A second call returned `unchanged`. A file with an unknown
+  format was left alone. A made-up place at 95% of chapter 5 wrote offset
+  29151 and 33.9%.
+- **Not checked on the phone.** Moon+ Reader on Android was not opened to
+  see it resume from the written `.po` file.
+- **Cache.** `sw.js` is at `cc-shell-v172`.

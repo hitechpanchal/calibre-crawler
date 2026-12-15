@@ -914,3 +914,15 @@ Last checked: 2026-12-01.
 | Make the reader open there | done | `openChapter()` in `js/reader-main.js` anchors on `savedLast.words` with `anchorAtWords()`; `sw.js` `cc-shell-v171` |
 | Make Continue reading percent match | done | `progress.percent` computed from the same chapter sizes as `bookPct()` |
 | Check | done | Sync saved chapter 5 at 0.849, 29.94% of the book; second run "already up to date"; syntax checks passed |
+
+## Batch 102 - write our place back to Moon+ (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Back up the Moon+ file before changing it | done | `_backup_file()` in `moon_import.py` copies to `backups/moon-plus/`, keeps newest 20 |
+| Write our place when a book closes in our reader | done | `pagehide` sends the place in `/api/reader/close`; `_reader_close()` in `server.py` saves it then calls `write_place()` |
+| Keep the Moon+ `.po` format | done | Only chapter, offset and percent change in `<stamp>*<chapter>@<gen>#<offset>:<percent>%`; unknown format is left alone; backup and atomic swap; `BUILD_LOG` Phase 108 |
+| Learn the Moon+ offset from `.an` marks | done | `write_place()` measures the offset difference from marks of the same chapter and generation; no mark means no write |
+| Check | done | Temp copy test: backup made, valid `.po` written, second call unchanged, unknown format untouched; syntax checks passed |
+| Check on phone | not done | Moon+ Reader on Android was not opened to see it resume |
+| Cache | done | `sw.js` `cc-shell-v172` |

@@ -6239,11 +6239,23 @@
   // replaced in Calibre until this process closes it.
   window.addEventListener("pagehide", () => {
     if (!KEY) return;
+    // Send the current place with the close call: the server saves it and
+    // then writes it into Moon+ Reader's .po file, so Moon+ resumes there.
+    const body = { key: KEY };
+    try {
+      if (M && !PDF && !M.native && !restoringPos) {
+        body.chapter = cur;
+        body.offset = scrollRatio();
+        body.anchor = positionAnchor();
+        body.total = M.chapters.length;
+        body.percent = bookPct() / 100;
+      }
+    } catch (e) {}
     try {
       fetch("/api/reader/close", {
         method: "POST", keepalive: true,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ key: KEY }),
+        body: JSON.stringify(body),
       });
     } catch (e) {}
   });

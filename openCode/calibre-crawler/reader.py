@@ -939,6 +939,14 @@ def set_moon_position(key: str, chapter: int, offset: float, words: str,
     return _mutate(key, work)
 
 
+def set_moon_seen(key: str, moon_offset: int, moon_stamp: str) -> None:
+    """Remember which Moon+ .po place has already been handled."""
+    def work(ent: dict) -> None:
+        ent["moon_pos"] = {"offset": max(0, int(moon_offset)),
+                           "stamp": str(moon_stamp or "")}
+    _mutate(key, work)
+
+
 def set_moon_note(key: str, folds: int, highlights: int) -> None:
     """Remember what the Moon+ sync just added, for the note the reader shows."""
     def work(ent: dict) -> None:

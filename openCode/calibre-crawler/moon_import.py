@@ -156,9 +156,11 @@ def parse_annotations(path, marks: set[str] | None = None) -> list[dict]:
                 words = line
                 break
         try:
+            chapter = int(lines[4])
+            gen = int(lines[5])
             offset = int(lines[6])
         except ValueError:
-            offset = 0
+            chapter, gen, offset = 0, 0, 0
         if length < 0:
             if "bookmark" not in kinds:
                 continue
@@ -166,8 +168,8 @@ def parse_annotations(path, marks: set[str] | None = None) -> list[dict]:
             if len(words) < 6:
                 continue
             out.append({"kind": "bookmark", "id": aid,
-                        "created": created, "offset": offset,
-                        "words": words})
+                        "created": created, "chapter": chapter,
+                        "gen": gen, "offset": offset, "words": words})
         else:
             if "highlight" not in kinds:
                 continue
@@ -175,8 +177,8 @@ def parse_annotations(path, marks: set[str] | None = None) -> list[dict]:
             if len(quote) < 3:
                 continue
             out.append({"kind": "highlight", "id": aid,
-                        "created": created, "offset": offset,
-                        "quote": quote})
+                        "created": created, "chapter": chapter,
+                        "gen": gen, "offset": offset, "quote": quote})
     return out
 
 
@@ -198,14 +200,15 @@ def parse_position(path) -> dict | None:
         return None
     if not lines:
         return None
-    m = re.search(r"\*(\d+)@\d+#(\d+):([\d.]+)%", lines[-1])
+    m = re.search(r"(\d+)\*(\d+)@(\d+)#(\d+):([\d.]+)%", lines[-1])
     if not m:
         return None
     try:
-        percent = float(m.group(3)) / 100.0
+        percent = float(m.group(5)) / 100.0
     except ValueError:
         percent = 0.0
-    return {"chapter": int(m.group(1)), "offset": int(m.group(2)),
+    return {"base": int(m.group(1)), "chapter": int(m.group(2)),
+            "gen": int(m.group(3)), "offset": int(m.group(4)),
             "percent": min(1.0, max(0.0, percent)),
             "stamp": f"{stat.st_mtime_ns}:{stat.st_size}"}
 
@@ -331,7 +334,7 @@ def library_index() -> dict:
 def book_for_an(path: Path, index: dict):
     """The ``(library, book id)`` of the book an .an file belongs to."""
     stem = path.name
-    for suffix in (".an", ".epub"):
+    for suffix in (".an", ".po", ".epub"):
         if stem.lower().endswith(suffix):
             stem = stem[: -len(suffix)]
     hit = index["names"].get(stem.strip().lower())
@@ -378,6 +381,180 @@ def plain(html_text: str) -> str:
 def title_stem(value: str) -> str:
     """A chapter heading without its number, so "1 Three Blind Mice" matches."""
     return _norm(re.sub(r"^[\s\d.ivxlcVXLC:–—-]+", "", value or "")).lower()
+
+
+# -- writing our place back to Moon+ ----------------------------------------
+
+MOON_BACKUP_DIR = HERE / "backups" / "moon-plus"
+KEEP_MOON_BACKUPS = 20
+
+
+def _find_in(text_low: str, words: str) -> int:
+    """Where these words start in a chapter text, or -1."""
+    probe = _norm(words)
+    while len(probe.split()) >= 4 and len(probe) >= 12:
+        at = text_low.find(probe.lower())
+        if at >= 0:
+            return at
+        probe = " ".join(probe.split()[:-1])
+    return -1
+
+
+def _refine_place(text: str, base: int, hint: str) -> int:
+    """Move the character place to the saved words, near the fraction."""
+    probe = " ".join(_norm(hint).split()[:8])
+    if len(probe) < 6:
+        return base
+    low = text.lower()
+    start = max(0, base - 5000)
+    end = min(len(text), base + 5000)
+    at = low.find(probe.lower(), start, end + len(probe))
+    return at if at >= 0 else base
+
+
+def _backup_file(path: Path) -> Path:
+    """Copy a Moon+ file to the backup folder before it is changed."""
+    MOON_BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    dest = MOON_BACKUP_DIR / f"{path.name}.{stamp}.bak"
+    n = 1
+    while dest.exists():
+        n += 1
+        dest = MOON_BACKUP_DIR / f"{path.name}.{stamp}-{n}.bak"
+    dest.write_bytes(path.read_bytes())
+    olds = sorted(MOON_BACKUP_DIR.glob(path.name + ".*.bak"))
+    for old in olds[:-KEEP_MOON_BACKUPS]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return dest
+
+
+def write_place(key: str, moon: Path | None = None) -> dict:
+    """Write our reader's saved place into the book's Moon+ ``.po`` file.
+
+    Moon+ keeps the place in one line:
+        <book stamp>*<chapter>@<generation>#<offset>:<percent>%
+    Only the chapter, the offset and the percent change. The book stamp and
+    the generation stay as they were. The offset count differs from our
+    chapter text by a fixed amount for each generation, so the amount is
+    learned from the .an marks of the same book and generation. The file is
+    backed up first. If the file or a mark to measure the offset is missing,
+    nothing is written.
+    """
+    moon = Path(moon) if moon else MOON_DEFAULT
+    head, sep, tail = key.partition(":")
+    if not sep or not tail.isdigit():
+        return {"ok": False, "why": "not a library book"}
+    state = reader.book_state(key)
+    last = state.get("last") or {}
+    try:
+        chapter_n = max(1, int(last.get("chapter") or 0))
+        ratio = min(1.0, max(0.0, float(last.get("offset") or 0)))
+    except (TypeError, ValueError):
+        return {"ok": False, "why": "no saved place"}
+    if ratio <= 0:
+        return {"ok": False, "why": "no saved place"}
+    library = library_from_key(key)
+    if not library:
+        return {"ok": False, "why": "no library for this key"}
+    cache = moon / "Cache"
+    if not cache.is_dir():
+        return {"ok": False, "why": "no Moon+ folder"}
+    index = library_index()
+    target = (library, int(tail))
+    po = None
+    for file in sorted(cache.glob("*.po")):
+        if book_for_an(file, index) == target:
+            po = file
+            break
+    if po is None:
+        return {"ok": False, "why": "no Moon+ .po file for this book"}
+    pos = parse_position(po)
+    if not pos:
+        return {"ok": False, "why": "unknown .po format"}
+
+    book = reader.EpubBook(epub_for(library, int(tail)))
+    try:
+        texts = {c["n"]: plain(book.chapter_html(c["n"]))
+                 for c in book.chapters}
+        sizes = [max(0, int(c.get("chars") or 0)) for c in book.chapters]
+    finally:
+        book.close()
+    if chapter_n not in texts:
+        return {"ok": False, "why": "chapter is not in the book"}
+    text = texts[chapter_n]
+    base = int(round(ratio * len(text)))
+    hint = last.get("words") or (last.get("anchor") or {}).get("text") or ""
+    ours = _refine_place(text, base, hint)
+
+    # Learn the offset count from the .an marks of the same generation and
+    # chapter. Use the mark nearest to our place.
+    moon_chapter = chapter_n - 1
+    delta = None
+    nearest = None
+    an = po.with_suffix(".an")
+    if an.is_file():
+        try:
+            marks = parse_annotations(an)
+        except Exception:
+            marks = []
+        low = text.lower()
+        for mark in marks:
+            if mark.get("chapter") != moon_chapter:
+                continue
+            if mark.get("gen") != pos.get("gen"):
+                continue
+            words = mark.get("quote") or mark.get("words") or ""
+            at = _find_in(low, words)
+            if at < 0:
+                continue
+            d = at - int(mark.get("offset") or 0)
+            gap = abs(at - ours)
+            if nearest is None or gap < nearest:
+                nearest, delta = gap, d
+    if delta is None:
+        return {"ok": False,
+                "why": "no .an mark to measure the Moon+ offset"}
+    moon_offset = max(0, int(round(ours - delta)))
+
+    # The percent moves with our whole-book share of the same place.
+    total_chars = sum(sizes)
+    before = sum(sizes[:chapter_n - 1])
+    here = sizes[chapter_n - 1] if chapter_n - 1 < len(sizes) else 0
+    our_frac = ((before + here * (ours / max(1, len(text)))) / total_chars
+                if total_chars else ratio)
+    pct = pos["percent"] * 100.0
+    if pos.get("chapter") == moon_chapter and here:
+        old_ours = min(1.0, max(0.0, (pos["offset"] + delta) / max(1, len(text))))
+        old_frac = ((before + here * old_ours) / total_chars
+                    if total_chars else old_ours)
+        pct += (our_frac - old_frac) * 100.0
+    else:
+        prog = state.get("progress") or {}
+        try:
+            pct = float(prog.get("percent") or our_frac) * 100.0
+        except (TypeError, ValueError):
+            pct = our_frac * 100.0
+    pct = min(100.0, max(0.0, pct))
+    new_line = (f"{pos['base']}*{moon_chapter}@{pos['gen']}"
+                f"#{moon_offset}:{pct:.1f}%")
+    raw = po.read_text(encoding="utf-8", errors="replace")
+    if new_line == raw.strip():
+        return {"ok": True, "unchanged": True, "file": po.name,
+                "offset": moon_offset, "percent": round(pct, 1)}
+    backup = _backup_file(po)
+    out = new_line + ("\n" if raw.endswith("\n") else "")
+    tmp = po.with_name(po.name + ".tmp")
+    tmp.write_text(out, encoding="utf-8", newline="")
+    os.replace(tmp, po)
+    stamp = po.stat()
+    reader.set_moon_seen(key, moon_offset,
+                         f"{stamp.st_mtime_ns}:{stamp.st_size}")
+    return {"ok": True, "file": po.name, "chapter": chapter_n,
+            "offset": moon_offset, "percent": round(pct, 1),
+            "backup": str(backup)}
 
 
 # -- the work ---------------------------------------------------------------

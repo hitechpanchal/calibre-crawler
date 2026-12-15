@@ -45,6 +45,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import reader as book_reader
+import moon_import
 
 HERE = Path(__file__).resolve().parent
 USER_DIR = HERE / "user"
@@ -3569,12 +3570,28 @@ class Handler(BaseHTTPRequestHandler):
         key = str(payload.get("key", ""))
         if not key:
             return self._json({"ok": True, "released": 0})
+        # The closing page sends its place in this same request, so the place
+        # is saved before we copy it into Moon+ Reader's .po file.
+        if "chapter" in payload:
+            try:
+                book_reader.save_position(
+                    key, payload.get("chapter"), payload.get("offset"),
+                    payload.get("total") or 0, payload.get("anchor"),
+                    payload.get("percent"))
+            except Exception:
+                pass
+        wrote = None
+        if not key.startswith("ext:"):
+            try:
+                wrote = moon_import.write_place(key)
+            except Exception as exc:
+                wrote = {"ok": False, "why": str(exc)}
         try:
             target = book_target(key)
         except Exception:
             target = None
         released = book_reader.forget_book(target["path"]) if target else 0
-        return self._json({"ok": True, "released": released})
+        return self._json({"ok": True, "released": released, "moon": wrote})
 
     def _set_reading_now(self, payload):
         key = str(payload.get("key", ""))
