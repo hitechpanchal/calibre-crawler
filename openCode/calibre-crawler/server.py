@@ -2797,6 +2797,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_folds(payload)
         if path == "/api/reader/position":
             return self._reader_position(payload)
+        if path == "/api/reader/moon-sync":
+            return self._reader_moon_sync(payload)
         if path == "/api/reader/prefs":
             return self._reader_prefs(payload)
         if path == "/api/reader/close":
@@ -3438,6 +3440,12 @@ class Handler(BaseHTTPRequestHandler):
             key, payload.get("chapter"), payload.get("offset"),
             payload.get("total") or 0, payload.get("anchor"),
             payload.get("percent"))})
+
+    def _reader_moon_sync(self, payload):
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        return self._json({"ok": True, **book_reader.clear_moon_note(key)})
 
     def _reader_prefs(self, payload):
         key = str(payload.get("key", ""))

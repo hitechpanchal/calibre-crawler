@@ -888,3 +888,12 @@ Last checked: 2026-12-01.
 | Find the `.an` file for each book, no KEY or BOOK edits | done | `library_index()`, `book_for_an()` and `--all` in `moon_import.py`; `Moon-Sync.bat` runs `--all --moon-dir`; `BUILD_LOG` Phase 104 |
 | Highlights for books with no text export | done | `parse_annotations()` returns highlights and bookmarks from the `.an` file |
 | Check | done | Real folder: `already up to date`; test `.an` for another book matched `b0c11b:11`; test new bookmark gave `would add 1 fold(s)` |
+
+## Batch 99 - Moon+ sync note in the reader (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Show a short note when new Moon+ marks come in | done | `set_moon_note()` in `reader.py`, called from `sync_book()` in `moon_import.py`; `showMoonSyncNote()` in `js/reader-main.js`; `POST /api/reader/moon-sync` clears it; `BUILD_LOG` Phase 105 |
+| Show nothing when nothing is new | done | No `moon_sync` note means no toast |
+| Check | done | Test sync: reader showed "Moon+ sync: 1 new fold"; reload with no note showed no toast |
+| Cache | done | `sw.js` `cc-shell-v170` |

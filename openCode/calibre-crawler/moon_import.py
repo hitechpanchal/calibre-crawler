@@ -451,6 +451,9 @@ def sync_book(library: str, book_id: int, marks: list[dict],
     if bookmarks:
         print(f"{verb} {f_added} fold(s), already there {f_skipped}, "
               f"not found {f_missing} in {key}")
+    # The reader says what a sync brought in, once, then forgets it.
+    if not dry_run and (added or f_added):
+        reader.set_moon_note(key, f_added, added)
     return missing + f_missing
 
 

@@ -191,6 +191,7 @@ def book_state(key: str) -> dict:
         "progress": dict(ent.get("progress") or {}),
         "prefs": dict(ent.get("prefs") or {}),
         "summary": _clean_summary(ent.get("summary")),
+        "moon_sync": dict(ent.get("moon_sync") or {}),
     }
 
 
@@ -888,6 +889,23 @@ def save_position(key: str, chapter: int, offset: float, total: int = 0,
         ent["progress"] = prog
         return dict(prog)
 
+    return _mutate(key, work)
+
+
+def set_moon_note(key: str, folds: int, highlights: int) -> None:
+    """Remember what the Moon+ sync just added, for the note the reader shows."""
+    def work(ent: dict) -> None:
+        ent["moon_sync"] = {"folds": max(0, int(folds)),
+                            "highlights": max(0, int(highlights)),
+                            "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    _mutate(key, work)
+
+
+def clear_moon_note(key: str) -> dict:
+    """Drop the Moon+ note after the reader has shown it."""
+    def work(ent: dict) -> dict:
+        ent.pop("moon_sync", None)
+        return {}
     return _mutate(key, work)
 
 

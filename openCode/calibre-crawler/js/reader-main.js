@@ -9398,7 +9398,24 @@
       if (at > 0) {
         toast("Back to chapter " + last + ", " + Math.round(at * 100) + "% in");
       }
+      showMoonSyncNote(at > 0 ? 2800 : 400);
     });
+  }
+
+  // What the Moon+ sync brought in on this launch, said once, then cleared.
+  function showMoonSyncNote(delay) {
+    const m = (st && st.moon_sync) || {};
+    const parts = [];
+    if (m.folds) parts.push(m.folds + " new fold" + (m.folds > 1 ? "s" : ""));
+    if (m.highlights) {
+      parts.push(m.highlights + " new highlight" + (m.highlights > 1 ? "s" : ""));
+    }
+    if (!parts.length) return;
+    setTimeout(() => {
+      toast("Moon+ sync: " + parts.join(", "));
+      api("/api/reader/moon-sync", { key: KEY }).catch(() => {});
+      delete st.moon_sync;
+    }, delay);
   }
 
   /* ------------------------------ chrome ----------------------------- */

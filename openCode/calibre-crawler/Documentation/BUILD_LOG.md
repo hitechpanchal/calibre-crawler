@@ -2257,3 +2257,20 @@ combination nor a fixed key`; restoring it passes.
   date`. A test `.an` for *Mightier Than the Sword* matched book
   `b0c11b:11`, opened its EPUB, and reported its test bookmark as not found.
   A test copy with one new bookmark printed `would add 1 fold(s)`.
+
+## Phase 105 - a note in the reader when the Moon+ sync adds marks (2026-12-15)
+
+- **The ask.** Show a short note in the reader when `CC.bat` brings in new
+  Moon+ highlights or bookmarks. Show nothing when there is nothing new.
+- **What the sync leaves.** When a sync adds marks, `sync_book()` in
+  `moon_import.py` calls `reader.set_moon_note(key, folds, highlights)`. The
+  note is stored in the book record under `moon_sync`.
+- **What the reader shows.** On opening the book, `showMoonSyncNote()` in
+  `js/reader-main.js` reads `st.moon_sync` and shows a toast, for example
+  `Moon+ sync: 1 new fold`. Then it clears the note with
+  `POST /api/reader/moon-sync`, so the note shows once.
+- **Seen in the browser.** A test sync added one fold and left
+  `{folds: 1}`. The reader showed `Moon+ sync: 1 new fold` and the note
+  cleared. A reload with no note showed no toast. The test fold was removed
+  and the state was put back.
+- **Cache.** `sw.js` is at `cc-shell-v170`.
