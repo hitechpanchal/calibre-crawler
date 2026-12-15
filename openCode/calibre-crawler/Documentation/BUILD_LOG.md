@@ -2236,3 +2236,24 @@ combination nor a fixed key`; restoring it passes.
   `Restarting Dropbox to check for new Moon+ marks...`, then
   `No Moon+ file changed in 20 seconds.`, then the usual
   `added 0 fold(s), already there 1`. Dropbox was running again after it.
+
+## Phase 104 - sync every book in the Moon+ folder (2026-12-15)
+
+- **The ask.** No more editing KEY and BOOK in `Moon-Sync.bat` for each
+  book. Sync should find the `.an` file that belongs to each book.
+- **How a book is found.** Moon+ names an `.an` file after the book file
+  (`Name - Author.epub.an`), and Calibre keeps that name in `data.name`.
+  `library_index()` reads every library in `config.json` and maps the file
+  name and title to `(library, book id)`. `book_for_an()` does the match.
+  `myfile.txt` is matched by the book title in its first line.
+- **Highlights from `.an` too.** The `.an` file holds highlights as well as
+  bookmarks. `parse_annotations()` now returns both kinds. So a book with no
+  text export still gets its highlights. `myfile.txt` still adds notes.
+- **One code path.** `--all --moon-dir <folder>` runs `sync_book()` for each
+  matched book. A book already up to date is not opened. The old `--key`,
+  `--file` and `--annotations` form still works.
+- **The batch file.** `Moon-Sync.bat` now runs `--all`; KEY and BOOK are gone.
+- **Seen on this computer.** The quiet run printed `b0c11b:1360: already up to
+  date`. A test `.an` for *Mightier Than the Sword* matched book
+  `b0c11b:11`, opened its EPUB, and reported its test bookmark as not found.
+  A test copy with one new bookmark printed `would add 1 fold(s)`.

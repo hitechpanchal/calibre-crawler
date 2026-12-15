@@ -1,23 +1,22 @@
 @echo off
 rem ---------------------------------------------------------------------------
-rem  Moon+ Reader sync for one book
+rem  Moon+ Reader sync for every book in the library
 rem
 rem  Run this after Moon+ Reader Pro has synced to Dropbox. CC.bat also calls
-rem  it with --quiet each time the reader starts. It brings in:
-rem      myfile.txt   the highlights of the text export
-rem      .an file     the bookmarks, as folds on the page
+rem  it with --quiet each time the reader starts. It reads every .an file in
+rem  the Moon+ Cache folder, finds the book with the same file name in the
+rem  library, and brings in:
+rem      highlights   of the book
+rem      bookmarks    of the page, as folds
+rem  myfile.txt (Share, Export notes, Plain text) adds notes for its own book.
 rem
 rem  A mark that is already in this reader is skipped, so it is safe to run
 rem  again and again. Nothing is deleted.
-rem
-rem  To use it on another book, change KEY and BOOK below.
 rem ---------------------------------------------------------------------------
 cd /d "%~dp0"
 setlocal EnableDelayedExpansion
 
 set "MOON=%USERPROFILE%\Dropbox\Apps\Books\.Moon+"
-set "KEY=b0c11b:1360"
-set "BOOK=%MOON%\Cache\Three Blind Mice and Other Stor - Agatha Christie.epub.an"
 set "QUIET="
 if /i "%~1"=="--quiet" set "QUIET=1"
 if not defined QUIET title Moon+ Reader sync
@@ -33,15 +32,11 @@ if not defined PY py -3 -c "import sys" >nul 2>nul && set "PY=py -3"
 if not defined PY goto :nopy
 :havepy
 
-set "ARGS=--key %KEY%"
+if not exist "%MOON%\Cache" if not exist "%MOON%\myfile.txt" goto :nofiles
+set ARGS=--all --moon-dir "%MOON%"
 rem dropbox-force.txt turns on a Dropbox restart before the import, so new
 rem Moon+ files come from the cloud at once. Delete it to turn this off.
-if not exist "%~dp0dropbox-force.txt" goto :nodropbox
-set ARGS=!ARGS! --dropbox --moon-dir "%MOON%"
-:nodropbox
-if exist "%MOON%\myfile.txt" set ARGS=!ARGS! --file "%MOON%\myfile.txt"
-if exist "%BOOK%" set ARGS=!ARGS! --annotations "%BOOK%"
-if "!ARGS!"=="--key %KEY%" goto :nofiles
+if exist "%~dp0dropbox-force.txt" set ARGS=!ARGS! --dropbox
 
 echo.
 !PY! moon_import.py !ARGS!

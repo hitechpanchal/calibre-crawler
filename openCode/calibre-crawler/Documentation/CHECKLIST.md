@@ -880,3 +880,11 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | Option to make Dropbox fetch the Moon+ folder on start | done | `dropbox-force.txt` turns it on; `Moon-Sync.bat` passes `--dropbox`; `force_dropbox_sync()` in `moon_import.py` restarts Dropbox and waits for a Moon+ file to change; `BUILD_LOG` Phase 103 |
 | Check | done | Quiet run restarted Dropbox, waited 20 seconds, imported; Dropbox running again after |
+
+## Batch 98 - Moon+ sync for every book (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Find the `.an` file for each book, no KEY or BOOK edits | done | `library_index()`, `book_for_an()` and `--all` in `moon_import.py`; `Moon-Sync.bat` runs `--all --moon-dir`; `BUILD_LOG` Phase 104 |
+| Highlights for books with no text export | done | `parse_annotations()` returns highlights and bookmarks from the `.an` file |
+| Check | done | Real folder: `already up to date`; test `.an` for another book matched `b0c11b:11`; test new bookmark gave `would add 1 fold(s)` |

@@ -1,23 +1,27 @@
 #!/usr/bin/env python3
 """
-Bring Moon+ Reader highlights into this reader.
+Bring Moon+ Reader highlights and bookmarks into this reader.
 
-Moon+ Reader Pro can export its notes as plain text: open the book, tap the
-middle, the three dots, Share, Export notes, Plain text. The file (usually
-"myfile.txt") lists the book title, then each chapter marked with a diamond,
-then each highlight marked with a small square, and a note line under it when
-there is one.
+Moon+ Reader Pro keeps a book's marks in a small file in
+``Dropbox/Apps/Books/.Moon+/Cache``: the book file name with ``.an`` after
+it. The file is zlib-compressed text. A record gives ten fields on their own
+lines, then the words of the mark, then three zeros, and a ``#`` ends it.
+A highlight has a positive ``length`` and the quoted words as text. A
+bookmark has a negative ``length`` and the words of its page as text.
 
-The export holds no page numbers, only words. So each highlight is matched to
-the chapter whose text holds those words, and it is saved with the quote and
-the chapter. The reader finds the exact place on the page the first time the
-chapter is shown, and paints the mark from then on.
+``--all`` reads every ``.an`` file in that folder, finds the book with the
+same file name in the libraries of config.json, and brings in its marks.
+A plain-text export (``myfile.txt``, from Share, Export notes, Plain text)
+is matched by the book title in its first line, and adds notes too.
+
+The reader finds the exact place on the page the first time the chapter is
+shown, and paints the mark from then on.
 
 Usage:
-    python moon_import.py --file "C:\\Users\\me\\Dropbox\\Apps\\Books\\.Moon+\\myfile.txt" \
-        --key b0c11b:1360
-    python moon_import.py --file myfile.txt --library "D:\\myEbooks\\Fiction" \
-        --book-id 1360 --dry-run
+    python moon_import.py --all --moon-dir "C:\\\\Users\\\\me\\\\Dropbox\\\\Apps\\\\Books\\\\.Moon+"
+    python moon_import.py --all --dropbox --dry-run
+    python moon_import.py --file myfile.txt --key b0c11b:1360
+    python moon_import.py --annotations book.epub.an --key b0c11b:1360
 
 Standard library only.
 """
@@ -41,15 +45,16 @@ import reader
 
 HERE = Path(__file__).resolve().parent
 CONFIG = HERE / "config.json"
+MOON_DEFAULT = Path.home() / "Dropbox" / "Apps" / "Books" / ".Moon+"
 # A fold entry in the panel shows about this many words of its page.
 FOLD_PREVIEW_WORDS = 12
 
 
-# -- the export file --------------------------------------------------------
-
 def _norm(value: str) -> str:
     return re.sub(r"\s+", " ", value or "").strip()
 
+
+# -- the export file --------------------------------------------------------
 
 def parse_export(text: str) -> list[dict]:
     """Chapters and highlights from a Moon+ plain-text export.
@@ -87,6 +92,23 @@ def parse_export(text: str) -> list[dict]:
     return out
 
 
+def export_title(text: str) -> str:
+    """The book title in the first line of an export, lower case.
+
+    The line looks like "Three Blind Mice - Agatha Christie (Highlight: 3;
+    Note: 0)".
+    """
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith("◆"):
+            break
+        head = re.sub(r"\s*\([^()]*\)\s*$", "", line)
+        return head.rsplit(" - ", 1)[0].strip().lower()
+    return ""
+
+
 # -- the annotations file ---------------------------------------------------
 
 def _open_words(value: str) -> str:
@@ -105,14 +127,13 @@ def _bookmark_words(text: str) -> str:
     return re.sub(r"[\s.…·]+$", "", value)
 
 
-def parse_annotations(path) -> list[dict]:
-    """The bookmarks of a Moon+ ``.an`` file.
+def parse_annotations(path, marks: set[str] | None = None) -> list[dict]:
+    """The highlights and bookmarks of a Moon+ ``.an`` file.
 
-    The file is zlib-compressed text. A record gives ten fields on their own
-    lines, then the words of the mark, then three zeros, and a ``#`` ends it.
-    A bookmark has a negative ``length``; a highlight holds the length of its
-    words. Records Moon+ marked ``*DELETED*`` are skipped.
+    ``marks`` picks "highlight" and/or "bookmark"; both by default. Records
+    Moon+ marked ``*DELETED*`` and records with id 0 are skipped.
     """
+    kinds = marks or {"highlight", "bookmark"}
     raw = zlib.decompress(Path(path).read_bytes())
     text = raw.decode("utf-8", "replace").replace("\r\n", "\n")
     out: list[dict] = []
@@ -122,25 +143,34 @@ def parse_annotations(path) -> list[dict]:
             continue
         try:
             aid = int(lines[0])
-            ncx = int(lines[4])
-            offset = int(lines[6])
             length = int(lines[7])
             created = int(lines[9])
         except ValueError:
             continue
-        if aid <= 0 or length >= 0:
-            continue  # a removed record, or a highlight
-        snippet = ""
+        if aid <= 0 or length == 0:
+            continue
+        words = ""
         for line in lines[10:]:
             line = line.strip()
             if line and line not in ("0", "*DELETED*"):
-                snippet = line
+                words = line
                 break
-        words = _bookmark_words(snippet)
-        if len(words) < 6:
-            continue
-        out.append({"id": aid, "ncx": ncx, "offset": offset,
-                    "created": created, "words": words})
+        if length < 0:
+            if "bookmark" not in kinds:
+                continue
+            words = _bookmark_words(words)
+            if len(words) < 6:
+                continue
+            out.append({"kind": "bookmark", "id": aid,
+                        "created": created, "words": words})
+        else:
+            if "highlight" not in kinds:
+                continue
+            quote = _norm(words)
+            if len(quote) < 3:
+                continue
+            out.append({"kind": "highlight", "id": aid,
+                        "created": created, "quote": quote})
     return out
 
 
@@ -218,19 +248,61 @@ def lib_key(path: str) -> str:
     return hashlib.sha1(str(Path(path)).lower().encode("utf-8")).hexdigest()[:6]
 
 
+def _libraries() -> list[str]:
+    try:
+        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+        return [str(item.get("path") or "") for item in (cfg.get("libraries") or [])]
+    except Exception:
+        return []
+
+
 def library_from_key(key: str) -> str | None:
     """The library folder whose short hash is the part before the colon."""
     head = key.split(":", 1)[0]
-    paths = []
-    try:
-        cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
-        paths = [str(item.get("path") or "") for item in (cfg.get("libraries") or [])]
-    except Exception:
-        pass
-    for path in paths:
+    for path in _libraries():
         if path and lib_key(path) == head:
             return path
     return None
+
+
+def library_index() -> dict:
+    """Map each book's file name and title to ``(library, book id)``.
+
+    Moon+ names an .an file after the book file, and Calibre keeps the name
+    a file had when it was added, so the two names usually match.
+    """
+    names: dict[str, tuple[str, int]] = {}
+    titles: dict[str, tuple[str, int]] = {}
+    for lib in _libraries():
+        db = Path(lib) / "metadata.db"
+        if not lib or not db.is_file():
+            continue
+        conn = sqlite3.connect(f"file:{db}?mode=ro&immutable=1", uri=True)
+        try:
+            for bid, title in conn.execute("select id, title from books"):
+                if title:
+                    titles.setdefault(title.strip().lower(), (lib, bid))
+            for bid, name in conn.execute(
+                    "select book, name from data "
+                    "where format in ('EPUB', 'AZW3', 'MOBI')"):
+                if name:
+                    names.setdefault(name.strip().lower(), (lib, bid))
+        finally:
+            conn.close()
+    return {"names": names, "titles": titles}
+
+
+def book_for_an(path: Path, index: dict):
+    """The ``(library, book id)`` of the book an .an file belongs to."""
+    stem = path.name
+    for suffix in (".an", ".epub"):
+        if stem.lower().endswith(suffix):
+            stem = stem[: -len(suffix)]
+    hit = index["names"].get(stem.strip().lower())
+    if hit:
+        return hit
+    title = stem.rsplit(" - ", 1)[0].strip().lower()
+    return index["titles"].get(title)
 
 
 def epub_for(library: str, book_id: int) -> Path:
@@ -274,27 +346,176 @@ def title_stem(value: str) -> str:
 
 # -- the work ---------------------------------------------------------------
 
+def sync_book(library: str, book_id: int, marks: list[dict],
+              wanted: list[dict], dry_run: bool) -> int:
+    """Bring one book's highlights and bookmarks in. Returns the miss count."""
+    key = f"{lib_key(library)}:{book_id}"
+    state = reader.book_state(key)
+    have = {(a.get("chapter"), _norm(a.get("quote") or "").lower())
+            for a in state["annotations"]}
+    have_quotes = {q.lower() for _, q in have}
+    have_fold_ids = {f.get("id") for f in state["folds"]}
+    marks_done = all(
+        (m["id"] in have_fold_ids if m["kind"] == "bookmark"
+         else m["quote"].lower() in have_quotes) for m in marks)
+    wanted_done = all(_norm(item["quote"]).lower() in have_quotes
+                      for section in wanted for item in section["items"])
+    if marks_done and wanted_done:
+        print(f"{key}: already up to date")
+        return 0
+
+    book = reader.EpubBook(epub_for(library, book_id))
+    try:
+        chapters = [{"n": c["n"], "title": c["title"],
+                     "text": plain(book.chapter_html(c["n"]))}
+                    for c in book.chapters]
+    finally:
+        book.close()
+
+    # Every highlight, from the export (with its note) and from the .an file,
+    # becomes a quote to find in the chapter text. The export names its
+    # chapter, so those chapters are tried first.
+    quotes: list[tuple[str, str, list[dict]]] = []
+    for section in wanted:
+        stem = title_stem(section["title"])
+        order = chapters
+        if stem:
+            named = [c for c in chapters if title_stem(c["title"]) == stem
+                     or stem in title_stem(c["title"])]
+            if named:
+                order = named + [c for c in chapters if c not in named]
+        for item in section["items"]:
+            quotes.append((_norm(item["quote"]), item["note"], order))
+    for mark in marks:
+        if mark["kind"] == "highlight":
+            quotes.append((mark["quote"], "", chapters))
+
+    verb = "would add" if dry_run else "added"
+    added = skipped = missing = 0
+    for quote, note, order in quotes:
+        if len(quote) < 3:
+            continue
+        at = next((c for c in order if quote.lower() in c["text"].lower()), None)
+        if at is None:
+            print(f"{key}: highlight not found: {quote[:70]}")
+            missing += 1
+            continue
+        if (at["n"], quote.lower()) in have:
+            skipped += 1
+            continue
+        print(f"{key}: chapter {at['n']} ({at['title']}): {quote[:70]}")
+        if dry_run:
+            added += 1
+            continue
+        reader.add_annotation(key, {
+            "kind": "highlight", "color": "yellow", "chapter": at["n"],
+            "chapter_title": at["title"], "quote": quote, "note": note,
+        })
+        have.add((at["n"], quote.lower()))
+        added += 1
+    if quotes:
+        print(f"{verb} {added}, already there {skipped}, not found {missing} "
+              f"in {key}")
+
+    # A bookmark becomes a fold. It carries the words of its page, not a place
+    # in the markup, because that place only exists in a browser; the reader
+    # finds the words on the page once and then keeps the corner there.
+    bookmarks = [m for m in marks if m["kind"] == "bookmark"]
+    f_added = f_skipped = f_missing = 0
+    have_folds = state["folds"]
+    for mark in bookmarks:
+        chapter, at = find_words(chapters, mark["words"])
+        if chapter is None:
+            print(f"{key}: bookmark not found in the book: {mark['words'][:70]}")
+            f_missing += 1
+            continue
+        preview = " ".join(mark["words"].split()[:FOLD_PREVIEW_WORDS])
+        open_words = _open_words(mark["words"])
+        same = [f for f in have_folds if f.get("c") == chapter["n"]
+                and _open_words(f.get("preview") or "") == open_words]
+        keep = [f for f in same if f.get("id") == mark["id"]
+                and _norm(f.get("preview") or "") == preview]
+        drop = [f["id"] for f in same if f not in keep]
+        if keep and not drop:
+            f_skipped += 1
+            continue
+        print(f"{key}: fold at chapter {chapter['n']} ({chapter['title']}): "
+              f"{preview}")
+        fold = {"id": mark["id"], "c": chapter["n"],
+                "r": round(at / max(1, len(chapter["text"])), 4),
+                "p": 0, "sl": 0, "color": "red",
+                "created": mark["created"], "preview": preview}
+        if not dry_run:
+            have_folds = reader.save_folds(key, [fold], drop)
+        f_added += 1
+    if bookmarks:
+        print(f"{verb} {f_added} fold(s), already there {f_skipped}, "
+              f"not found {f_missing} in {key}")
+    return missing + f_missing
+
+
+def sync_all(moon: Path, dry_run: bool) -> int:
+    """Bring in every book whose Moon+ file matches a book in the library."""
+    index = library_index()
+    exports: dict[tuple[str, int], list[dict]] = {}
+    export = moon / "myfile.txt"
+    if export.is_file():
+        text = export.read_text(encoding="utf-8", errors="replace")
+        hit = index["titles"].get(export_title(text))
+        if hit:
+            exports[hit] = parse_export(text)
+        else:
+            print(f"no book in the library for {export.name}")
+    books: dict[tuple[str, int], list[dict]] = {}
+    cache = moon / "Cache"
+    for file in sorted(cache.glob("*.an")) if cache.is_dir() else []:
+        hit = book_for_an(file, index)
+        if not hit:
+            print(f"no book in the library for {file.name}")
+            continue
+        marks = books.setdefault(hit, [])
+        marks += parse_annotations(file)
+    for hit in exports:
+        books.setdefault(hit, [])
+    if not books:
+        print("no Moon+ files match a book in the library")
+        return 0
+    bad = 0
+    for (library, book_id), marks in sorted(books.items()):
+        bad += sync_book(library, book_id, marks,
+                         exports.get((library, book_id), []), dry_run)
+    return 1 if bad else 0
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Add Moon+ highlights to a book.")
+    ap = argparse.ArgumentParser(description="Add Moon+ marks to the reader.")
     ap.add_argument("--file", default="", help="the Moon+ notes export")
     ap.add_argument("--annotations", action="append", default=[],
-                    help="a Moon+ .an file, for its bookmarks (can repeat)")
+                    help="a Moon+ .an file (can repeat)")
     ap.add_argument("--key", default="", help="book key, like b0c11b:1360")
     ap.add_argument("--library", default="", help="library folder instead of --key")
     ap.add_argument("--book-id", type=int, default=0, help="Calibre book id")
+    ap.add_argument("--all", action="store_true",
+                    help="sync every book found in the Moon+ folder")
     ap.add_argument("--dropbox", action="store_true",
                     help="restart Dropbox first, to fetch new Moon+ files")
-    ap.add_argument("--moon-dir", default="", help="the Moon+ folder, for --dropbox")
+    ap.add_argument("--moon-dir", default="", help="the Moon+ folder")
     ap.add_argument("--dry-run", action="store_true", help="show, do not save")
     args = ap.parse_args()
 
-    if not args.file and not args.annotations:
-        raise SystemExit("give --file, --annotations, or both")
+    moon = Path(args.moon_dir) if args.moon_dir else \
+        Path(args.annotations[0]).parent.parent if args.annotations else \
+        Path(args.file).parent if args.file else MOON_DEFAULT
     if args.dropbox:
-        moon = Path(args.moon_dir) if args.moon_dir else \
-            Path(args.annotations[0]).parent.parent if args.annotations else \
-            Path(args.file).parent
         force_dropbox_sync(moon)
+
+    if args.all:
+        if not moon.is_dir():
+            raise SystemExit(f"no such folder: {moon}")
+        return sync_all(moon, args.dry_run)
+
+    if not args.file and not args.annotations:
+        raise SystemExit("give --all, --file, or --annotations")
 
     key = args.key.strip()
     library, book_id = args.library.strip(), args.book_id
@@ -325,90 +546,8 @@ def main() -> int:
             raise SystemExit(f"no such file: {file}")
         marks.extend(parse_annotations(file))
     if args.annotations and not marks:
-        raise SystemExit("no bookmarks found in that file")
-
-    book = reader.EpubBook(epub_for(library, book_id))
-    try:
-        chapters = [{"n": c["n"], "title": c["title"],
-                     "text": plain(book.chapter_html(c["n"]))}
-                    for c in book.chapters]
-    finally:
-        book.close()
-
-    have = {(a.get("chapter"), _norm(a.get("quote") or "").lower())
-            for a in reader.book_state(key)["annotations"]}
-    added = skipped = missing = 0
-    for section in wanted:
-        stem = title_stem(section["title"])
-        order = chapters
-        if stem:
-            named = [c for c in chapters if title_stem(c["title"]) == stem
-                     or stem in title_stem(c["title"])]
-            if named:
-                order = named + [c for c in chapters if c not in named]
-        for item in section["items"]:
-            quote = _norm(item["quote"])
-            if len(quote) < 3:
-                continue
-            at = next((c for c in order if quote.lower() in c["text"].lower()), None)
-            if at is None:
-                print(f"not found in the book: {quote[:70]}")
-                missing += 1
-                continue
-            if (at["n"], quote.lower()) in have:
-                skipped += 1
-                continue
-            print(f"chapter {at['n']} ({at['title']}): {quote[:70]}")
-            if args.dry_run:
-                added += 1
-                continue
-            reader.add_annotation(key, {
-                "kind": "highlight", "color": "yellow", "chapter": at["n"],
-                "chapter_title": at["title"], "quote": quote,
-                "note": item["note"],
-            })
-            have.add((at["n"], quote.lower()))
-            added += 1
-
-    verb = "would add" if args.dry_run else "added"
-    if args.file:
-        print(f"{verb} {added}, already there {skipped}, not found {missing} "
-              f"in {key}")
-
-    # A bookmark becomes a fold. It carries the words of its page, not a place
-    # in the markup, because that place only exists in a browser; the reader
-    # finds the words on the page once and then keeps the corner there.
-    folds_added = folds_skipped = folds_missing = 0
-    have_folds = reader.book_state(key)["folds"] if marks else []
-    for mark in marks:
-        chapter, at = find_words(chapters, mark["words"])
-        if chapter is None:
-            print(f"bookmark not found in the book: {mark['words'][:70]}")
-            folds_missing += 1
-            continue
-        preview = " ".join(mark["words"].split()[:FOLD_PREVIEW_WORDS])
-        open_words = _open_words(mark["words"])
-        same = [f for f in have_folds if f.get("c") == chapter["n"]
-                and _open_words(f.get("preview") or "") == open_words]
-        keep = [f for f in same if f.get("id") == mark["id"]
-                and _norm(f.get("preview") or "") == preview]
-        drop = [f["id"] for f in same if f not in keep]
-        if keep and not drop:
-            folds_skipped += 1
-            continue
-        print(f"fold at chapter {chapter['n']} ({chapter['title']}): "
-              f"{preview}")
-        fold = {"id": mark["id"], "c": chapter["n"],
-                "r": round(at / max(1, len(chapter["text"])), 4),
-                "p": 0, "sl": 0, "color": "red",
-                "created": mark["created"], "preview": preview}
-        if not args.dry_run:
-            have_folds = reader.save_folds(key, [fold], drop)
-        folds_added += 1
-    if marks:
-        print(f"{verb} {folds_added} fold(s), already there {folds_skipped}, "
-              f"not found {folds_missing} in {key}")
-    return 0 if not missing and not folds_missing else 1
+        raise SystemExit("no marks found in that file")
+    return 1 if sync_book(library, book_id, marks, wanted, args.dry_run) else 0
 
 
 if __name__ == "__main__":
