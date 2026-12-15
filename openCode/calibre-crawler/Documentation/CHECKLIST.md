@@ -752,32 +752,32 @@ Last checked: 2026-12-01.
 
 | A result opens the chapter in the reader | done | "Chapters in this book" rows and each card's `open ↗` link go to `/reader?key=…&c=<chapter>` |
 
-| House rule set | done | `BUILD_LOG` Phase 81; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v144` |
-
-## Batch 82 - highlights, translation type, navigation (2026-12-10)
-
-| Asked for | Status | Where |
-|-----------|--------|-------|
-| A highlight opens at its exact words | done | `jumpToAnn()` waits for the mark, turns to its page or scrolls it into view, then places the card there |
-| The translation keeps the page's formatting | done | each block copies the live block's computed type (font, size, line-height, alignment, indent, margins, colour) and its class |
-| Turning pages without the band's buttons | done | Prev/Next removed; keys, wheel and edge clicks turn the page and the translation follows |
-| House rule set | done | `BUILD_LOG` Phase 82; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v145` |
-
-## Batch 83 - translate mode: page turns, settings, focus (2026-12-11)
-
-| Asked for | Status | Where |
-|-----------|--------|-------|
-| Space, wheel and next/prev change the page in translate mode | done | `pageClip()` uses the pane, so every page has a clip; the band takes the keys when it opens |
-| Every text and page setting shows in the translation | done | the band copies the sheet's type and margins on each draw; a changed setting draws again |
-| No Google button in the band | done | removed from `reader.html` and from `drawPageTrans()` |
-| Focus leaves the top bar after Translate | done | `showPageTrans()` blurs the button and focuses the band |
-| House rule set | done | `BUILD_LOG` Phase 83; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v146` |
-
-## Batch 84 - fold flash colour (2026-12-11)
-
-| Asked for | Status | Where |
-|-----------|--------|-------|
-| Go on a fold blinks its words in that fold's colour | done | `flashFold()` sets `--foldflash`; the highlight rule and the dark-theme mix use it |
+| House rule set | done | `BUILD_LOG` Phase 81; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v144` |
+
+## Batch 82 - highlights, translation type, navigation (2026-12-10)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A highlight opens at its exact words | done | `jumpToAnn()` waits for the mark, turns to its page or scrolls it into view, then places the card there |
+| The translation keeps the page's formatting | done | each block copies the live block's computed type (font, size, line-height, alignment, indent, margins, colour) and its class |
+| Turning pages without the band's buttons | done | Prev/Next removed; keys, wheel and edge clicks turn the page and the translation follows |
+| House rule set | done | `BUILD_LOG` Phase 82; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v145` |
+
+## Batch 83 - translate mode: page turns, settings, focus (2026-12-11)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Space, wheel and next/prev change the page in translate mode | done | `pageClip()` uses the pane, so every page has a clip; the band takes the keys when it opens |
+| Every text and page setting shows in the translation | done | the band copies the sheet's type and margins on each draw; a changed setting draws again |
+| No Google button in the band | done | removed from `reader.html` and from `drawPageTrans()` |
+| Focus leaves the top bar after Translate | done | `showPageTrans()` blurs the button and focuses the band |
+| House rule set | done | `BUILD_LOG` Phase 83; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v146` |
+
+## Batch 84 - fold flash colour (2026-12-11)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Go on a fold blinks its words in that fold's colour | done | `flashFold()` sets `--foldflash`; the highlight rule and the dark-theme mix use it |
 | House rule set | done | `BUILD_LOG` Phase 84; `OVERVIEW.md/html`; Help overlay; `sw.js` `cc-shell-v147` |
 
 ## Batch 85 - translate mode: page layout and selection (2026-12-11)
@@ -865,4 +865,4 @@ Last checked: 2026-12-01.
 | Run the Moon+ sync when the reader starts | done | `CC.bat` calls `Moon-Sync.bat --quiet` before `server.py`; `BUILD_LOG` Phase 101 |
 | Make a fold entry 10 to 15 words | done | `FOLD_PREVIEW_WORDS = 12` in `moon_import.py`; 12 words in `anchorWords()` and `pageSnippet()` in `js/reader-main.js` |
 | Check | done | Quiet run of `Moon-Sync.bat` on the book: one fold, 12-word preview, second run adds nothing |
-| Cache | done | `sw.js` `cc-shell-v168` |
+| Cache | done | `sw.js` `cc-shell-v169` |

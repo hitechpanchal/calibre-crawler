@@ -2197,9 +2197,12 @@ combination nor a fixed key`; restoring it passes.
 - **Same place, new bookmark id.** Moon+ gave the bookmark a new id (1798)
   for the same words. The import matches a fold by its first 6 words, so the
   old fold 1796 was replaced, not doubled.
+- **Seen in the browser.** The Folds panel showed only 7 words because one text
+  node ends at the first sentence. `anchorWords()` now reads on through the
+  page, and the entry shows 12 words.
 - **Simpler code.** `anchorLooseFolds()` is no longer `async`, and
   `Moon-Sync.bat` uses the `PY` from `CC.bat` when there is one.
 - **Seen on this computer.** The quiet run printed `added 0, already there 3`
   and `added 1 fold(s)`, then `added 0 fold(s), already there 1` on the second
   run. The book record holds one fold with a 12-word preview.
-- **Cache.** `sw.js` is at `cc-shell-v168`.
+- **Cache.** `sw.js` is at `cc-shell-v169`.

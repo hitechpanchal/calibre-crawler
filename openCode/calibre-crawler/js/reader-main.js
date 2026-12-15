@@ -2345,8 +2345,17 @@
     const at = Math.max(0, Math.min(Number(a.offset) || 0, node.data.length));
     const probe = String(a.text || "");
     if (probe && node.data.slice(at, at + probe.length) !== probe) return "";
-    return node.data.slice(at).trim().split(/\s+/).filter(Boolean)
-      .slice(0, 12).join(" ");
+    // One text node can stop at the end of a sentence, so read on through the
+    // page until the entry has its 12 words.
+    let text = node.data.slice(at);
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+    walker.currentNode = node;
+    let next;
+    while (flatText(text).split(" ").filter(Boolean).length < 12 &&
+           (next = walker.nextNode())) {
+      text += " " + next.data;
+    }
+    return flatText(text).split(" ").filter(Boolean).slice(0, 12).join(" ");
   }
 
   function previewOf(f) {
