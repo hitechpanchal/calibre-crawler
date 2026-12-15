@@ -92,9 +92,13 @@ def _open_words(value: str) -> str:
 
 
 def _bookmark_words(text: str) -> str:
-    """The words a bookmark names: its page snippet without the page number."""
+    """The words a bookmark names: its page snippet without the page number.
+
+    Moon+ writes the page as "(73/243)" on some devices and as "(30.5%)" on
+    others. Both must go, or the words cannot be found in the book.
+    """
     value = _norm(text or "")
-    value = re.sub(r"^\(\s*\d+\s*/\s*\d+\s*\)\s*", "", value)
+    value = re.sub(r"^\(\s*\d+(?:\.\d+)?\s*(?:/\s*\d+|%)\s*\)\s*", "", value)
     return re.sub(r"[\s.…·]+$", "", value)
 
 

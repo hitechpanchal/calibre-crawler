@@ -2206,3 +2206,16 @@ combination nor a fixed key`; restoring it passes.
   and `added 1 fold(s)`, then `added 0 fold(s), already there 1` on the second
   run. The book record holds one fold with a 12-word preview.
 - **Cache.** `sw.js` is at `cc-shell-v169`.
+
+## Phase 102 - bookmark page in percent form (2026-12-15)
+
+- **The report.** A new Moon+ bookmark at "He hummed cheerfully" (about 30%
+  of the book) did not arrive.
+- **The cause.** This device writes the page as "(30.5%)", not "(73/243)".
+  `_bookmark_words()` removed only the slash form, so the words still began
+  with "(30.5%)" and were not found in the book.
+- **The fix.** `_bookmark_words()` now removes both forms.
+- **Seen.** The quiet sync printed `added 1 fold(s)`. The Folds panel lists
+  `#2 Fold · 30% of the book` with the words "He hummed cheerfully...".
+  "Go" lands on the page with those words and the corner paints as folded.
+  The fold has an anchor in the book record.

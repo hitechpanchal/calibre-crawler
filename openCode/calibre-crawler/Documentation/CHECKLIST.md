@@ -866,3 +866,10 @@ Last checked: 2026-12-01.
 | Make a fold entry 10 to 15 words | done | `FOLD_PREVIEW_WORDS = 12` in `moon_import.py`; 12 words in `anchorWords()` and `pageSnippet()` in `js/reader-main.js` |
 | Check | done | Quiet run of `Moon-Sync.bat` on the book: one fold, 12-word preview, second run adds nothing |
 | Cache | done | `sw.js` `cc-shell-v169` |
+
+## Batch 96 - Moon+ bookmark with a percent page (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Bring in the bookmark at "He hummed cheerfully" (about 30%) | done | `_bookmark_words()` in `moon_import.py` now removes "(30.5%)" as well as "(73/243)"; `BUILD_LOG` Phase 102 |
+| Check | done | Folds panel shows `#2 Fold · 30% of the book`; "Go" lands on the words; anchor saved |
