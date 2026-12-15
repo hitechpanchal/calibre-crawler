@@ -127,6 +127,7 @@ def _save(data: dict) -> None:
 def _empty_entry() -> dict:
     return {"annotations": [], "notes": [], "cards": [], "vocab": [],
             "folds": [], "last": {}, "progress": {}, "prefs": {},
+            "moon_pos": {},
             "summary": {"overview": "", "chapters": []}}
 
 
@@ -192,6 +193,7 @@ def book_state(key: str) -> dict:
         "prefs": dict(ent.get("prefs") or {}),
         "summary": _clean_summary(ent.get("summary")),
         "moon_sync": dict(ent.get("moon_sync") or {}),
+        "moon_pos": dict(ent.get("moon_pos") or {}),
     }
 
 
@@ -888,6 +890,51 @@ def save_position(key: str, chapter: int, offset: float, total: int = 0,
             prog["finished"] = bool(total and pct >= 0.995)
         ent["progress"] = prog
         return dict(prog)
+
+    return _mutate(key, work)
+
+
+def set_moon_position(key: str, chapter: int, offset: float, words: str,
+                      percent: float, moon_offset: int,
+                      moon_stamp: str = "") -> dict:
+    """Save the place Moon+ Reader left the book at.
+
+    The chapter and its fraction place the page. The words are the first few
+    words at that place: the reader finds them on the page when it opens, so
+    the place stays true after a change of font or columns. `moon_offset` is
+    the offset in Moon+'s own .po file, so the next sync knows this place is
+    already in.
+    """
+    try:
+        chapter = max(1, int(chapter))
+        offset = min(1.0, max(0.0, float(offset)))
+        pct = min(1.0, max(0.0, float(percent)))
+        moon_offset = max(0, int(moon_offset))
+    except (TypeError, ValueError):
+        chapter, offset, pct, moon_offset = 1, 0.0, 0.0, 0
+    words = " ".join(str(words or "").split())[:MAX_FOLD_PREVIEW]
+
+    def work(ent: dict) -> dict:
+        now = time.strftime("%Y-%m-%dT%H:%M:%S")
+        last = {"chapter": chapter, "offset": round(offset, 4), "at": now,
+                "moon_offset": moon_offset}
+        if words:
+            last["words"] = words
+        ent["last"] = last
+        # This stays when the reader saves its own place later, so the same
+        # Moon+ place is not brought in again on every launch.
+        ent["moon_pos"] = {"offset": moon_offset,
+                           "stamp": str(moon_stamp or "")}
+        prog = ent.get("progress") if isinstance(ent.get("progress"), dict) else {}
+        prog.update({"chapter": chapter, "offset": round(offset, 4),
+                     "percent": round(pct, 4), "updated": now})
+        prog.setdefault("started", now)
+        if pct >= 0.995:
+            prog["finished"] = True
+        elif not prog.get("manual_finish"):
+            prog["finished"] = False
+        ent["progress"] = prog
+        return dict(ent["last"])
 
     return _mutate(key, work)
 

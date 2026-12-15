@@ -2287,3 +2287,29 @@ combination nor a fixed key`; restoring it passes.
   the restart, Dropbox checks on its own schedule and may be late.
 - **Seen.** A test with `_dropbox_exe` returning None printed the line and
   returned False.
+
+## Phase 107 - the Moon+ saved place opens in the reader (2026-12-15)
+
+- **The ask.** Open each book near the place Moon+ Reader left it, save that
+  place as the book's last position with words, and make the Continue reading
+  percentage match.
+- **Where the place comes from.** `parse_position()` in `moon_import.py` reads
+  the last line of the `.po` file (`<time>*<chapter>@<n>#<offset>:<percent>%`).
+  It takes the offset and looks for the `.an` bookmark or highlight with the
+  same offset, which now keeps its `offset` field. The words of that mark are
+  found in our chapter text with `find_words()`.
+- **What is saved.** `reader.set_moon_position()` writes `last` with the
+  chapter, the fraction of the chapter and the first 12 `words` of the place.
+  It also writes `progress.percent` as the whole-book share, using the same
+  chapter sizes as `bookPct()` in the reader, so Continue reading agrees with
+  the page. A marker in `moon_pos` remembers the `.po` file stamp, so the
+  same place is not imported again on every launch.
+- **How the reader opens there.** `openChapter()` in `js/reader-main.js` turns
+  the saved `words` into an anchor with `anchorAtWords()` and restores the
+  page on them, so a change of font or columns does not move the place.
+- **Seen.** The sync printed `saved place chapter 5 (1 Three Blind Mice) at
+  84.9%, 30% of the book: He hummed cheerfully...`. The state has `offset
+  0.849`, `words`, `progress.percent 0.2994`, and a second run printed
+  `already up to date`. The running test server read the new `last` and
+  `progress` from the state file.
+- **Cache.** `sw.js` is at `cc-shell-v171`.

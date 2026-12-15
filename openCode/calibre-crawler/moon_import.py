@@ -155,6 +155,10 @@ def parse_annotations(path, marks: set[str] | None = None) -> list[dict]:
             if line and line not in ("0", "*DELETED*"):
                 words = line
                 break
+        try:
+            offset = int(lines[6])
+        except ValueError:
+            offset = 0
         if length < 0:
             if "bookmark" not in kinds:
                 continue
@@ -162,7 +166,8 @@ def parse_annotations(path, marks: set[str] | None = None) -> list[dict]:
             if len(words) < 6:
                 continue
             out.append({"kind": "bookmark", "id": aid,
-                        "created": created, "words": words})
+                        "created": created, "offset": offset,
+                        "words": words})
         else:
             if "highlight" not in kinds:
                 continue
@@ -170,8 +175,39 @@ def parse_annotations(path, marks: set[str] | None = None) -> list[dict]:
             if len(quote) < 3:
                 continue
             out.append({"kind": "highlight", "id": aid,
-                        "created": created, "quote": quote})
+                        "created": created, "offset": offset,
+                        "quote": quote})
     return out
+
+
+def parse_position(path) -> dict | None:
+    """The last place Moon+ saved in its ``.po`` file.
+
+    The file holds a line like ``1748191498052*4@1#17267:30.5%``: the Moon+
+    chapter number, the offset in the chapter, and the percentage of the
+    book. The offset is in the same count as the ``.an`` marks, so a mark at
+    that offset gives the words of the place.
+    """
+    try:
+        file = Path(path)
+        stat = file.stat()
+        lines = [line.strip() for line in
+                 file.read_text(encoding="utf-8", errors="replace").splitlines()
+                 if line.strip()]
+    except OSError:
+        return None
+    if not lines:
+        return None
+    m = re.search(r"\*(\d+)@\d+#(\d+):([\d.]+)%", lines[-1])
+    if not m:
+        return None
+    try:
+        percent = float(m.group(3)) / 100.0
+    except ValueError:
+        percent = 0.0
+    return {"chapter": int(m.group(1)), "offset": int(m.group(2)),
+            "percent": min(1.0, max(0.0, percent)),
+            "stamp": f"{stat.st_mtime_ns}:{stat.st_size}"}
 
 
 def find_words(chapters: list[dict], words: str):
@@ -347,8 +383,9 @@ def title_stem(value: str) -> str:
 # -- the work ---------------------------------------------------------------
 
 def sync_book(library: str, book_id: int, marks: list[dict],
-              wanted: list[dict], dry_run: bool) -> int:
-    """Bring one book's highlights and bookmarks in. Returns the miss count."""
+              wanted: list[dict], dry_run: bool,
+              position: dict | None = None) -> int:
+    """Bring one book's marks and saved place in. Returns the miss count."""
     key = f"{lib_key(library)}:{book_id}"
     state = reader.book_state(key)
     have = {(a.get("chapter"), _norm(a.get("quote") or "").lower())
@@ -360,13 +397,18 @@ def sync_book(library: str, book_id: int, marks: list[dict],
          else m["quote"].lower() in have_quotes) for m in marks)
     wanted_done = all(_norm(item["quote"]).lower() in have_quotes
                       for section in wanted for item in section["items"])
-    if marks_done and wanted_done:
+    seen = state.get("moon_pos") or {}
+    pos_done = (position is None
+                or (seen.get("offset") == position["offset"]
+                    and seen.get("stamp") == position["stamp"]))
+    if marks_done and wanted_done and pos_done:
         print(f"{key}: already up to date")
         return 0
 
     book = reader.EpubBook(epub_for(library, book_id))
     try:
         chapters = [{"n": c["n"], "title": c["title"],
+                     "chars": c.get("chars") or 0,
                      "text": plain(book.chapter_html(c["n"]))}
                     for c in book.chapters]
     finally:
@@ -451,6 +493,42 @@ def sync_book(library: str, book_id: int, marks: list[dict],
     if bookmarks:
         print(f"{verb} {f_added} fold(s), already there {f_skipped}, "
               f"not found {f_missing} in {key}")
+    # The saved place: Moon+ writes the offset in its .po file, and the .an
+    # mark with the same offset gives the words of that place. Find the words
+    # in our chapter text and save the chapter, the fraction and the words, so
+    # the reader opens there and the book's percentage matches the place.
+    if position and not pos_done:
+        target = next((m for m in marks
+                       if m.get("offset") == position["offset"]
+                       and m.get("words")), None)
+        if target is None:
+            print(f"{key}: no Moon+ bookmark or highlight at offset "
+                  f"{position['offset']} for the saved place")
+        else:
+            chapter, at = find_words(chapters, target["words"])
+            if chapter is None:
+                print(f"{key}: saved place words not found in the book: "
+                      f"{target['words'][:70]}")
+            else:
+                ratio = at / max(1, len(chapter["text"]))
+                words = " ".join(chapter["text"][at:at + 160].split()
+                                 [:FOLD_PREVIEW_WORDS])
+                sizes = [max(0, int(c.get("chars") or 0)) for c in chapters]
+                total_chars = sum(sizes)
+                if total_chars:
+                    before = sum(sizes[:chapter["n"] - 1])
+                    here = sizes[chapter["n"] - 1]
+                    pct = min(1.0, (before + here * ratio) / total_chars)
+                else:
+                    pct = min(1.0, ((chapter["n"] - 1) + ratio)
+                              / max(1, len(chapters)))
+                print(f"{key}: saved place chapter {chapter['n']} "
+                      f"({chapter['title']}) at {round(ratio * 100, 1)}%, "
+                      f"{round(pct * 100)}% of the book: {words}")
+                if not dry_run:
+                    reader.set_moon_position(key, chapter["n"], ratio,
+                                             words, pct, position["offset"],
+                                             position["stamp"])
     # The reader says what a sync brought in, once, then forgets it.
     if not dry_run and (added or f_added):
         reader.set_moon_note(key, f_added, added)
@@ -470,6 +548,7 @@ def sync_all(moon: Path, dry_run: bool) -> int:
         else:
             print(f"no book in the library for {export.name}")
     books: dict[tuple[str, int], list[dict]] = {}
+    places: dict[tuple[str, int], dict] = {}
     cache = moon / "Cache"
     for file in sorted(cache.glob("*.an")) if cache.is_dir() else []:
         hit = book_for_an(file, index)
@@ -478,6 +557,11 @@ def sync_all(moon: Path, dry_run: bool) -> int:
             continue
         marks = books.setdefault(hit, [])
         marks += parse_annotations(file)
+        po = file.with_suffix(".po")
+        if po.is_file():
+            place = parse_position(po)
+            if place:
+                places.setdefault(hit, place)
     for hit in exports:
         books.setdefault(hit, [])
     if not books:
@@ -486,7 +570,8 @@ def sync_all(moon: Path, dry_run: bool) -> int:
     bad = 0
     for (library, book_id), marks in sorted(books.items()):
         bad += sync_book(library, book_id, marks,
-                         exports.get((library, book_id), []), dry_run)
+                         exports.get((library, book_id), []), dry_run,
+                         places.get((library, book_id)))
     return 1 if bad else 0
 
 
@@ -543,14 +628,19 @@ def main() -> int:
         if not any(ch["items"] for ch in wanted):
             raise SystemExit("no highlights found in that file")
     marks: list[dict] = []
+    place = None
     for name in args.annotations:
         file = Path(name)
         if not file.is_file():
             raise SystemExit(f"no such file: {file}")
         marks.extend(parse_annotations(file))
+        po = file.with_suffix(".po")
+        if place is None and po.is_file():
+            place = parse_position(po)
     if args.annotations and not marks:
         raise SystemExit("no marks found in that file")
-    return 1 if sync_book(library, book_id, marks, wanted, args.dry_run) else 0
+    return 1 if sync_book(library, book_id, marks, wanted, args.dry_run,
+                          place) else 0
 
 
 if __name__ == "__main__":

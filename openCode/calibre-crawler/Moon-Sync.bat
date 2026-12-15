@@ -8,6 +8,7 @@ rem  the Moon+ Cache folder, finds the book with the same file name in the
 rem  library, and brings in:
 rem      highlights   of the book
 rem      bookmarks    of the page, as folds
+rem      saved place  from the .po file, with the words of the .an mark there
 rem  myfile.txt (Share, Export notes, Plain text) adds notes for its own book.
 rem
 rem  A mark that is already in this reader is skipped, so it is safe to run

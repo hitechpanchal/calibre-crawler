@@ -3211,6 +3211,13 @@
       } catch (e) {}
     };
     paint();
+    // A place saved from Moon+ Reader carries the words of the place, not a
+    // node path. Find those words on the painted page so the restore lands on
+    // them, even after a change of font or columns.
+    if (savedLast && !savedLast.anchor && savedLast.words) {
+      const atWords = anchorAtWords(savedLast.words);
+      if (atWords) savedLast.anchor = atWords;
+    }
     const target = (_focusEdge === "first") ? 0
       : (_focusEdge === "last") ? 1
       : (toEnd ? 1 : saved);

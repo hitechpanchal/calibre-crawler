@@ -904,3 +904,13 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | Go on with a simple line when Dropbox is not installed | done | `force_dropbox_sync()` in `moon_import.py` prints "No drop box installed, Install to sync with Moon Reader" and returns; `BUILD_LOG` Phase 106 |
 | Check | done | Test with no Dropbox executable printed the line and returned False |
+
+## Batch 101 - Moon+ saved place in the reader (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Find the place from the `.po` file and the bookmark words in the `.an` file | done | `parse_position()` and `parse_annotations()` (keeps `offset`) in `moon_import.py`; `find_words()` finds the words in the chapter; `BUILD_LOG` Phase 107 |
+| Save it as the book's last position with words | done | `set_moon_position()` in `reader.py` writes `last` (`chapter`, `offset`, `words`) and `moon_pos` (stamp marker) |
+| Make the reader open there | done | `openChapter()` in `js/reader-main.js` anchors on `savedLast.words` with `anchorAtWords()`; `sw.js` `cc-shell-v171` |
+| Make Continue reading percent match | done | `progress.percent` computed from the same chapter sizes as `bookPct()` |
+| Check | done | Sync saved chapter 5 at 0.849, 29.94% of the book; second run "already up to date"; syntax checks passed |
