@@ -926,3 +926,8 @@ Last checked: 2026-12-01.
 | Check | done | Temp copy test: backup made, valid `.po` written, second call unchanged, unknown format untouched; syntax checks passed |
 | Check on phone | not done | Moon+ Reader on Android was not opened to see it resume |
 | Cache | done | `sw.js` `cc-shell-v172` |
+| Back up before e2e test | done | `backups/pre-e2e-20261215-153838/` holds source, state and Moon+ Cache files |
+| Say a clear line when no `.an` mark can measure the offset | done | `write_place()` returns and prints `no .an mark in generation N to measure the Moon+ offset; Moon+ file not changed`; no write |
+| Fall back safely to another chapter's mark | done | `write_place()` uses a mark of the same generation in another chapter; returns `measured_from_chapter`; `BUILD_LOG` Phase 109 |
+| Test close write-back end to end | done | Restarted server on `127.0.0.1:8765`; `POST /api/reader/close` wrote `.po` `1748191498052*4@1#17416:30.5%`, made a backup, saved `moon_pos`; second call `unchanged` |
+| Check on phone | not done | Moon+ Reader on Android was not opened to see it resume |

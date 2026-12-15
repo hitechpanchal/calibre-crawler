@@ -2345,3 +2345,29 @@ combination nor a fixed key`; restoring it passes.
 - **Not checked on the phone.** Moon+ Reader on Android was not opened to
   see it resume from the written `.po` file.
 - **Cache.** `sw.js` is at `cc-shell-v172`.
+
+## Phase 109 — close write-back, offset fallback (2026-12-15)
+- **Backup first.** Copied `moon_import.py`, `server.py`, `reader.py`, `sw.js`,
+  `js/reader-main.js`, `user/reader-state.json` and the Moon+ Cache files to
+  `backups/pre-e2e-20261215-153838/`.
+- **Offset fallback.** `write_place()` first measures the offset difference
+  from a mark in the same chapter and generation. If that chapter has no
+  mark, it uses a mark from another chapter of the same generation, because
+  the difference is fixed per generation. It prints which chapter it used and
+  returns `measured_from_chapter`.
+- **Clear failure.** If no mark of that generation can measure the offset,
+  `write_place()` prints and returns `no .an mark in generation N to measure
+  the Moon+ offset; Moon+ file not changed`. The `.po` file stays as it was.
+- **Temp tests.** Cross-chapter fallback wrote a valid `.po` and made one
+  backup. A `.po` with a generation that has no mark returned the clear
+  message, made no backup and left the file byte-for-byte the same. Same
+  chapter path still works.
+- **End-to-end with restarted server.** Stopped the old server and started a
+  new one on `127.0.0.1:8765`. Sent a close body like the reader page sends.
+  Response: `moon: {ok: true, chapter: 5, offset: 17416, percent: 30.5}`.
+  The real `.po` changed from `1748191498052*4@1#19053:31.0%` to
+  `1748191498052*4@1#17416:30.5%`. A backup with the old line was made in
+  `backups/moon-plus/`. The state saved the place and the new `moon_pos`.
+  A second close returned `unchanged` and made no new backup.
+- **Not checked on the phone.** Moon+ Reader on Android was not opened to
+  see it resume from the written `.po` file.

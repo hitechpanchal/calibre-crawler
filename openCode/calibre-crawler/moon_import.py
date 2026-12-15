@@ -489,34 +489,56 @@ def write_place(key: str, moon: Path | None = None) -> dict:
     hint = last.get("words") or (last.get("anchor") or {}).get("text") or ""
     ours = _refine_place(text, base, hint)
 
-    # Learn the offset count from the .an marks of the same generation and
-    # chapter. Use the mark nearest to our place.
+    # Learn the offset count from the .an marks of the same generation. First
+    # try the same chapter and use the mark nearest to our place. The offset
+    # difference is fixed for each generation, so a mark in another chapter of
+    # the same generation is a safe fallback when this chapter has no mark.
     moon_chapter = chapter_n - 1
+    gen = pos.get("gen")
     delta = None
     nearest = None
+    delta_from = None
     an = po.with_suffix(".an")
     if an.is_file():
         try:
             marks = parse_annotations(an)
         except Exception:
             marks = []
-        low = text.lower()
-        for mark in marks:
-            if mark.get("chapter") != moon_chapter:
-                continue
-            if mark.get("gen") != pos.get("gen"):
-                continue
-            words = mark.get("quote") or mark.get("words") or ""
-            at = _find_in(low, words)
-            if at < 0:
-                continue
-            d = at - int(mark.get("offset") or 0)
-            gap = abs(at - ours)
-            if nearest is None or gap < nearest:
-                nearest, delta = gap, d
+        # Pass 1: marks in the same chapter. Pass 2: marks in other chapters.
+        for same_chapter in (True, False):
+            if delta is not None:
+                break
+            for mark in marks:
+                if mark.get("gen") != gen:
+                    continue
+                mark_chapter = mark.get("chapter")
+                if same_chapter and mark_chapter != moon_chapter:
+                    continue
+                if not same_chapter and mark_chapter == moon_chapter:
+                    continue
+                mark_text = texts.get(mark_chapter + 1)
+                if mark_text is None:
+                    continue
+                words = mark.get("quote") or mark.get("words") or ""
+                at = _find_in(mark_text.lower(), words)
+                if at < 0:
+                    continue
+                d = at - int(mark.get("offset") or 0)
+                if same_chapter:
+                    gap = abs(at - ours)
+                    if nearest is None or gap < nearest:
+                        nearest, delta, delta_from = gap, d, mark_chapter
+                else:
+                    delta, delta_from = d, mark_chapter
+                    break
     if delta is None:
-        return {"ok": False,
-                "why": "no .an mark to measure the Moon+ offset"}
+        why = (f"no .an mark in generation {gen} to measure the "
+               f"Moon+ offset; Moon+ file not changed")
+        print(f"{key}: {why}")
+        return {"ok": False, "why": why, "file": po.name}
+    if delta_from is not None and delta_from != moon_chapter:
+        print(f"{key}: used .an mark from chapter {delta_from + 1} "
+              f"to measure the Moon+ offset")
     moon_offset = max(0, int(round(ours - delta)))
 
     # The percent moves with our whole-book share of the same place.
@@ -552,9 +574,12 @@ def write_place(key: str, moon: Path | None = None) -> dict:
     stamp = po.stat()
     reader.set_moon_seen(key, moon_offset,
                          f"{stamp.st_mtime_ns}:{stamp.st_size}")
-    return {"ok": True, "file": po.name, "chapter": chapter_n,
-            "offset": moon_offset, "percent": round(pct, 1),
-            "backup": str(backup)}
+    result = {"ok": True, "file": po.name, "chapter": chapter_n,
+              "offset": moon_offset, "percent": round(pct, 1),
+              "backup": str(backup)}
+    if delta_from is not None and delta_from != moon_chapter:
+        result["measured_from_chapter"] = delta_from + 1
+    return result
 
 
 # -- the work ---------------------------------------------------------------
