@@ -28,9 +28,12 @@ import argparse
 import hashlib
 import html as html_lib
 import json
+import os
 import re
 import sqlite3
+import subprocess
 import sys
+import time
 import zlib
 from pathlib import Path
 
@@ -158,6 +161,57 @@ def find_words(chapters: list[dict], words: str):
     return None, -1
 
 
+# -- Dropbox ----------------------------------------------------------------
+
+def _dropbox_exe() -> Path | None:
+    for base in (os.environ.get("ProgramFiles(x86)"),
+                 os.environ.get("ProgramFiles"),
+                 os.environ.get("LOCALAPPDATA")):
+        if base:
+            exe = Path(base) / "Dropbox" / "Client" / "Dropbox.exe"
+            if exe.is_file():
+                return exe
+    return None
+
+
+def _moon_stamp(moon_dir: Path) -> dict:
+    """The time and size of each Moon+ sync file, to see when one changes."""
+    files = [moon_dir / "myfile.txt"]
+    cache = moon_dir / "Cache"
+    if cache.is_dir():
+        files += list(cache.glob("*.an"))
+    return {str(p): (p.stat().st_mtime_ns, p.stat().st_size)
+            for p in files if p.is_file()}
+
+
+def force_dropbox_sync(moon_dir: Path, wait: int = 20) -> bool:
+    """Restart the Dropbox desktop app, so it checks the server for new files.
+
+    Windows has no Dropbox command that forces a sync. A restart makes the
+    app check at once. This waits until a Moon+ file changes, or until the
+    time runs out. True means a file changed.
+    """
+    exe = _dropbox_exe()
+    if not exe:
+        print("Dropbox desktop app not found; Moon+ files are used as they are.")
+        return False
+    before = _moon_stamp(moon_dir)
+    print("Restarting Dropbox to check for new Moon+ marks...")
+    subprocess.run(["taskkill", "/IM", "Dropbox.exe", "/F"],
+                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    time.sleep(2)
+    subprocess.Popen([str(exe)], stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL)
+    end = time.time() + wait
+    while time.time() < end:
+        time.sleep(1)
+        if _moon_stamp(moon_dir) != before:
+            print("Moon+ files changed.")
+            return True
+    print(f"No Moon+ file changed in {wait} seconds.")
+    return False
+
+
 # -- the book ---------------------------------------------------------------
 
 def lib_key(path: str) -> str:
@@ -228,11 +282,19 @@ def main() -> int:
     ap.add_argument("--key", default="", help="book key, like b0c11b:1360")
     ap.add_argument("--library", default="", help="library folder instead of --key")
     ap.add_argument("--book-id", type=int, default=0, help="Calibre book id")
+    ap.add_argument("--dropbox", action="store_true",
+                    help="restart Dropbox first, to fetch new Moon+ files")
+    ap.add_argument("--moon-dir", default="", help="the Moon+ folder, for --dropbox")
     ap.add_argument("--dry-run", action="store_true", help="show, do not save")
     args = ap.parse_args()
 
     if not args.file and not args.annotations:
         raise SystemExit("give --file, --annotations, or both")
+    if args.dropbox:
+        moon = Path(args.moon_dir) if args.moon_dir else \
+            Path(args.annotations[0]).parent.parent if args.annotations else \
+            Path(args.file).parent
+        force_dropbox_sync(moon)
 
     key = args.key.strip()
     library, book_id = args.library.strip(), args.book_id

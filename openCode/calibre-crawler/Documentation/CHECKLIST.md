@@ -873,3 +873,10 @@ Last checked: 2026-12-01.
 |-----------|--------|-------|
 | Bring in the bookmark at "He hummed cheerfully" (about 30%) | done | `_bookmark_words()` in `moon_import.py` now removes "(30.5%)" as well as "(73/243)"; `BUILD_LOG` Phase 102 |
 | Check | done | Folds panel shows `#2 Fold · 30% of the book`; "Go" lands on the words; anchor saved |
+
+## Batch 97 - force Dropbox sync on start (2026-12-15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Option to make Dropbox fetch the Moon+ folder on start | done | `dropbox-force.txt` turns it on; `Moon-Sync.bat` passes `--dropbox`; `force_dropbox_sync()` in `moon_import.py` restarts Dropbox and waits for a Moon+ file to change; `BUILD_LOG` Phase 103 |
+| Check | done | Quiet run restarted Dropbox, waited 20 seconds, imported; Dropbox running again after |

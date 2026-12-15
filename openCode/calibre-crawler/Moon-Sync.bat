@@ -34,6 +34,11 @@ if not defined PY goto :nopy
 :havepy
 
 set "ARGS=--key %KEY%"
+rem dropbox-force.txt turns on a Dropbox restart before the import, so new
+rem Moon+ files come from the cloud at once. Delete it to turn this off.
+if not exist "%~dp0dropbox-force.txt" goto :nodropbox
+set ARGS=!ARGS! --dropbox --moon-dir "%MOON%"
+:nodropbox
 if exist "%MOON%\myfile.txt" set ARGS=!ARGS! --file "%MOON%\myfile.txt"
 if exist "%BOOK%" set ARGS=!ARGS! --annotations "%BOOK%"
 if "!ARGS!"=="--key %KEY%" goto :nofiles

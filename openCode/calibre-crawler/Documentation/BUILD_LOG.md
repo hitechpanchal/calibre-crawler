@@ -2219,3 +2219,20 @@ combination nor a fixed key`; restoring it passes.
   `#2 Fold · 30% of the book` with the words "He hummed cheerfully...".
   "Go" lands on the page with those words and the corner paints as folded.
   The fold has an anchor in the book record.
+
+## Phase 103 - option to force Dropbox sync on start (2026-12-15)
+
+- **The ask.** An option that makes Dropbox fetch the Moon+ app folder when
+  the reader starts.
+- **Why a restart.** Windows Dropbox has no command that forces a sync. A
+  restart makes the desktop app check the server at once.
+- **The option.** The file `dropbox-force.txt` turns it on. `Moon-Sync.bat`
+  then passes `--dropbox` and `--moon-dir`, so every start from `CC.bat`
+  restarts Dropbox first. Delete the file to turn the option off.
+- **The wait.** `force_dropbox_sync()` in `moon_import.py` stops Dropbox,
+  starts it again, and waits until a Moon+ file changes or 20 seconds pass.
+  The import then runs on the files on disk.
+- **Seen on this computer.** A quiet run printed
+  `Restarting Dropbox to check for new Moon+ marks...`, then
+  `No Moon+ file changed in 20 seconds.`, then the usual
+  `added 0 fold(s), already there 1`. Dropbox was running again after it.
