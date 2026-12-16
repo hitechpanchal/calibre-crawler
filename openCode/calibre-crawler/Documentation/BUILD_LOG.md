@@ -2511,3 +2511,17 @@ combination nor a fixed key`; restoring it passes.
   and `node --check` of the page script passed. Live browser check not done.
 - **Cache.** `sw.js` is at `cc-shell-v174`. Backups in
   `backups/pre-autoopen-20261216/`.
+
+## Phase 115 - collapsible book information panel (2026-12-16)
+
+- **The change.** The `<aside id="detail">` panel has a `›` button at the
+  top right. It collapses the panel to a "Book info" tab on the right edge.
+  Clicking the tab opens the panel again.
+- **State.** The choice is saved in `localStorage` under
+  `crawlerDetailCollapsed`, so it stays after a reload. Clearing the book
+  selection (Escape, new search, library change) hides both the panel and
+  the tab.
+- **Tests.** Inline page script and `sw.js` passed `node --check`. Live
+  browser check not done.
+- **Cache.** `sw.js` is at `cc-shell-v175`. Backups in
+  `backups/pre-detailcollapsible-20261216/`.

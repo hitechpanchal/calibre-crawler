@@ -988,3 +988,14 @@ Last checked: 2026-12-01.
 | Backups | done | `backups/pre-autoopen-20261216/` |
 
 - **Cache.** `sw.js` is at `cc-shell-v174`.
+
+## Batch 108 - collapsible book information panel (2026-12-16)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Make the book information panel collapsible | done | `index.html` adds a `›` collapse button in `.d-head`, `#detail.collapsed` hides the panel, and `#dshow` edge tab opens it again; `syncDetail()` and `setDetailCollapsed()` keep the classes and tab in step |
+| Remember the choice | done | Saved in `localStorage` as `crawlerDetailCollapsed` |
+| Tests | done | Inline page script and `sw.js` passed `node --check` |
+| Live browser check | not done | Did not open the page in a browser to click the collapse button |
+| Backups | done | `backups/pre-detailcollapsible-20261216/` |
+| Cache | done | `sw.js` is at `cc-shell-v175` |
