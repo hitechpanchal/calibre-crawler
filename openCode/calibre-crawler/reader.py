@@ -194,6 +194,7 @@ def book_state(key: str) -> dict:
         "summary": _clean_summary(ent.get("summary")),
         "moon_sync": dict(ent.get("moon_sync") or {}),
         "moon_pos": dict(ent.get("moon_pos") or {}),
+        "moon_out": dict(ent.get("moon_out") or {}),
     }
 
 
@@ -894,9 +895,23 @@ def save_position(key: str, chapter: int, offset: float, total: int = 0,
     return _mutate(key, work)
 
 
+def _moon_lines(prev, line: str = "") -> list[str]:
+    """The last few Moon+ .po lines this book has seen, for stale detection."""
+    lines = []
+    if isinstance(prev, dict):
+        lines = [str(x) for x in (prev.get("lines") or []) if str(x).strip()]
+        old = str(prev.get("line") or "").strip()
+        if old and old not in lines:
+            lines.append(old)
+    line = str(line or "").strip()
+    if line and line not in lines:
+        lines.append(line)
+    return lines[-20:]
+
+
 def set_moon_position(key: str, chapter: int, offset: float, words: str,
                       percent: float, moon_offset: int,
-                      moon_stamp: str = "") -> dict:
+                      moon_stamp: str = "", moon_line: str = "") -> dict:
     """Save the place Moon+ Reader left the book at.
 
     The chapter and its fraction place the page. The words are the first few
@@ -923,8 +938,11 @@ def set_moon_position(key: str, chapter: int, offset: float, words: str,
         ent["last"] = last
         # This stays when the reader saves its own place later, so the same
         # Moon+ place is not brought in again on every launch.
+        prev = ent.get("moon_pos")
         ent["moon_pos"] = {"offset": moon_offset,
-                           "stamp": str(moon_stamp or "")}
+                           "stamp": str(moon_stamp or ""),
+                           "line": str(moon_line or "").strip(),
+                           "lines": _moon_lines(prev, moon_line)}
         prog = ent.get("progress") if isinstance(ent.get("progress"), dict) else {}
         prog.update({"chapter": chapter, "offset": round(offset, 4),
                      "percent": round(pct, 4), "updated": now})
@@ -939,11 +957,45 @@ def set_moon_position(key: str, chapter: int, offset: float, words: str,
     return _mutate(key, work)
 
 
-def set_moon_seen(key: str, moon_offset: int, moon_stamp: str) -> None:
+def set_moon_seen(key: str, moon_offset: int, moon_stamp: str,
+                  moon_line: str = "") -> None:
     """Remember which Moon+ .po place has already been handled."""
     def work(ent: dict) -> None:
+        prev = ent.get("moon_pos")
         ent["moon_pos"] = {"offset": max(0, int(moon_offset)),
-                           "stamp": str(moon_stamp or "")}
+                           "stamp": str(moon_stamp or ""),
+                           "line": str(moon_line or "").strip(),
+                           "lines": _moon_lines(prev, moon_line)}
+    _mutate(key, work)
+
+
+def mutate_moon_out(key: str, fn) -> None:
+    """Change the record of Moon+ writes that may need to be re-applied."""
+    def work(ent: dict) -> None:
+        out = ent.get("moon_out")
+        if not isinstance(out, dict):
+            out = {}
+        fn(out)
+        if out:
+            ent["moon_out"] = out
+        else:
+            ent.pop("moon_out", None)
+    _mutate(key, work)
+
+
+def restore_moon_place(key: str, last, progress, moon_offset: int,
+                       moon_stamp: str, moon_line: str = "") -> None:
+    """Put our saved place back after a stale phone .po overwrote it."""
+    def work(ent: dict) -> None:
+        if isinstance(last, dict) and last:
+            ent["last"] = dict(last)
+        if isinstance(progress, dict) and progress:
+            ent["progress"] = dict(progress)
+        prev = ent.get("moon_pos")
+        ent["moon_pos"] = {"offset": max(0, int(moon_offset)),
+                           "stamp": str(moon_stamp or ""),
+                           "line": str(moon_line or "").strip(),
+                           "lines": _moon_lines(prev, moon_line)}
     _mutate(key, work)
 
 

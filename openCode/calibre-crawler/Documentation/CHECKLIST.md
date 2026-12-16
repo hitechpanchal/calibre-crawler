@@ -951,3 +951,16 @@ Last checked: 2026-12-01.
 | Do not depend on Windows animation setting for the saved place | done | `reader.html`: removed `scroll-behavior:smooth` from `main`; `js/reader-main.js`: `setScroll()`, `applyCols()`, `applyRestore()` use `behavior:"instant"`; `sw.js` `cc-shell-v173`; `BUILD_LOG` Phase 111 |
 | Keep smooth scroll where the user asks for it | done | `pageStep()` and arrow-key scroll still pass `behavior:"smooth"` |
 | Check | partly | `node --check js/reader-main.js` passed; browser check with Windows animation effects on not done |
+
+## Batch 105 - make Moon+ writes survive the phone sync (2026-12-16)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Check how Dropbox conflict copies happen | done | Dropbox makes one only when two edits race or a device edits offline; first to the server keeps the name, last saved gets `conflicted copy`. Moon+ uploads whole files with overwrite, so a later phone upload replaces ours with no copy. See `BUILD_LOG` Phase 112 |
+| Make `.po` write survive the phone's old place | done | `write_place()` saves line, old lines, stamp and place snapshot in `moon_out.place`; `reconcile_book()` writes our line back and restores `last` when the phone sends a known old line; accepts a genuinely new phone place |
+| Make `.an` fold writes survive a phone overwrite | done | `write_folds()` saves each record in `moon_out.folds`; `reconcile_book()` appends missing records beside phone records; `_append_records()` fixes `#` separator for 2+ records |
+| Run before import on next sync | done | `sync_all()` calls `reconcile_book()` before reading marks and place; single-book path too |
+| Back up before changes | done | `backups/pre-sync-protect-20261216/` has code, state and live `.an`/`.po` |
+| Tests | done | Temp copies: stale `.po` restored, new place accepted, folds added/parsed/restored, ack clears record, `sync_all()` restored stale place; `py_compile` passed |
+| Live record for fold 1823 | done | Seeded from current `.an`; reconcile left `.an` unchanged |
+| Phone test | not done | Moon+ on Android was not opened to test the next sync |

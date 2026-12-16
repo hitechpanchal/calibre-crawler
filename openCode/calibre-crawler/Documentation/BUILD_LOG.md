@@ -2424,3 +2424,41 @@ combination nor a fixed key`; restoring it passes.
 - **Cache.** `sw.js` `cc-shell-v173`.
 - **Check.** `node --check js/reader-main.js` passed. Not tested in a browser
   with Windows animation effects on.
+
+## Phase 112 - Keep our Moon+ writes when the phone syncs (2026-12-16)
+
+- **What happened.** Our `.po` write at 10:21:17 was replaced by the
+  phone's `.po` at 10:22:15. The phone also uploaded its `.an`, which kept
+  fold 1823 only because the phone had downloaded our file first. Dropbox
+  made no conflict copy in the Moon+ folder.
+- **How Dropbox conflict copies work.** Dropbox makes a conflicted copy only
+  when two versions race into the server or one device was offline with an
+  edit. The first version keeps the original name; the last saved version
+  gets `(user's conflicted copy DATE)` in its name. Moon+ uploads its whole
+  `.po`/`.an` through the Dropbox app folder with overwrite. If our upload
+  finished before the phone uploaded, the phone's upload is later and just
+  replaces the cloud file. No conflict copy is made.
+- **Protection record.** `write_place()` now saves our written line, the old
+  line(s) it replaced, the file stamp and a snapshot of our saved place in
+  `moon_out.place` in `reader-state.json`. `write_folds()` saves each
+  bookmark record it writes in `moon_out.folds`.
+- **Re-apply on the next sync.** `reconcile_book()` runs in `sync_all()`
+  before marks and places are read, and in the single-book path.
+  - `.po`: if the phone replaced our line with an old line we already knew,
+    our line is written back (backup first, one-step replace) and our saved
+    place and `moon_pos` are restored. If the phone moved to a different new
+    place, that is accepted and our old write is dropped. If a later sync
+    keeps our place, it is acknowledged and dropped from the record.
+  - `.an`: if one of our bookmark records is missing, it is appended beside
+    the phone's records (backup first, one-step replace). If a newer phone
+    file contains our bookmark, it is acknowledged and dropped.
+- **Fold format fix.** `_append_records()` now puts `#` between several
+  records added at once; the old join missed the separator for 2+ folds.
+- **Record for the live book.** Added live record for fold `1823`
+  (chapter 5, offset 101324) from the current `.an`; reconcile left the file
+  unchanged. Backups in `backups/pre-sync-protect-20261216/`.
+- **Tests.** Temp copies of the real `.an`/`.po`/state: stale `.po`
+  overwrite restored, new phone place accepted, two folds added and parsed,
+  old `.an` overwrite restored all 3 missing folds beside phone records,
+  newer `.an` acknowledged and record cleared, `sync_all()` restored a
+  stale place and kept state. `py_compile` passed. Live phone test not done.

@@ -182,6 +182,43 @@ def parse_annotations(path, marks: set[str] | None = None) -> list[dict]:
     return out
 
 
+PO_LINE_RE = re.compile(r"(\d+)\*(\d+)@(\d+)#(\d+):([\d.]+)%")
+
+
+def _po_parts(line: str):
+    """The two places match when the base stamp differs only."""
+    m = PO_LINE_RE.search(line or "")
+    if not m:
+        return None
+    try:
+        pct = float(m.group(5))
+    except ValueError:
+        pct = 0.0
+    return (int(m.group(2)), int(m.group(3)), int(m.group(4)), pct)
+
+
+def _po_same(a: str, b: str) -> bool:
+    pa, pb = _po_parts(a), _po_parts(b)
+    if pa is not None and pb is not None:
+        return pa == pb
+    return _norm(a) == _norm(b)
+
+
+def _po_line(path) -> str:
+    try:
+        lines = [x.strip() for x in
+                 Path(path).read_text(encoding="utf-8", errors="replace")
+                 .splitlines() if x.strip()]
+    except OSError:
+        return ""
+    return lines[-1] if lines else ""
+
+
+def _stat_stamp(path: Path) -> str:
+    st = path.stat()
+    return f"{st.st_mtime_ns}:{st.st_size}"
+
+
 def parse_position(path) -> dict | None:
     """The last place Moon+ saved in its ``.po`` file.
 
@@ -210,6 +247,7 @@ def parse_position(path) -> dict | None:
     return {"base": int(m.group(1)), "chapter": int(m.group(2)),
             "gen": int(m.group(3)), "offset": int(m.group(4)),
             "percent": min(1.0, max(0.0, percent)),
+            "line": lines[-1],
             "stamp": f"{stat.st_mtime_ns}:{stat.st_size}"}
 
 
@@ -576,7 +614,8 @@ def write_place(key: str, moon: Path | None = None) -> dict:
     new_line = (f"{pos['base']}*{moon_chapter}@{pos['gen']}"
                 f"#{moon_offset}:{pct:.1f}%")
     raw = po.read_text(encoding="utf-8", errors="replace")
-    if new_line == raw.strip():
+    before_line = raw.strip()
+    if new_line == before_line:
         return {"ok": True, "unchanged": True, "file": po.name,
                 "offset": moon_offset, "percent": round(pct, 1)}
     backup = _backup_file(po)
@@ -584,15 +623,49 @@ def write_place(key: str, moon: Path | None = None) -> dict:
     tmp = po.with_name(po.name + ".tmp")
     tmp.write_text(out, encoding="utf-8", newline="")
     os.replace(tmp, po)
-    stamp = po.stat()
-    reader.set_moon_seen(key, moon_offset,
-                         f"{stamp.st_mtime_ns}:{stamp.st_size}")
+    stamp = _stat_stamp(po)
+    reader.set_moon_seen(key, moon_offset, stamp, moon_line=new_line)
+    # Keep our written line and the old place(s) it replaced. When the phone
+    # sends one of those old places later, reconcile_book() puts ours back.
+    prev_pos = state.get("moon_pos") if isinstance(state.get("moon_pos"), dict) else {}
+    known = []
+    for line in ([before_line, prev_pos.get("line", "")]
+                 + list(prev_pos.get("lines") or [])):
+        line = str(line or "").strip()
+        if not line or _po_same(line, new_line):
+            continue
+        if not any(_po_same(line, old) for old in known):
+            known.append(line)
+
+    def keep_place(outp: dict) -> None:
+        old = outp.get("place") if isinstance(outp.get("place"), dict) else {}
+        for line in old.get("known_lines") or []:
+            line = str(line or "").strip()
+            if not line or _po_same(line, new_line):
+                continue
+            if not any(_po_same(line, x) for x in known):
+                known.append(line)
+        outp["place"] = {"line": new_line, "known_lines": known[-20:],
+                         "stamp": stamp, "at": time.strftime("%Y-%m-%dT%H:%M:%S"),
+                         "chapter": chapter_n, "moon_offset": moon_offset,
+                         "last": dict(state.get("last") or {}),
+                         "progress": dict(state.get("progress") or {})}
+    reader.mutate_moon_out(key, keep_place)
     result = {"ok": True, "file": po.name, "chapter": chapter_n,
               "offset": moon_offset, "percent": round(pct, 1),
               "backup": str(backup)}
     if delta_from is not None and delta_from != moon_chapter:
         result["measured_from_chapter"] = delta_from + 1
     return result
+
+
+def _append_records(raw: str, records: list[str]) -> str:
+    """Add Moon+ records to the text of an .an file, keeping its separators."""
+    raw = raw.replace("\r\n", "\n")
+    if not raw.endswith("\n"):
+        raw += "\n"
+    body = "\n#\n".join(r.rstrip("\n") for r in records)
+    return raw + "#\n" + body + "\n"
 
 
 def write_folds(key: str, moon: Path | None = None) -> dict:
@@ -696,6 +769,7 @@ def write_folds(key: str, moon: Path | None = None) -> dict:
 
     added = []
     records = []
+    saved_records = []
     missed = 0
     for fold, fid, chapter_n, ratio, preview in todo:
         text = texts.get(chapter_n)
@@ -723,7 +797,9 @@ def write_folds(key: str, moon: Path | None = None) -> dict:
         lines = [str(fid), title, path1, path2, str(moon_chapter), str(gen),
                  str(moon_offset), "-65536", str(color), str(created),
                  f"({pct:.1f}%) {snippet}...", "", "", "0", "0", "0"]
-        records.append("\n".join(lines) + "\n")
+        record_text = "\n".join(lines) + "\n"
+        records.append(record_text)
+        saved_records.append((fid, record_text, preview, chapter_n, moon_offset))
         added.append({"id": fid, "chapter": chapter_n,
                       "offset": moon_offset, "percent": round(pct, 1),
                       "measured_from_chapter": delta_from + 1})
@@ -732,17 +808,188 @@ def write_folds(key: str, moon: Path | None = None) -> dict:
                f"Moon+ offset; .an file not changed")
         print(f"{key}: {why}")
         return {"ok": False, "why": why, "file": an.name}
-    if not raw.endswith("\n"):
-        raw += "\n"
-    new_raw = raw + "#\n" + "".join(records)
+    new_raw = _append_records(raw, records)
     backup = _backup_file(an)
     tmp = an.with_name(an.name + ".tmp")
     tmp.write_bytes(zlib.compress(new_raw.encode("utf-8")))
     os.replace(tmp, an)
+    an_stamp = _stat_stamp(an)
+    # Keep each record we wrote. If a later phone sync replaces the .an file
+    # without our bookmark, reconcile_book() appends it again.
+    def keep_folds(outp: dict) -> None:
+        saved = outp.get("folds") if isinstance(outp.get("folds"), dict) else {}
+        for fid, record_text, preview, chapter_n, moon_offset in saved_records:
+            saved[str(fid)] = {"record": record_text, "preview": preview,
+                               "chapter": chapter_n, "offset": moon_offset,
+                               "stamp": an_stamp,
+                               "at": time.strftime("%Y-%m-%dT%H:%M:%S")}
+        outp["folds"] = saved
+    reader.mutate_moon_out(key, keep_folds)
     result = {"ok": True, "file": an.name, "added": len(added),
               "folds": added, "backup": str(backup)}
     if missed:
         result["skipped"] = missed
+    return result
+
+
+def reconcile_book(key: str, moon: Path | None = None) -> dict:
+    """Put back our Moon+ writes if the phone replaced them with old data.
+
+    Dropbox does not merge these files. Moon+ uploads the whole file, so a
+    phone sync that still holds an older .po or .an can replace our write.
+    This looks at the record of our own writes:
+
+    * Place: if the .po line equals an old place we already replaced, write
+      our line back and restore our saved place. If the phone moved to a new
+      place, accept it and drop our old write.
+    * Folds: if one of our bookmark records is gone from the .an file, append
+      it again beside the phone's records. If the phone kept it, mark it done.
+    """
+    moon = Path(moon) if moon else MOON_DEFAULT
+    head, sep, tail = key.partition(":")
+    if not sep or not tail.isdigit():
+        return {"ok": False, "why": "not a library book"}
+    state = reader.book_state(key)
+    out = state.get("moon_out")
+    if not isinstance(out, dict) or not out:
+        return {"ok": True, "unchanged": True}
+    out = json.loads(json.dumps(out))
+    library = library_from_key(key)
+    if not library:
+        return {"ok": False, "why": "no library for this key"}
+    cache = moon / "Cache"
+    if not cache.is_dir():
+        return {"ok": False, "why": "no Moon+ folder"}
+    index = library_index()
+    target = (library, int(tail))
+    an = po = None
+    for file in sorted(cache.glob("*.an")):
+        if book_for_an(file, index) == target:
+            an = file
+            break
+    for file in sorted(cache.glob("*.po")):
+        if book_for_an(file, index) == target:
+            po = file
+            break
+    if po is None and an is not None:
+        po = an.with_suffix(".po")
+
+    result: dict = {"ok": True, "file": an.name if an else None,
+                    "backup": [], "restored_place": False,
+                    "restored_folds": 0, "accepted_place": False}
+    changed = False
+
+    # -- the saved place (.po) -------------------------------------------
+    place = out.get("place")
+    if isinstance(place, dict) and place.get("line") and po and po.is_file():
+        raw = po.read_text(encoding="utf-8", errors="replace")
+        cur_line = _po_line(po)
+        stamp = _stat_stamp(po)
+        if cur_line and _po_same(cur_line, place["line"]):
+            if place.get("stamp") and stamp != place.get("stamp"):
+                # The phone kept our place. It is now shared with the phone.
+                reader.set_moon_seen(key, place.get("moon_offset") or 0,
+                                     stamp, moon_line=cur_line)
+                out.pop("place", None)
+                changed = True
+                result["place"] = "kept"
+        elif cur_line:
+            known = place.get("known_lines") or []
+            if any(_po_same(cur_line, old) for old in known):
+                backup = _backup_file(po)
+                result["backup"].append(str(backup))
+                newline = "\n" if raw.endswith("\n") else ""
+                tmp = po.with_name(po.name + ".tmp")
+                tmp.write_text(place["line"] + newline, encoding="utf-8",
+                               newline="")
+                os.replace(tmp, po)
+                new_stamp = _stat_stamp(po)
+                reader.restore_moon_place(key, place.get("last") or {},
+                                          place.get("progress") or {},
+                                          place.get("moon_offset") or 0,
+                                          new_stamp, place["line"])
+                place["stamp"] = new_stamp
+                place["restored_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+                out["place"] = place
+                changed = True
+                result["restored_place"] = True
+                result["file"] = po.name
+            else:
+                # A different, newer place from the phone: accept it.
+                out.pop("place", None)
+                changed = True
+                result["accepted_place"] = True
+                result["file"] = po.name
+
+    # -- our folds (.an) -------------------------------------------------
+    folds = out.get("folds")
+    if isinstance(folds, dict) and folds and an and an.is_file():
+        try:
+            marks = parse_annotations(an)
+            have_ids = {m["id"] for m in marks if m["kind"] == "bookmark"}
+            have_places = {(m["chapter"], _open_words(m["words"]))
+                           for m in marks if m["kind"] == "bookmark"}
+        except Exception:
+            marks, have_ids, have_places = None, set(), set()
+        if marks is not None:
+            an_stamp = _stat_stamp(an)
+            missing = []
+            for fid_text, info in list(folds.items()):
+                try:
+                    fid = int(fid_text)
+                except (TypeError, ValueError):
+                    out_folds = folds
+                    out_folds.pop(fid_text, None)
+                    changed = True
+                    continue
+                if not isinstance(info, dict) or not info.get("record"):
+                    folds.pop(fid_text, None)
+                    changed = True
+                    continue
+                preview = info.get("preview") or ""
+                chapter = int(info.get("chapter") or 1)
+                present = (fid in have_ids or
+                           (chapter - 1, _open_words(preview)) in have_places)
+                if present:
+                    if info.get("stamp") and an_stamp != info.get("stamp"):
+                        folds.pop(fid_text, None)
+                        changed = True
+                    continue
+                missing.append((fid_text, fid, info))
+            if not folds:
+                out.pop("folds", None)
+            if missing:
+                try:
+                    raw = zlib.decompressobj().decompress(
+                        an.read_bytes()).decode("utf-8")
+                except Exception as exc:
+                    result["ok"] = False
+                    result["why"] = f"cannot read .an: {exc}"
+                    raw = None
+                if raw is not None:
+                    records = [info["record"] for _, _, info in missing]
+                    new_raw = _append_records(raw, records)
+                    backup = _backup_file(an)
+                    result["backup"].append(str(backup))
+                    tmp = an.with_name(an.name + ".tmp")
+                    tmp.write_bytes(zlib.compress(new_raw.encode("utf-8")))
+                    os.replace(tmp, an)
+                    new_stamp = _stat_stamp(an)
+                    for fid_text, _, info in missing:
+                        info["stamp"] = new_stamp
+                        info["restored_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+                    out["folds"] = folds
+                    changed = True
+                    result["restored_folds"] = len(missing)
+                    result["file"] = an.name
+
+    if changed:
+        def replace(fresh: dict) -> None:
+            fresh.clear()
+            fresh.update(out)
+        reader.mutate_moon_out(key, replace)
+    if not result["backup"]:
+        result.pop("backup")
     return result
 
 
@@ -894,7 +1141,8 @@ def sync_book(library: str, book_id: int, marks: list[dict],
                 if not dry_run:
                     reader.set_moon_position(key, chapter["n"], ratio,
                                              words, pct, position["offset"],
-                                             position["stamp"])
+                                             position["stamp"],
+                                             position.get("line", ""))
     # The reader says what a sync brought in, once, then forgets it.
     if not dry_run and (added or f_added):
         reader.set_moon_note(key, f_added, added)
@@ -916,11 +1164,25 @@ def sync_all(moon: Path, dry_run: bool) -> int:
     books: dict[tuple[str, int], list[dict]] = {}
     places: dict[tuple[str, int], dict] = {}
     cache = moon / "Cache"
+    checked: set[tuple[str, int]] = set()
     for file in sorted(cache.glob("*.an")) if cache.is_dir() else []:
         hit = book_for_an(file, index)
         if not hit:
             print(f"no book in the library for {file.name}")
             continue
+        key = f"{lib_key(hit[0])}:{hit[1]}"
+        if hit not in checked and not dry_run:
+            checked.add(hit)
+            try:
+                fixed = reconcile_book(key, moon)
+                if fixed.get("restored_place"):
+                    print(f"{key}: put our saved place back in Moon+ .po "
+                          f"after the phone sent an old place")
+                if fixed.get("restored_folds"):
+                    print(f"{key}: put {fixed['restored_folds']} fold(s) "
+                          f"back in Moon+ .an after the phone replaced it")
+            except Exception as exc:
+                print(f"{key}: could not check our Moon+ writes: {exc}")
         marks = books.setdefault(hit, [])
         marks += parse_annotations(file)
         po = file.with_suffix(".po")
@@ -984,6 +1246,18 @@ def main() -> int:
             book_id or int(key.split(":", 1)[1])
     if not library:
         raise SystemExit("that key does not match a library in config.json")
+
+    if not args.dry_run:
+        try:
+            fixed = reconcile_book(key, moon)
+            if fixed.get("restored_place"):
+                print(f"{key}: put our saved place back in Moon+ .po "
+                      f"after the phone sent an old place")
+            if fixed.get("restored_folds"):
+                print(f"{key}: put {fixed['restored_folds']} fold(s) "
+                      f"back in Moon+ .an after the phone replaced it")
+        except Exception as exc:
+            print(f"{key}: could not check our Moon+ writes: {exc}")
 
     wanted: list[dict] = []
     if args.file:
