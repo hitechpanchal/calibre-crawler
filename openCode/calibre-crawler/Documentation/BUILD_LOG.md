@@ -2525,3 +2525,9 @@ combination nor a fixed key`; restoring it passes.
   browser check not done.
 - **Cache.** `sw.js` is at `cc-shell-v175`. Backups in
   `backups/pre-detailcollapsible-20261216/`.
+
+## Phase 116 - Batch 109: collapse button color (2026-12-16)
+- **Change.** The `›` collapse button now uses the theme accent color.
+  It has an accent fill and accent ink, and it darkens on hover.
+- **Cache.** `sw.js` is at `cc-shell-v176`.
+- **Check.** `node --check sw.js` passed. Browser check not done.

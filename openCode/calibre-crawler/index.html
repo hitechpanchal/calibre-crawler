@@ -431,10 +431,10 @@
   body.resizing *{user-select:none!important}
   .d-head{display:flex;gap:15px;padding:16px 44px 14px 16px;position:relative}
   .d-collapse{position:absolute;top:10px;right:10px;width:26px;height:26px;padding:0;
-    display:grid;place-items:center;border-radius:7px;border:1px solid var(--line);
-    background:var(--panel2);color:var(--detail-dim,var(--muted));
+    display:grid;place-items:center;border-radius:7px;border:1px solid var(--accent);
+    background:var(--accent);color:var(--accent-ink);
     font-size:16px;line-height:1;cursor:pointer}
-  .d-collapse:hover{border-color:var(--accent);color:var(--accent)}
+  .d-collapse:hover{border-color:var(--btn-hover,var(--accent));background:var(--btn-hover,var(--accent))}
   .d-show{position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:31;
     writing-mode:vertical-rl;padding:12px 8px;border:1px solid var(--line);
     border-right:0;border-radius:8px 0 0 8px;

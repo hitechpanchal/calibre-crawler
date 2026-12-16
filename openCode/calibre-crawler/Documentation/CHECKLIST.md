@@ -999,3 +999,4 @@ Last checked: 2026-12-01.
 | Live browser check | not done | Did not open the page in a browser to click the collapse button |
 | Backups | done | `backups/pre-detailcollapsible-20261216/` |
 | Cache | done | `sw.js` is at `cc-shell-v175` |
+| Collapse button color | done | `.d-collapse` uses `--accent` fill and `--accent-ink` text; hover uses `--btn-hover`; `sw.js` is at `cc-shell-v176` |
