@@ -975,3 +975,16 @@ Last checked: 2026-12-01.
 | Real sync | done | Manifest `bf8e0c:26461` chapter 12 and `b0c11b:1650` chapter 4 added to Currently reading |
 | Tests | done | Temp `.po`-only books added progress; `py_compile` passed; backups in `backups/pre-started-import-20261216/` |
 | Browser/phone check | not done | Did not open the Continue reading panel in a browser or test a new phone start |
+
+## Batch 107 - open the Moon+ book in our app after sync (2026-12-16)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A book opened in Moon+ must open in our app after sync | done | `sync_book()` calls `set_moon_open(key)` when it saves a new Moon+ place; `pop_moon_open()` in `reader.py` picks the newest marked book and clears the marks |
+| Open it on launch without asking | done | `index.html` `boot()` calls `POST /api/reader/moon-open` on the plain page and replaces it with `/reader?key=...` |
+| Do not open again on later visits | done | The mark is removed when it is taken |
+| Tests | done | Temp state: newest of two marks returned, both cleared, second call empty; `py_compile` passed; page script `node --check` passed |
+| Live browser/phone check | not done | Did not test a real Moon+ start with the browser page |
+| Backups | done | `backups/pre-autoopen-20261216/` |
+
+- **Cache.** `sw.js` is at `cc-shell-v174`.

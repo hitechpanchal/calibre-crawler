@@ -1191,6 +1191,8 @@ def sync_book(library: str, book_id: int, marks: list[dict],
                                          words, pct, position["offset"],
                                          position["stamp"],
                                          position.get("line", ""))
+                # Open this book in our app on the next launch.
+                reader.set_moon_open(key, position.get("stamp", ""))
     # The reader says what a sync brought in, once, then forgets it.
     if not dry_run and (added or f_added):
         reader.set_moon_note(key, f_added, added)

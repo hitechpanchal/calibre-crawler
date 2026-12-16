@@ -2491,3 +2491,23 @@ combination nor a fixed key`; restoring it passes.
 - **Tests.** Temp copy with `.po`-only books: Manifest got chapter 12 and
   progress; `b0c11b:1650` got chapter 4 and progress; `sync_all()` exit 0.
   `py_compile` passed. Backups in `backups/pre-started-import-20261216/`.
+
+## Phase 114 - open the Moon+ book in our app after sync (2026-12-16)
+
+- **The gap.** A book opened in Moon+ got its place in Currently reading,
+  but the app still showed the library page. You had to find the book and
+  click it.
+- **The mark.** `set_moon_position()` is followed by `set_moon_open(key)` in
+  `sync_book()` when a Moon+ place is brought in. The book record keeps
+  `moon_open` with the time and the `.po` stamp. A sync with no new place
+  sets no mark.
+- **The open.** On start, the library page checks
+  `POST /api/reader/moon-open` (only when there is no query string).
+  `pop_moon_open()` returns the newest marked book and clears all marks,
+  then the page replaces itself with `/reader?key=...`, which opens at the
+  saved place. A later page load does not open it again.
+- **Tests.** Temp state: two marked books, `pop_moon_open()` returned the
+  newer one and cleared both; a second call returned nothing. `py_compile`
+  and `node --check` of the page script passed. Live browser check not done.
+- **Cache.** `sw.js` is at `cc-shell-v174`. Backups in
+  `backups/pre-autoopen-20261216/`.

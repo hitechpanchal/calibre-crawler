@@ -1016,6 +1016,44 @@ def clear_moon_note(key: str) -> dict:
     return _mutate(key, work)
 
 
+def set_moon_open(key: str, stamp: str = "") -> None:
+    """Mark this book as the one Moon+ opened, so the app opens it next."""
+    def work(ent: dict) -> None:
+        ent["moon_open"] = {"at": time.time(), "stamp": str(stamp or "")}
+    _mutate(key, work)
+
+
+def pop_moon_open() -> dict:
+    """Take the newest book Moon+ opened, and clear the mark on all books."""
+    with _STATE_LOCK:
+        data = _state()
+        books = data.get("books") or {}
+        best = None
+        for key, ent in books.items():
+            if not isinstance(ent, dict):
+                continue
+            flag = ent.get("moon_open")
+            if not isinstance(flag, dict):
+                continue
+            try:
+                at = float(flag.get("at") or 0)
+            except (TypeError, ValueError):
+                at = 0.0
+            if best is None or at > best[0]:
+                best = (at, key)
+        if best is None:
+            return {}
+        key = best[1]
+        changed = False
+        for ent in books.values():
+            if isinstance(ent, dict) and "moon_open" in ent:
+                ent.pop("moon_open", None)
+                changed = True
+        if changed:
+            _save(data)
+        return {"key": key}
+
+
 def set_finished(key: str, on: bool = True) -> dict:
     def work(ent: dict) -> dict:
         prog = ent.get("progress") if isinstance(ent.get("progress"), dict) else {}

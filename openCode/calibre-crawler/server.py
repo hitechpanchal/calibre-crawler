@@ -2812,6 +2812,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_browse()
         if path == "/api/reader/moonimport":
             return self._reader_moonimport(payload)
+        if path == "/api/reader/moon-open":
+            opened = book_reader.pop_moon_open()
+            key = str(opened.get("key") or "")
+            if key and not valid_key(key):
+                key = ""
+            return self._json({"ok": True, "key": key})
         if path == "/api/reading-now":
             return self._set_reading_now(payload)
         if path == "/api/choose-browser":

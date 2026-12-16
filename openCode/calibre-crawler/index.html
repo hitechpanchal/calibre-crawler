@@ -3114,8 +3114,18 @@ const APP_THEMES = {
     if ($("libsel").value !== selVal) $("libsel").value = "*";
   }
 
-  async function boot() {
-    let st;
+    async function boot() {
+    // A book opened in Moon+ waits here after sync: open it once, at its place.
+    if (!location.search) {
+      try {
+        const mo = await post("/api/reader/moon-open", {});
+        if (mo && mo.key) {
+          location.replace("/reader?key=" + encodeURIComponent(mo.key));
+          return;
+        }
+      } catch (e) { /* no pending Moon+ book */ }
+    }
+    let st;
     try { st = await api("/api/state"); } catch (e) { toast(e.message, true); return; }
     state.sources = st.tools || {};
     renderLibraries(st);
