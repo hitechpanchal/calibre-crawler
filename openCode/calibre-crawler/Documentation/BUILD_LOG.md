@@ -2404,3 +2404,23 @@ combination nor a fixed key`; restoring it passes.
   `backups/moon-plus/...epub.an.20261215-162040.bak`.
 - **Not checked on the phone.** Moon+ Reader on Android was not opened to
   see the new bookmark, and Dropbox on the phone was not checked.
+
+## Phase 111 - Restore the reading place without smooth scrolling (2026-12-16)
+
+- **What the reader saw.** With Windows animation effects off, opening a
+  book landed on the saved page at once. With animation effects on, the page
+  scrolled by itself after a few seconds and stopped near, not on, the saved
+  place.
+- **Cause.** `main` in `reader.html` had `scroll-behavior:smooth`. The restore
+  wrote `scrollTop`/`scrollLeft` and `setScroll()` directly, so each write
+  became a smooth scroll animation. The retry timers at 300, 800 and 1500 ms
+  ran while the scroll was still moving and measured the stale position. The
+  4 s `endRestore()` saved that mid-way position too. The restore depended on
+  the operating system animation setting.
+- **Fix.** Removed `scroll-behavior:smooth` from `main`. Changed `setScroll()`,
+  the spread snap in `applyCols()` and `applyRestore()` to
+  `scrollTo({..., behavior:"instant"})`. Smooth scrolling stays only on
+  explicit page keys (`pageStep()`, arrow keys), where the user asks for it.
+- **Cache.** `sw.js` `cc-shell-v173`.
+- **Check.** `node --check js/reader-main.js` passed. Not tested in a browser
+  with Windows animation effects on.

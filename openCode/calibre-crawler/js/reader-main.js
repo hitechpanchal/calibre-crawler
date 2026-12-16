@@ -2764,11 +2764,11 @@
       const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
       const span = Math.max(1, g.pitch * g.count);
       const k = Math.round((r * max - pageOriginX() - g.pad) / span);
-      scroller.scrollLeft = Math.min(max, Math.max(0,
-        pageOriginX() + g.pad + k * span));
+      scroller.scrollTo({ left: Math.min(max, Math.max(0,
+        pageOriginX() + g.pad + k * span)), behavior: "instant" });
     } else {
       const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-      scroller.scrollTop = r * max;
+      scroller.scrollTo({ top: r * max, behavior: "instant" });
     }
   }
 
@@ -2792,8 +2792,8 @@
           const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
           const span = Math.max(1, g.pitch * g.count);
           const k = Math.round((scroller.scrollLeft - pageOriginX() - g.pad) / span);
-          scroller.scrollLeft = Math.min(max, Math.max(0,
-            pageOriginX() + g.pad + k * span));
+          scroller.scrollTo({ left: Math.min(max, Math.max(0,
+            pageOriginX() + g.pad + k * span)), behavior: "instant" });
           updatePos();
         } catch (e) {}
       });
@@ -3476,10 +3476,11 @@
                 const pr = page.getBoundingClientRect();
                 const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
                 const k = Math.floor((rr.left - pr.left - g.pad) / span + 0.01);
-                scroller.scrollLeft = Math.min(max, Math.max(0,
-                  pageOriginX() + g.pad + k * span));
+                scroller.scrollTo({ left: Math.min(max, Math.max(0,
+                  pageOriginX() + g.pad + k * span)), behavior: "instant" });
               } else {
-                scroller.scrollTop += rr.top - sc.top - (Number(restoreAnchor.dy) || 0);
+                scroller.scrollTo({ top: scroller.scrollTop + rr.top - sc.top -
+                  (Number(restoreAnchor.dy) || 0), behavior: "instant" });
               }
               updatePos();
               return;

@@ -943,3 +943,11 @@ Last checked: 2026-12-01.
 | Temp tests | done | Temp copy of the `.an`/`.po`/state: 1 fold added, all marks parsed, backup equal, second call unchanged, no-mark case unchanged; syntax checks passed |
 | Real write | done | Added fold `1797330544449` at offset 20711, 30.9% to the real `.an`; backup made |
 | Check on phone | not done | Moon+ Reader on Android was not opened to see the new bookmark |
+
+## Batch 104 - restore place without smooth scroll (2026-12-16)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Do not depend on Windows animation setting for the saved place | done | `reader.html`: removed `scroll-behavior:smooth` from `main`; `js/reader-main.js`: `setScroll()`, `applyCols()`, `applyRestore()` use `behavior:"instant"`; `sw.js` `cc-shell-v173`; `BUILD_LOG` Phase 111 |
+| Keep smooth scroll where the user asks for it | done | `pageStep()` and arrow-key scroll still pass `behavior:"smooth"` |
+| Check | partly | `node --check js/reader-main.js` passed; browser check with Windows animation effects on not done |
