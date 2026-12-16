@@ -964,3 +964,14 @@ Last checked: 2026-12-01.
 | Tests | done | Temp copies: stale `.po` restored, new place accepted, folds added/parsed/restored, ack clears record, `sync_all()` restored stale place; `py_compile` passed |
 | Live record for fold 1823 | done | Seeded from current `.an`; reconcile left `.an` unchanged |
 | Phone test | not done | Moon+ on Android was not opened to test the next sync |
+
+## Batch 106 - books started on Moon+ join Currently reading (2026-12-16)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Find a library book that has a Moon+ place but is not in Currently reading | done | `sync_all()` scans `.po` files as well as `.an`; matches with `book_for_an()`; newer `.po` wins if two match one book; `BUILD_LOG` Phase 113 |
+| Save its place when no `.an` mark is at the `.po` offset | done | `sync_book()` uses nearest same-chapter mark when possible, else whole-book percent, else offset/length; calls `set_moon_position()` |
+| Open at that place and show in Continue reading | done | Saved `last` and `progress` are used by reader restore and `/api/reading-now` |
+| Real sync | done | Manifest `bf8e0c:26461` chapter 12 and `b0c11b:1650` chapter 4 added to Currently reading |
+| Tests | done | Temp `.po`-only books added progress; `py_compile` passed; backups in `backups/pre-started-import-20261216/` |
+| Browser/phone check | not done | Did not open the Continue reading panel in a browser or test a new phone start |

@@ -2462,3 +2462,32 @@ combination nor a fixed key`; restoring it passes.
   old `.an` overwrite restored all 3 missing folds beside phone records,
   newer `.an` acknowledged and record cleared, `sync_all()` restored a
   stale place and kept state. `py_compile` passed. Live phone test not done.
+
+## Phase 113 - Bring in a book started on Moon+ (2026-12-16)
+
+- **The gap.** A book opened in Moon+ gets a `.po` place, but it may have
+  no `.an` marks or no `.an` file at all. `sync_all()` scanned only `.an`
+  files, and `sync_book()` needed an `.an` mark at the exact `.po` offset.
+  So a book started on the phone did not join Currently reading. Example:
+  Manifest had `.po` chapter 11, 18% and an empty `.an`, and no progress.
+- **Scan `.po` files too.** `sync_all()` now also looks at every `.po` file
+  in the Moon+ Cache folder, matches it to the library with `book_for_an()`
+  and adds the book to the sync list. If several `.po` files match one book,
+  the one with the newer file time wins.
+- **Fallback for the place.** When no `.an` mark sits at the `.po` offset,
+  `sync_book()` uses the Moon+ chapter (`chapter + 1`) and:
+  - shifts from the nearest mark of the same generation in that chapter,
+    when one has words that can be found in the chapter text; else
+  - estimates the place in the chapter from the `.po` whole-book percent
+    against our chapter sizes. If that gives no useful number, it uses the
+    offset against the chapter length.
+  It saves that place with `set_moon_position()`, so the book joins
+  Currently reading and opens at that place.
+- **Real run.** `python moon_import.py --all` added Manifest
+  (`bf8e0c:26461`, chapter 12, 51% of the book) and the matched
+  `Three Blind Mice` book (`b0c11b:1650`, chapter 4, 73%). `/api/reading-now`
+  lists both. The old line about bookmark `1824` not found in the book is
+  still printed and is not new.
+- **Tests.** Temp copy with `.po`-only books: Manifest got chapter 12 and
+  progress; `b0c11b:1650` got chapter 4 and progress; `sync_all()` exit 0.
+  `py_compile` passed. Backups in `backups/pre-started-import-20261216/`.

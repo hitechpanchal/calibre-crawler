@@ -1106,43 +1106,91 @@ def sync_book(library: str, book_id: int, marks: list[dict],
     if bookmarks:
         print(f"{verb} {f_added} fold(s), already there {f_skipped}, "
               f"not found {f_missing} in {key}")
-    # The saved place: Moon+ writes the offset in its .po file, and the .an
-    # mark with the same offset gives the words of that place. Find the words
-    # in our chapter text and save the chapter, the fraction and the words, so
-    # the reader opens there and the book's percentage matches the place.
+    # The saved place: Moon+ writes the offset in its .po file. A mark at
+    # the same offset in the .an file gives its words. A book started on the
+    # phone may have no mark there, or no .an file at all, so fall back to
+    # the Moon+ chapter and its offset or whole-book percent.
     if position and not pos_done:
         target = next((m for m in marks
                        if m.get("offset") == position["offset"]
                        and m.get("words")), None)
-        if target is None:
-            print(f"{key}: no Moon+ bookmark or highlight at offset "
-                  f"{position['offset']} for the saved place")
-        else:
+        chapter = None
+        at = 0
+        if target is not None:
             chapter, at = find_words(chapters, target["words"])
-            if chapter is None:
-                print(f"{key}: saved place words not found in the book: "
-                      f"{target['words'][:70]}")
+        if chapter is None:
+            moon_ch = int(position.get("chapter") or 0)
+            ch_n = moon_ch + 1
+            chapter = next((c for c in chapters if c["n"] == ch_n), None)
+            if chapter is not None:
+                text = chapter["text"]
+                length = max(1, len(text))
+                pos_off = int(position.get("offset") or 0)
+                pos_gen = position.get("gen")
+                nearest = []
+                for m in marks:
+                    if m.get("chapter") != moon_ch:
+                        continue
+                    m_words = m.get("words") or m.get("quote") or ""
+                    if not m_words:
+                        continue
+                    if (pos_gen is not None and m.get("gen") is not None
+                            and m.get("gen") != pos_gen):
+                        continue
+                    nearest.append((abs(int(m.get("offset") or 0) - pos_off),
+                                    m, m_words))
+                found_at = None
+                for _, m, m_words in sorted(nearest, key=lambda x: x[0]):
+                    here_at = _find_in(text.lower(), m_words)
+                    if here_at < 0:
+                        continue
+                    found_at = here_at + (pos_off -
+                                          int(m.get("offset") or 0))
+                    found_at = max(0, min(length - 1, found_at))
+                    break
+                if found_at is None:
+                    sizes = [max(0, int(c.get("chars") or 0))
+                             for c in chapters]
+                    total = sum(sizes)
+                    ratio = None
+                    pct_val = float(position.get("percent") or 0)
+                    if total and pct_val > 0:
+                        before = sum(sizes[:ch_n - 1])
+                        here = sizes[ch_n - 1] if ch_n - 1 < len(sizes) else 0
+                        if here:
+                            ratio = (pct_val * total - before) / here
+                    if ratio is None:
+                        ratio = pos_off / length
+                    ratio = min(1.0, max(0.0, ratio))
+                    found_at = min(length - 1,
+                                   max(0, int(round(ratio * length))))
+                at = found_at
+        if chapter is None:
+            print(f"{key}: saved place is in Moon+ chapter "
+                  f"{int(position.get('chapter') or 0) + 1}, which is not in "
+                  f"this book")
+        else:
+            text = chapter["text"]
+            ratio = at / max(1, len(text))
+            words = " ".join(text[at:at + 160].split()
+                             [:FOLD_PREVIEW_WORDS])
+            sizes = [max(0, int(c.get("chars") or 0)) for c in chapters]
+            total_chars = sum(sizes)
+            if total_chars:
+                before = sum(sizes[:chapter["n"] - 1])
+                here = sizes[chapter["n"] - 1]
+                pct = min(1.0, (before + here * ratio) / total_chars)
             else:
-                ratio = at / max(1, len(chapter["text"]))
-                words = " ".join(chapter["text"][at:at + 160].split()
-                                 [:FOLD_PREVIEW_WORDS])
-                sizes = [max(0, int(c.get("chars") or 0)) for c in chapters]
-                total_chars = sum(sizes)
-                if total_chars:
-                    before = sum(sizes[:chapter["n"] - 1])
-                    here = sizes[chapter["n"] - 1]
-                    pct = min(1.0, (before + here * ratio) / total_chars)
-                else:
-                    pct = min(1.0, ((chapter["n"] - 1) + ratio)
-                              / max(1, len(chapters)))
-                print(f"{key}: saved place chapter {chapter['n']} "
-                      f"({chapter['title']}) at {round(ratio * 100, 1)}%, "
-                      f"{round(pct * 100)}% of the book: {words}")
-                if not dry_run:
-                    reader.set_moon_position(key, chapter["n"], ratio,
-                                             words, pct, position["offset"],
-                                             position["stamp"],
-                                             position.get("line", ""))
+                pct = min(1.0, ((chapter["n"] - 1) + ratio)
+                          / max(1, len(chapters)))
+            print(f"{key}: saved place chapter {chapter['n']} "
+                  f"({chapter['title']}) at {round(ratio * 100, 1)}%, "
+                  f"{round(pct * 100)}% of the book: {words}")
+            if not dry_run:
+                reader.set_moon_position(key, chapter["n"], ratio,
+                                         words, pct, position["offset"],
+                                         position["stamp"],
+                                         position.get("line", ""))
     # The reader says what a sync brought in, once, then forgets it.
     if not dry_run and (added or f_added):
         reader.set_moon_note(key, f_added, added)
@@ -1165,31 +1213,56 @@ def sync_all(moon: Path, dry_run: bool) -> int:
     places: dict[tuple[str, int], dict] = {}
     cache = moon / "Cache"
     checked: set[tuple[str, int]] = set()
+
+    def check_writes(hit: tuple[str, int]) -> None:
+        if hit in checked or dry_run:
+            return
+        checked.add(hit)
+        key = f"{lib_key(hit[0])}:{hit[1]}"
+        try:
+            fixed = reconcile_book(key, moon)
+            if fixed.get("restored_place"):
+                print(f"{key}: put our saved place back in Moon+ .po "
+                      f"after the phone sent an old place")
+            if fixed.get("restored_folds"):
+                print(f"{key}: put {fixed['restored_folds']} fold(s) "
+                      f"back in Moon+ .an after the phone replaced it")
+        except Exception as exc:
+            print(f"{key}: could not check our Moon+ writes: {exc}")
+
+    def keep_place(hit: tuple[str, int], place: dict | None) -> None:
+        if not place:
+            return
+        old = places.get(hit)
+        def stamp_ns(item: dict) -> int:
+            try:
+                return int(str(item.get("stamp") or "0:0").split(":")[0])
+            except ValueError:
+                return 0
+        if old is None or stamp_ns(place) > stamp_ns(old):
+            places[hit] = place
+
     for file in sorted(cache.glob("*.an")) if cache.is_dir() else []:
         hit = book_for_an(file, index)
         if not hit:
             print(f"no book in the library for {file.name}")
             continue
-        key = f"{lib_key(hit[0])}:{hit[1]}"
-        if hit not in checked and not dry_run:
-            checked.add(hit)
-            try:
-                fixed = reconcile_book(key, moon)
-                if fixed.get("restored_place"):
-                    print(f"{key}: put our saved place back in Moon+ .po "
-                          f"after the phone sent an old place")
-                if fixed.get("restored_folds"):
-                    print(f"{key}: put {fixed['restored_folds']} fold(s) "
-                          f"back in Moon+ .an after the phone replaced it")
-            except Exception as exc:
-                print(f"{key}: could not check our Moon+ writes: {exc}")
+        check_writes(hit)
         marks = books.setdefault(hit, [])
         marks += parse_annotations(file)
         po = file.with_suffix(".po")
         if po.is_file():
-            place = parse_position(po)
-            if place:
-                places.setdefault(hit, place)
+            keep_place(hit, parse_position(po))
+    # A book started on the phone can have a .po place before it has any
+    # .an file. Look at every .po as well, so it still joins Currently reading.
+    for file in sorted(cache.glob("*.po")) if cache.is_dir() else []:
+        hit = book_for_an(file, index)
+        if not hit:
+            print(f"no book in the library for {file.name}")
+            continue
+        check_writes(hit)
+        books.setdefault(hit, [])
+        keep_place(hit, parse_position(file))
     for hit in exports:
         books.setdefault(hit, [])
     if not books:
