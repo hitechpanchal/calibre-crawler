@@ -2791,3 +2791,17 @@ combination nor a fixed key`; restoring it passes.
   `user/`, `browser.txt`, saved searches, unread marks, shelves, reader
   state, `myResources/`, backups and docs.
 - **Backups.** `backups/pre-ship-fix-20261217/`.
+
+### Follow-up (2026-12-17): pack-ship.bat Python lookup and all docs
+
+- **pack-ship.bat fixed.** It used plain `where python` / `where py`, which
+  fails when Python is not on PATH (the Windows Store alias counts wrongly).
+  It now finds Python the same way as `CC.bat` and `install.bat`: run a test
+  line, check the registry paths, then the usual folders. It prints a clear
+  message when no Python is found.
+- **Docs updated.** `OVERVIEW.md` / `OVERVIEW.html`, `PUBLISHING.md`,
+  `MASTER_PROMPT.md` and `FEATURE_ROADMAP.md` now cover the TTS engines,
+  voices, live speed and `[` / `]` keys, the restored auto-scroll, and the
+  new ship files and TTS setup.
+- **Check.** `pack-ship.bat` ran from cmd.exe and wrote
+  `calibre-crawler-ship-20261217-155315.zip` (267 files, exit 0).

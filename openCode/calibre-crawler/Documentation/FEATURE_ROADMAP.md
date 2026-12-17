@@ -10,7 +10,7 @@ request list `CHECKLIST.md`.
 - ✅ Full-text search inside the open book: Contains / Whole words / Regex /
   Nearby, case sensitivity, whole-book or current chapter, grouped results
 - ✅ Bookmarks (folds) + notes persisted in `user/reader-state.json`
-- ✅ Text-to-speech via browser `speechSynthesis` (no backend changes)
+- ✅ Read aloud with Edge TTS, Kokoro, Azure, Piper and browser voices; speaker menu with engine, voice and 0.5–2× speed; speed changes live and with `[` / `]` keys; the highlight follows the spoken word and turns the page
 - ✅ Dark / sepia themes plus per-book Background / Text colour overrides
 - ✅ Large images and cover pages scale to fit the page
 - ✅ Custom theme images copied into `user/theme-images/`, with saved-image

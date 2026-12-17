@@ -158,7 +158,8 @@ Per book key (`libid:bookid` or `ext:<path>`):
 ### Preferences (`localStorage` key `crawlerReaderPrefs`)
 size, theme, face, feel, align, cols, flow, width, padx, pady, padb, autospeed,
 lh, ps, indent, hyphen, blue, blueauto, wstep, anim, foldcolor, side, keys,
-pageBgColor, pageTextColor, bgTexture, bgImage, bgOpacity, overlayColor,
+ttsengine, ttsspeed, ttsvoice_edge, ttsvoice_kokoro, ttsvoice_azure,
+ttsvoice_piper, ttsvoice_browser, pageBgColor, pageTextColor, bgTexture, bgImage, bgOpacity, overlayColor,
 overlayOpacity, overlayBlend.
 
 ### Features
@@ -173,8 +174,21 @@ overlayOpacity, overlayBlend.
 - Sepia: sticky `#veil` overlay (multiply blend) over the whole reading area;
   paper stays white.
 - Blue-light filter: `#blue` overlay, opacity from slider or auto time-of-day.
-- Auto-scroll, TTS (Web Speech), wheel paging, internal-link popup, external
-  links in a new tab.
+- Auto-scroll (cassette bar, speed 1–30, line / page / pixel), wheel paging,
+  internal-link popup, external links in a new tab. Its code sits in the
+  `/* auto-scroll */` section of `js/reader-main.js`; keep that section when
+  editing the read-aloud code.
+- Read aloud: speaker button opens `#ttsmenu` (engine, voice, speed 0.5–2×);
+  engines edge (edge-tts, online), kokoro (kokoro-onnx, models in
+  `user/kokoro/`), azure (key in `config.json` or env), piper (piper-tts,
+  voices in `user/piper/`, auto-download on first use) and browser voice.
+  `tts_reader.py` synthesizes audio and lists voices; Edge also returns word
+  timings in the `X-TTS-Timing` header. Playback splits the page into ~320
+  char sentence chunks, prefetches the next chunk, highlights the word and
+  turns the page when it leaves view. Speed changes live through the audio
+  playback rate (browser voice restarts from the current word).
+  `[` / `]` change speed by 0.05× (rebindable as ttsSlow / ttsFast;
+  focus mode keeps them for auto-read pace).
 - Highlights (4 colours) with notes, marks list, export (Markdown/HTML/TXT).
 - Flashcards (front/back, study mode, export Anki/CSV/JSON).
 - Book notes.
@@ -246,6 +260,12 @@ an "Open in a new tab" link.
 
 - `server.py` — HTTP server, routing, Calibre DB access, reader APIs.
 - `reader.py` — extraction engine and state persistence.
+- `moon_import.py` — Moon+ Reader `.an`/`.po` import and write-back.
+- `tts_reader.py` — Read aloud engines: Edge, Kokoro, Azure, Piper, browser voice.
+- `js/reader-main.js` — the reader's JavaScript (split from `reader.html`).
+- `CC.bat`, `Moon-Sync.bat`, `install.bat`, `install-tts.bat`, `run.sh` —
+  launchers and setup. `pack_ship.py` / `pack-ship.bat` build the shipping
+  zip; `install.py` copies the app on setup and checks the needed files.
 - `reader.html` — reader UI.
 - `index.html` — library UI.
 - `user/reader-state.json` — per-book reader state (legacy root file kept as
@@ -314,6 +334,14 @@ Every feature batch must update the documents in the same pass:
   theme-image upload route, keyboard Help sync and documentation discipline
   added.
 - 2026-12-01: Offline/PWA shell added (manifest, service worker caching the app shell, offline fallback page, SW registration in both pages).
+- 2026-12-17: Read aloud grew Edge, Kokoro, Azure and Piper engines with
+  full voice lists and 0.5–2× speed, moved into the speaker menu, added a
+  cassette bar, word-timing highlight and page follow, and starts from the
+  view or a clicked word. Speed changes live and with `[` / `]`. The
+  auto-scroll section (removed by an earlier edit) was restored. The shipping
+  packer and installer now include `moon_import.py`, `tts_reader.py`,
+  `Moon-Sync.bat` and `install-tts.bat`; `pack-ship.bat` finds Python the same
+  way as `CC.bat`.
 - 2026-11-28: Initial master prompt covering the full app through the PDF
   ToUnicode fix, attribution footer, "Open a book…" entry, and the 15-item
   reader enhancement batch (settings panel, blue-light, status bar, fold, curl,

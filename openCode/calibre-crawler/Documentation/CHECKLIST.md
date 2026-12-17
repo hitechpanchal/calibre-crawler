@@ -1106,3 +1106,5 @@ Last checked: 2026-12-01.
 | New PC read aloud setup | done | `install-tts.bat` installs edge-tts and piper-tts; README covers Kokoro, Azure and Moon+ |
 | Test shipment | done | `calibre-crawler-ship-20261217-154215.zip`, 267 files; test install and import passed |
 | Backups | done | `backups/pre-ship-fix-20261217/` |
+| pack-ship.bat Python not found | done | now finds Python like CC.bat (PATH, py -3, registry, folders); ran from cmd.exe |
+| Update all docs | done | OVERVIEW.md/html, PUBLISHING.md, MASTER_PROMPT.md, FEATURE_ROADMAP.md, BUILD_LOG.md, CHECKLIST.md |

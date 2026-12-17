@@ -1,6 +1,6 @@
 # Publishing Calibre Crawler — baby steps
 
-> Last updated: 2026-12-11
+> Last updated: 2026-12-17
 
 Two posts (MobileRead and Reddit) and one download. That is the whole job.
 Nothing here changes the app; it is all text, a zip and a few screenshots.
@@ -16,7 +16,7 @@ actual posting, and section 6 is what you say about Linux.
 2. Double-click **`pack-ship.bat`** (or run `py -3 pack_ship.py`).
 3. It prints `Created: ...\calibre-crawler-ship-<date>-<time>.zip`. The zip is
    written **next to** the app folder, in `D:\myTraining\openCode\`, not inside it.
-   A current build is **263 files, about 4.0 MB**, including `run.sh` for Linux.
+   A current build is **267 files, about 4.1 MB**, including `run.sh` for Linux.
 4. Open the zip and check three things with your own eyes:
    - `calibre-crawler/SHIP-README.txt` is there (that is the recipient's
      instructions).
@@ -31,7 +31,9 @@ launchers and `vendor/` + `js/`. If you ever add a file the app needs at
 runtime, add it to `INCLUDE_FILES` in `pack_ship.py` and to `REQUIRED`, and to
 `COPY_FILES` in `install.py`, or it will be silently left out. `notebook.html`
 and `header-text.svg` were left out once, and a ported copy lost its notebook
-page and its header wordmark.
+page and its header wordmark. `tts_reader.py`, `moon_import.py`,
+`Moon-Sync.bat` and `install-tts.bat` are in those lists now: `server.py`
+imports the first two at start, so an old zip without them would not start.
 
 `LICENSE` ships in the zip. Say in the post in one sentence what people may do
 with the app (for example "MIT licence" or "free to use, please ask before
@@ -85,7 +87,9 @@ and have tidied up to share.
 WHAT IT IS
 - One Python process on your own computer; you use it in your browser at
   127.0.0.1. No account, no cloud, no telemetry, no internet needed after install.
-- Python 3 standard library only. Nothing to pip install.
+- Python 3 only for the app itself. Read aloud works at once with the browser
+  voice; an optional `install-tts.bat` adds online Edge and local Piper voices
+  (needs the internet once).
 - It only ever reads your libraries' metadata.db in read-only mode. It never
   writes to your Calibre folders.
 
@@ -107,8 +111,9 @@ READER
   line / word, with auto-read at your own WPM.
 - Search inside the book (contains, whole words, regex, nearby words), highlights
   in four colours, notes, flashcards with Anki/CSV export, word lookup with a
-  vocabulary builder, read-aloud, and a PDF page view with real pages, zoom and
-  text selection.
+  vocabulary builder, read-aloud (browser voice, or Edge / Kokoro / Azure /
+  Piper voices with speed control up to 2×), and a PDF page view with real
+  pages, zoom and text selection.
 - Everything is kept per book: position, marks, cards, fonts, theme.
 
 REQUIREMENTS
@@ -125,6 +130,8 @@ INSTALL (Windows)
    and Start-menu shortcut, and opens the app.
    Later: launch it from the "Calibre Crawler" shortcut. Re-running install.bat
    updates the program and keeps your config and reading state.
+4. Optional: double-click install-tts.bat once for the Edge and Piper
+   read-aloud voices. The browser voice works without it.
 
 INSTALL (Linux)
 1. Unzip anywhere.
@@ -133,6 +140,8 @@ INSTALL (Linux)
    --remove-menu takes it out again).
    python3 install.py does the whole install instead: it copies the app to
    ~/.local/share/Calibre Crawler, adds the menu entry and starts it.
+   Optional read-aloud voices: pip install edge-tts piper-tts (the browser
+   voice works without it).
 
 DOWNLOAD
 [SQUARE BRACKET: link to the zip, or attach it to this post]
@@ -163,7 +172,8 @@ What it does: [3–5 bullets — search, shelves, themes, reader, focus mode,
 flashcards.]
 
 What it is not: no account, no cloud, no sync, no telemetry. One Python process
-on your machine, standard library only, libraries opened read-only.
+on your machine, Python 3 only (browser read-aloud built in), libraries opened
+read-only.
 
 Windows: unzip, install Python 3 once, double-click install.bat. It finds your
 Calibre libraries and puts a shortcut on the desktop.
@@ -300,8 +310,9 @@ from `run.sh`"**, not "cross-platform".
 
 Tick all of these before the first post goes up.
 
-- [ ] `pack_ship.py` ran and printed `Files packed: 263`, and the zip has
-      `run.sh`, `notebook.html` and `header-text.svg`.
+- [ ] `pack_ship.py` ran and printed `Files packed: 267`, and the zip has
+      `run.sh`, `notebook.html`, `header-text.svg`, `tts_reader.py`,
+      `moon_import.py`, `Moon-Sync.bat` and `install-tts.bat`.
 - [ ] The zip has `SHIP-README.txt` and no `config.json` / `user/` / `reader-state.json`.
 - [ ] I installed from that exact zip into a temp folder once and it opened.
 - [ ] Four to six screenshots, looked at one by one, nothing personal visible.

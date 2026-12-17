@@ -102,42 +102,42 @@ goals here are:
   text stay readable in both the library and the reader. `tools/check_contrast.py`
   checks every pair in every theme and fails if any falls under the target.
   The choice is stored in `localStorage` under `crawlerTheme` and saved per user
-  through `/api/ui`. A theme maker in the same menu starts from any built-in
+  through `/api/ui`. A theme maker in the same menu starts from any built-in
 
 
 
 
-  theme and groups the colors by the part of the app they paint: Page, Top
+  theme and groups the colors by the part of the app they paint: Page, Top
 
 
 
 
-  bar, Main toolbar, Aside, Listing, Book information, Shelves, Footer,
+  bar, Main toolbar, Aside, Listing, Book information, Shelves, Footer,
 
 
 
 
-  Buttons and borders, and Highlight and links. Each part sets its own
+  Buttons and borders, and Highlight and links. Each part sets its own
 
 
 
 
-  background, text and muted text color, so a region can differ from the
+  background, text and muted text color, so a region can differ from the
 
 
 
 
-  page. A part with no color of its own copies the token that painted it
+  page. A part with no color of its own copies the token that painted it
 
 
 
 
-  before, so the built-in themes do not change. The maker also sets the app
+  before, so the built-in themes do not change. The maker also sets the app
 
 
 
 
-  and heading fonts, previews the result live, and saves it under Custom in
+  and heading fonts, previews the result live, and saves it under Custom in
 
 
 
@@ -284,8 +284,19 @@ EPUB passes its format).
   colour overlay, warmth, folds and focus-reading settings, along with its
   last position, highlights, notes, vocabulary, cards and progress. A new
   book starts from the browser-wide look.
-- **Read aloud** with the browser’s speech synthesis, plus an RSVP
-  speed-reader overlay.
+- **Read aloud:** the speaker button opens a menu with the engine, voice and
+  speed, and a cassette bar appears while reading. Engines: Edge TTS (online,
+  free), Kokoro (local, free), Azure TTS (needs a key), Piper (local, fast,
+  free) and the browser voice. Each engine loads its voice list live (Kokoro
+  54 voices, Edge 310, Piper 159, Azure when a key is set, or the browser
+  voices). Speed runs from 0.5× to 2×. Reading starts at the first word in
+  view; click a word to start there or to jump while reading. The spoken word
+  is highlighted and follows the page (a page turn in paged layout, a scroll
+  in continuous layout). Space pauses from the bar. The speed can change while
+  reading: server audio changes its playback rate at once, and the browser
+  voice starts again from the current word. `[` and `]` change the speed by
+  0.05×. The browser voice needs nothing extra; the server engines need the
+  optional packages from `install-tts.bat`. Plus an RSVP speed-reader overlay.
 
 **Study and sharing tools**
 
@@ -341,6 +352,8 @@ EPUB passes its format).
     server.py          HTTP server, routing, Calibre DB queries, reader APIs,
                        static files, PDF byte ranges, PWA endpoints
     reader.py          EPUB/MOBI/AZW3/PDF extraction, chapter model, reader state
+    moon_import.py     Moon+ Reader .an/.po import and write-back
+    tts_reader.py      Read aloud engines: Edge, Kokoro, Azure, Piper, browser
     index.html         library UI (all CSS and JS inline)
     reader.html        reader UI and CSS; its script is js/reader-main.js
     js/reader-main.js  the reader's logic, served as one file (tools/split_reader.py)
@@ -352,6 +365,8 @@ EPUB passes its format).
     .reader-cache/     copies of externally opened files (uploads/)
     vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
     config.json        roots, libraries, active library, external viewers, port
+    CC.bat, install.bat, Moon-Sync.bat, install-tts.bat, run.sh
+                       launchers and setup (Windows batch files, Linux script)
     Documentation/     build log, roadmap, checklist, master prompt, publishing
                        guide (PUBLISHING.md), screenshots/ (store pictures)
                        and this file
@@ -373,8 +388,9 @@ EPUB passes its format).
   are served through a byte-range endpoint so PDF.js can stream them.
 - **No framework, no build step.** The two HTML files carry their own CSS;
   the reader's JavaScript is one served file (`js/reader-main.js`) split out
-  of the page by `tools/split_reader.py`. The only third-party runtime is the
-  vendored PDF.js.
+  of the page by `tools/split_reader.py`. The vendored PDF.js is the only
+  bundled third-party runtime. The optional server Read aloud engines use pip
+  packages (edge-tts, piper-tts, kokoro-onnx) when they are installed.
 - **Checks.** `tools/check_help.py` turns every key printed in both Help
   panels into a synthetic keydown and runs it through the app's own handlers
   (`tools/check_keys.js`, against a small fake DOM), so a listed key that has
@@ -395,7 +411,11 @@ libraries in `config.json` (or through the app’s library settings) and
 rescan. On Windows, `CC.bat` / `install.bat` wrap the same commands; on Linux
 `./run.sh` does, and `./run.sh --install-menu` adds the app to the application
 menu (`python3 install.py` installs it into `~/.local/share` that way). The
-port can also be set in `config.json`.
+port can also be set in `config.json`. For the server Read aloud engines on
+Windows, run `install-tts.bat` once (installs `edge-tts` and `piper-tts`); on
+Linux run `pip install edge-tts piper-tts`. The browser voice needs no
+package. Kokoro needs `kokoro-onnx` and its model files in `user/kokoro/`;
+Azure needs your key and region in `config.json`.
 
 ## Keyboard quick reference
 
@@ -429,6 +449,7 @@ Page Up/Down, Home and End are fixed.
 | `Space` | Next page (when no text is selected) |
 | `A` | Toggle auto-read |
 | `L` | Toggle listen (text-to-speech) |
+| `[` / `]` | Read aloud slower / faster by 0.05× (rebindable; in focus mode these change the auto-read pace) |
 | `S` | Show / hide the side panel |
 | `F` | Toggle focus mode (select text first to start from that passage) |
 | `Esc` | Close the open panel or dialog, stop auto-read or listening, or leave focus mode |

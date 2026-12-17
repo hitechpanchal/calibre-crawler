@@ -355,61 +355,61 @@ foreground in every theme is checked against the surfaces it is drawn on
 to meet WCAG 4.5:1, so body, muted, dim, link, button, chip, badge and
 error text stay readable in both the library and the reader. The choice
 is stored in <code>localStorage</code> under
-<code>crawlerTheme</code> and saved per user through <code>/api/ui</code>. The
+<code>crawlerTheme</code> and saved per user through <code>/api/ui</code>. The
 
 
 
 
 
-reader keeps its own app theme (<code>crawlerReaderTheme</code>, the reader
+reader keeps its own app theme (<code>crawlerReaderTheme</code>, the reader
 
 
 
 
 
-section of <code>/api/ui</code>), so choosing a theme on one page never repaints
+section of <code>/api/ui</code>), so choosing a theme on one page never repaints
 
 
 
 
 
-the other. The reader has its own maker in its Theme panel:
+the other. The reader has its own maker in its Theme panel:
 
 
 
 
 
-<strong>New theme…</strong> opens the same kind of card list for the parts of
+<strong>New theme…</strong> opens the same kind of card list for the parts of
 
 
 
 
 
-the reading page — Reading page, Top bar, Side panel, Status bar, Buttons and
+the reading page — Reading page, Top bar, Side panel, Status bar, Buttons and
 
 
 
 
 
-borders, Highlight and links — previews it live, and saves it under
+borders, Highlight and links — previews it live, and saves it under
 
 
 
 
 
-<strong>My themes</strong> in <code>crawlerReaderCustomThemes</code> and the
+<strong>My themes</strong> in <code>crawlerReaderCustomThemes</code> and the
 
 
 
 
 
-reader section of <code>/api/ui</code>. The reader's UI theme menu also lists
+reader section of <code>/api/ui</code>. The reader's UI theme menu also lists
 
 
 
 
 
-the themes you made in the library, under <strong>Custom</strong>; a library
+the themes you made in the library, under <strong>Custom</strong>; a library
 
 
 
@@ -423,49 +423,49 @@ on those two parts. A theme maker in the same menu starts from any built-in them
 
 
 
-and groups the colors by the part of the app they paint: Page, Top bar,
+and groups the colors by the part of the app they paint: Page, Top bar,
 
 
 
 
 
-Main toolbar, Aside, Listing, Book information, Shelves, Footer, Buttons
+Main toolbar, Aside, Listing, Book information, Shelves, Footer, Buttons
 
 
 
 
 
-and borders, and Highlight and links. Each part sets its own background,
+and borders, and Highlight and links. Each part sets its own background,
 
 
 
 
 
-text and muted text color, so a region can differ from the page. A part
+text and muted text color, so a region can differ from the page. A part
 
 
 
 
 
-with no color of its own copies the token that painted it before, so the
+with no color of its own copies the token that painted it before, so the
 
 
 
 
 
-built-in themes do not change. The maker also sets the app and heading
+built-in themes do not change. The maker also sets the app and heading
 
 
 
 
 
-fonts, previews the result live, and saves it under Custom in
+fonts, previews the result live, and saves it under Custom in
 
 
 
 
 
-<code>crawlerCustomThemes</code> and the library section of
+<code>crawlerCustomThemes</code> and the library section of
 
 
 
@@ -612,8 +612,20 @@ page theme, font and size, spacing, margins, columns, background
 image/texture and blend, colour overlay, warmth, folds and focus-reading
 settings, along with its last position, highlights, notes, vocabulary,
 cards and progress. A new book starts from the browser-wide look.</li>
-<li><strong>Read aloud</strong> with the browser’s speech synthesis,
-plus an RSVP speed-reader overlay.</li>
+<li><strong>Read aloud:</strong> the speaker button opens a menu with the
+engine, voice and speed, and a cassette bar appears while reading. Engines:
+Edge TTS (online, free), Kokoro (local, free), Azure TTS (needs a key), Piper
+(local, fast, free) and the browser voice. Each engine loads its voice list
+live (Kokoro 54 voices, Edge 310, Piper 159, Azure when a key is set, or the
+browser voices). Speed runs from 0.5× to 2×. Reading starts at the first word
+in view; click a word to start there or to jump while reading. The spoken word
+is highlighted and follows the page (a page turn in paged layout, a scroll in
+continuous layout). Space pauses from the bar. The speed can change while
+reading: server audio changes its playback rate at once, and the browser
+voice starts again from the current word. <code>[</code> and <code>]</code>
+change the speed by 0.05×. The browser voice needs nothing extra; the server
+engines need the optional packages from <code>install-tts.bat</code>. Plus an
+RSVP speed-reader overlay.</li>
 </ul>
 <p><strong>Study and sharing tools</strong></p>
 <ul>
@@ -669,6 +681,8 @@ passage is composited to a PNG on the clipboard.</li>
 <pre><code>server.py          HTTP server, routing, Calibre DB queries, reader APIs,
                    static files, PDF byte ranges, PWA endpoints
 reader.py          EPUB/MOBI/AZW3/PDF extraction, chapter model, reader state
+moon_import.py     Moon+ Reader .an/.po import and write-back
+tts_reader.py      Read aloud engines: Edge, Kokoro, Azure, Piper, browser
 index.html         library UI (all CSS and JS inline)
 reader.html        reader UI and CSS; its script is js/reader-main.js
 js/reader-main.js  the reader's logic, served as one file (tools/split_reader.py)
@@ -680,6 +694,8 @@ user/theme-images/ copies of custom theme background images
 .reader-cache/     copies of externally opened files (uploads/)
 vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
 config.json        roots, libraries, active library, external viewers, port
+CC.bat, install.bat, Moon-Sync.bat, install-tts.bat, run.sh
+                   launchers and setup (Windows batch files, Linux script)
 Documentation/     build log, roadmap, checklist, master prompt, publishing
                        guide (PUBLISHING.md), screenshots/ (store pictures)
                        and this file</code></pre>
@@ -704,8 +720,9 @@ PDF.js can stream them.</li>
 <li><strong>No framework, no build step.</strong> The two HTML files
 carry their own CSS; the reader’s JavaScript is one served file
 (<code>js/reader-main.js</code>) split out of the page by
-<code>tools/split_reader.py</code>. The only third-party runtime is the
-vendored PDF.js.</li>
+<code>tools/split_reader.py</code>. The vendored PDF.js is the only
+bundled third-party runtime. The optional server Read aloud engines use pip
+packages (edge-tts, piper-tts, kokoro-onnx) when they are installed.</li>
 <li><strong>Checks.</strong> <code>tools/check_help.py</code> turns every key
 printed in both Help panels into a synthetic keydown and runs it through the
 app’s own handlers (<code>tools/check_keys.js</code>, against a small fake
@@ -726,7 +743,12 @@ library settings) and rescan. On Windows, <code>CC.bat</code> /
 does, and <code>./run.sh --install-menu</code> adds the app to the
 application menu (<code>python3 install.py</code> installs it into
 <code>~/.local/share</code> that way). The port can also be set in
-<code>config.json</code>.</p>
+<code>config.json</code>. For the server Read aloud engines on Windows, run
+<code>install-tts.bat</code> once (installs <code>edge-tts</code> and
+<code>piper-tts</code>); on Linux run <code>pip install edge-tts piper-tts</code>.
+The browser voice needs no package. Kokoro needs <code>kokoro-onnx</code> and
+its model files in <code>user/kokoro/</code>; Azure needs your key and region
+in <code>config.json</code>.</p>
 <h2 id="keyboard-quick-reference">Keyboard quick reference</h2>
 <p>Every shortcut is also listed in the app itself: the library’s <code>?</code> Help menu holds the search syntax and the library keys, and in the reader <code>?</code> (or the header <code>?</code> button) opens a Help overlay covering reading, text and light, focus mode, find, the PDF page view, the speed reader and the study cards. The reader’s letter keys and its size, theme and help keys can be rebound in Settings → Keyboard, with several combinations per action; the arrows, Space, Page Up/Down, Home and End are fixed.</p>
 <h3 id="library">Library (<code>/</code>)</h3>
@@ -800,6 +822,10 @@ application menu (<code>python3 install.py</code> installs it into
 <tr>
 <td><code>L</code></td>
 <td>Toggle listen (text-to-speech)</td>
+</tr>
+<tr>
+<td><code>[</code> / <code>]</code></td>
+<td>Read aloud slower / faster by 0.05× (rebindable; in focus mode these change the auto-read pace)</td>
 </tr>
 <tr>
 <td><code>S</code></td>
