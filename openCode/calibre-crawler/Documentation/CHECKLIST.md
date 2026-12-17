@@ -1000,3 +1000,4 @@ Last checked: 2026-12-01.
 | Backups | done | `backups/pre-detailcollapsible-20261216/` |
 | Cache | done | `sw.js` is at `cc-shell-v175` |
 | Collapse button color | done | `.d-collapse` uses `--accent` fill and `--accent-ink` text; hover uses `--btn-hover`; `sw.js` is at `cc-shell-v176` |
+| Moon+ chapter numbers follow the contents list | done | `_flat_toc()`, `_moon_to_chapter_n()`, `_chapter_n_to_moon()` in `moon_import.py`; `moon_pos.v = 2` re-reads old places once; live sync and reader check passed; `BUILD_LOG` Phase 117 |

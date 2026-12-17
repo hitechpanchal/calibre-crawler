@@ -2531,3 +2531,23 @@ combination nor a fixed key`; restoring it passes.
   It has an accent fill and accent ink, and it darkens on hover.
 - **Cache.** `sw.js` is at `cc-shell-v176`.
 - **Check.** `node --check sw.js` passed. Browser check not done.
+
+## Phase 117 - Batch 110: Moon+ chapter map from the contents list (2026-12-17)
+- **Problem.** Moon+ counts chapters by their place in the book's contents
+  list (0-based), not by the spine file number. `moon_ch + 1` opened the wrong
+  chapter for books with cover or title pages missing from the contents
+  (for example `b0c11b:1651`: Moon+ chapter 3 is the Prologue, our chapter 6).
+- **Fix.** `_flat_toc()`, `_moon_to_chapter_n()` and `_chapter_n_to_moon()` in
+  `moon_import.py` map both ways through the flattened TOC. The old `+1` map
+  is only a fallback. `write_place()` now uses the reverse map. The exact
+  offset match for the place also needs the same Moon+ chapter and generation.
+- **One-time re-read.** `moon_pos.v = 2` marks the new map. An old saved place
+  is read once more from the same `.po` line. Auto-open runs only for a new
+  place.
+- **Tests.** Temp state and temp Moon+ folder with live books: 1651 ch2 to
+  Introduction, ch3 to Prologue; 1360 ch4 offset 101088 to 1 Three Blind Mice
+  at 85.9% of the chapter; Manifest ch11 to STEP 2 at 18%; reverse map checked.
+  Live sync moved Manifest from chapter 12 to chapter 10 (STEP 2, 18%) and
+  1651 to Prologue. Reader opened at chapter 10, 18% of the book. A second
+  dry run says all books are up to date.
+- **Backups.** `backups/pre-moon-toc-20261217/`.

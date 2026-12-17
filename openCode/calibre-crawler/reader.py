@@ -942,7 +942,7 @@ def set_moon_position(key: str, chapter: int, offset: float, words: str,
         ent["moon_pos"] = {"offset": moon_offset,
                            "stamp": str(moon_stamp or ""),
                            "line": str(moon_line or "").strip(),
-                           "lines": _moon_lines(prev, moon_line)}
+                           "lines": _moon_lines(prev, moon_line), "v": 2}
         prog = ent.get("progress") if isinstance(ent.get("progress"), dict) else {}
         prog.update({"chapter": chapter, "offset": round(offset, 4),
                      "percent": round(pct, 4), "updated": now})
@@ -965,7 +965,7 @@ def set_moon_seen(key: str, moon_offset: int, moon_stamp: str,
         ent["moon_pos"] = {"offset": max(0, int(moon_offset)),
                            "stamp": str(moon_stamp or ""),
                            "line": str(moon_line or "").strip(),
-                           "lines": _moon_lines(prev, moon_line)}
+                           "lines": _moon_lines(prev, moon_line), "v": 2}
     _mutate(key, work)
 
 
@@ -995,7 +995,7 @@ def restore_moon_place(key: str, last, progress, moon_offset: int,
         ent["moon_pos"] = {"offset": max(0, int(moon_offset)),
                            "stamp": str(moon_stamp or ""),
                            "line": str(moon_line or "").strip(),
-                           "lines": _moon_lines(prev, moon_line)}
+                           "lines": _moon_lines(prev, moon_line), "v": 2}
     _mutate(key, work)
 
 

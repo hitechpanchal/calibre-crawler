@@ -204,6 +204,49 @@ def _po_same(a: str, b: str) -> bool:
     return _norm(a) == _norm(b)
 
 
+def _flat_toc(toc) -> list[dict]:
+    """Every contents entry, in reading order, with its chapter number."""
+    out: list[dict] = []
+    for node in toc or []:
+        if not isinstance(node, dict):
+            continue
+        out.append(node)
+        out.extend(_flat_toc(node.get("children") or []))
+    return out
+
+
+def _moon_to_chapter_n(toc, moon_ch, chapters: list[dict]):
+    """Our chapter number for a Moon+ chapter number.
+
+    Moon+ numbers its chapters by their place in the book's contents list
+    (0-based), not by the spine file number. A book with cover or title pages
+    missing from its contents therefore has numbers that differ from ours.
+    Falls back to the old ``moon_ch + 1`` when the contents list cannot help.
+    """
+    try:
+        mc = int(moon_ch)
+    except (TypeError, ValueError):
+        return None
+    known = {c["n"] for c in chapters}
+    flat = _flat_toc(toc)
+    if 0 <= mc < len(flat):
+        n = flat[mc].get("n")
+        if n in known:
+            return n
+    n = mc + 1
+    if n in known:
+        return n
+    return None
+
+
+def _chapter_n_to_moon(toc, chapter_n: int) -> int:
+    """The Moon+ chapter number for one of our chapters (the reverse map)."""
+    for i, node in enumerate(_flat_toc(toc)):
+        if node.get("n") == chapter_n:
+            return i
+    return max(0, int(chapter_n) - 1)
+
+
 def _po_line(path) -> str:
     try:
         lines = [x.strip() for x in
@@ -556,6 +599,7 @@ def write_place(key: str, moon: Path | None = None) -> dict:
 
     book = reader.EpubBook(epub_for(library, int(tail)))
     try:
+        toc = getattr(book, "toc", []) or []
         texts = {c["n"]: plain(book.chapter_html(c["n"]))
                  for c in book.chapters}
         sizes = [max(0, int(c.get("chars") or 0)) for c in book.chapters]
@@ -572,7 +616,7 @@ def write_place(key: str, moon: Path | None = None) -> dict:
     # try the same chapter and use the mark nearest to our place. The offset
     # difference is fixed for each generation, so a mark in another chapter of
     # the same generation is a safe fallback when this chapter has no mark.
-    moon_chapter = chapter_n - 1
+    moon_chapter = _chapter_n_to_moon(toc, chapter_n)
     gen = pos.get("gen")
     an = po.with_suffix(".an")
     marks = []
@@ -1011,15 +1055,19 @@ def sync_book(library: str, book_id: int, marks: list[dict],
     wanted_done = all(_norm(item["quote"]).lower() in have_quotes
                       for section in wanted for item in section["items"])
     seen = state.get("moon_pos") or {}
-    pos_done = (position is None
-                or (seen.get("offset") == position["offset"]
-                    and seen.get("stamp") == position["stamp"]))
+    same_place = (position is not None
+                  and seen.get("offset") == position["offset"]
+                  and seen.get("stamp") == position["stamp"])
+    # "v" is the chapter map version. An older map may have put the place in
+    # the wrong chapter, so the same .po line is read once more.
+    pos_done = position is None or (same_place and seen.get("v") == 2)
     if marks_done and wanted_done and pos_done:
         print(f"{key}: already up to date")
         return 0
 
     book = reader.EpubBook(epub_for(library, book_id))
     try:
+        toc = getattr(book, "toc", []) or []
         chapters = [{"n": c["n"], "title": c["title"],
                      "chars": c.get("chars") or 0,
                      "text": plain(book.chapter_html(c["n"]))}
@@ -1111,22 +1159,24 @@ def sync_book(library: str, book_id: int, marks: list[dict],
     # phone may have no mark there, or no .an file at all, so fall back to
     # the Moon+ chapter and its offset or whole-book percent.
     if position and not pos_done:
+        moon_ch = int(position.get("chapter") or 0)
+        pos_gen = position.get("gen")
         target = next((m for m in marks
                        if m.get("offset") == position["offset"]
+                       and m.get("chapter") == moon_ch
+                       and (pos_gen is None or m.get("gen") in (None, pos_gen))
                        and m.get("words")), None)
         chapter = None
         at = 0
         if target is not None:
             chapter, at = find_words(chapters, target["words"])
         if chapter is None:
-            moon_ch = int(position.get("chapter") or 0)
-            ch_n = moon_ch + 1
+            ch_n = _moon_to_chapter_n(toc, moon_ch, chapters)
             chapter = next((c for c in chapters if c["n"] == ch_n), None)
             if chapter is not None:
                 text = chapter["text"]
                 length = max(1, len(text))
                 pos_off = int(position.get("offset") or 0)
-                pos_gen = position.get("gen")
                 nearest = []
                 for m in marks:
                     if m.get("chapter") != moon_ch:
@@ -1191,8 +1241,10 @@ def sync_book(library: str, book_id: int, marks: list[dict],
                                          words, pct, position["offset"],
                                          position["stamp"],
                                          position.get("line", ""))
-                # Open this book in our app on the next launch.
-                reader.set_moon_open(key, position.get("stamp", ""))
+                # Open this book in our app on the next launch, only when
+                # Moon+ sent a new place.
+                if not same_place:
+                    reader.set_moon_open(key, position.get("stamp", ""))
     # The reader says what a sync brought in, once, then forgets it.
     if not dry_run and (added or f_added):
         reader.set_moon_note(key, f_added, added)
