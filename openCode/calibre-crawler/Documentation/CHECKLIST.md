@@ -1069,3 +1069,14 @@ Last checked: 2026-12-01.
 | TTS speed control | done | `#ttsspeed` slider 0.5–2.0, saved as `ttsspeed`, sent to all engines; checked Edge 1 vs 1.5 |
 | Cache | done | `sw.js` is at `cc-shell-v182` |
 | Backups | done | `backups/pre-tts-voices-speed-20261217/` |
+
+## Batch 119 - Piper local TTS (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Check tts.ai free models | done | Kokoro already present; Piper chosen for local CPU use; tts.ai API limits too low for books |
+| Add Piper engine | done | `piper` in `tts_reader.py`, engine option in speaker menu, 159 voices in 53 groups; checked in browser |
+| Voice download | done | voices in `user/piper/`, auto-download on first use; 3 voices pre-downloaded |
+| Speed | done | Piper `length_scale = 1 / speed`; checked 1.0 vs 1.5 |
+| Cache | done | `sw.js` is at `cc-shell-v183` |
+| Backups | done | `backups/pre-piper-20261217/` |

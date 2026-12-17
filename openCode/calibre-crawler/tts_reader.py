@@ -17,12 +17,14 @@ KOKORO_DIR = HERE / "user" / "kokoro"
 KOKORO_MODEL = KOKORO_DIR / "kokoro-v1.0.onnx"
 KOKORO_VOICES = KOKORO_DIR / "voices-v1.0.bin"
 
-ENGINES = ("edge", "kokoro", "azure", "browser")
+ENGINES = ("edge", "kokoro", "azure", "piper", "browser")
 DEFAULT_VOICES = {
     "edge": "en-US-AriaNeural",
     "kokoro": "af_heart",
     "azure": "en-US-AriaNeural",
+    "piper": "en_US-lessac-medium",
 }
+PIPER_DIR = HERE / "user" / "piper"
 
 
 class TTSError(Exception):
@@ -71,6 +73,8 @@ def synthesize(engine: str, text: str, voice: str = "", speed: float = 1.0):
         return _edge(clean, _voice("edge", voice), speed)
     if engine == "kokoro":
         return _kokoro(clean, _voice("kokoro", voice), speed)
+    if engine == "piper":
+        return _piper(clean, _voice("piper", voice), speed)
     return _azure(clean, _voice("azure", voice), speed)
 
 
@@ -264,6 +268,65 @@ def _azure_voices() -> list[dict]:
     return out
 
 
+_FALLBACK_PIPER = [
+    ("en_US-lessac-medium", "Lessac (Medium)", "English (United States)"),
+    ("en_US-amy-medium", "Amy (Medium)", "English (United States)"),
+    ("en_US-ryan-medium", "Ryan (Medium)", "English (United States)"),
+    ("en_GB-alba-medium", "Alba (Medium)", "English (United Kingdom)"),
+    ("hi_IN-pratham-medium", "Pratham (Medium)", "Hindi (India)"),
+]
+
+
+def _piper_voices() -> list[dict]:
+    if "piper" in _voice_cache:
+        return _voice_cache["piper"]
+    cache_path = HERE / "user" / "tts-voices-piper.json"
+    if cache_path.is_file():
+        try:
+            data = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(data, list) and data:
+                _voice_cache["piper"] = data
+                return data
+        except Exception:
+            pass
+    try:
+        from piper.download_voices import get_voices
+        raw = get_voices()
+        out = []
+        for key, item in (raw or {}).items():
+            try:
+                speakers = int(item.get("num_speakers") or 1)
+            except Exception:
+                speakers = 1
+            if speakers != 1:
+                continue
+            lang = item.get("language") or {}
+            pretty = str(item.get("name") or key).replace("_", " ").strip().title()
+            quality = str(item.get("quality") or "").strip().title()
+            group = str(lang.get("name_english") or "Other").strip()
+            country = str(lang.get("country_english") or "").strip()
+            if country and country.lower() != group.lower():
+                group += " (" + country + ")"
+            out.append({
+                "v": key,
+                "n": pretty + (" (" + quality + ")" if quality else ""),
+                "g": group,
+            })
+        if out:
+            out.sort(key=lambda x: (x["g"], x["v"]))
+            _voice_cache["piper"] = out
+            try:
+                cache_path.write_text(json.dumps(out), encoding="utf-8")
+            except Exception:
+                pass
+            return out
+    except Exception:
+        pass
+    out = [{"v": v, "n": n, "g": g} for v, n, g in _FALLBACK_PIPER]
+    _voice_cache["piper"] = out
+    return out
+
+
 def list_voices(engine: str) -> list[dict]:
     engine = str(engine or "edge").strip().lower()
     if engine == "kokoro":
@@ -272,7 +335,61 @@ def list_voices(engine: str) -> list[dict]:
         return _azure_voices()
     if engine == "edge":
         return _edge_voices()
+    if engine == "piper":
+        return _piper_voices()
     return []
+
+
+_piper_loaded: dict = {}
+_piper_load_lock = threading.Lock()
+_piper_synth_lock = threading.Lock()
+
+
+def _get_piper(voice: str):
+    allowed = {x["v"] for x in _piper_voices()}
+    if voice not in allowed:
+        raise TTSError("Choose a Piper voice from the voice list.")
+    with _piper_load_lock:
+        if voice in _piper_loaded:
+            return _piper_loaded[voice]
+        model_path = PIPER_DIR / (voice + ".onnx")
+        config_path = PIPER_DIR / (voice + ".onnx.json")
+        if not model_path.is_file() or not config_path.is_file():
+            try:
+                from piper.download_voices import download_voice
+                PIPER_DIR.mkdir(parents=True, exist_ok=True)
+                download_voice(voice, PIPER_DIR)
+            except Exception as exc:
+                raise TTSError("Piper voice download failed: " + str(exc)[:160]) from exc
+        if not model_path.is_file() or not config_path.is_file():
+            raise TTSError("Piper voice files are missing.")
+        try:
+            from piper import PiperVoice
+            model = PiperVoice.load(str(model_path), config_path=str(config_path))
+        except Exception as exc:
+            raise TTSError("Piper failed to load: " + str(exc)[:160]) from exc
+        _piper_loaded[voice] = model
+        return model
+
+
+def _piper(text: str, voice: str, speed: float) -> tuple[bytes, str, None]:
+    model = _get_piper(voice)
+    speed = max(0.5, min(2.0, float(speed or 1.0)))
+    try:
+        from piper import SynthesisConfig
+        config = SynthesisConfig(length_scale=1.0 / speed)
+        buf = io.BytesIO()
+        with _piper_synth_lock:
+            with wave.open(buf, "wb") as wav:
+                model.synthesize_wav(text, wav, syn_config=config)
+    except TTSError:
+        raise
+    except Exception as exc:
+        raise TTSError("Piper failed: " + str(exc)[:160]) from exc
+    data = buf.getvalue()
+    if not data:
+        raise TTSError("Piper returned no audio.")
+    return data, "audio/wav", None
 
 
 _kokoro_model = None

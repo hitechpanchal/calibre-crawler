@@ -2715,3 +2715,24 @@ combination nor a fixed key`; restoring it passes.
   Kokoro Hindi voice `hf_alpha` returned audio at speed 1 and 1.5. State and
   `.po` restored after the test.
 - **Backups.** `backups/pre-tts-voices-speed-20261217/`.
+
+## Phase 126 - Piper local TTS engine (2026-12-17)
+
+- **Checked tts.ai.** The site lists 36+ open models. Free models include
+  Kokoro (already in the reader), Piper, VITS, MeloTTS, Kitten TTS, Pocket TTS
+  and MOSS-TTS Nano. Many others need a large GPU, a paid tier or a voice
+  cloning licence. The free tts.ai API allows only 500 chars per request and
+  5,000 chars per day without a key, so it is too small for book reading.
+- **Piper added.** Installed `piper-tts` 1.9.2 on Python 3.14. New engine
+  `piper` uses local ONNX voices in `user/piper/`. A missing voice downloads
+  on first use (about 60 MB). The voice list has 159 single-speaker voices in
+  53 language groups from the Piper catalog. Speed uses Piper `length_scale`.
+- **Pre-downloaded voices.** `en_US-lessac-medium` (default),
+  `en_GB-alba-medium` and `hi_IN-pratham-medium`. Other voices download when
+  selected.
+- **Tests.** `node --check` and `py_compile` passed. Piper synth took about
+  0.1 s after the model loaded; speed 1.5 made a shorter file. Hindi and UK
+  voices returned WAV audio. Browser: Piper appeared in the engine list, voice
+  list showed 159 voices, default was `en_US-lessac-medium`, and playback
+  continued into the second chunk with highlight. State and `.po` restored.
+- **Backups.** `backups/pre-piper-20261217/`.

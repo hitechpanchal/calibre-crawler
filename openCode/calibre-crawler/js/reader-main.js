@@ -128,10 +128,24 @@
       ["hi-IN-SwaraNeural", "Swara (Female)", "hi-IN"],
       ["hi-IN-MadhurNeural", "Madhur (Male)", "hi-IN"]
     ],
+    piper: [
+      ["en_US-lessac-medium", "Lessac (Medium)", "English (United States)"],
+      ["en_US-amy-medium", "Amy (Medium)", "English (United States)"],
+      ["en_US-ryan-medium", "Ryan (Medium)", "English (United States)"],
+      ["en_GB-alba-medium", "Alba (Medium)", "English (United Kingdom)"],
+      ["hi_IN-pratham-medium", "Pratham (Medium)", "Hindi (India)"]
+    ],
     browser: [["", "Automatic", ""]]
   };
   const ttsVoiceCache = {};
   const ttsVoiceFetch = {};
+  const TTS_DEFAULT_VOICES = {
+    edge: "en-US-AriaNeural",
+    kokoro: "af_heart",
+    azure: "en-US-AriaNeural",
+    piper: "en_US-lessac-medium",
+    browser: "",
+  };
   function ttsVoiceKey(engine) { return "ttsvoice_" + engine; }
   function ttsVoiceOptions(engine) {
     if (engine === "browser") {
@@ -174,7 +188,7 @@
     const sel = $("ttsvoice");
     if (!sel) return;
     const q = p || prefs();
-    const engine = ["edge", "kokoro", "azure", "browser"].includes(q.ttsengine)
+    const engine = ["edge", "kokoro", "azure", "piper", "browser"].includes(q.ttsengine)
       ? q.ttsengine : "edge";
     const opts = ttsVoiceOptions(engine);
     const key = engine + "::" + opts.map((o) => o[0] + "=" + o[1] + "=" + (o[2] || "")).join("|");
@@ -204,8 +218,9 @@
       sel.appendChild(frag);
       sel.dataset.opts = key;
     }
-    const current = q[ttsVoiceKey(engine)] || opts[0][0];
-    sel.value = opts.some((o) => o[0] === current) ? current : opts[0][0];
+    const wanted = q[ttsVoiceKey(engine)] || TTS_DEFAULT_VOICES[engine] || opts[0][0];
+    const current = opts.some((o) => o[0] === wanted) ? wanted : opts[0][0];
+    sel.value = current;
   }
   const APP_THEMES = {
     light: { name: "Light", glyph: "☀", group: "Classic", colors: ["#EAEDED", "#FF9900", "#0F1111"] },
@@ -1244,7 +1259,7 @@
     set("turnspeed", p.turnspeed || "normal");
     set("speedstyle", p.speedstyle === "swift" ? "swift" : "spritz");
     set("swiftbg", swiftBG(p));
-    set("ttsengine", (["edge", "kokoro", "azure", "browser"].includes(p.ttsengine)
+    set("ttsengine", (["edge", "kokoro", "azure", "piper", "browser"].includes(p.ttsengine)
       ? p.ttsengine : "edge"));
     syncTtsVoiceOptions(p);
     syncTtsSpeedUI();
@@ -7734,17 +7749,18 @@
 
   function ttsEngine() {
     const e = prefs().ttsengine;
-    return ["edge", "kokoro", "azure", "browser"].includes(e) ? e : "edge";
+    return ["edge", "kokoro", "azure", "piper", "browser"].includes(e) ? e : "edge";
   }
   function ttsEngineLabel() {
     const e = ttsEngine();
     return e === "kokoro" ? "Kokoro" : e === "azure" ? "Azure TTS"
-      : e === "browser" ? "Browser voice" : "Edge TTS";
+      : e === "piper" ? "Piper" : e === "browser" ? "Browser voice" : "Edge TTS";
   }
   function ttsVoiceFor(engine) {
     const opts = ttsVoiceOptions(engine);
-    const v = prefs()[ttsVoiceKey(engine)];
-    return opts.some((o) => o[0] === v) ? v : opts[0][0];
+    const v = prefs()[ttsVoiceKey(engine)] || TTS_DEFAULT_VOICES[engine] || "";
+    if (opts.some((o) => o[0] === v)) return v;
+    return opts[0][0];
   }
   function ttsSpeed() {
     const s = Number(prefs().ttsspeed);

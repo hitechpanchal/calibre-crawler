@@ -1175,7 +1175,7 @@ def save_prefs(key: str, raw) -> dict:
         "lang", "appTheme",
         # Auto-scroll, wheel stepping and read-aloud engine
         "wstep", "ascroll", "autospeed", "ttsengine", "ttsspeed",
-        "ttsvoice_edge", "ttsvoice_kokoro", "ttsvoice_azure", "ttsvoice_browser",
+        "ttsvoice_edge", "ttsvoice_kokoro", "ttsvoice_azure", "ttsvoice_piper", "ttsvoice_browser",
     }
     bools = {"hyphen", "antialias", "glyphs", "pinbar", "side",
              "sidePinned", "blueauto", "focusMode", "sideHover"}
@@ -1213,7 +1213,7 @@ def save_prefs(key: str, raw) -> dict:
                 if v in ("line", "page", "pixel"):
                     prefs[k] = v
             elif k == "ttsengine":
-                if v in ("edge", "kokoro", "azure", "browser"):
+                if v in ("edge", "kokoro", "azure", "piper", "browser"):
                     prefs[k] = v
             elif k == "ttsspeed":
                 try:
