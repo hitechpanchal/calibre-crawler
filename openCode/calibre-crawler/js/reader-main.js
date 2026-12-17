@@ -1036,7 +1036,8 @@
     up: ["Shift+="], down: ["Shift+-"], theme: ["Shift+D"],
     auto: ["A"], listen: ["L"], side: ["S"], focus: ["F"],
     fold: ["B"], unit: ["U"], nextUnit: ["N"], prevUnit: ["P"],
-    slow: ["["], fast: ["]"], help: ["?", "Shift+?"],
+    slow: ["["], fast: ["]"], ttsSlow: ["["], ttsFast: ["]"],
+    help: ["?", "Shift+?"],
     hl: ["H"], note: ["Shift+N"], card: ["C"], define: ["D"],
   };
 
@@ -2143,7 +2144,9 @@
       auto: "Auto-read", listen: "Listen", side: "Side panel",
       focus: "Focus mode", fold: "Add a fold", unit: "Cycle focus unit",
       nextUnit: "Next focus unit", prevUnit: "Previous focus unit",
-      slow: "Auto-read slower", fast: "Auto-read faster", help: "Help overlay",
+      slow: "Auto-read slower", fast: "Auto-read faster",
+      ttsSlow: "Read aloud slower", ttsFast: "Read aloud faster",
+      help: "Help overlay",
       hl: "Highlight selection", note: "Note on selection",
       card: "Card from selection", define: "Define selection",
     }[key] || key;
@@ -6439,6 +6442,14 @@
     }
     if (plain && hit("auto", e)) { setAuto(!autoOn); return; }
     if (plain && hit("listen", e)) { toggleListen(); return; }
+    // Read aloud speed: [ slower, ] faster. In focus mode the same keys
+    // change the focus auto-read pace instead (handled above).
+    if (plain && hit("ttsSlow", e)) {
+      e.preventDefault(); setTtsSpeed(ttsSpeed() - 0.05); return;
+    }
+    if (plain && hit("ttsFast", e)) {
+      e.preventDefault(); setTtsSpeed(ttsSpeed() + 0.05); return;
+    }
     if (plain && hit("side", e)) { setSide($("side").hidden); return; }
     if (plain && hit("focus", e)) { if (window.__toggleFocusMode) window.__toggleFocusMode(); return; }
   });
@@ -7784,6 +7795,19 @@
       try { speakAudio.playbackRate = ttsPlaybackRate(speakAudio._ttsSpeed, w); } catch (e) {}
     }
   }
+  function setTtsSpeed(want, quiet) {
+    const p = prefs();
+    const v = Math.max(0.5, Math.min(2.0, Math.round((Number(want) || 1) * 100) / 100));
+    p.ttsspeed = v;
+    savePrefs(p);
+    syncTtsSpeedUI();
+    applyTtsLiveSpeed(v);
+    if (speaking && !ttsPaused && ttsEngine() === "browser" && ttsCurIndex) {
+      startReadAloud(ttsCurIndex, ttsCurChar, true);
+    }
+    if (!quiet) toast("Read aloud speed " + Number(v.toFixed(2)) + "×");
+    return v;
+  }
   function toggleTtsMenu(force) {
     const menu = $("ttsmenu"), btn = $("listen");
     if (!menu || !btn) return;
@@ -8418,14 +8442,7 @@
       applyTtsLiveSpeed(s);
     });
     ttsSpeedEl.addEventListener("change", () => {
-      const p = prefs();
-      p.ttsspeed = Math.max(0.5, Math.min(2.0, Number(ttsSpeedEl.value) || 1));
-      savePrefs(p);
-      syncTtsSpeedUI();
-      applyTtsLiveSpeed(p.ttsspeed);
-      if (speaking && !ttsPaused && ttsEngine() === "browser" && ttsCurIndex) {
-        startReadAloud(ttsCurIndex, ttsCurChar, true);
-      }
+      setTtsSpeed(ttsSpeedEl.value, true);
     });
   }
   if (window.speechSynthesis && speechSynthesis.addEventListener) {
@@ -8445,6 +8462,191 @@
       }
     }
   });
+
+  /* ------------------------------ auto-scroll ------------------------- */
+  let autoOn = false, autoTimer = 0, autoNextPage = 0;
+  let autoPaused = false, autoAcc = 0, autoSavedFlow = null;
+
+  function autoMode() {
+    const m = prefs().ascroll;
+    return (m === "page" || m === "pixel") ? m : "line";
+  }
+  // (speed level 1-30; see autoTick and autoPageMs)
+  function autoLevel() {
+    const n = Number(prefs().autospeed);
+    return Math.min(30, Math.max(1, Number.isFinite(n) && n > 0 ? Math.round(n) : 4));
+  }
+  function autoModeLabel(m) {
+    return m === "page" ? "Page" : m === "pixel" ? "Pixels" : "Line";
+  }
+  function autoLinePx() {
+    const cs = getComputedStyle(page);
+    const lh = parseFloat(cs.lineHeight);
+    return lh > 0 ? lh : (parseFloat(cs.fontSize) || 19) * 1.7;
+  }
+  function syncAutoBar() {
+    const bar = $("autobar");
+    const btn = $("autobtn");
+    if (btn) markToggle(btn, autoOn,
+      "Auto-scroll is on - Space pause, Esc exit",
+      "Auto-scroll this page (A)");
+    document.body.classList.toggle("auto-on", autoOn);
+    if (!bar) return;
+    bar.hidden = !autoOn;
+    bar.classList.toggle("paused", autoOn && autoPaused);
+    const mode = autoMode(), lvl = autoLevel();
+    const meta = $("abmeta");
+    if (meta) meta.textContent = autoModeLabel(mode) + " · " + lvl;
+    const state = $("abstate");
+    if (state) state.textContent = autoPaused ? "Paused" : "Auto-scroll";
+    const modeBtn = $("abmode");
+    if (modeBtn) modeBtn.textContent = autoModeLabel(mode);
+    const play = $("abplay");
+    if (play) {
+      play.textContent = autoPaused ? "▶" : "⏸";
+      play.setAttribute("aria-label", autoPaused ? "Continue" : "Pause");
+      play.title = autoPaused ? "Continue (Space)" : "Pause (Space)";
+    }
+  }
+  function setAutoLevel(v) {
+    const p = prefs();
+    p.autospeed = Math.min(30, Math.max(1, Math.round(v)));
+    savePrefs(p);
+    syncSetPanel(p);
+    syncAutoBar();
+    toast("Auto-scroll speed: " + p.autospeed);
+  }
+  function setAutoMode(m) {
+    const p = prefs();
+    p.ascroll = (m === "page" || m === "pixel") ? m : "line";
+    savePrefs(p);
+    syncSetPanel(p);
+    autoNextPage = 0;
+    autoAcc = 0;
+    if (autoOn) applyAutoLayout();
+    syncAutoBar();
+    toast("Auto-scroll moves by: " + autoModeLabel(p.ascroll));
+  }
+  function toggleAutoPause() {
+    if (!autoOn) return;
+    autoPaused = !autoPaused;
+    syncAutoBar();
+    toast(autoPaused ? "Auto-scroll paused" : "Auto-scroll on");
+  }
+  // Line and pixel modes need a vertical scroll. A paged layout uses columns,
+  // so auto-scroll switches to the continuous page and puts the reader's
+  // layout back when it stops.
+  function applyAutoLayout() {
+    const mode = autoMode();
+    if (autoOn && mode !== "page" && spread) {
+      if (!autoSavedFlow) autoSavedFlow = "pages";
+      setFlow("scroll");
+    } else if (autoOn && mode === "page" && autoSavedFlow) {
+      const back = autoSavedFlow;
+      autoSavedFlow = null;
+      if (prefs().flow === "scroll") setFlow(back);
+    }
+  }
+  function setAuto(on) {
+    const want = !!on && !!M && !M.native;
+    if (!want) {
+      if (!autoOn) { syncAutoBar(); return; }
+      autoOn = false;
+      autoPaused = false;
+      autoAcc = 0;
+      clearInterval(autoTimer);
+      scroller.style.scrollBehavior = "";
+      if (autoSavedFlow) {
+        const back = autoSavedFlow;
+        autoSavedFlow = null;
+        if (prefs().flow === "scroll") setFlow(back);
+      }
+      syncAutoBar();
+      return;
+    }
+    autoOn = true;
+    autoPaused = false;
+    autoAcc = 0;
+    autoNextPage = 0;
+    applyAutoLayout();
+    // smooth scrolling would cancel every 40 ms nudge; drive it directly
+    scroller.style.scrollBehavior = "auto";
+    clearInterval(autoTimer);
+    autoTimer = setInterval(autoTick, 40);
+    syncAutoBar();
+    toast("Auto-scroll on · " + autoModeLabel(autoMode()) + " · speed " +
+      autoLevel() + " (Space pauses, Esc exits)");
+  }
+  function autoNextChapter() {
+    if (cur < M.chapters.length) {
+      autoAcc = 0;
+      autoNextPage = 0;
+      openChapter(cur + 1, false);
+      return true;
+    }
+    setAuto(false);
+    toast("That is the end of the book.");
+    return false;
+  }
+  function autoPageMs() {
+    const lvl = autoLevel();
+    if (lvl <= 10) return Math.max(1500, 8000 - lvl * 600);
+    return Math.max(350, 2000 - (lvl - 10) * 80);
+  }
+  function autoTick() {
+    if (!autoOn || !M || autoPaused) return;
+    const mode = autoMode();
+    const level = autoLevel();
+    if (spread) {
+      if (mode !== "page") applyAutoLayout();
+      if (spread) {
+        // Could not switch layout: keep turning pages.
+        const now = Date.now();
+        if (now < autoNextPage) return;
+        autoNextPage = now + autoPageMs();
+        step(1);
+        return;
+      }
+    }
+    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
+    if (mode === "page") {
+      const now = Date.now();
+      if (scroller.scrollTop >= max - 1) { autoNextChapter(); return; }
+      if (now < autoNextPage) return;
+      autoNextPage = now + autoPageMs();
+      scroller.scrollTop = Math.min(max,
+        scroller.scrollTop + scroller.clientHeight * 0.92);
+      return;
+    }
+    if (scroller.scrollTop >= max - 1) {
+      autoNextChapter();
+      return;
+    }
+    const pxPerSec = mode === "pixel"
+      ? level * 12
+      : autoLinePx() * (level * 2) / 60;
+    autoAcc += pxPerSec * 0.04;
+    const whole = Math.floor(autoAcc);
+    if (whole >= 1) {
+      autoAcc -= whole;
+      scroller.scrollTop = Math.min(max, scroller.scrollTop + whole);
+    }
+  }
+  const abSlow = $("abslow");
+  if (abSlow) abSlow.onclick = () => setAutoLevel(autoLevel() - 1);
+  const abFast = $("abfast");
+  if (abFast) abFast.onclick = () => setAutoLevel(autoLevel() + 1);
+  const abPlay = $("abplay");
+  if (abPlay) abPlay.onclick = () => toggleAutoPause();
+  const abMode = $("abmode");
+  if (abMode) abMode.onclick = () => {
+    const order = ["line", "page", "pixel"];
+    setAutoMode(order[(order.indexOf(autoMode()) + 1) % order.length]);
+  };
+  const abExit = $("abexit");
+  if (abExit) abExit.onclick = () => setAuto(false);
+
+
 
   /* ------------------------------ flashcards -------------------------- */
   let deck = [], idx = 0;

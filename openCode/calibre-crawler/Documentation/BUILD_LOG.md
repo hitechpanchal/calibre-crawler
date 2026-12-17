@@ -2752,3 +2752,20 @@ combination nor a fixed key`; restoring it passes.
   chunk played at the right rate and changed to 1.5 live. Browser voice
   restarted from the current word with rate 1.6. State and `.po` restored.
 - **Backups.** `backups/pre-tts-live-speed-20261217/`.
+
+## Phase 128 - Read aloud speed keys and auto-scroll restore (2026-12-17)
+
+- **Speed keys.** `[` makes read aloud slower and `]` makes it faster by
+  0.05× per press, from 0.5× to 2×. The keys work while reading and when
+  stopped. A toast shows the new speed. Settings → Keyboard lists them as
+  "Read aloud slower" and "Read aloud faster". In focus mode the same keys
+  still change the focus auto-read pace.
+- **Auto-scroll restored.** Commit `c21281e` had removed the auto-scroll
+  section from `js/reader-main.js` by mistake. That left `autoOn` undefined,
+  so the key handler threw an error and all reading keys after it failed.
+  The section is back from before that commit. Auto-scroll toggle and the
+  cassette bar work again.
+- **Tests.** `node --check` passed. Browser: `[` and `]` changed the slider
+  and the audio rate while Piper was reading, and worked without reading.
+  Auto-scroll turned on and off with `A`. State and `.po` restored.
+- **Backups.** `backups/pre-tts-keys-20261217/`.

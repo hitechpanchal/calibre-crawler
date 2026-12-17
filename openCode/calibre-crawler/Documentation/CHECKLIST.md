@@ -1088,3 +1088,12 @@ Last checked: 2026-12-01.
 | Change TTS speed while reading | done | slider updates playback rate at once for server audio; browser voice restarts from current word at new speed; checked live in browser |
 | Cache | done | `sw.js` is at `cc-shell-v184` |
 | Backups | done | `backups/pre-tts-live-speed-20261217/` |
+
+## Batch 121 - Read aloud speed keys (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Keyboard shortcut for TTS speed | done | `[` slower, `]` faster, 0.05× steps, works live; listed in Help and Settings → Keyboard; checked in browser |
+| Auto-scroll restore | done | restored section removed by `c21281e`; `autoOn` error that blocked keys is fixed |
+| Cache | done | `sw.js` is at `cc-shell-v186` |
+| Backups | done | `backups/pre-tts-keys-20261217/` |
