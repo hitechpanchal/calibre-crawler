@@ -1097,3 +1097,12 @@ Last checked: 2026-12-01.
 | Auto-scroll restore | done | restored section removed by `c21281e`; `autoOn` error that blocked keys is fixed |
 | Cache | done | `sw.js` is at `cc-shell-v186` |
 | Backups | done | `backups/pre-tts-keys-20261217/` |
+
+## Batch 122 - Shipping packer check (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Check shipping batch file | done | `pack_ship.py` and `install.py` missed `moon_import.py`, `tts_reader.py`, `Moon-Sync.bat`; fixed both |
+| New PC read aloud setup | done | `install-tts.bat` installs edge-tts and piper-tts; README covers Kokoro, Azure and Moon+ |
+| Test shipment | done | `calibre-crawler-ship-20261217-154215.zip`, 267 files; test install and import passed |
+| Backups | done | `backups/pre-ship-fix-20261217/` |

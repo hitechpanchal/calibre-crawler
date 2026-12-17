@@ -2769,3 +2769,25 @@ combination nor a fixed key`; restoring it passes.
   and the audio rate while Piper was reading, and worked without reading.
   Auto-scroll turned on and off with `A`. State and `.po` restored.
 - **Backups.** `backups/pre-tts-keys-20261217/`.
+
+## Phase 129 - Shipping packer check and fix (2026-12-17)
+
+- **Found missing files.** `pack_ship.py` and `install.py` did not include
+  `moon_import.py`, `tts_reader.py` or `Moon-Sync.bat`. `server.py` imports
+  the two Python files at start, so an install from the old zip would not
+  start. `config.example.json` in the zip also had a personal library path.
+- **Fixed.** Both lists now include the missing files. The install check also
+  compiles `moon_import.py` and `tts_reader.py`. The example config starts
+  with no roots.
+- **Read aloud extras.** New `install-tts.bat` installs `edge-tts` and
+  `piper-tts` with pip. `SHIP-README.txt` now covers the read aloud engines,
+  the Kokoro model folder, Azure keys and the Moon+ sync.
+- **Tests.** `py_compile` passed on the packer and installer. The packer let
+  the missing-file check pass and wrote
+  `calibre-crawler-ship-20261217-154215.zip` with 267 files. A test install
+  from that zip copied 268 files, passed the file check, and the copied
+  folder imported `server`, `moon_import` and `tts_reader`.
+- **Not shipped on purpose.** Personal data stays out: `config.json`,
+  `user/`, `browser.txt`, saved searches, unread marks, shelves, reader
+  state, `myResources/`, backups and docs.
+- **Backups.** `backups/pre-ship-fix-20261217/`.

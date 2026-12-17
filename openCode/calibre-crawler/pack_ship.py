@@ -2,10 +2,11 @@
 """Pack Calibre Crawler for shipping to someone else.
 
 Runs from the calibre-crawler folder and writes a zip beside it (in the parent
-directory) holding only what the application needs to run: the two Python
-modules, the three pages (library, reader and summary notebook), the header
-wordmark, the icons, the launchers and the vendor front-end code (the
-quote-card maker and its fonts).
+directory) holding only what the application needs to run: the Python modules
+(server, reader, Moon+ import and Read aloud), the three pages (library,
+reader and summary notebook), the header wordmark, the icons, the launchers
+and the vendor front-end code (PDF reader, reader fonts, the quote-card maker
+and its fonts).
 
 Everything else stays behind - documentation, config.json, saved searches,
 unread marks, reader state, the converted-book cache, __pycache__, the personal
@@ -40,10 +41,12 @@ INCLUDE_FILES = {
     "favicon.svg",
     "cc.ico",
     "CC.bat",
+    "Moon-Sync.bat",
     "open-browser.bat",
     "choose-browser.bat",
     "install.bat",
     "install.py",
+    "install-tts.bat",
     "run.sh",
     "manifest.webmanifest",
     "sw.js",
@@ -51,6 +54,9 @@ INCLUDE_FILES = {
     "favicon.png",
     "LICENSE",
 }
+# The Python modules server.py imports at start (moon_import is used for the
+# Moon+ sync, tts_reader for Read aloud).
+INCLUDE_FILES |= {"moon_import.py", "tts_reader.py"}
 # ...and these folders, whole. vendor/ is the quote-card maker plus the fonts its
 # cards are drawn in, so every file under it is needed.
 INCLUDE_DIRS = {"vendor", "js"}
@@ -69,11 +75,15 @@ REQUIRED = (
     "header-text.svg",
     "favicon.svg",
     "cc.ico",
+    "moon_import.py",
+    "tts_reader.py",
     "CC.bat",
+    "Moon-Sync.bat",
     "open-browser.bat",
     "choose-browser.bat",
     "install.bat",
     "install.py",
+    "install-tts.bat",
     "run.sh",
     "manifest.webmanifest",
     "sw.js",
@@ -87,7 +97,7 @@ REQUIRED = (
 )
 
 DEFAULT_CONFIG = {
-    "roots": ["D:\\\\myEbooks"],
+    "roots": [],
     "libraries": [],
     "active": "*",
     "viewer": "",
@@ -127,6 +137,29 @@ knows about appears on its own. A library Calibre has never been told about
 can be added in the app, or by putting its folder in config.json under
 "roots".
 
+Read aloud (optional extras)
+----------------------------
+Read aloud works at once with the browser voice. For the other engines, run
+install-tts.bat once (needs the internet). It installs:
+
+    edge-tts     online voices, the default engine
+    piper-tts    local voices; a voice downloads on first use
+
+Kokoro is not installed by that file. To use it, run:
+
+    pip install kokoro-onnx
+
+and put kokoro-v1.0.onnx and voices-v1.0.bin in user/kokoro/ (about 350 MB,
+from the kokoro-onnx releases page). Azure needs your own key and region in
+config.json (azure_speech_key, azure_speech_region).
+
+Moon+ Reader sync (optional)
+----------------------------
+Moon-Sync.bat reads Moon+ Reader Pro marks from
+%USERPROFILE%\\Dropbox\\Apps\\Books\\.Moon+ and brings them into the reader.
+CC.bat runs it before the page opens. It does nothing when that folder is
+not present.
+
 Choosing the browser (optional)
 -------------------------------
 CC.bat opens the Windows default browser and asks nothing. To pin a particular
@@ -164,7 +197,8 @@ Notes
   The user/ folder is created on first run.
 - Saved searches live in searches.json; unread marks in unread.json;
   Favorites and To be read in shelves.json.
-- Python standard library only - no pip install needed.
+- The app itself needs only the Python standard library - no pip install.
+  The optional Read aloud server engines use the packages listed above.
 - Running install.bat again updates the program and keeps your config.json,
   saved searches, unread marks and reader state.
 """

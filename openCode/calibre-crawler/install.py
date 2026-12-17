@@ -51,10 +51,11 @@ DEFAULT_DIR = default_dir()
 # What an install is made of. Everything else in the shipped folder is data,
 # documentation or build tooling.
 COPY_FILES = {
-    "server.py", "reader.py", "reader.html", "index.html",
+    "server.py", "reader.py", "moon_import.py", "tts_reader.py",
+    "reader.html", "index.html",
     "notebook.html", "header-text.svg",
-    "favicon.svg", "cc.ico", "CC.bat", "open-browser.bat",
-    "choose-browser.bat", "install.bat", "install.py", "run.sh",
+    "favicon.svg", "cc.ico", "CC.bat", "Moon-Sync.bat", "open-browser.bat",
+    "choose-browser.bat", "install.bat", "install.py", "install-tts.bat", "run.sh",
     "SHIP-README.txt", "config.example.json", "manifest.webmanifest",
     "sw.js", "offline.html", "favicon.png",
 }
@@ -68,9 +69,11 @@ KEEP = {"config.json", "searches.json", "unread.json", "shelves.json",
         "reader-state.json", "reader-state.json.bak"}
 
 REQUIRED = (
-    "server.py", "reader.py", "reader.html", "index.html",
+    "server.py", "reader.py", "moon_import.py", "tts_reader.py",
+    "reader.html", "index.html",
     "notebook.html", "header-text.svg", "favicon.svg",
-    "CC.bat", "open-browser.bat", "choose-browser.bat", "run.sh",
+    "CC.bat", "Moon-Sync.bat", "open-browser.bat", "choose-browser.bat",
+    "install-tts.bat", "run.sh",
     "manifest.webmanifest", "sw.js", "offline.html", "favicon.png",
     "js/reader-main.js",
     "vendor/quotecard/cardmaker.css", "vendor/quotecard/cardmaker.js",
@@ -286,7 +289,7 @@ def verify(target: Path) -> list[str]:
     """The files the app cannot start without, and whether they compile."""
     missing = [r for r in REQUIRED if not (target / r).is_file()]
     broken: list[str] = []
-    for name in ("server.py", "reader.py"):
+    for name in ("server.py", "reader.py", "moon_import.py", "tts_reader.py"):
         py = target / name
         if not py.is_file():
             continue
