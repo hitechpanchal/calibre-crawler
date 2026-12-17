@@ -2551,3 +2551,21 @@ combination nor a fixed key`; restoring it passes.
   1651 to Prologue. Reader opened at chapter 10, 18% of the book. A second
   dry run says all books are up to date.
 - **Backups.** `backups/pre-moon-toc-20261217/`.
+
+## Phase 118 - Batch 111: pick the Moon+ copy the phone reads (2026-12-17)
+- **Problem.** Two Moon+ cache entries matched one book. The saved place came
+  from the newest file time, so for `b0c11b:1360` the old copy
+  "Three Blind Mice and Other Stories" won and the app opened chapter 8.
+- **Fix.** `sync_all()` now scores each cache entry: newest bookmark or
+  highlight first, then match with the current library file name, then file
+  time. The place comes from the best entry.
+- **b0c11b:1360 check.** The entry "Three Blind Mice and Other Stor" has the
+  newest bookmark (id 1797403452232, 2026-12-16 12:14:12) and its name is the
+  library EPUB name. The other copy has only a highlight from 12:04:14. The
+  library-name copy now wins.
+- **Tests.** Temp state and temp Moon+ copies: real files give chapter 5
+  "1 Three Blind Mice" at 85.9% of the chapter; no marks gives the library-name
+  copy; newer file time alone does not win. Live sync set `b0c11b:1360` to
+  chapter 5, 86% of the chapter, 30% of the book. The browser reader opened
+  there at the words of the Moon+ bookmark. Dry run after that: up to date.
+- **Backups.** `backups/pre-duplicate-entry-20261217/`.

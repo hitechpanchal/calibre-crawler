@@ -1265,6 +1265,10 @@ def sync_all(moon: Path, dry_run: bool) -> int:
             print(f"no book in the library for {export.name}")
     books: dict[tuple[str, int], list[dict]] = {}
     places: dict[tuple[str, int], dict] = {}
+    # One book can match more than one Moon+ cache entry (an old copy and a
+    # new copy). Each entry is kept apart, so the place comes from the entry
+    # the phone really reads.
+    entries: dict[tuple[str, int], dict[str, dict]] = {}
     cache = moon / "Cache"
     checked: set[tuple[str, int]] = set()
 
@@ -1284,17 +1288,21 @@ def sync_all(moon: Path, dry_run: bool) -> int:
         except Exception as exc:
             print(f"{key}: could not check our Moon+ writes: {exc}")
 
-    def keep_place(hit: tuple[str, int], place: dict | None) -> None:
-        if not place:
-            return
-        old = places.get(hit)
-        def stamp_ns(item: dict) -> int:
+    def entry_for(hit: tuple[str, int], path: Path) -> dict:
+        name = path.name
+        if name.endswith((".an", ".po")):
+            name = name[:-3]
+        return entries.setdefault(hit, {}).setdefault(
+            name, {"name": name, "marks": 0, "activity": 0, "place": None})
+
+    def mark_activity(marks: list[dict]) -> int:
+        newest = 0
+        for mark in marks:
             try:
-                return int(str(item.get("stamp") or "0:0").split(":")[0])
-            except ValueError:
-                return 0
-        if old is None or stamp_ns(place) > stamp_ns(old):
-            places[hit] = place
+                newest = max(newest, int(mark.get("created") or 0))
+            except (TypeError, ValueError):
+                pass
+        return newest
 
     for file in sorted(cache.glob("*.an")) if cache.is_dir() else []:
         hit = book_for_an(file, index)
@@ -1302,11 +1310,14 @@ def sync_all(moon: Path, dry_run: bool) -> int:
             print(f"no book in the library for {file.name}")
             continue
         check_writes(hit)
-        marks = books.setdefault(hit, [])
-        marks += parse_annotations(file)
+        marks_here = parse_annotations(file)
+        books.setdefault(hit, []).extend(marks_here)
+        info = entry_for(hit, file)
+        info["marks"] = len(marks_here)
+        info["activity"] = mark_activity(marks_here)
         po = file.with_suffix(".po")
         if po.is_file():
-            keep_place(hit, parse_position(po))
+            info["place"] = parse_position(po)
     # A book started on the phone can have a .po place before it has any
     # .an file. Look at every .po as well, so it still joins Currently reading.
     for file in sorted(cache.glob("*.po")) if cache.is_dir() else []:
@@ -1316,7 +1327,33 @@ def sync_all(moon: Path, dry_run: bool) -> int:
             continue
         check_writes(hit)
         books.setdefault(hit, [])
-        keep_place(hit, parse_position(file))
+        info = entry_for(hit, file)
+        if info.get("place") is None:
+            info["place"] = parse_position(file)
+
+    # Which entry wins for the saved place? The one with the newest bookmark
+    # or highlight first. A tie goes to the entry whose name is the current
+    # library file name, and then to the newest file time.
+    for hit, found in entries.items():
+        try:
+            library_name = Path(epub_for(hit[0], int(hit[1]))).name
+        except Exception:
+            library_name = ""
+
+        def score(info: dict) -> tuple[int, int, int]:
+            place = info.get("place") or {}
+            try:
+                file_ns = int(str(place.get("stamp") or "0:0").split(":")[0])
+            except ValueError:
+                file_ns = 0
+            return (int(info.get("activity") or 0),
+                    1 if info.get("name") == library_name else 0,
+                    file_ns)
+
+        best = max((info for info in found.values() if info.get("place")),
+                   key=score, default=None)
+        if best is not None:
+            places[hit] = best["place"]
     for hit in exports:
         books.setdefault(hit, [])
     if not books:
