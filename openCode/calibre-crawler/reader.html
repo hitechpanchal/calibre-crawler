@@ -1479,7 +1479,7 @@
 
   /* ---- read-aloud dropdown ---- */
   #ttswrap{position:relative;display:inline-block}
-  #ttsmenu{position:absolute;right:0;top:38px;width:300px;max-width:calc(100vw - 24px);
+  #ttsmenu{position:absolute;right:0;top:38px;width:330px;max-width:calc(100vw - 24px);
     background:var(--panel);color:var(--text);font-family:var(--ui);
     border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
     padding:10px 10px 8px;z-index:45;text-align:left}
@@ -1492,8 +1492,11 @@
   #ttsgo:hover{background:var(--btn-hover,var(--accent))}
   #ttsmenu .setrow{display:flex;align-items:center;justify-content:space-between;
     gap:8px;padding:4px 2px;font-size:12.5px}
-  #ttsmenu select{max-width:190px;height:27px;font-size:12px;color:var(--text);
+  #ttsmenu select{max-width:220px;height:27px;font-size:12px;color:var(--text);
     background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 4px}
+  .ttsspeedwrap{display:flex;align-items:center;gap:8px;max-width:220px}
+  #ttsspeed{width:140px;accent-color:var(--accent)}
+  #ttsspeedval{min-width:36px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
   .ttsmhint{font-size:11px;line-height:1.35;color:var(--muted);margin:6px 2px 0}
 
   /* ---- text settings dropdown ---- */
@@ -1973,6 +1976,12 @@
           </select></label>
         <label class="setrow"><span>Voice</span>
           <select id="ttsvoice" title="Read-aloud voice"></select></label>
+        <label class="setrow"><span>Speed</span>
+          <span class="ttsspeedwrap">
+            <input id="ttsspeed" type="range" min="0.5" max="2" step="0.05" value="1"
+                   title="Read-aloud speed">
+            <b id="ttsspeedval">1×</b>
+          </span></label>
         <div class="ttsmhint">Click a word on the page to start there. Click again to jump. Space pauses in the bar.</div>
       </div>
     </div>

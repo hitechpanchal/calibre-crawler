@@ -2797,6 +2797,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_translate(payload)
         if path == "/api/reader/tts":
             return self._reader_tts(payload)
+        if path == "/api/reader/tts/voices":
+            return self._reader_tts_voices(payload)
         if path == "/api/reader/folds":
             return self._reader_folds(payload)
         if path == "/api/reader/position":
@@ -3350,13 +3352,27 @@ class Handler(BaseHTTPRequestHandler):
         except book_reader.Unsupported as exc:
             return self._error(400, str(exc))
 
+    def _reader_tts_voices(self, payload):
+        """Voices for one read-aloud engine."""
+        try:
+            voices = tts_reader.list_voices(str(payload.get("engine") or "edge"))
+        except Exception as exc:
+            return self._error(500, "TTS voices failed: " + str(exc)[:160])
+        return self._json({"ok": True, "voices": voices})
+
     def _reader_tts(self, payload):
         """Read-aloud audio from Edge, Kokoro (local) or Azure."""
+        try:
+            speed = float(payload.get("speed") or 1.0)
+        except (TypeError, ValueError):
+            speed = 1.0
+        speed = max(0.5, min(2.0, speed))
         try:
             audio, ctype, timing = tts_reader.synthesize(
                 str(payload.get("engine") or "edge"),
                 str(payload.get("text") or ""),
-                str(payload.get("voice") or ""))
+                str(payload.get("voice") or ""),
+                speed)
         except tts_reader.TTSError as exc:
             return self._error(400, str(exc))
         except Exception as exc:

@@ -95,53 +95,113 @@
   }
   const TTS_VOICES = {
     edge: [
-      ["en-US-AriaNeural", "Aria (US, female)"],
-      ["en-US-GuyNeural", "Guy (US, male)"],
-      ["en-US-JennyNeural", "Jenny (US, female)"],
-      ["en-US-EmmaNeural", "Emma (US, female)"],
-      ["en-GB-SoniaNeural", "Sonia (UK, female)"],
-      ["en-GB-RyanNeural", "Ryan (UK, male)"],
-      ["en-IN-NeerjaNeural", "Neerja (India, female)"],
-      ["en-IN-PrabhatNeural", "Prabhat (India, male)"],
-      ["hi-IN-SwaraNeural", "Swara (Hindi, female)"],
-      ["hi-IN-MadhurNeural", "Madhur (Hindi, male)"]
+      ["en-US-AriaNeural", "Aria (Female)", "en-US"],
+      ["en-US-GuyNeural", "Guy (Male)", "en-US"],
+      ["en-US-JennyNeural", "Jenny (Female)", "en-US"],
+      ["en-US-EmmaNeural", "Emma (Female)", "en-US"],
+      ["en-GB-SoniaNeural", "Sonia (Female)", "en-GB"],
+      ["en-GB-RyanNeural", "Ryan (Male)", "en-GB"],
+      ["en-IN-NeerjaNeural", "Neerja (Female)", "en-IN"],
+      ["en-IN-PrabhatNeural", "Prabhat (Male)", "en-IN"],
+      ["hi-IN-SwaraNeural", "Swara (Female)", "hi-IN"],
+      ["hi-IN-MadhurNeural", "Madhur (Male)", "hi-IN"]
     ],
     kokoro: [
-      ["af_heart", "Heart (US, female)"],
-      ["af_bella", "Bella (US, female)"],
-      ["af_sarah", "Sarah (US, female)"],
-      ["af_nicole", "Nicole (US, female)"],
-      ["am_adam", "Adam (US, male)"],
-      ["am_michael", "Michael (US, male)"],
-      ["bf_emma", "Emma (UK, female)"],
-      ["bm_george", "George (UK, male)"]
+      ["af_heart", "Heart (Female)", "English (US)"],
+      ["af_bella", "Bella (Female)", "English (US)"],
+      ["af_sarah", "Sarah (Female)", "English (US)"],
+      ["af_nicole", "Nicole (Female)", "English (US)"],
+      ["am_adam", "Adam (Male)", "English (US)"],
+      ["am_michael", "Michael (Male)", "English (US)"],
+      ["bf_emma", "Emma (Female)", "English (UK)"],
+      ["bm_george", "George (Male)", "English (UK)"]
     ],
     azure: [
-      ["en-US-AriaNeural", "Aria (US, female)"],
-      ["en-US-GuyNeural", "Guy (US, male)"],
-      ["en-US-JennyNeural", "Jenny (US, female)"],
-      ["en-US-DavisNeural", "Davis (US, male)"],
-      ["en-GB-SoniaNeural", "Sonia (UK, female)"],
-      ["en-GB-RyanNeural", "Ryan (UK, male)"],
-      ["en-IN-NeerjaNeural", "Neerja (India, female)"],
-      ["en-IN-PrabhatNeural", "Prabhat (India, male)"],
-      ["hi-IN-SwaraNeural", "Swara (Hindi, female)"],
-      ["hi-IN-MadhurNeural", "Madhur (Hindi, male)"]
+      ["en-US-AriaNeural", "Aria (Female)", "en-US"],
+      ["en-US-GuyNeural", "Guy (Male)", "en-US"],
+      ["en-US-JennyNeural", "Jenny (Female)", "en-US"],
+      ["en-US-DavisNeural", "Davis (Male)", "en-US"],
+      ["en-GB-SoniaNeural", "Sonia (Female)", "en-GB"],
+      ["en-GB-RyanNeural", "Ryan (Male)", "en-GB"],
+      ["en-IN-NeerjaNeural", "Neerja (Female)", "en-IN"],
+      ["en-IN-PrabhatNeural", "Prabhat (Male)", "en-IN"],
+      ["hi-IN-SwaraNeural", "Swara (Female)", "hi-IN"],
+      ["hi-IN-MadhurNeural", "Madhur (Male)", "hi-IN"]
     ],
-    browser: [["", "Automatic"]]
+    browser: [["", "Automatic", ""]]
   };
+  const ttsVoiceCache = {};
+  const ttsVoiceFetch = {};
   function ttsVoiceKey(engine) { return "ttsvoice_" + engine; }
+  function ttsVoiceOptions(engine) {
+    if (engine === "browser") {
+      const list = window.speechSynthesis ? speechSynthesis.getVoices() : [];
+      const out = [["", "Automatic", ""]];
+      const sorted = list.slice().sort((a, b) =>
+        String(a.lang || "").localeCompare(String(b.lang || "")) ||
+        String(a.name || "").localeCompare(String(b.name || "")));
+      for (const v of sorted) {
+        out.push([v.name, v.name + (v.lang ? " (" + v.lang + ")" : ""), v.lang || "Other"]);
+      }
+      return out;
+    }
+    return ttsVoiceCache[engine] || TTS_VOICES[engine] || TTS_VOICES.edge;
+  }
+  function ensureTtsVoices(engine) {
+    if (engine === "browser") {
+      try { if (window.speechSynthesis) speechSynthesis.getVoices(); } catch (e) {}
+      return Promise.resolve();
+    }
+    if (ttsVoiceCache[engine]) return Promise.resolve();
+    if (ttsVoiceFetch[engine]) return ttsVoiceFetch[engine];
+    const req = fetch("/api/reader/tts/voices", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ engine: engine }),
+    }).then((r) => r.json()).then((j) => {
+      if (j && Array.isArray(j.voices) && j.voices.length) {
+        ttsVoiceCache[engine] = j.voices.map((v) =>
+          [String(v.v || ""), String(v.n || v.v || ""), String(v.g || "")]);
+      }
+    }).catch(() => {}).finally(() => {
+      ttsVoiceFetch[engine] = null;
+      syncTtsVoiceOptions();
+    });
+    ttsVoiceFetch[engine] = req;
+    return req;
+  }
   function syncTtsVoiceOptions(p) {
     const sel = $("ttsvoice");
     if (!sel) return;
     const q = p || prefs();
     const engine = ["edge", "kokoro", "azure", "browser"].includes(q.ttsengine)
       ? q.ttsengine : "edge";
-    const opts = TTS_VOICES[engine] || TTS_VOICES.edge;
-    const key = opts.map((o) => o[0]).join("|");
+    const opts = ttsVoiceOptions(engine);
+    const key = engine + "::" + opts.map((o) => o[0] + "=" + o[1] + "=" + (o[2] || "")).join("|");
     if (sel.dataset.opts !== key) {
-      sel.innerHTML = opts.map(([v, t]) =>
-        `<option value="${v}">${t}</option>`).join("");
+      sel.textContent = "";
+      const frag = document.createDocumentFragment();
+      let groupName = null, group = null;
+      for (const [value, label, grp] of opts) {
+        let holder = frag;
+        if (grp) {
+          if (!group || groupName !== grp) {
+            group = document.createElement("optgroup");
+            group.label = grp;
+            frag.appendChild(group);
+            groupName = grp;
+          }
+          holder = group;
+        } else {
+          group = null;
+          groupName = null;
+        }
+        const opt = document.createElement("option");
+        opt.value = value;
+        opt.textContent = label;
+        holder.appendChild(opt);
+      }
+      sel.appendChild(frag);
       sel.dataset.opts = key;
     }
     const current = q[ttsVoiceKey(engine)] || opts[0][0];
@@ -1187,6 +1247,7 @@
     set("ttsengine", (["edge", "kokoro", "azure", "browser"].includes(p.ttsengine)
       ? p.ttsengine : "edge"));
     syncTtsVoiceOptions(p);
+    syncTtsSpeedUI();
     set("bgTexture", p.bgTexture === "custom" ? "custom"
       : (TEXTURES[p.bgTexture] ? p.bgTexture : ""));
     if ($("bgimagerow")) $("bgimagerow").hidden = p.bgTexture !== "custom";
@@ -7681,9 +7742,19 @@
       : e === "browser" ? "Browser voice" : "Edge TTS";
   }
   function ttsVoiceFor(engine) {
-    const opts = TTS_VOICES[engine] || TTS_VOICES.edge;
+    const opts = ttsVoiceOptions(engine);
     const v = prefs()[ttsVoiceKey(engine)];
     return opts.some((o) => o[0] === v) ? v : opts[0][0];
+  }
+  function ttsSpeed() {
+    const s = Number(prefs().ttsspeed);
+    return isFinite(s) ? Math.max(0.5, Math.min(2.0, s)) : 1;
+  }
+  function syncTtsSpeedUI() {
+    const el = $("ttsspeed"), lab = $("ttsspeedval");
+    const s = ttsSpeed();
+    if (el) el.value = String(s);
+    if (lab) lab.textContent = Number(s.toFixed(2)) + "×";
   }
   function toggleTtsMenu(force) {
     const menu = $("ttsmenu"), btn = $("listen");
@@ -7694,6 +7765,8 @@
     if (show) {
       closeOtherPanels("#ttswrap");
       syncTtsVoiceOptions();
+      syncTtsSpeedUI();
+      ensureTtsVoices(ttsEngine());
       syncTtsBar();
     }
   }
@@ -7743,7 +7816,12 @@
   // a failure: the utterance still speaks in `lang`, just in the default voice.
   function voiceFor() {
     const list = window.speechSynthesis ? speechSynthesis.getVoices() : [];
-    return list.find((v) => /^en([-_]|$)/i.test(v.lang || "")) || null;
+    const want = prefs()[ttsVoiceKey("browser")] || "";
+    if (want) {
+      const hit = list.find((v) => v.name === want);
+      if (hit) return hit;
+    }
+    return list.find((v) => /^en([-_]|$)/i.test(v.lang || "")) || list[0] || null;
   }
 
   function cancelSpeech() {
@@ -7991,7 +8069,7 @@
         const u = new SpeechSynthesisUtterance(phrase);
         u.lang = voice ? voice.lang : "en-US";
         if (voice) u.voice = voice;
-        u.rate = 0.98;
+        u.rate = ttsSpeed();
         let ticks = [];
         const clear = () => { ticks.forEach(clearTimeout); ticks = []; };
         u.onend = () => { clear(); if (last) finish(); };
@@ -8029,6 +8107,7 @@
     const chunks = splitSpeech(clean);
     const words = wordsFor(clean);
     const voice = ttsVoiceFor(engine);
+    const speed = ttsSpeed();
     const finish = () => {
       if (seq !== speakSeq) return;
       speaking = 0;
@@ -8049,7 +8128,7 @@
         const res = await fetch("/api/reader/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine: engine, text: chunk.text, voice: voice }),
+          body: JSON.stringify({ engine: engine, text: chunk.text, voice: voice, speed: speed }),
           signal: ctrl.signal,
         });
         if (!res.ok) {
@@ -8074,7 +8153,7 @@
         const res2 = await fetch("/api/reader/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine: engine, text: chunk.text, voice: voice }),
+          body: JSON.stringify({ engine: engine, text: chunk.text, voice: voice, speed: speed }),
         });
         if (!res2.ok) {
           let msg = "Read aloud failed (" + res2.status + ").";
@@ -8281,6 +8360,7 @@
     p.ttsengine = ttsEngineSel.value;
     savePrefs(p);
     syncTtsVoiceOptions();
+    ensureTtsVoices(p.ttsengine);
     syncTtsBar();
   });
   const ttsVoiceSel = $("ttsvoice");
@@ -8289,6 +8369,26 @@
     p[ttsVoiceKey(ttsEngine())] = ttsVoiceSel.value;
     savePrefs(p);
   });
+  const ttsSpeedEl = $("ttsspeed");
+  if (ttsSpeedEl) {
+    ttsSpeedEl.addEventListener("input", () => {
+      const lab = $("ttsspeedval");
+      if (lab) lab.textContent = Number(Number(ttsSpeedEl.value).toFixed(2)) + "×";
+    });
+    ttsSpeedEl.addEventListener("change", () => {
+      const p = prefs();
+      p.ttsspeed = Math.max(0.5, Math.min(2.0, Number(ttsSpeedEl.value) || 1));
+      savePrefs(p);
+      syncTtsSpeedUI();
+    });
+  }
+  if (window.speechSynthesis && speechSynthesis.addEventListener) {
+    speechSynthesis.addEventListener("voiceschanged", () => {
+      if (ttsEngine() === "browser") syncTtsVoiceOptions();
+    });
+  }
+  ensureTtsVoices(ttsEngine());
+  syncTtsSpeedUI();
   document.addEventListener("mousedown", (e) => {
     const wrap = $("ttswrap");
     if (!wrap || !wrap.contains(e.target)) {

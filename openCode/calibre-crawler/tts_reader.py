@@ -71,7 +71,7 @@ def synthesize(engine: str, text: str, voice: str = "", speed: float = 1.0):
         return _edge(clean, _voice("edge", voice), speed)
     if engine == "kokoro":
         return _kokoro(clean, _voice("kokoro", voice), speed)
-    return _azure(clean, _voice("azure", voice))
+    return _azure(clean, _voice("azure", voice), speed)
 
 
 def _edge(text: str, voice: str, speed: float) -> tuple[bytes, str, list]:
@@ -107,6 +107,174 @@ def _edge(text: str, voice: str, speed: float) -> tuple[bytes, str, list]:
     return data, "audio/mpeg", words
 
 
+KOKORO_GROUPS = {
+    "a": "English (US)",
+    "b": "English (UK)",
+    "e": "Spanish",
+    "f": "French",
+    "h": "Hindi",
+    "i": "Italian",
+    "j": "Japanese",
+    "p": "Portuguese (Brazil)",
+    "z": "Chinese",
+}
+KOKORO_LANGS = {
+    "a": "en-us", "b": "en-gb", "e": "es", "f": "fr-fr", "h": "hi",
+    "i": "it", "j": "ja", "p": "pt-br", "z": "cmn",
+}
+
+
+def _kokoro_lang(voice: str) -> str:
+    return KOKORO_LANGS.get(str(voice or "")[:1], "en-us")
+
+
+def _kokoro_voice_list() -> list[dict]:
+    try:
+        import numpy as np
+        names = sorted(np.load(KOKORO_VOICES).files)
+    except Exception:
+        names = []
+    out = []
+    for name in names:
+        prefix = name[:1]
+        gender = "Female" if name[1:2] == "f" else "Male"
+        pretty = name[2:].replace("_", " ").strip().title()
+        out.append({
+            "v": name,
+            "n": pretty + " (" + gender + ")",
+            "g": KOKORO_GROUPS.get(prefix, "Other"),
+        })
+    return out
+
+
+_voice_cache: dict[str, list[dict]] = {}
+
+_FALLBACK_EDGE = [
+    ("en-US-AriaNeural", "Aria", "Female"),
+    ("en-US-GuyNeural", "Guy", "Male"),
+    ("en-US-JennyNeural", "Jenny", "Female"),
+    ("en-US-EmmaNeural", "Emma", "Female"),
+    ("en-GB-SoniaNeural", "Sonia", "Female"),
+    ("en-GB-RyanNeural", "Ryan", "Male"),
+    ("en-IN-NeerjaNeural", "Neerja", "Female"),
+    ("en-IN-PrabhatNeural", "Prabhat", "Male"),
+    ("hi-IN-SwaraNeural", "Swara", "Female"),
+    ("hi-IN-MadhurNeural", "Madhur", "Male"),
+]
+
+
+def _short_voice_name(short: str) -> str:
+    tail = str(short or "").split("-")[-1]
+    tail = re.sub(r"(Multilingual)?Neural$", "", tail)
+    return re.sub(r"(?<=[a-z])(?=[A-Z])", " ", tail) or tail
+
+
+def _edge_voices() -> list[dict]:
+    if "edge" in _voice_cache:
+        return _voice_cache["edge"]
+    cache_path = HERE / "user" / "tts-voices-edge.json"
+    if cache_path.is_file():
+        try:
+            data = json.loads(cache_path.read_text(encoding="utf-8"))
+            if isinstance(data, list) and data:
+                _voice_cache["edge"] = data
+                return data
+        except Exception:
+            pass
+    try:
+        import edge_tts
+        raw = asyncio.run(edge_tts.list_voices())
+        out = []
+        for item in raw or []:
+            short = str(item.get("ShortName") or "").strip()
+            if not short:
+                continue
+            gender = str(item.get("Gender") or "").strip()
+            out.append({
+                "v": short,
+                "n": _short_voice_name(short) + (" (" + gender + ")" if gender else ""),
+                "g": str(item.get("Locale") or "Other"),
+            })
+        if out:
+            out.sort(key=lambda x: (x["g"], x["v"]))
+            _voice_cache["edge"] = out
+            try:
+                cache_path.write_text(json.dumps(out), encoding="utf-8")
+            except Exception:
+                pass
+            return out
+    except Exception:
+        pass
+    out = []
+    for short, name, gender in _FALLBACK_EDGE:
+        out.append({"v": short, "n": name + " (" + gender + ")",
+                    "g": "-".join(short.split("-")[:2])})
+    _voice_cache["edge"] = out
+    return out
+
+
+def _azure_voices() -> list[dict]:
+    if "azure" in _voice_cache:
+        return _voice_cache["azure"]
+    key, region = _azure_creds()
+    if key and region:
+        cache_path = HERE / "user" / "tts-voices-azure.json"
+        if cache_path.is_file():
+            try:
+                data = json.loads(cache_path.read_text(encoding="utf-8"))
+                if isinstance(data, list) and data:
+                    _voice_cache["azure"] = data
+                    return data
+            except Exception:
+                pass
+        try:
+            url = f"https://{region}.tts.speech.microsoft.com/cognitiveservices/voices/list"
+            req = urllib.request.Request(url, headers={
+                "Ocp-Apim-Subscription-Key": key,
+                "User-Agent": "calibre-crawler-reader",
+            })
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                raw = json.loads(resp.read().decode("utf-8", "ignore"))
+            out = []
+            for item in raw or []:
+                short = str(item.get("ShortName") or "").strip()
+                if not short:
+                    continue
+                gender = str(item.get("Gender") or "").strip()
+                out.append({
+                    "v": short,
+                    "n": _short_voice_name(short) + (" (" + gender + ")" if gender else ""),
+                    "g": str(item.get("Locale") or "Other"),
+                })
+            if out:
+                out.sort(key=lambda x: (x["g"], x["v"]))
+                _voice_cache["azure"] = out
+                try:
+                    cache_path.write_text(json.dumps(out), encoding="utf-8")
+                except Exception:
+                    pass
+                return out
+        except Exception:
+            pass
+    out = []
+    for short, name, gender in _FALLBACK_EDGE:
+        out.append({"v": short, "n": name + " (" + gender + ")",
+                    "g": "-".join(short.split("-")[:2])})
+    _voice_cache["azure"] = out
+    return out
+
+
+def list_voices(engine: str) -> list[dict]:
+    engine = str(engine or "edge").strip().lower()
+    if engine == "kokoro":
+        return _kokoro_voice_list()
+    if engine == "azure":
+        return _azure_voices()
+    if engine == "edge":
+        return _edge_voices()
+    return []
+
+
 _kokoro_model = None
 _kokoro_lock = threading.Lock()
 
@@ -130,7 +298,7 @@ def _get_kokoro():
 
 def _kokoro(text: str, voice: str, speed: float) -> tuple[bytes, str, None]:
     model = _get_kokoro()
-    speed = max(0.5, min(1.6, float(speed or 1.0)))
+    speed = max(0.5, min(2.0, float(speed or 1.0)))
     # Kokoro has a token limit per call. Keep each call short so the model
     # never cuts off the end of a sentence.
     parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", text) if p.strip()]
@@ -164,7 +332,7 @@ def _kokoro(text: str, voice: str, speed: float) -> tuple[bytes, str, None]:
     for chunk in chunks:
         try:
             samples, sample_rate = model.create(chunk, voice=voice,
-                                                speed=speed, lang="en-us")
+                                                speed=speed, lang=_kokoro_lang(voice))
         except Exception as exc:
             raise TTSError("Kokoro failed: " + str(exc)[:160]) from exc
         if samples is not None and len(samples):

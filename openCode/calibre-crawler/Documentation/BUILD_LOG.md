@@ -2692,3 +2692,26 @@ combination nor a fixed key`; restoring it passes.
   second chunks without stopping. Edge timing header returned word times.
   State and `.po` restored after the test.
 - **Backups.** `backups/pre-tts-fixes-20261217/`.
+
+## Phase 125 - Full TTS voice lists and speed (2026-12-17)
+
+- **Voice endpoint.** New `POST /api/reader/tts/voices` returns voices for one
+  engine. Kokoro reads all names from `user/kokoro/voices-v1.0.bin` (54 voices
+  in the installed file), grouped by language. Edge returns its full live list
+  (310 voices), cached in `user/tts-voices-edge.json`. Azure returns its live
+  list when a key is set; otherwise it returns the built-in short list.
+  Browser voices come from `speechSynthesis.getVoices()`.
+- **Voice menu.** The Voice select now uses groups by language/locale. The
+  selected voice is saved per engine.
+- **Speed.** New Speed slider in the speaker menu, 0.5 to 2.0, saved as
+  `ttsspeed`. Edge and Azure use the rate, Kokoro uses `speed`, and browser
+  speech uses `utterance.rate`.
+- **Kokoro language.** Non-English Kokoro voices now use their own language
+  code in the phonemizer (for example Hindi `hi`, Japanese `ja`, Chinese
+  `cmn`).
+- **Tests.** `node --check` and `py_compile` passed. Browser: Kokoro showed 54
+  voices in 9 language groups; Edge showed 310 voices; speed changed to 1.5×,
+  saved in prefs, and Edge chunk duration dropped from about 21s to 14s.
+  Kokoro Hindi voice `hf_alpha` returned audio at speed 1 and 1.5. State and
+  `.po` restored after the test.
+- **Backups.** `backups/pre-tts-voices-speed-20261217/`.

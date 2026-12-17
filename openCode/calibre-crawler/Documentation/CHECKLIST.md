@@ -1059,3 +1059,13 @@ Last checked: 2026-12-01.
 | Click to choose start / jump | done | page click listener sets start or restarts at clicked word; checked in browser |
 | Cache | done | `sw.js` is at `cc-shell-v181` |
 | Backups | done | `backups/pre-tts-fixes-20261217/` |
+
+## Batch 118 - full TTS voices and speed (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Full Kokoro voice list | done | `/api/reader/tts/voices` reads all 54 voices in installed `voices-v1.0.bin`; grouped by language |
+| Full Edge/Azure/browser voice lists | done | Edge 310 voices; Azure live list with key or built-in list; browser voices from browser |
+| TTS speed control | done | `#ttsspeed` slider 0.5–2.0, saved as `ttsspeed`, sent to all engines; checked Edge 1 vs 1.5 |
+| Cache | done | `sw.js` is at `cc-shell-v182` |
+| Backups | done | `backups/pre-tts-voices-speed-20261217/` |
