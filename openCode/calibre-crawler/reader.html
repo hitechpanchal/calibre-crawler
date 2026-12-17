@@ -957,7 +957,7 @@
   html[data-feel] #page.spread{max-width:none;width:100%;margin:0;box-sizing:border-box}
 
   /* ---- page turning ---- */
-  @media (prefers-reduced-motion:reduce){#page.turn-in,#page.turn-back,#page.turn-in-top,#page.turn-back-top,#page.fade-side,#page.fade-top{animation:none}}
+  @media (prefers-reduced-motion:reduce){#page.turn-in,#page.turn-back,#page.turn-in-top,#page.turn-back-top,#page.fade-side,#page.fade-top,#page.flip-in,#page.flip-back,#page.flip-in-top,#page.flip-back-top{animation:none}}
 
   /* ---- spread (two or three pages side by side) ---- */
   #page.spread{
@@ -1093,7 +1093,7 @@
   html[data-feel] #page.spread{max-width:none;width:100%;margin:0;box-sizing:border-box}
 
   /* ---- page turning ---- */
-  @media (prefers-reduced-motion:reduce){#page.turn-in,#page.turn-back,#page.turn-in-top,#page.turn-back-top,#page.fade-side,#page.fade-top{animation:none}}
+  @media (prefers-reduced-motion:reduce){#page.turn-in,#page.turn-back,#page.turn-in-top,#page.turn-back-top,#page.fade-side,#page.fade-top,#page.flip-in,#page.flip-back,#page.flip-in-top,#page.flip-back-top{animation:none}}
 
   /* ---- icons ---- */
   .htools button{display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -1650,12 +1650,21 @@
   @keyframes turnBackTop{from{opacity:.18;transform:translateY(-16px)}to{opacity:1;transform:none}}
   @keyframes pageFadeSide{0%{opacity:.18;transform:translateX(12px)}40%{opacity:.35}100%{opacity:1;transform:none}}
   @keyframes pageFadeTop{0%{opacity:.18;transform:translateY(12px)}40%{opacity:.35}100%{opacity:1;transform:none}}
+  @keyframes pageFlipIn{0%{opacity:.35;transform:perspective(1400px) rotateY(-62deg);transform-origin:0 50%}55%{opacity:.85}100%{opacity:1;transform:perspective(1400px) rotateY(0);transform-origin:0 50%}}
+  @keyframes pageFlipBack{0%{opacity:.35;transform:perspective(1400px) rotateY(62deg);transform-origin:100% 50%}55%{opacity:.85}100%{opacity:1;transform:perspective(1400px) rotateY(0);transform-origin:100% 50%}}
+  @keyframes pageFlipInTop{0%{opacity:.35;transform:perspective(1400px) rotateX(48deg);transform-origin:50% 0}55%{opacity:.85}100%{opacity:1;transform:perspective(1400px) rotateX(0);transform-origin:50% 0}}
+  @keyframes pageFlipBackTop{0%{opacity:.35;transform:perspective(1400px) rotateX(-48deg);transform-origin:50% 100%}55%{opacity:.85}100%{opacity:1;transform:perspective(1400px) rotateX(0);transform-origin:50% 100%}}
   #page.turn-in{animation:turnIn .3s cubic-bezier(.2,.7,.3,1)}
   #page.turn-back{animation:turnBack .3s cubic-bezier(.2,.7,.3,1)}
   #page.turn-in-top{animation:turnInTop .3s cubic-bezier(.2,.7,.3,1)}
   #page.turn-back-top{animation:turnBackTop .3s cubic-bezier(.2,.7,.3,1)}
   #page.fade-side{animation:pageFadeSide .45s ease}
   #page.fade-top{animation:pageFadeTop .45s ease}
+  #page.flip-in{animation:pageFlipIn .5s cubic-bezier(.2,.7,.3,1);backface-visibility:hidden}
+  #page.flip-back{animation:pageFlipBack .5s cubic-bezier(.2,.7,.3,1);backface-visibility:hidden}
+  #page.flip-in-top{animation:pageFlipInTop .5s cubic-bezier(.2,.7,.3,1);backface-visibility:hidden}
+  #page.flip-back-top{animation:pageFlipBackTop .5s cubic-bezier(.2,.7,.3,1);backface-visibility:hidden}
+  #page.flip-in,#page.flip-back,#page.flip-in-top,#page.flip-back-top{box-shadow:0 10px 34px rgba(0,0,0,.22)}
 
   /* ---- images fit the page ---- */
   #page img{max-width:100%;height:auto;display:block;margin:1em auto;

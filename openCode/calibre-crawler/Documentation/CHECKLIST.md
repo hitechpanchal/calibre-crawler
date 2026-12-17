@@ -1025,3 +1025,13 @@ Last checked: 2026-12-01.
 | Wheel line stops scrolling sideways | done | `wstep` line/pixels switch to continuous layout with place kept; checked in browser (line 122 px, pixels 70 px) |
 | Cache | done | `sw.js` is at `cc-shell-v178` |
 | Backups | done | `backups/pre-wheel-line-20261217/` |
+
+## Batch 115 - TTS engines, page flip and auto-scroll 30 (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Edge, Kokoro and Azure TTS with a choice | done | `tts_reader.py`, `/api/reader/tts` in `server.py`, `ttsengine` setting and audio player in `js/reader-main.js`; check Az key |
+| Page turn style | done | Page flip (3D) option (`anim = flip`) with CSS keyframes; checked in browser |
+| Auto-scroll max speed 30 | done | Range 1–30 in settings and `reader.py` clamp; checked in browser |
+| Cache | done | `sw.js` is at `cc-shell-v179` |
+| Backups | done | `backups/pre-tts-flip-20261217/` |

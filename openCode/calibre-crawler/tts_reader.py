@@ -1,0 +1,212 @@
+"""Text-to-speech engines for the reader: Edge, Kokoro (local) and Azure."""
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import os
+import re
+import threading
+import urllib.error
+import urllib.request
+import wave
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+KOKORO_DIR = HERE / "user" / "kokoro"
+KOKORO_MODEL = KOKORO_DIR / "kokoro-v1.0.onnx"
+KOKORO_VOICES = KOKORO_DIR / "voices-v1.0.bin"
+
+ENGINES = ("edge", "kokoro", "azure", "browser")
+DEFAULT_VOICES = {
+    "edge": "en-US-AriaNeural",
+    "kokoro": "af_heart",
+    "azure": "en-US-AriaNeural",
+}
+
+
+class TTSError(Exception):
+    pass
+
+
+def _clean_text(text: str) -> str:
+    text = re.sub(r"\s+", " ", str(text or "")).strip()
+    if not text:
+        raise TTSError("There is no text to read.")
+    if len(text) > 4000:
+        raise TTSError("That text is too long for one speech request.")
+    return text
+
+
+def _voice(engine: str, voice: str) -> str:
+    v = str(voice or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{2,48}", v or ""):
+        v = DEFAULT_VOICES[engine]
+    return v
+
+
+def _config() -> dict:
+    try:
+        return json.loads((HERE / "config.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
+def _azure_creds() -> tuple[str, str]:
+    cfg = _config()
+    key = (os.environ.get("AZURE_SPEECH_KEY") or os.environ.get("AZURE_TTS_KEY")
+           or str(cfg.get("azure_speech_key") or cfg.get("azure_key") or "")).strip()
+    region = (os.environ.get("AZURE_SPEECH_REGION") or os.environ.get("AZURE_TTS_REGION")
+              or str(cfg.get("azure_speech_region") or cfg.get("azure_region") or "")).strip()
+    return key, region
+
+
+def synthesize(engine: str, text: str, voice: str = "", speed: float = 1.0):
+    """Return (audio bytes, content type) for one short piece of text."""
+    engine = str(engine or "edge").strip().lower()
+    if engine not in ENGINES or engine == "browser":
+        raise TTSError("Choose Edge, Kokoro or Azure for server speech.")
+    clean = _clean_text(text)
+    if engine == "edge":
+        return _edge(clean, _voice("edge", voice), speed)
+    if engine == "kokoro":
+        return _kokoro(clean, _voice("kokoro", voice), speed)
+    return _azure(clean, _voice("azure", voice))
+
+
+def _edge(text: str, voice: str, speed: float) -> tuple[bytes, str]:
+    try:
+        import edge_tts
+    except Exception as exc:
+        raise TTSError("Edge TTS is not installed. Run: pip install edge-tts") from exc
+    pct = int(round((float(speed or 1.0) - 1.0) * 100))
+    rate = ("%+d%%" % max(-50, min(100, pct)))
+
+    async def run() -> bytes:
+        comm = edge_tts.Communicate(text, voice, rate=rate)
+        audio = bytearray()
+        async for chunk in comm.stream():
+            if chunk.get("type") == "audio":
+                audio.extend(chunk.get("data") or b"")
+        return bytes(audio)
+
+    try:
+        data = asyncio.run(run())
+    except Exception as exc:
+        raise TTSError("Edge TTS failed: " + str(exc)[:160]) from exc
+    if not data:
+        raise TTSError("Edge TTS returned no audio.")
+    return data, "audio/mpeg"
+
+
+_kokoro_model = None
+_kokoro_lock = threading.Lock()
+
+
+def _get_kokoro():
+    global _kokoro_model
+    if _kokoro_model is not None:
+        return _kokoro_model
+    if not KOKORO_MODEL.is_file() or not KOKORO_VOICES.is_file():
+        raise TTSError("Kokoro models are missing. Put kokoro-v1.0.onnx and "
+                       "voices-v1.0.bin in user/kokoro/.")
+    try:
+        from kokoro_onnx import Kokoro
+    except Exception as exc:
+        raise TTSError("Kokoro is not installed. Run: pip install kokoro-onnx") from exc
+    with _kokoro_lock:
+        if _kokoro_model is None:
+            _kokoro_model = Kokoro(str(KOKORO_MODEL), str(KOKORO_VOICES))
+    return _kokoro_model
+
+
+def _kokoro(text: str, voice: str, speed: float) -> tuple[bytes, str]:
+    model = _get_kokoro()
+    speed = max(0.5, min(1.6, float(speed or 1.0)))
+    # Kokoro reads best in short passages, so split long text at sentence ends.
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", text) if p.strip()]
+    chunks: list[str] = []
+    cur = ""
+    for p in parts or [text]:
+        while len(p) > 400:
+            cut = p.rfind(" ", 0, 400)
+            if cut < 80:
+                cut = 400
+            if cur:
+                chunks.append(cur)
+                cur = ""
+            chunks.append(p[:cut].strip())
+            p = p[cut:].strip()
+        if not p:
+            continue
+        if cur and len(cur) + 1 + len(p) > 420:
+            chunks.append(cur)
+            cur = p
+        else:
+            cur = (cur + " " + p).strip()
+    if cur:
+        chunks.append(cur)
+    try:
+        import numpy as np
+    except Exception as exc:
+        raise TTSError("Kokoro needs numpy.") from exc
+    samples_all = []
+    sample_rate = 24000
+    for chunk in chunks:
+        try:
+            samples, sample_rate = model.create(chunk, voice=voice,
+                                                speed=speed, lang="en-us")
+        except Exception as exc:
+            raise TTSError("Kokoro failed: " + str(exc)[:160]) from exc
+        if samples is not None and len(samples):
+            samples_all.append(np.asarray(samples, dtype=np.float32))
+    if not samples_all:
+        raise TTSError("Kokoro returned no audio.")
+    samples = np.concatenate(samples_all)
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(int(sample_rate))
+        w.writeframes((np.clip(samples, -1.0, 1.0) * 32767).astype(np.int16).tobytes())
+    return buf.getvalue(), "audio/wav"
+
+
+def _azure(text: str, voice: str, speed: float = 1.0) -> tuple[bytes, str]:
+    key, region = _azure_creds()
+    if not key or not region:
+        raise TTSError("Azure TTS needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION "
+                       "(environment variables or config.json azure_speech_key / "
+                       "azure_speech_region).")
+    from xml.sax.saxutils import escape
+    pct = int(round((float(speed or 1.0) - 1.0) * 100))
+    rate = ("%+d%%" % max(-50, min(100, pct)))
+    ssml = (
+        "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' "
+        "xml:lang='en-US'>"
+        f"<voice name='{escape(voice)}'>"
+        f"<prosody rate='{rate}'>{escape(text)}</prosody>"
+        "</voice></speak>"
+    ).encode("utf-8")
+    url = f"https://{region}.tts.speech.microsoft.com/cognitiveservices/v1"
+    req = urllib.request.Request(url, data=ssml, method="POST", headers={
+        "Ocp-Apim-Subscription-Key": key,
+        "Content-Type": "application/ssml+xml",
+        "X-Microsoft-OutputFormat": "audio-24khz-48kbitrate-mono-mp3",
+        "User-Agent": "calibre-crawler-reader",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            data = resp.read()
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", "ignore")[:200]
+        except Exception:
+            pass
+        raise TTSError(f"Azure TTS failed ({exc.code}): {body or exc.reason}") from exc
+    except Exception as exc:
+        raise TTSError("Azure TTS failed: " + str(exc)[:160]) from exc
+    if not data:
+        raise TTSError("Azure TTS returned no audio.")
+    return data, "audio/mpeg"

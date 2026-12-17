@@ -2623,3 +2623,26 @@ combination nor a fixed key`; restoring it passes.
   Pixels moved 70 px. Layout was restored to the saved settings after the
   test.
 - **Backups.** `backups/pre-wheel-line-20261217/`.
+
+## Phase 122 - Batch 115: TTS engines, page flip and auto-scroll speed 30 (2026-12-17)
+- **Read aloud engines.** New setting "Read-aloud engine": Edge TTS, Kokoro
+  (local), Azure TTS and Browser voice. Edge uses `edge-tts` (installed,
+  7.4.2). Kokoro uses `kokoro-onnx` with `user/kokoro/kokoro-v1.0.onnx` and
+  `voices-v1.0.bin`. Azure uses the Speech REST API with `AZURE_SPEECH_KEY`
+  and `AZURE_SPEECH_REGION` from the environment or `config.json`
+  (`azure_speech_key`, `azure_speech_region`). Server endpoint
+  `/api/reader/tts` in `server.py` calls `tts_reader.py`. The client splits a
+  page into sentence chunks, prefetches the next chunk, plays audio, and
+  paints the spoken word in step with the audio.
+- **Page turn style.** New "Page flip (3D)" option in Page turn (`anim` =
+  `flip`). CSS keyframes `pageFlipIn/Back` and top versions turn the page in
+  3D around its edge. `reader.py` did not need a new key for `anim`.
+- **Auto-scroll speed.** Range is now 1 to 30 (was 1 to 10). Pixel and line
+  rates scale with the level; page delay is 350 ms at level 30.
+- **Tests.** Python compile and `node --check` passed. Server endpoint:
+  Edge 200 `audio/mpeg`, Kokoro 200 `audio/wav`; Azure returns a clear 400
+  message because no key is set. Browser: Edge and Kokoro both fetched audio
+  and played; Azure showed its message. Page turn added `flip-in` class and
+  `pageFlipIn` animation. Speed slider max was 30. State and `.po` were
+  restored after the test.
+- **Backups.** `backups/pre-tts-flip-20261217/`.

@@ -46,6 +46,7 @@ from pathlib import Path
 
 import reader as book_reader
 import moon_import
+import tts_reader
 
 HERE = Path(__file__).resolve().parent
 USER_DIR = HERE / "user"
@@ -2794,6 +2795,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_summary(payload)
         if path == "/api/reader/translate":
             return self._reader_translate(payload)
+        if path == "/api/reader/tts":
+            return self._reader_tts(payload)
         if path == "/api/reader/folds":
             return self._reader_folds(payload)
         if path == "/api/reader/position":
@@ -3346,6 +3349,19 @@ class Handler(BaseHTTPRequestHandler):
                                                     str(payload.get("lang") or "hi")))
         except book_reader.Unsupported as exc:
             return self._error(400, str(exc))
+
+    def _reader_tts(self, payload):
+        """Read-aloud audio from Edge, Kokoro (local) or Azure."""
+        try:
+            audio, ctype = tts_reader.synthesize(
+                str(payload.get("engine") or "edge"),
+                str(payload.get("text") or ""),
+                str(payload.get("voice") or ""))
+        except tts_reader.TTSError as exc:
+            return self._error(400, str(exc))
+        except Exception as exc:
+            return self._error(500, "TTS failed: " + str(exc)[:160])
+        return self._send(200, audio, ctype)
 
     def _reader_summary(self, payload):
         key = str(payload.get("key", ""))

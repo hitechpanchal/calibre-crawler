@@ -1121,14 +1121,16 @@
     set("indent", String(indent));
     set("wstep", p.wstep || "line");
     set("ascroll", (p.ascroll === "page" || p.ascroll === "pixel") ? p.ascroll : "line");
-    const asLvl = Math.min(10, Math.max(1, Number(p.autospeed) || 4));
+    const asLvl = Math.min(30, Math.max(1, Number(p.autospeed) || 4));
     set("autospeed", String(asLvl));
     txt("autospeedval", String(asLvl));
-    set("anim", (p.anim === "slide" || p.anim === "fade") ? p.anim : "off");
+    set("anim", (["slide", "fade", "flip"].includes(p.anim)) ? p.anim : "off");
     set("fadedir", p.fadedir || "side");
     set("turnspeed", p.turnspeed || "normal");
     set("speedstyle", p.speedstyle === "swift" ? "swift" : "spritz");
     set("swiftbg", swiftBG(p));
+    set("ttsengine", (["edge", "kokoro", "azure", "browser"].includes(p.ttsengine)
+      ? p.ttsengine : "edge"));
     set("bgTexture", p.bgTexture === "custom" ? "custom"
       : (TEXTURES[p.bgTexture] ? p.bgTexture : ""));
     if ($("bgimagerow")) $("bgimagerow").hidden = p.bgTexture !== "custom";
@@ -1732,14 +1734,15 @@
       "How the tint blends into the page (CSS mix-blend-mode)"));
 
     add(heading("Motion & scrolling"));
-    add(pickRow("Page turn", "anim", [["slide", "Slide"], ["fade", "Fade"], ["off", "None"]],
-      "A slide, a fade or no movement"));
+    add(pickRow("Page turn", "anim", [["slide", "Slide"], ["fade", "Fade"],
+      ["flip", "Page flip (3D)"], ["off", "None"]],
+      "A slide, a fade, a 3D page flip or no movement"));
     add(pickRow("Fade/slide from", "fadedir", [["side", "Side"], ["top", "Top"]],
       "Direction the page fades or slides from"));
     add(pickRow("Turn speed", "turnspeed", [["slow", "Slow"], ["normal", "Normal"],
       ["fast", "Fast"]], "Speed of page turns"));
-    add(rangeRow("Auto-scroll speed", "autospeed", 1, 10, 1,
-      "How fast auto-scroll moves (1 slow – 10 fast)"));
+    add(rangeRow("Auto-scroll speed", "autospeed", 1, 30, 1,
+      "How fast auto-scroll moves (1 slow – 30 fast)"));
     add(pickRow("Auto-scroll moves by", "ascroll", [["line", "Line"],
       ["page", "Page"], ["pixel", "Pixels"]],
       "How auto-scroll advances: line by line, page by page or pixel by pixel"));
@@ -1753,6 +1756,14 @@
       ["light", "Light"], ["hitech", "Hi-tech"],
       ["hitechblack", "Hi-tech black"]],
       "The surface the Swift speed reader sits on"));
+
+    add(heading("Read aloud"));
+    add(pickRow("Read-aloud engine", "ttsengine", [
+      ["edge", "Edge TTS (natural, online, free)"],
+      ["kokoro", "Kokoro (local, free)"],
+      ["azure", "Azure TTS (key needed)"],
+      ["browser", "Browser voice"]],
+      "Voice engine for Read aloud (L)"));
 
     add(heading("Bookmark fold"));
     add(pickRow("Fold colour", "foldcolor", [["red", "Red"], ["gold", "Gold"],
@@ -1869,6 +1880,7 @@
     pick("width", "width");
     pick("speedstyle", "speedstyle");
     pick("swiftbg", "swiftbg");
+    pick("ttsengine", "ttsengine");
     pick("bgTexture", "bgTexture");
     pick("bgBlend", "bgBlend");
     pick("sidePos", "sidePos");
@@ -2935,7 +2947,7 @@
 
   function turn(dir, restoreLeft) {
     const raw = prefs().anim;
-    const anim = (raw === "slide" || raw === "fade") ? raw : "off";
+    const anim = ["slide", "fade", "flip"].includes(raw) ? raw : "off";
     if (anim === "off") { turning = false; return; }
     const top = (prefs().fadedir || "side") === "top";
     const mul = turnSpeedMul();
@@ -2944,13 +2956,17 @@
     if (anim === "slide") {
       cls = dir < 0 ? (top ? "turn-back-top" : "turn-back")
                     : (top ? "turn-in-top" : "turn-in");
+    } else if (anim === "flip") {
+      cls = dir < 0 ? (top ? "flip-back-top" : "flip-back")
+                    : (top ? "flip-in-top" : "flip-in");
     } else {
       cls = top ? "fade-top" : "fade-side";
     }
     page.classList.remove("turn-in", "turn-back", "turn-in-top", "turn-back-top",
-      "fade", "fade-side", "fade-top");
+      "fade", "fade-side", "fade-top", "flip-in", "flip-back",
+      "flip-in-top", "flip-back-top");
     void page.offsetWidth;
-    const base = (anim === "slide" ? 0.4 : 0.55);
+    const base = (anim === "slide" ? 0.4 : anim === "flip" ? 0.5 : 0.55);
     page.style.animationDuration = (base * mul) + "s";
     page.classList.add(cls);
     setTimeout(() => { page.classList.remove(cls); page.style.animationDuration = "";
@@ -7555,6 +7571,13 @@
 
   /* ------------------------------ read aloud -------------------------- */
   let speaking = 0, speakSeq = 0;
+  let speakAudio = null, speakUrl = "";
+  const speakCtrls = new Set();
+
+  function ttsEngine() {
+    const e = prefs().ttsengine;
+    return ["edge", "kokoro", "azure", "browser"].includes(e) ? e : "edge";
+  }
 
   // Chrome lists its voices a moment after the page loads. An empty list is not
   // a failure: the utterance still speaks in `lang`, just in the default voice.
@@ -7563,11 +7586,25 @@
     return list.find((v) => /^en([-_]|$)/i.test(v.lang || "")) || null;
   }
 
+  function cancelSpeech() {
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    if (speakAudio) {
+      try { speakAudio.pause(); } catch (e) {}
+      speakAudio = null;
+    }
+    if (speakUrl) {
+      try { URL.revokeObjectURL(speakUrl); } catch (e) {}
+      speakUrl = "";
+    }
+    speakCtrls.forEach((c) => { try { c.abort(); } catch (e) {} });
+    speakCtrls.clear();
+  }
+
   function stopSpeak() {
     speakSeq++;
     speaking = 0;
     clearSpoken();
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    cancelSpeech();
     markToggle($("listen"), false, "Read this page aloud (L)",
       "Read this page aloud (L)");
   }
@@ -7617,29 +7654,59 @@
     } catch (e) {}
   }
 
-  // `spoken(start, end)` paints the word being read; -1 clears it. Dictionary
-  // pronunciations pass no `spoken`, so only read-aloud marks the page.
-  function speakText(text, onDone, spoken) {
-    if (!("speechSynthesis" in window)) { toast("This browser cannot read aloud."); return; }
-    const clean = String(text || "").replace(/\s+/g, " ").trim();
-    if (!clean) { toast("Select some text first."); return; }
-    const seq = ++speakSeq;
-    try { speechSynthesis.cancel(); } catch (e) {}
-    const voice = voiceFor();
-    const parts = clean.match(/[^.!?]{1,220}([.!?]+|$)/g) || [clean.slice(0, 220)];
+  function wordsFor(clean) {
     const words = [];
     for (const m of clean.matchAll(/\S+/g)) words.push([m.index, m.index + m[0].length]);
-    const wordAt = (pos) => {
-      let lo = 0, hi = words.length - 1;
-      while (lo <= hi) {
-        const mid = (lo + hi) >> 1;
-        if (pos < words[mid][0]) hi = mid - 1;
-        else if (pos >= words[mid][1]) lo = mid + 1;
-        else return words[mid];
-      }
-      return null;
+    return words;
+  }
+
+  function wordAt(words, pos) {
+    let lo = 0, hi = words.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (pos < words[mid][0]) hi = mid - 1;
+      else if (pos >= words[mid][1]) lo = mid + 1;
+      else return words[mid];
+    }
+    return null;
+  }
+
+  // Split the page into small requests at sentence ends, keeping each piece's
+  // character range in the clean page text so the highlight follows the audio.
+  function splitSpeech(clean) {
+    const pieces = [];
+    const re = /[^.!?]+[.!?]*\s*/g;
+    let m;
+    while ((m = re.exec(clean))) pieces.push({ text: m[0], index: m.index });
+    if (!pieces.length) pieces.push({ text: clean, index: 0 });
+    const out = [];
+    let cur = null;
+    const add = (index, text) => {
+      if (!text || !text.trim()) return;
+      if (cur && cur.text.length + text.length > 320) { out.push(cur); cur = null; }
+      if (!cur) cur = { start: index, end: index + text.length, text: text };
+      else { cur.end = index + text.length; cur.text += text; }
     };
-    speaking = 1;
+    for (const piece of pieces) {
+      let text = piece.text, idx = piece.index;
+      while (text.length > 320) {
+        let cut = text.lastIndexOf(" ", 300);
+        if (cut < 100) cut = 300;
+        add(idx, text.slice(0, cut));
+        if (cur && cur.text.length >= 300) { out.push(cur); cur = null; }
+        idx += cut;
+        text = text.slice(cut);
+      }
+      add(idx, text);
+    }
+    if (cur) out.push(cur);
+    return out.map((c) => ({ start: c.start, end: c.end, text: c.text.trim() }));
+  }
+
+  function speakBrowser(clean, seq, onDone, spoken) {
+    const voice = voiceFor();
+    const parts = clean.match(/[^.!?]{1,220}([.!?]+|$)/g) || [clean.slice(0, 220)];
+    const words = wordsFor(clean);
     const finish = () => {
       if (seq !== speakSeq) return;
       speaking = 0;
@@ -7684,7 +7751,7 @@
             if (ev.charIndex === undefined) return;
             edged = true;
             clear();
-            const hit = wordAt(from + ev.charIndex);
+            const hit = wordAt(words, from + ev.charIndex);
             if (hit) mark(hit[0], hit[1]);
           };
         }
@@ -7692,6 +7759,112 @@
       });
       try { speechSynthesis.resume(); } catch (e) {}
     }, 80);
+  }
+
+  async function speakServer(engine, clean, seq, onDone, spoken) {
+    const chunks = splitSpeech(clean);
+    const words = wordsFor(clean);
+    const finish = () => {
+      if (seq !== speakSeq) return;
+      speaking = 0;
+      if (typeof spoken === "function") spoken(-1, -1);
+      if (typeof onDone === "function") onDone();
+    };
+    const fail = (err) => {
+      if (seq !== speakSeq) return;
+      toast((err && err.message) ? err.message : "Read aloud failed.");
+      finish();
+    };
+    const fetchChunk = async (chunk) => {
+      const ctrl = new AbortController();
+      speakCtrls.add(ctrl);
+      try {
+        const res = await fetch("/api/reader/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ engine: engine, text: chunk.text }),
+          signal: ctrl.signal,
+        });
+        if (!res.ok) {
+          let msg = "Read aloud failed (" + res.status + ").";
+          try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) {}
+          throw new Error(msg);
+        }
+        return await res.blob();
+      } finally {
+        speakCtrls.delete(ctrl);
+      }
+    };
+    const playChunk = (blob, chunk) => new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.preload = "auto";
+      speakAudio = audio;
+      speakUrl = url;
+      let timer = 0, done = false;
+      const cleanup = () => {
+        clearInterval(timer);
+        if (speakAudio === audio) speakAudio = null;
+        if (speakUrl === url) speakUrl = "";
+        try { URL.revokeObjectURL(url); } catch (e) {}
+      };
+      const ok = () => { if (done) return; done = true; cleanup(); resolve(); };
+      const bad = (err) => { if (done) return; done = true; cleanup(); reject(err); };
+      audio.onended = ok;
+      audio.onerror = () => bad(new Error("The speech audio could not play."));
+      const tick = () => {
+        if (done || seq !== speakSeq || typeof spoken !== "function") return;
+        const dur = Number(audio.duration);
+        if (!isFinite(dur) || dur <= 0) return;
+        const frac = Math.min(1, Math.max(0, Number(audio.currentTime) / dur));
+        const pos = chunk.start + frac * (chunk.end - chunk.start);
+        const hit = wordAt(words, pos);
+        if (hit) spoken(hit[0], hit[1]);
+      };
+      audio.onloadedmetadata = () => {
+        clearInterval(timer);
+        timer = setInterval(tick, 80);
+      };
+      audio.play().then(() => {
+        if (!timer && isFinite(audio.duration) && audio.duration > 0) {
+          timer = setInterval(tick, 80);
+        }
+      }).catch((err) => bad(err));
+    });
+    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    try {
+      let next = fetchChunk(chunks[0]);
+      next.catch(() => {});
+      for (let i = 0; i < chunks.length; i++) {
+        const blob = await next;
+        if (seq !== speakSeq) return;
+        next = i + 1 < chunks.length ? fetchChunk(chunks[i + 1]) : null;
+        if (next) next.catch(() => {});
+        await playChunk(blob, chunks[i]);
+        if (seq !== speakSeq) return;
+      }
+      finish();
+    } catch (err) {
+      if (seq !== speakSeq) return;
+      fail(err);
+    }
+  }
+
+  // `spoken(start, end)` paints the word being read; -1 clears it. Dictionary
+  // pronunciations pass no `spoken`, so only read-aloud marks the page.
+  function speakText(text, onDone, spoken) {
+    const clean = String(text || "").replace(/\s+/g, " ").trim();
+    if (!clean) { toast("Select some text first."); return; }
+    const engine = ttsEngine();
+    if (engine === "browser" && !("speechSynthesis" in window)) {
+      toast("This browser cannot read aloud.");
+      return;
+    }
+    const seq = ++speakSeq;
+    cancelSpeech();
+    speaking = 1;
+    if (engine === "browser") speakBrowser(clean, seq, onDone, spoken);
+    else speakServer(engine, clean, seq, onDone, spoken);
   }
 
   function toggleListen() {
@@ -7715,9 +7888,10 @@
     const m = prefs().ascroll;
     return (m === "page" || m === "pixel") ? m : "line";
   }
+  // (speed level 1-30; see autoTick and autoPageMs)
   function autoLevel() {
     const n = Number(prefs().autospeed);
-    return Math.min(10, Math.max(1, Number.isFinite(n) && n > 0 ? Math.round(n) : 4));
+    return Math.min(30, Math.max(1, Number.isFinite(n) && n > 0 ? Math.round(n) : 4));
   }
   function autoModeLabel(m) {
     return m === "page" ? "Page" : m === "pixel" ? "Pixels" : "Line";
@@ -7753,7 +7927,7 @@
   }
   function setAutoLevel(v) {
     const p = prefs();
-    p.autospeed = Math.min(10, Math.max(1, Math.round(v)));
+    p.autospeed = Math.min(30, Math.max(1, Math.round(v)));
     savePrefs(p);
     syncSetPanel(p);
     syncAutoBar();
@@ -7832,7 +8006,9 @@
     return false;
   }
   function autoPageMs() {
-    return Math.max(1500, 8000 - autoLevel() * 600);
+    const lvl = autoLevel();
+    if (lvl <= 10) return Math.max(1500, 8000 - lvl * 600);
+    return Math.max(350, 2000 - (lvl - 10) * 80);
   }
   function autoTick() {
     if (!autoOn || !M || autoPaused) return;
