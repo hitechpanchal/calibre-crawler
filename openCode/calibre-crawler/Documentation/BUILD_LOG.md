@@ -2569,3 +2569,18 @@ combination nor a fixed key`; restoring it passes.
   chapter 5, 86% of the chapter, 30% of the book. The browser reader opened
   there at the words of the Moon+ bookmark. Dry run after that: up to date.
 - **Backups.** `backups/pre-duplicate-entry-20261217/`.
+
+## Phase 119 - Batch 112: find bookmark words Moon+ joins (2026-12-17)
+- **Problem.** Bookmark 1824 in `b0c11b:1360` was reported "not found". Moon+
+  stores its words as "Four THE CASE OF THE PERFECT MAID   Oh, if you please".
+  The chapter text has a drop cap and spaced small caps:
+  "Four T HE C ASE OF THE P ERFECT M AID O h, if you please".
+- **Fix.** `find_words()` keeps the plain search first. If it fails, it
+  searches again with letters and digits only, then maps the hit back to the
+  chapter text. `_squeeze()` and `_squeezed_chapter()` do the mapping.
+- **Tests.** The words now land at chapter 8 "4 The Case of the Perfect Maid"
+  at 0.0%. Live sync added fold 1824 (chapter 8, preview "Four THE CASE OF THE
+  PERFECT MAID Oh, if you please, madam,"). The run ends with "not found 0".
+- **Note.** Two other bookmarks, `1797402665450` and `1797403452232`, sit at
+  the same place. Sync still swaps them on each run and prints one fold line.
+- **Backups.** `backups/pre-bookmark1824-20261217/`.

@@ -294,11 +294,33 @@ def parse_position(path) -> dict | None:
             "stamp": f"{stat.st_mtime_ns}:{stat.st_size}"}
 
 
+def _squeeze(text: str):
+    """Lowercase letters and digits only, with each one's place in the text."""
+    chars: list[str] = []
+    places: list[int] = []
+    for i, ch in enumerate(text):
+        low = ch.lower()
+        if low.isalnum():
+            chars.append(low)
+            places.append(i)
+    return "".join(chars), places
+
+
+def _squeezed_chapter(chapter: dict):
+    cached = chapter.get("_squeezed")
+    if not cached:
+        cached = _squeeze(chapter.get("text") or "")
+        chapter["_squeezed"] = cached
+    return cached
+
+
 def find_words(chapters: list[dict], words: str):
     """The chapter and the place that holds these words, or (None, -1).
 
     A snippet can stop in the middle of its last word, so the search drops
-    that word and tries again.
+    that word and tries again. Moon+ removes some spaces the book has, such as
+    a drop cap and spaced small caps, so a second search ignores spaces and
+    punctuation. Its byte place is then turned back into the chapter text.
     """
     probe = words
     while len(probe.split()) >= 4 and len(probe) >= 12:
@@ -307,6 +329,13 @@ def find_words(chapters: list[dict], words: str):
             at = chapter["text"].lower().find(low)
             if at >= 0:
                 return chapter, at
+        squeezed = _squeeze(probe)[0]
+        if len(squeezed) >= 8:
+            for chapter in chapters:
+                text_sq, places = _squeezed_chapter(chapter)
+                hit = text_sq.find(squeezed)
+                if hit >= 0:
+                    return chapter, places[hit]
         probe = " ".join(probe.split()[:-1])
     return None, -1
 

@@ -1002,3 +1002,4 @@ Last checked: 2026-12-01.
 | Collapse button color | done | `.d-collapse` uses `--accent` fill and `--accent-ink` text; hover uses `--btn-hover`; `sw.js` is at `cc-shell-v176` |
 | Moon+ chapter numbers follow the contents list | done | `_flat_toc()`, `_moon_to_chapter_n()`, `_chapter_n_to_moon()` in `moon_import.py`; `moon_pos.v = 2` re-reads old places once; live sync and reader check passed; `BUILD_LOG` Phase 117 |
 | Moon+ copy choice | done | `sync_all()` picks the entry by newest bookmark/highlight, then library file name, then file time; `b0c11b:1360` now uses "Other Stor" (chapter 5, 86% of chapter, 30% book); checked in browser; `BUILD_LOG` Phase 118 |
+| Bookmark 1824 found | done | `find_words()` tries a letters-and-digits search when the plain search fails, for drop caps and small caps; fold 1824 added at chapter 8; sync ends with "not found 0"; `BUILD_LOG` Phase 119 |
