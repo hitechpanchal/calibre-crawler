@@ -2665,3 +2665,30 @@ combination nor a fixed key`; restoring it passes.
   stop hid the bar and turned off the listen button. State and `.po` restored
   after the test.
 - **Backups.** `backups/pre-focus-ttsbar-20261217/`.
+
+## Phase 124 - TTS sync, start point, voices and menu (2026-12-17)
+
+- **Speaker menu.** Read aloud controls moved to the speaker icon dropdown:
+  start/stop, engine select and voice select. The old Read aloud settings
+  section is removed. Keyboard `L` still starts and stops reading.
+- **Voices.** Each engine has its own saved voice list (`ttsvoice_edge`,
+  `ttsvoice_kokoro`, `ttsvoice_azure`). The chosen voice is sent to
+  `/api/reader/tts`.
+- **Start and jump.** TTS starts from the first visible word in the current
+  view, not at chapter start. A click on a word sets the start point; a click
+  while reading jumps to that word.
+- **Follow the page.** When the spoken word leaves the screen, page layout
+  turns the page and continuous layout scrolls one screen ahead.
+- **Highlight sync.** Edge TTS returns WordBoundary timings in `X-TTS-Timing`.
+  The client maps each timed word to the page and highlights it with an rAF
+  ticker. Other engines use the same ticker with a small lead.
+- **Kokoro.** Server Kokoro pieces are shorter (about 200 chars) to stay under
+  the model token limit. The client retries one failed chunk and keeps
+  prefetching the next chunk.
+- **Tests.** `node --check js/reader-main.js` and `python -m py_compile`
+  passed. Browser: menu opened with engine and voices, voice choice changed,
+  TTS started from the visible view, click jumped to a clicked word, page
+  layout turned the page after the last visible word, Kokoro played first and
+  second chunks without stopping. Edge timing header returned word times.
+  State and `.po` restored after the test.
+- **Backups.** `backups/pre-tts-fixes-20261217/`.

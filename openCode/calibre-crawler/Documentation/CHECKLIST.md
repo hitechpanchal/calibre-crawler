@@ -1045,3 +1045,17 @@ Last checked: 2026-12-01.
 | Cassette bar for TTS when invoked | done | `#ttsbar` with pause/continue and stop, engine label and reels; checked in browser |
 | Cache | done | `sw.js` is at `cc-shell-v180` |
 | Backups | done | `backups/pre-focus-ttsbar-20261217/` |
+
+## Batch 117 - TTS highlight, voices, menu, start and follow (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Highlight follows speech | done | Edge WordBoundary `X-TTS-Timing` header; rAF ticker in `speakServer` |
+| Choose voice per engine | done | `ttsvoice_edge` / `ttsvoice_kokoro` / `ttsvoice_azure` prefs and voice select |
+| Scroll after last word on screen | done | `ttsFollow()` turns page or scrolls one screen; checked in browser |
+| Kokoro stops after few words | done | shorter Kokoro pieces (200 chars), chunk retry; checked first two chunks in browser |
+| Move TTS controls to speaker menu | done | `#ttswrap` / `#ttsmenu`; old settings row removed |
+| Start from current view | done | `firstVisibleChar()` in `toggleListen()`; checked in browser |
+| Click to choose start / jump | done | page click listener sets start or restarts at clicked word; checked in browser |
+| Cache | done | `sw.js` is at `cc-shell-v181` |
+| Backups | done | `backups/pre-tts-fixes-20261217/` |

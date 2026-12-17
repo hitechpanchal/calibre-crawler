@@ -62,7 +62,7 @@ def _azure_creds() -> tuple[str, str]:
 
 
 def synthesize(engine: str, text: str, voice: str = "", speed: float = 1.0):
-    """Return (audio bytes, content type) for one short piece of text."""
+    """Return (audio bytes, content type, word timing or None)."""
     engine = str(engine or "edge").strip().lower()
     if engine not in ENGINES or engine == "browser":
         raise TTSError("Choose Edge, Kokoro or Azure for server speech.")
@@ -74,7 +74,7 @@ def synthesize(engine: str, text: str, voice: str = "", speed: float = 1.0):
     return _azure(clean, _voice("azure", voice))
 
 
-def _edge(text: str, voice: str, speed: float) -> tuple[bytes, str]:
+def _edge(text: str, voice: str, speed: float) -> tuple[bytes, str, list]:
     try:
         import edge_tts
     except Exception as exc:
@@ -82,21 +82,29 @@ def _edge(text: str, voice: str, speed: float) -> tuple[bytes, str]:
     pct = int(round((float(speed or 1.0) - 1.0) * 100))
     rate = ("%+d%%" % max(-50, min(100, pct)))
 
-    async def run() -> bytes:
-        comm = edge_tts.Communicate(text, voice, rate=rate)
+    async def run():
+        comm = edge_tts.Communicate(text, voice, rate=rate, boundary="WordBoundary")
         audio = bytearray()
+        words = []
         async for chunk in comm.stream():
-            if chunk.get("type") == "audio":
+            kind = chunk.get("type")
+            if kind == "audio":
                 audio.extend(chunk.get("data") or b"")
-        return bytes(audio)
+            elif kind == "WordBoundary":
+                words.append({
+                    "t": round(float(chunk.get("offset") or 0) / 1e7, 3),
+                    "d": round(float(chunk.get("duration") or 0) / 1e7, 3),
+                    "w": str(chunk.get("text") or ""),
+                })
+        return bytes(audio), words
 
     try:
-        data = asyncio.run(run())
+        data, words = asyncio.run(run())
     except Exception as exc:
         raise TTSError("Edge TTS failed: " + str(exc)[:160]) from exc
     if not data:
         raise TTSError("Edge TTS returned no audio.")
-    return data, "audio/mpeg"
+    return data, "audio/mpeg", words
 
 
 _kokoro_model = None
@@ -120,18 +128,19 @@ def _get_kokoro():
     return _kokoro_model
 
 
-def _kokoro(text: str, voice: str, speed: float) -> tuple[bytes, str]:
+def _kokoro(text: str, voice: str, speed: float) -> tuple[bytes, str, None]:
     model = _get_kokoro()
     speed = max(0.5, min(1.6, float(speed or 1.0)))
-    # Kokoro reads best in short passages, so split long text at sentence ends.
+    # Kokoro has a token limit per call. Keep each call short so the model
+    # never cuts off the end of a sentence.
     parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", text) if p.strip()]
     chunks: list[str] = []
     cur = ""
     for p in parts or [text]:
-        while len(p) > 400:
-            cut = p.rfind(" ", 0, 400)
-            if cut < 80:
-                cut = 400
+        while len(p) > 200:
+            cut = p.rfind(" ", 0, 200)
+            if cut < 60:
+                cut = 200
             if cur:
                 chunks.append(cur)
                 cur = ""
@@ -139,7 +148,7 @@ def _kokoro(text: str, voice: str, speed: float) -> tuple[bytes, str]:
             p = p[cut:].strip()
         if not p:
             continue
-        if cur and len(cur) + 1 + len(p) > 420:
+        if cur and len(cur) + 1 + len(p) > 220:
             chunks.append(cur)
             cur = p
         else:
@@ -169,10 +178,10 @@ def _kokoro(text: str, voice: str, speed: float) -> tuple[bytes, str]:
         w.setsampwidth(2)
         w.setframerate(int(sample_rate))
         w.writeframes((np.clip(samples, -1.0, 1.0) * 32767).astype(np.int16).tobytes())
-    return buf.getvalue(), "audio/wav"
+    return buf.getvalue(), "audio/wav", None
 
 
-def _azure(text: str, voice: str, speed: float = 1.0) -> tuple[bytes, str]:
+def _azure(text: str, voice: str, speed: float = 1.0) -> tuple[bytes, str, None]:
     key, region = _azure_creds()
     if not key or not region:
         raise TTSError("Azure TTS needs AZURE_SPEECH_KEY and AZURE_SPEECH_REGION "
@@ -209,4 +218,4 @@ def _azure(text: str, voice: str, speed: float = 1.0) -> tuple[bytes, str]:
         raise TTSError("Azure TTS failed: " + str(exc)[:160]) from exc
     if not data:
         raise TTSError("Azure TTS returned no audio.")
-    return data, "audio/mpeg"
+    return data, "audio/mpeg", None

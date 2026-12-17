@@ -1477,6 +1477,25 @@
   /* ---- hide the now-redundant prev/next toolbar nav ---- */
   .nav{display:none}
 
+  /* ---- read-aloud dropdown ---- */
+  #ttswrap{position:relative;display:inline-block}
+  #ttsmenu{position:absolute;right:0;top:38px;width:300px;max-width:calc(100vw - 24px);
+    background:var(--panel);color:var(--text);font-family:var(--ui);
+    border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
+    padding:10px 10px 8px;z-index:45;text-align:left}
+  #ttsmenu[hidden]{display:none}
+  .ttsmtitle{font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--muted);margin:0 2px 8px}
+  #ttsgo{display:block;width:100%;padding:8px 10px;margin:0 0 8px;border-radius:8px;
+    border:1px solid var(--btn-line,var(--accent));background:var(--btn-bg,var(--accent));
+    color:var(--btn-ink,var(--accent-ink,#111));font:600 13px var(--ui);cursor:pointer}
+  #ttsgo:hover{background:var(--btn-hover,var(--accent))}
+  #ttsmenu .setrow{display:flex;align-items:center;justify-content:space-between;
+    gap:8px;padding:4px 2px;font-size:12.5px}
+  #ttsmenu select{max-width:190px;height:27px;font-size:12px;color:var(--text);
+    background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:0 4px}
+  .ttsmhint{font-size:11px;line-height:1.35;color:var(--muted);margin:6px 2px 0}
+
   /* ---- text settings dropdown ---- */
   #textset{position:relative;display:inline-block}
   #textsetmenu{position:absolute;right:0;top:38px;width:322px;max-width:calc(100vw - 24px);
@@ -1502,7 +1521,7 @@
      springy ease of the pen (codepen.io/kkrueger/pen/jOrYaM). */
   @keyframes dropIn{from{opacity:0;transform:translateY(-8px)}
     to{opacity:1;transform:none}}
-  :is(#settings,#themepanel,#appthemepanel,#textsetmenu,#pagesetmenu,#lightpop,#expmenu):not([hidden]) > *{
+  :is(#settings,#themepanel,#appthemepanel,#textsetmenu,#pagesetmenu,#ttsmenu,#lightpop,#expmenu):not([hidden]) > *{
     animation:dropIn .28s cubic-bezier(.73,.32,.34,1.18) both}
   :is(#settings,#themepanel,#appthemepanel,#textsetmenu,#pagesetmenu,#lightpop,#expmenu):not([hidden]) > :nth-child(2){animation-delay:.03s}
   :is(#settings,#themepanel,#appthemepanel,#textsetmenu,#pagesetmenu,#lightpop,#expmenu):not([hidden]) > :nth-child(3){animation-delay:.06s}
@@ -1510,7 +1529,7 @@
   :is(#settings,#themepanel,#appthemepanel,#textsetmenu,#pagesetmenu,#lightpop,#expmenu):not([hidden]) > :nth-child(5){animation-delay:.12s}
   :is(#settings,#themepanel,#appthemepanel,#textsetmenu,#pagesetmenu,#lightpop,#expmenu):not([hidden]) > :nth-child(6){animation-delay:.15s}
   @media (prefers-reduced-motion:reduce){
-    :is(#settings,#themepanel,#appthemepanel,#textsetmenu,#pagesetmenu,#lightpop,#expmenu):not([hidden]) > *{animation:none}}
+    :is(#settings,#themepanel,#appthemepanel,#textsetmenu,#pagesetmenu,#ttsmenu,#lightpop,#expmenu):not([hidden]) > *{animation:none}}
     border-radius:6px}
 
   /* ---- spritz stage: red optimum-recognition letter, fixed pivot ---- */
@@ -1822,7 +1841,7 @@
   html.pdfmode #textset,html.pdfmode #pageset,html.pdfmode #face,html.pdfmode #flow,
   html.pdfmode #cols,html.pdfmode #feel,html.pdfmode #align,html.pdfmode #autobtn,
   html.pdfmode #autospeed,html.pdfmode #spritzbtn,html.pdfmode #focusbtn,
-  html.pdfmode #calibopenbtn,html.pdfmode #listen{display:none!important}
+  html.pdfmode #calibopenbtn,html.pdfmode #listen,html.pdfmode #ttswrap{display:none!important}
 
   html[data-apptheme="apricot-avalanche-light"]{  --app-ui:"Source Serif 4",Georgia,serif; --app-bg:#dcc8ab; --app-panel:#EFE6D9; --app-panel2:#E8DBC8; --app-line:#C2AF96; --app-text:#4b5564; --app-muted:#545557; --app-dim:#565451; --app-accent:#F7882F; --app-accent-soft:#E1BC94; --app-accent-line:#E7AE79; --app-accent-ink:#0B0C0D; --app-press-bg:#E1BC94; --app-press-text:#7d3e0b; --app-btn-bg:#F7882F; --app-btn-ink:#0B0C0D; --app-btn-hover:#F99E56; --app-btn-line:#F7882F; --app-link:#7e4518; --app-hover:#E8DBC8; --app-sel:#E8DBC8; --app-sel-line:#E7AE79; --app-thumb:#C2AF96; --app-shadow:0 1px 4px rgba(0,0,0,.14); --app-head-bg:#F7882F; --app-head-text:#0B0C0D; --app-head-dim:#543318; --app-head-item:rgba(255,255,255,0.09); --app-head-item-line:rgba(255,255,255,0.24); --app-search-bg:#EFE6D9; --app-search-text:#5b687a; --app-tag-bg:#e8dbc9; --app-tag-text:#606163; --app-tag-line:#C2AF96; --app-chip-bg:#E1BC94; --app-chip-text:#7d3e0b; --app-chip-line:#E7AE79; --app-badge-bg:#e8dbc9; --app-badge-text:#606163; --app-badge-line:#C2AF96; --app-overlay:rgba(0,0,0,.55); --app-scroll:#C2AF96; --app-scroll-hover:#887A69; --app-err-text:#a32404; --app-row-line:#CFBBA0;}
   html[data-apptheme="apricot-avalanche-dark"]{  --app-ui:"Roboto",sans-serif; --app-bg:#6B7A8F; --app-panel:#748296; --app-panel2:#6F7E92; --app-line:#808D9F; --app-text:#090807; --app-muted:#090908; --app-dim:#080808; --app-accent:#F7C331; --app-accent-soft:#84877E; --app-accent-line:#AA9B65; --app-accent-ink:#0B0C0D; --app-press-bg:#85887f; --app-press-text:#231e0f; --app-btn-bg:#F7C331; --app-btn-ink:#0B0C0D; --app-btn-hover:#F9CE58; --app-btn-line:#F7C331; --app-link:#0a0802; --app-hover:#6F7E92; --app-sel:#84877E; --app-sel-line:#AA9B65; --app-thumb:#808D9F; --app-shadow:0 2px 10px rgba(0,0,0,.55); --app-head-bg:#F7C331; --app-head-text:#0B0C0D; --app-head-dim:#65521d; --app-head-item:rgba(255,255,255,0.06); --app-head-item-line:rgba(255,255,255,0.14); --app-search-bg:#748296; --app-search-text:#181613; --app-tag-bg:#6F7E92; --app-tag-text:#121110; --app-tag-line:#808D9F; --app-chip-bg:#85887f; --app-chip-text:#231e0f; --app-chip-line:#AA9B65; --app-badge-bg:#6F7E92; --app-badge-text:#121110; --app-badge-line:#808D9F; --app-overlay:rgba(0,0,0,.72); --app-scroll:#808D9F; --app-scroll-hover:#9C9EA2; --app-err-text:#0e0706; --app-row-line:#768497;}
@@ -1936,11 +1955,27 @@
       </button>
       <div id="pagesetmenu" hidden></div>
     </div>
-    <button id="listen" title="Read this page aloud (L)" aria-label="Read aloud"
-            aria-pressed="false">
-      <svg viewBox="0 0 24 24"><path d="M4 10v4h3l4 4V6L7 10H4z"/>
-        <path d="M15.5 9a4 4 0 010 6"/><path d="M18 6.5a8 8 0 010 11"/></svg>
-    </button>
+    <div id="ttswrap">
+      <button id="listen" title="Read aloud" aria-label="Read aloud"
+              aria-haspopup="true" aria-expanded="false" aria-pressed="false">
+        <svg viewBox="0 0 24 24"><path d="M4 10v4h3l4 4V6L7 10H4z"/>
+          <path d="M15.5 9a4 4 0 010 6"/><path d="M18 6.5a8 8 0 010 11"/></svg>
+      </button>
+      <div id="ttsmenu" hidden role="dialog" aria-label="Read aloud settings">
+        <div class="ttsmtitle">Read aloud</div>
+        <button id="ttsgo" type="button" title="Start or stop read aloud (L)">Read aloud</button>
+        <label class="setrow"><span>Engine</span>
+          <select id="ttsengine" title="Read-aloud engine">
+            <option value="edge">Edge TTS (online, free)</option>
+            <option value="kokoro">Kokoro (local, free)</option>
+            <option value="azure">Azure TTS (key needed)</option>
+            <option value="browser">Browser voice</option>
+          </select></label>
+        <label class="setrow"><span>Voice</span>
+          <select id="ttsvoice" title="Read-aloud voice"></select></label>
+        <div class="ttsmhint">Click a word on the page to start there. Click again to jump. Space pauses in the bar.</div>
+      </div>
+    </div>
     <button id="autobtn" title="Auto-scroll this page (A)" aria-label="Auto-scroll"
             aria-pressed="false">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v7"/>

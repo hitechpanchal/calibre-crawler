@@ -93,6 +93,60 @@
     function prefs() {
     try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { return {}; }
   }
+  const TTS_VOICES = {
+    edge: [
+      ["en-US-AriaNeural", "Aria (US, female)"],
+      ["en-US-GuyNeural", "Guy (US, male)"],
+      ["en-US-JennyNeural", "Jenny (US, female)"],
+      ["en-US-EmmaNeural", "Emma (US, female)"],
+      ["en-GB-SoniaNeural", "Sonia (UK, female)"],
+      ["en-GB-RyanNeural", "Ryan (UK, male)"],
+      ["en-IN-NeerjaNeural", "Neerja (India, female)"],
+      ["en-IN-PrabhatNeural", "Prabhat (India, male)"],
+      ["hi-IN-SwaraNeural", "Swara (Hindi, female)"],
+      ["hi-IN-MadhurNeural", "Madhur (Hindi, male)"]
+    ],
+    kokoro: [
+      ["af_heart", "Heart (US, female)"],
+      ["af_bella", "Bella (US, female)"],
+      ["af_sarah", "Sarah (US, female)"],
+      ["af_nicole", "Nicole (US, female)"],
+      ["am_adam", "Adam (US, male)"],
+      ["am_michael", "Michael (US, male)"],
+      ["bf_emma", "Emma (UK, female)"],
+      ["bm_george", "George (UK, male)"]
+    ],
+    azure: [
+      ["en-US-AriaNeural", "Aria (US, female)"],
+      ["en-US-GuyNeural", "Guy (US, male)"],
+      ["en-US-JennyNeural", "Jenny (US, female)"],
+      ["en-US-DavisNeural", "Davis (US, male)"],
+      ["en-GB-SoniaNeural", "Sonia (UK, female)"],
+      ["en-GB-RyanNeural", "Ryan (UK, male)"],
+      ["en-IN-NeerjaNeural", "Neerja (India, female)"],
+      ["en-IN-PrabhatNeural", "Prabhat (India, male)"],
+      ["hi-IN-SwaraNeural", "Swara (Hindi, female)"],
+      ["hi-IN-MadhurNeural", "Madhur (Hindi, male)"]
+    ],
+    browser: [["", "Automatic"]]
+  };
+  function ttsVoiceKey(engine) { return "ttsvoice_" + engine; }
+  function syncTtsVoiceOptions(p) {
+    const sel = $("ttsvoice");
+    if (!sel) return;
+    const q = p || prefs();
+    const engine = ["edge", "kokoro", "azure", "browser"].includes(q.ttsengine)
+      ? q.ttsengine : "edge";
+    const opts = TTS_VOICES[engine] || TTS_VOICES.edge;
+    const key = opts.map((o) => o[0]).join("|");
+    if (sel.dataset.opts !== key) {
+      sel.innerHTML = opts.map(([v, t]) =>
+        `<option value="${v}">${t}</option>`).join("");
+      sel.dataset.opts = key;
+    }
+    const current = q[ttsVoiceKey(engine)] || opts[0][0];
+    sel.value = opts.some((o) => o[0] === current) ? current : opts[0][0];
+  }
   const APP_THEMES = {
     light: { name: "Light", glyph: "☀", group: "Classic", colors: ["#EAEDED", "#FF9900", "#0F1111"] },
     dark: { name: "Dark", glyph: "☾", group: "Classic", colors: ["#0F1111", "#FF9900", "#E7E9EC"] },
@@ -1095,6 +1149,7 @@
      ["#appthemewrap", "appthemepanel", "appthemebtn"],
      ["#textset", "textsetmenu", "textbtn"],
      ["#pageset", "pagesetmenu", "pagebtn"],
+     ["#ttswrap", "ttsmenu", "listen"],
      ["#findwrap", "findpanel", "findbtn"],
      ["#lightwrap", "lightpop", "lightbtn"]].forEach(([wrap, menu, btn]) => {
       if (keep === wrap) return;
@@ -1131,6 +1186,7 @@
     set("swiftbg", swiftBG(p));
     set("ttsengine", (["edge", "kokoro", "azure", "browser"].includes(p.ttsengine)
       ? p.ttsengine : "edge"));
+    syncTtsVoiceOptions(p);
     set("bgTexture", p.bgTexture === "custom" ? "custom"
       : (TEXTURES[p.bgTexture] ? p.bgTexture : ""));
     if ($("bgimagerow")) $("bgimagerow").hidden = p.bgTexture !== "custom";
@@ -1757,14 +1813,6 @@
       ["hitechblack", "Hi-tech black"]],
       "The surface the Swift speed reader sits on"));
 
-    add(heading("Read aloud"));
-    add(pickRow("Read-aloud engine", "ttsengine", [
-      ["edge", "Edge TTS (natural, online, free)"],
-      ["kokoro", "Kokoro (local, free)"],
-      ["azure", "Azure TTS (key needed)"],
-      ["browser", "Browser voice"]],
-      "Voice engine for Read aloud (L)"));
-
     add(heading("Bookmark fold"));
     add(pickRow("Fold colour", "foldcolor", [["red", "Red"], ["gold", "Gold"],
       ["teal", "Teal"], ["plum", "Plum"], ["custom", "Custom…"]],
@@ -1880,7 +1928,6 @@
     pick("width", "width");
     pick("speedstyle", "speedstyle");
     pick("swiftbg", "swiftbg");
-    pick("ttsengine", "ttsengine");
     pick("bgTexture", "bgTexture");
     pick("bgBlend", "bgBlend");
     pick("sidePos", "sidePos");
@@ -5905,7 +5952,7 @@
   };
   $("flow").onchange = (e) => setFlow(e.target.value);
   $("autobtn").onclick = () => setAuto(!autoOn);
-  $("listen").onclick = () => toggleListen();
+  $("listen").onclick = () => toggleTtsMenu();
   ["wheel", "mousedown", "touchstart"].forEach((ev) =>
     scroller.addEventListener(ev, () => { if (autoOn) setAuto(false); }, { passive: true }));
   $("scard").onclick = () => flipCard();
@@ -7621,6 +7668,7 @@
   let speaking = 0, speakSeq = 0;
   let speakAudio = null, speakUrl = "";
   let ttsPaused = false, ttsWaiters = [];
+  let ttsClickNode = null, ttsLastAdvance = -1;
   const speakCtrls = new Set();
 
   function ttsEngine() {
@@ -7632,27 +7680,47 @@
     return e === "kokoro" ? "Kokoro" : e === "azure" ? "Azure TTS"
       : e === "browser" ? "Browser voice" : "Edge TTS";
   }
+  function ttsVoiceFor(engine) {
+    const opts = TTS_VOICES[engine] || TTS_VOICES.edge;
+    const v = prefs()[ttsVoiceKey(engine)];
+    return opts.some((o) => o[0] === v) ? v : opts[0][0];
+  }
+  function toggleTtsMenu(force) {
+    const menu = $("ttsmenu"), btn = $("listen");
+    if (!menu || !btn) return;
+    const show = force === undefined ? menu.hidden : !!force;
+    menu.hidden = !show;
+    btn.setAttribute("aria-expanded", show ? "true" : "false");
+    if (show) {
+      closeOtherPanels("#ttswrap");
+      syncTtsVoiceOptions();
+      syncTtsBar();
+    }
+  }
   function waitTtsResume() {
     if (!ttsPaused) return Promise.resolve();
     return new Promise((resolve) => ttsWaiters.push(resolve));
   }
   function syncTtsBar() {
     const bar = $("ttsbar");
-    if (!bar) return;
     const on = !!speaking;
-    bar.hidden = !on;
-    bar.classList.toggle("paused", on && ttsPaused);
-    document.body.classList.toggle("tts-on", on);
-    const meta = $("ttsmeta");
-    if (meta) meta.textContent = ttsEngineLabel();
-    const state = $("ttsstate");
-    if (state) state.textContent = ttsPaused ? "Paused" : "Read aloud";
-    const play = $("ttplay");
-    if (play) {
-      play.textContent = ttsPaused ? "▶" : "⏸";
-      play.title = ttsPaused ? "Continue read aloud" : "Pause read aloud";
-      play.setAttribute("aria-label", ttsPaused ? "Continue" : "Pause");
+    if (bar) {
+      bar.hidden = !on;
+      bar.classList.toggle("paused", on && ttsPaused);
+      const meta = $("ttsmeta");
+      if (meta) meta.textContent = ttsEngineLabel();
+      const state = $("ttsstate");
+      if (state) state.textContent = ttsPaused ? "Paused" : "Read aloud";
+      const play = $("ttplay");
+      if (play) {
+        play.textContent = ttsPaused ? "▶" : "⏸";
+        play.title = ttsPaused ? "Continue read aloud" : "Pause read aloud";
+        play.setAttribute("aria-label", ttsPaused ? "Continue" : "Pause");
+      }
     }
+    document.body.classList.toggle("tts-on", on);
+    const go = $("ttsgo");
+    if (go) go.textContent = on ? "Stop read aloud" : "Read aloud";
   }
   function toggleTtsPause() {
     if (!speaking) return;
@@ -7702,8 +7770,7 @@
     clearSpoken();
     cancelSpeech();
     syncTtsBar();
-    markToggle($("listen"), false, "Read this page aloud (L)",
-      "Read this page aloud (L)");
+    markToggle($("listen"), false, "Read aloud (L)", "Read aloud (L)");
   }
 
   // The page's words flattened with every run of whitespace as one space, so a
@@ -7768,6 +7835,99 @@
     return null;
   }
 
+  function caretAt(x, y) {
+    let node = null, offset = 0;
+    try {
+      if (document.caretPositionFromPoint) {
+        const p = document.caretPositionFromPoint(x, y);
+        if (p) { node = p.offsetNode; offset = p.offset; }
+      } else if (document.caretRangeFromPoint) {
+        const r = document.caretRangeFromPoint(x, y);
+        if (r) { node = r.startContainer; offset = r.startOffset; }
+      }
+    } catch (e) {}
+    if (!node || node.nodeType !== 3) return null;
+    if (!page.contains(node)) return null;
+    return { node: node, offset: offset };
+  }
+
+  function charIndexForNode(index, node, offset) {
+    let best = -1, bestOff = Infinity;
+    for (let i = 0; i < index.chars.length; i++) {
+      const c = index.chars[i];
+      if (c.node === node && c.offset >= offset && c.offset < bestOff) {
+        bestOff = c.offset;
+        best = i;
+      }
+    }
+    if (best < 0) {
+      for (let i = 0; i < index.chars.length; i++) {
+        if (index.chars[i].node === node) { best = i; break; }
+      }
+    }
+    return best;
+  }
+
+  function charIndexAtPoint(index, x, y) {
+    const at = caretAt(x, y);
+    if (!at) return -1;
+    return charIndexForNode(index, at.node, at.offset);
+  }
+
+  function wordStartAt(index, pos) {
+    const t = index.text;
+    if (!t) return 0;
+    let s = Math.max(0, Math.min(t.length - 1, pos));
+    while (s > 0 && /\S/.test(t.charAt(s - 1))) s--;
+    while (s < t.length && /\s/.test(t.charAt(s))) s++;
+    return s;
+  }
+
+  // First word in the current view. TTS starts there, not at chapter start.
+  function firstVisibleChar(index) {
+    const sr = scroller.getBoundingClientRect();
+    if (!sr.width || !sr.height) return 0;
+    const bottom = Math.min(sr.bottom - 4, sr.top + 260);
+    for (let y = sr.top + 6; y < bottom; y += 16) {
+      for (let x = sr.left + 4; x < sr.right - 4; x += 16) {
+        const i = charIndexAtPoint(index, x, y);
+        if (i >= 0) return wordStartAt(index, i);
+      }
+    }
+    return 0;
+  }
+
+  // Keep the spoken word on screen. In page layout this turns the page; in
+  // continuous layout it scrolls one screen ahead.
+  function ttsFollow(index, start, end) {
+    if (!index || start < 0 || !index.chars[start] || start === ttsLastAdvance) return;
+    const a = index.chars[start];
+    const b = index.chars[Math.min(index.chars.length - 1, Math.max(start, end - 1))] || a;
+    let r;
+    try {
+      const range = document.createRange();
+      range.setStart(a.node, a.offset);
+      range.setEnd(b.node, b.offset + 1);
+      r = range.getBoundingClientRect();
+    } catch (e) { return; }
+    if (!r || (!r.width && !r.height)) return;
+    const sr = scroller.getBoundingClientRect();
+    if (spread) {
+      if (r.left > sr.right - 24 || r.right < sr.left + 8) {
+        ttsLastAdvance = start;
+        step(1);
+      }
+      return;
+    }
+    if (r.bottom > sr.bottom - 24) {
+      ttsLastAdvance = start;
+      scroller.scrollBy({ top: scroller.clientHeight * 0.82, behavior: "smooth" });
+    } else if (r.top < sr.top + 8) {
+      ttsLastAdvance = start;
+      scroller.scrollBy({ top: -scroller.clientHeight * 0.82, behavior: "smooth" });
+    }
+  }
+
   // Split the page into small requests at sentence ends, keeping each piece's
   // character range in the clean page text so the highlight follows the audio.
   function splitSpeech(clean) {
@@ -7797,7 +7957,12 @@
       add(idx, text);
     }
     if (cur) out.push(cur);
-    return out.map((c) => ({ start: c.start, end: c.end, text: c.text.trim() }));
+    return out.map((c) => {
+      const raw = c.text;
+      const lead = raw.length - raw.trimStart().length;
+      const text = raw.trim();
+      return { start: c.start + lead, end: c.start + lead + text.length, text: text };
+    });
   }
 
   function speakBrowser(clean, seq, onDone, spoken) {
@@ -7863,6 +8028,7 @@
   async function speakServer(engine, clean, seq, onDone, spoken) {
     const chunks = splitSpeech(clean);
     const words = wordsFor(clean);
+    const voice = ttsVoiceFor(engine);
     const finish = () => {
       if (seq !== speakSeq) return;
       speaking = 0;
@@ -7883,7 +8049,7 @@
         const res = await fetch("/api/reader/tts", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine: engine, text: chunk.text }),
+          body: JSON.stringify({ engine: engine, text: chunk.text, voice: voice }),
           signal: ctrl.signal,
         });
         if (!res.ok) {
@@ -7891,20 +8057,55 @@
           try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) {}
           throw new Error(msg);
         }
-        return await res.blob();
+        let timing = null;
+        const th = res.headers.get("X-TTS-Timing");
+        if (th) {
+          try {
+            const raw = atob(th);
+            const bytes = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+            timing = JSON.parse(new TextDecoder().decode(bytes));
+          } catch (e) { timing = null; }
+        }
+        return { blob: await res.blob(), timing: timing };
+      } catch (err) {
+        if (err && err.name === "AbortError") throw err;
+        // One quiet retry: a short network drop should not stop the reading.
+        const res2 = await fetch("/api/reader/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ engine: engine, text: chunk.text, voice: voice }),
+        });
+        if (!res2.ok) {
+          let msg = "Read aloud failed (" + res2.status + ").";
+          try { const j = await res2.json(); if (j && j.error) msg = j.error; } catch (e) {}
+          throw new Error(msg);
+        }
+        let timing = null;
+        const th = res2.headers.get("X-TTS-Timing");
+        if (th) {
+          try {
+            const raw = atob(th);
+            const bytes = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+            timing = JSON.parse(new TextDecoder().decode(bytes));
+          } catch (e) { timing = null; }
+        }
+        return { blob: await res2.blob(), timing: timing };
       } finally {
         speakCtrls.delete(ctrl);
       }
     };
-    const playChunk = (blob, chunk) => new Promise((resolve, reject) => {
+    const playChunk = (blob, chunk, timing) => new Promise((resolve, reject) => {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.preload = "auto";
       speakAudio = audio;
       speakUrl = url;
-      let timer = 0, done = false;
+      let raf = 0, done = false;
       const cleanup = () => {
-        clearInterval(timer);
+        cancelAnimationFrame(raf);
+        raf = 0;
         if (speakAudio === audio) speakAudio = null;
         if (speakUrl === url) speakUrl = "";
         try { URL.revokeObjectURL(url); } catch (e) {}
@@ -7913,25 +8114,58 @@
       const bad = (err) => { if (done) return; done = true; cleanup(); reject(err); };
       audio.onended = ok;
       audio.onerror = () => bad(new Error("The speech audio could not play."));
+      // Edge names every word with its start time and length, so the highlight
+      // can follow the audio exactly instead of running late.
+      let timed = null;
+      if (Array.isArray(timing) && timing.length) {
+        const list = [];
+        const t = chunk.text;
+        let search = 0;
+        for (const w of timing) {
+          const word = String(w.w || "").trim();
+          if (!word) continue;
+          let at = t.indexOf(word, search);
+          if (at < 0) at = t.toLowerCase().indexOf(word.toLowerCase(), search);
+          if (at < 0) continue;
+          list.push({
+            t: Number(w.t) || 0,
+            d: Math.max(0.05, Number(w.d) || 0.2),
+            s: chunk.start + at,
+            e: chunk.start + at + word.length,
+          });
+          search = at + word.length;
+        }
+        if (list.length >= Math.max(1, timing.length * 0.6)) timed = list;
+      }
       const tick = () => {
         if (done || seq !== speakSeq || typeof spoken !== "function") return;
+        const now = Number(audio.currentTime) || 0;
+        if (timed) {
+          let active = timed[0];
+          for (let j = 0; j < timed.length; j++) {
+            if (now + 0.02 >= timed[j].t) active = timed[j];
+            else break;
+          }
+          if (active) spoken(active.s, active.e);
+          return;
+        }
         const dur = Number(audio.duration);
         if (!isFinite(dur) || dur <= 0) return;
-        const frac = Math.min(1, Math.max(0, Number(audio.currentTime) / dur));
+        const frac = Math.min(1, Math.max(0, (now + 0.04) / dur));
         const pos = chunk.start + frac * (chunk.end - chunk.start);
         const hit = wordAt(words, pos);
         if (hit) spoken(hit[0], hit[1]);
       };
-      audio.onloadedmetadata = () => {
-        clearInterval(timer);
-        timer = setInterval(tick, 80);
+      const loop = () => {
+        if (done) return;
+        tick();
+        raf = requestAnimationFrame(loop);
       };
+      audio.onloadedmetadata = () => { if (!raf && !done) raf = requestAnimationFrame(loop); };
       const startPlay = () => {
         if (done || seq !== speakSeq) return;
         audio.play().then(() => {
-          if (!timer && isFinite(audio.duration) && audio.duration > 0) {
-            timer = setInterval(tick, 80);
-          }
+          if (!raf && !done) raf = requestAnimationFrame(loop);
         }).catch((err) => bad(err));
       };
       if (ttsPaused) waitTtsResume().then(startPlay);
@@ -7942,11 +8176,11 @@
       let next = fetchChunk(chunks[0]);
       next.catch(() => {});
       for (let i = 0; i < chunks.length; i++) {
-        const blob = await next;
+        const got = await next;
         if (seq !== speakSeq) return;
         next = i + 1 < chunks.length ? fetchChunk(chunks[i + 1]) : null;
         if (next) next.catch(() => {});
-        await playChunk(blob, chunks[i]);
+        await playChunk(got.blob, chunks[i], got.timing);
         if (seq !== speakSeq) return;
       }
       finish();
@@ -7974,207 +8208,97 @@
     if (engine === "browser") speakBrowser(clean, seq, onDone, spoken);
     else speakServer(engine, clean, seq, onDone, spoken);
   }
-  const ttPlay = $("ttplay");
-  if (ttPlay) ttPlay.onclick = () => toggleTtsPause();
-  const ttExit = $("ttsexit");
-  if (ttExit) ttExit.onclick = () => stopSpeak();
+
+  function startReadAloud(index, fromChar) {
+    const text = index.text.slice(fromChar);
+    if (!text.trim()) { toast("Nothing to read from here."); return; }
+    ttsLastAdvance = -1;
+    toggleTtsMenu(false);
+    markToggle($("listen"), true, "Stop read aloud (L)", "Read aloud (L)");
+    speakText(text, stopSpeak, (start, end) => {
+      if (start < 0) { clearSpoken(); return; }
+      const s = fromChar + start, e = fromChar + end;
+      paintSpoken(index, s, e);
+      ttsFollow(index, s, e);
+    });
+  }
 
   function toggleListen() {
     if (speaking) { stopSpeak(); return; }
     if (!M || M.native) { toast("Open a book first."); return; }
     const index = pageWords();
-    const text = index.text.slice(0, 20000);
-    if (!text) { toast("Nothing to read on this page."); return; }
-    markToggle($("listen"), true, "Stop reading aloud (L)", "Read this page aloud (L)");
-    speakText(text, stopSpeak, (start, end) => {
-      if (start < 0) { clearSpoken(); return; }
-      paintSpoken(index, start, end);
-    });
+    if (!index.text.trim()) { toast("Nothing to read on this page."); return; }
+    let from = -1;
+    if (ttsClickNode) {
+      from = charIndexForNode(index, ttsClickNode.node, ttsClickNode.offset);
+      ttsClickNode = null;
+    }
+    if (from < 0) from = firstVisibleChar(index);
+    from = wordStartAt(index, from);
+    startReadAloud(index, from);
   }
 
-  /* ------------------------------ auto-scroll ------------------------- */
-  let autoOn = false, autoTimer = 0, autoNextPage = 0;
-  let autoPaused = false, autoAcc = 0, autoSavedFlow = null;
+  // Click a word: before reading it sets the start point; while reading it
+  // jumps to that word.
+  page.addEventListener("click", (e) => {
+    if (window.__focusModeOn) return;
+    if (e.target && e.target.closest &&
+        e.target.closest("a,button,input,select,textarea,img,svg,mark,.notemark")) return;
+    const sel = window.getSelection();
+    if (sel && !sel.isCollapsed && sel.toString().trim()) return;
+    if (e.button !== undefined && e.button !== 0) return;
+    const sr = scroller.getBoundingClientRect();
+    if (sr.width) {
+      const frac = (e.clientX - sr.left) / sr.width;
+      if (frac < 0.12 || frac > 0.88) return;
+    }
+    const at = caretAt(e.clientX, e.clientY);
+    if (!at) return;
+    if (speaking) {
+      const index = pageWords();
+      const ci = charIndexForNode(index, at.node, at.offset);
+      if (ci < 0) return;
+      startReadAloud(index, wordStartAt(index, ci));
+    } else {
+      ttsClickNode = at;
+    }
+  });
 
-  function autoMode() {
-    const m = prefs().ascroll;
-    return (m === "page" || m === "pixel") ? m : "line";
-  }
-  // (speed level 1-30; see autoTick and autoPageMs)
-  function autoLevel() {
-    const n = Number(prefs().autospeed);
-    return Math.min(30, Math.max(1, Number.isFinite(n) && n > 0 ? Math.round(n) : 4));
-  }
-  function autoModeLabel(m) {
-    return m === "page" ? "Page" : m === "pixel" ? "Pixels" : "Line";
-  }
-  function autoLinePx() {
-    const cs = getComputedStyle(page);
-    const lh = parseFloat(cs.lineHeight);
-    return lh > 0 ? lh : (parseFloat(cs.fontSize) || 19) * 1.7;
-  }
-  function syncAutoBar() {
-    const bar = $("autobar");
-    const btn = $("autobtn");
-    if (btn) markToggle(btn, autoOn,
-      "Auto-scroll is on - Space pause, Esc exit",
-      "Auto-scroll this page (A)");
-    document.body.classList.toggle("auto-on", autoOn);
-    if (!bar) return;
-    bar.hidden = !autoOn;
-    bar.classList.toggle("paused", autoOn && autoPaused);
-    const mode = autoMode(), lvl = autoLevel();
-    const meta = $("abmeta");
-    if (meta) meta.textContent = autoModeLabel(mode) + " · " + lvl;
-    const state = $("abstate");
-    if (state) state.textContent = autoPaused ? "Paused" : "Auto-scroll";
-    const modeBtn = $("abmode");
-    if (modeBtn) modeBtn.textContent = autoModeLabel(mode);
-    const play = $("abplay");
-    if (play) {
-      play.textContent = autoPaused ? "▶" : "⏸";
-      play.setAttribute("aria-label", autoPaused ? "Continue" : "Pause");
-      play.title = autoPaused ? "Continue (Space)" : "Pause (Space)";
-    }
-  }
-  function setAutoLevel(v) {
-    const p = prefs();
-    p.autospeed = Math.min(30, Math.max(1, Math.round(v)));
-    savePrefs(p);
-    syncSetPanel(p);
-    syncAutoBar();
-    toast("Auto-scroll speed: " + p.autospeed);
-  }
-  function setAutoMode(m) {
-    const p = prefs();
-    p.ascroll = (m === "page" || m === "pixel") ? m : "line";
-    savePrefs(p);
-    syncSetPanel(p);
-    autoNextPage = 0;
-    autoAcc = 0;
-    if (autoOn) applyAutoLayout();
-    syncAutoBar();
-    toast("Auto-scroll moves by: " + autoModeLabel(p.ascroll));
-  }
-  function toggleAutoPause() {
-    if (!autoOn) return;
-    autoPaused = !autoPaused;
-    syncAutoBar();
-    toast(autoPaused ? "Auto-scroll paused" : "Auto-scroll on");
-  }
-  // Line and pixel modes need a vertical scroll. A paged layout uses columns,
-  // so auto-scroll switches to the continuous page and puts the reader's
-  // layout back when it stops.
-  function applyAutoLayout() {
-    const mode = autoMode();
-    if (autoOn && mode !== "page" && spread) {
-      if (!autoSavedFlow) autoSavedFlow = "pages";
-      setFlow("scroll");
-    } else if (autoOn && mode === "page" && autoSavedFlow) {
-      const back = autoSavedFlow;
-      autoSavedFlow = null;
-      if (prefs().flow === "scroll") setFlow(back);
-    }
-  }
-  function setAuto(on) {
-    const want = !!on && !!M && !M.native;
-    if (!want) {
-      if (!autoOn) { syncAutoBar(); return; }
-      autoOn = false;
-      autoPaused = false;
-      autoAcc = 0;
-      clearInterval(autoTimer);
-      scroller.style.scrollBehavior = "";
-      if (autoSavedFlow) {
-        const back = autoSavedFlow;
-        autoSavedFlow = null;
-        if (prefs().flow === "scroll") setFlow(back);
-      }
-      syncAutoBar();
-      return;
-    }
-    autoOn = true;
-    autoPaused = false;
-    autoAcc = 0;
-    autoNextPage = 0;
-    applyAutoLayout();
-    // smooth scrolling would cancel every 40 ms nudge; drive it directly
-    scroller.style.scrollBehavior = "auto";
-    clearInterval(autoTimer);
-    autoTimer = setInterval(autoTick, 40);
-    syncAutoBar();
-    toast("Auto-scroll on · " + autoModeLabel(autoMode()) + " · speed " +
-      autoLevel() + " (Space pauses, Esc exits)");
-  }
-  function autoNextChapter() {
-    if (cur < M.chapters.length) {
-      autoAcc = 0;
-      autoNextPage = 0;
-      openChapter(cur + 1, false);
-      return true;
-    }
-    setAuto(false);
-    toast("That is the end of the book.");
-    return false;
-  }
-  function autoPageMs() {
-    const lvl = autoLevel();
-    if (lvl <= 10) return Math.max(1500, 8000 - lvl * 600);
-    return Math.max(350, 2000 - (lvl - 10) * 80);
-  }
-  function autoTick() {
-    if (!autoOn || !M || autoPaused) return;
-    const mode = autoMode();
-    const level = autoLevel();
-    if (spread) {
-      if (mode !== "page") applyAutoLayout();
-      if (spread) {
-        // Could not switch layout: keep turning pages.
-        const now = Date.now();
-        if (now < autoNextPage) return;
-        autoNextPage = now + autoPageMs();
-        step(1);
-        return;
-      }
-    }
-    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    if (mode === "page") {
-      const now = Date.now();
-      if (scroller.scrollTop >= max - 1) { autoNextChapter(); return; }
-      if (now < autoNextPage) return;
-      autoNextPage = now + autoPageMs();
-      scroller.scrollTop = Math.min(max,
-        scroller.scrollTop + scroller.clientHeight * 0.92);
-      return;
-    }
-    if (scroller.scrollTop >= max - 1) {
-      autoNextChapter();
-      return;
-    }
-    const pxPerSec = mode === "pixel"
-      ? level * 12
-      : autoLinePx() * (level * 2) / 60;
-    autoAcc += pxPerSec * 0.04;
-    const whole = Math.floor(autoAcc);
-    if (whole >= 1) {
-      autoAcc -= whole;
-      scroller.scrollTop = Math.min(max, scroller.scrollTop + whole);
-    }
-  }
-  const abSlow = $("abslow");
-  if (abSlow) abSlow.onclick = () => setAutoLevel(autoLevel() - 1);
-  const abFast = $("abfast");
-  if (abFast) abFast.onclick = () => setAutoLevel(autoLevel() + 1);
-  const abPlay = $("abplay");
-  if (abPlay) abPlay.onclick = () => toggleAutoPause();
-  const abMode = $("abmode");
-  if (abMode) abMode.onclick = () => {
-    const order = ["line", "page", "pixel"];
-    setAutoMode(order[(order.indexOf(autoMode()) + 1) % order.length]);
+  const ttPlay = $("ttplay");
+  if (ttPlay) ttPlay.onclick = () => toggleTtsPause();
+  const ttExit = $("ttsexit");
+  if (ttExit) ttExit.onclick = () => stopSpeak();
+  const ttsMenuBtn = $("listen");
+  if (ttsMenuBtn) ttsMenuBtn.onclick = (e) => {
+    e.stopPropagation();
+    toggleTtsMenu();
   };
-  const abExit = $("abexit");
-  if (abExit) abExit.onclick = () => setAuto(false);
-
+  const ttsGo = $("ttsgo");
+  if (ttsGo) ttsGo.onclick = () => { toggleListen(); syncTtsBar(); };
+  const ttsEngineSel = $("ttsengine");
+  if (ttsEngineSel) ttsEngineSel.addEventListener("change", () => {
+    const p = prefs();
+    p.ttsengine = ttsEngineSel.value;
+    savePrefs(p);
+    syncTtsVoiceOptions();
+    syncTtsBar();
+  });
+  const ttsVoiceSel = $("ttsvoice");
+  if (ttsVoiceSel) ttsVoiceSel.addEventListener("change", () => {
+    const p = prefs();
+    p[ttsVoiceKey(ttsEngine())] = ttsVoiceSel.value;
+    savePrefs(p);
+  });
+  document.addEventListener("mousedown", (e) => {
+    const wrap = $("ttswrap");
+    if (!wrap || !wrap.contains(e.target)) {
+      const m = $("ttsmenu");
+      if (m && !m.hidden) {
+        m.hidden = true;
+        if (ttsMenuBtn) ttsMenuBtn.setAttribute("aria-expanded", "false");
+      }
+    }
+  });
 
   /* ------------------------------ flashcards -------------------------- */
   let deck = [], idx = 0;
@@ -10447,8 +10571,7 @@
   if ($("mvstudybtn")) $("mvstudybtn").onclick = openMasterVocabStudy;
   if ($("mastertoggle")) $("mastertoggle").onclick = toggleMaster;
   if ($("addallmaster")) $("addallmaster").onclick = copyAllToMaster;
-  // Read aloud had a key (L) but no click: the toolbar button did nothing.
-  if ($("listen")) $("listen").onclick = toggleListen;
+  if ($("listen")) $("listen").onclick = () => toggleTtsMenu();
   if ($("autobtn")) $("autobtn").onclick = () => setAuto(!autoOn);
   if ($("newvocab")) $("newvocab").onclick = newVocab;
   if ($("vclose")) $("vclose").onclick = () => $("vstudy").classList.remove("on");

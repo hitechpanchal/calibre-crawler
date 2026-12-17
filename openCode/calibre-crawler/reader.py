@@ -1175,6 +1175,7 @@ def save_prefs(key: str, raw) -> dict:
         "lang", "appTheme",
         # Auto-scroll, wheel stepping and read-aloud engine
         "wstep", "ascroll", "autospeed", "ttsengine",
+        "ttsvoice_edge", "ttsvoice_kokoro", "ttsvoice_azure", "ttsvoice_browser",
     }
     bools = {"hyphen", "antialias", "glyphs", "pinbar", "side",
              "sidePinned", "blueauto", "focusMode", "sideHover"}

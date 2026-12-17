@@ -3353,7 +3353,7 @@ class Handler(BaseHTTPRequestHandler):
     def _reader_tts(self, payload):
         """Read-aloud audio from Edge, Kokoro (local) or Azure."""
         try:
-            audio, ctype = tts_reader.synthesize(
+            audio, ctype, timing = tts_reader.synthesize(
                 str(payload.get("engine") or "edge"),
                 str(payload.get("text") or ""),
                 str(payload.get("voice") or ""))
@@ -3361,7 +3361,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(400, str(exc))
         except Exception as exc:
             return self._error(500, "TTS failed: " + str(exc)[:160])
-        return self._send(200, audio, ctype)
+        timing_header = ""
+        if timing:
+            try:
+                timing_header = base64.b64encode(
+                    json.dumps(timing, ensure_ascii=False).encode("utf-8")
+                ).decode("ascii")
+            except Exception:
+                timing_header = ""
+        self.send_response(200)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(audio)))
+        self.send_header("Cache-Control", "no-store")
+        if timing_header:
+            self.send_header("X-TTS-Timing", timing_header)
+        self.end_headers()
+        try:
+            self.wfile.write(audio)
+        except (BrokenPipeError, ConnectionAbortedError):
+            pass
 
     def _reader_summary(self, payload):
         key = str(payload.get("key", ""))
