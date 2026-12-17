@@ -2584,3 +2584,27 @@ combination nor a fixed key`; restoring it passes.
 - **Note.** Two other bookmarks, `1797402665450` and `1797403452232`, sit at
   the same place. Sync still swaps them on each run and prints one fold line.
 - **Backups.** `backups/pre-bookmark1824-20261217/`.
+
+## Phase 120 - Batch 113: auto-scroll and wheel step fixes (2026-12-17)
+- **Problem.** Auto-scroll always turned pages in the page layout. Up/Down did
+  not change its speed, Space did not pause it, and there was no clear on/off
+  panel. The wheel setting "moves by line/page/pixel" only worked as page in
+  the page layout. The wheel and auto-scroll settings were not in the saved
+  preference list, so they were lost after a reload.
+- **Fix.** Auto-scroll has a step setting: Line, Page or Pixels. Line and pixel
+  modes use the continuous page while auto-scroll runs, then put the reader
+  layout back when it stops. Speed is 1 to 10. Up/Down arrows change the
+  speed, Space pauses and continues, and Esc exits. The auto-scroll button
+  fills with the accent colour while it is on. A small cassette bar at the
+  bottom shows the state, mode and speed, with slower, pause/play, faster,
+  mode and exit buttons. The wheel now moves by one line (3 line heights), by
+  page, or by 70 pixels in both layouts. `reader.py` saves `wstep`, `ascroll`
+  and `autospeed`.
+- **Tests.** `node --check js/reader-main.js` passed. In the browser: cassette
+  bar shown and hidden, Space pause/continue, Up/Down speed, mode cycle
+  Line/Page/Pixels, Esc exit and layout restore all worked. Wheel steps in
+  continuous mode: pixel 70 px, line 122 px, page 753 px. Page layout wheel:
+  pixel 70 px, line 41 px, page 683 px. Saved settings survived a reload.
+  The test moved the reading place; state and the `.po` line were put back to
+  the place before the test.
+- **Backups.** `backups/pre-autoscroll-fix-20261217/`.

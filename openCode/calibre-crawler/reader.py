@@ -1173,13 +1173,15 @@ def save_prefs(key: str, raw) -> dict:
         # Focus reading, folds, translation language, app theme
         "focusMode", "focusUnit", "focusWpm", "foldcolor", "foldc",
         "lang", "appTheme",
+        # Auto-scroll and wheel stepping
+        "wstep", "ascroll", "autospeed",
     }
     bools = {"hyphen", "antialias", "glyphs", "pinbar", "side",
              "sidePinned", "blueauto", "focusMode", "sideHover"}
     ints = {"size": (14, 32), "cols": (1, 3), "padx": (0, 400),
             "pady": (0, 120), "padb": (0, 200), "bgOpacity": (0, 100),
             "overlayOpacity": (0, 100), "focusWpm": (0, 1200),
-            "bright": (20, 150), "blue": (0, 100)}
+            "bright": (20, 150), "blue": (0, 100), "autospeed": (1, 10)}
     floats = {"lh", "ps", "indent"}
     colours = {"overlayColor", "pageBgColor", "pageTextColor", "foldc"}
     prefs = {}
@@ -1205,6 +1207,9 @@ def save_prefs(key: str, raw) -> dict:
                     prefs[k] = v.lower()
             elif k == "flow":
                 if v in ("pages", "scroll"):
+                    prefs[k] = v
+            elif k in ("ascroll", "wstep"):
+                if v in ("line", "page", "pixel"):
                     prefs[k] = v
             elif k == "bgImage":
                 if isinstance(v, str):

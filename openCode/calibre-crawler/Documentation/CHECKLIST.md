@@ -1003,3 +1003,17 @@ Last checked: 2026-12-01.
 | Moon+ chapter numbers follow the contents list | done | `_flat_toc()`, `_moon_to_chapter_n()`, `_chapter_n_to_moon()` in `moon_import.py`; `moon_pos.v = 2` re-reads old places once; live sync and reader check passed; `BUILD_LOG` Phase 117 |
 | Moon+ copy choice | done | `sync_all()` picks the entry by newest bookmark/highlight, then library file name, then file time; `b0c11b:1360` now uses "Other Stor" (chapter 5, 86% of chapter, 30% book); checked in browser; `BUILD_LOG` Phase 118 |
 | Bookmark 1824 found | done | `find_words()` tries a letters-and-digits search when the plain search fails, for drop caps and small caps; fold 1824 added at chapter 8; sync ends with "not found 0"; `BUILD_LOG` Phase 119 |
+
+## Batch 113 - auto-scroll and wheel step fixes (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Auto-scroll moves by line, page or pixels | done | `ascroll` setting adds Line, Page and Pixels; line and pixel use the continuous page while active and restore the layout after; `BUILD_LOG` Phase 120 |
+| Up/Down arrows change auto-scroll speed | done | `setAutoLevel()` with speed 1 to 10; checked in browser |
+| On/off indication for auto-scroll | done | `#autobtn.on` accent fill and `#autobar` cassette bar at the bottom; checked in browser |
+| Space pauses/continues, Esc exits | done | Key handler in `js/reader-main.js`; checked in browser |
+| Cassette-player button bar | done | `#autobar` with slower, pause/play, faster, mode and exit buttons plus spinning reels |
+| Wheel moves by line/page/pixel | done | Wheel handler now honors `wstep` in both layouts; checked in browser |
+| Settings saved after reload | done | `wstep`, `ascroll`, `autospeed` added to `save_prefs()` in `reader.py`; checked in browser and state file |
+| Cache | done | `sw.js` is at `cc-shell-v177` |
+| Backups | done | `backups/pre-autoscroll-fix-20261217/` |
