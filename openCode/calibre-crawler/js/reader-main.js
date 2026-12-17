@@ -1832,11 +1832,23 @@
         const save = () => {
           const q = prefs();
           q[key] = node.value;
+          if (id === "wstep" && node.value !== "page" &&
+              (q.flow === "scroll" ? "scroll" : "pages") === "pages") {
+            q.flow = "scroll";
+            savePrefs(q);
+            applyPrefs();
+            toast("Wheel by " + (node.value === "line" ? "line" : "pixels") +
+              " uses the Continuous layout.");
+            return;
+          }
           savePrefs(q);
           applyPrefs();
         };
-        // A page width reflows the chapter, so the place is kept across it.
-        if (id === "width") keepPlaceThrough(save); else save();
+        // A page width reflows the chapter, and the wheel line/pixel modes
+        // switch to the continuous layout, so the place is kept across both.
+        const wheelFlow = id === "wstep" && node.value !== "page" &&
+          (prefs().flow === "scroll" ? "scroll" : "pages") === "pages";
+        if (id === "width" || wheelFlow) keepPlaceThrough(save); else save();
       });
     };
     pick("anim", "anim");
@@ -6025,29 +6037,19 @@
     const down = delta > 0;
     const wstep = prefs().wstep || "line";
     if (spread) {
-      // A paged layout scrolls sideways along the columns. "Page" turns a whole
-      // page; "line" and "pixel" creep along by a line height or a pixel step.
+      // Line and pixel modes need vertical scrolling. A paged layout uses
+      // horizontal columns, so switch to the continuous page instead of
+      // creeping sideways; the next notch scrolls by line or pixel.
       if (wstep !== "page") {
         e.preventDefault();
-        const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-        if (down && scroller.scrollLeft >= max - 2 && cur < M.chapters.length) {
-          if (now < wheelLock) return;
-          wheelLock = now + 700;
-          openChapter(cur + 1, false);
-          return;
-        }
-        if (!down && scroller.scrollLeft <= 2 && cur > 1) {
-          if (now < wheelLock) return;
-          wheelLock = now + 700;
-          openChapter(cur - 1, { atEnd: true });
-          return;
-        }
-        const amount = wstep === "line" ? wheelLineH() : 70;
-        const next = Math.min(max, Math.max(0,
-          scroller.scrollLeft + (down ? 1 : -1) * amount));
-        scroller.scrollTo({ left: next, behavior: "instant" });
-        updatePos();
-        savePosition();
+        if (now < wheelLock) return;
+        wheelLock = now + 700;
+        const p = prefs();
+        p.flow = "scroll";
+        savePrefs(p);
+        keepPlaceThrough(applyPrefs);
+        toast("Wheel by " + (wstep === "line" ? "line" : "pixels") +
+          " uses the Continuous layout.");
         return;
       }
       if (now < wheelLock) { e.preventDefault(); return; }

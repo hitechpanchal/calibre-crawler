@@ -2608,3 +2608,18 @@ combination nor a fixed key`; restoring it passes.
   The test moved the reading place; state and the `.po` line were put back to
   the place before the test.
 - **Backups.** `backups/pre-autoscroll-fix-20261217/`.
+
+## Phase 121 - Batch 114: line/pixel wheel uses the continuous page (2026-12-17)
+- **Problem.** Wheel "moves by line" scrolled the columns sideways in the
+  page layout. Line and pixel steps need vertical scrolling, and the page
+  layout uses horizontal columns.
+- **Fix.** Choosing Wheel line or pixels in the page layout now switches to
+  the continuous layout, keeps the place, and shows a short message. The
+  wheel handler also switches if the reader is put back on the page layout.
+  Line moves 3 text lines; pixels move 70 px. Wheel Page still turns pages in
+  the page layout. Continuous layout works as before.
+- **Tests.** In the browser: first wheel in page layout switched to
+  Continuous with left 0. Next wheel moved down 122 px (one line step).
+  Pixels moved 70 px. Layout was restored to the saved settings after the
+  test.
+- **Backups.** `backups/pre-wheel-line-20261217/`.

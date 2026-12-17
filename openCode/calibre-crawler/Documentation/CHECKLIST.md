@@ -1017,3 +1017,11 @@ Last checked: 2026-12-01.
 | Settings saved after reload | done | `wstep`, `ascroll`, `autospeed` added to `save_prefs()` in `reader.py`; checked in browser and state file |
 | Cache | done | `sw.js` is at `cc-shell-v177` |
 | Backups | done | `backups/pre-autoscroll-fix-20261217/` |
+
+## Batch 114 - line/pixel wheel uses continuous layout (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Wheel line stops scrolling sideways | done | `wstep` line/pixels switch to continuous layout with place kept; checked in browser (line 122 px, pixels 70 px) |
+| Cache | done | `sw.js` is at `cc-shell-v178` |
+| Backups | done | `backups/pre-wheel-line-20261217/` |
