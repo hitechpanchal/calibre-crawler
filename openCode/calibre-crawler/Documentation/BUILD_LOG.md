@@ -2736,3 +2736,19 @@ combination nor a fixed key`; restoring it passes.
   list showed 159 voices, default was `en_US-lessac-medium`, and playback
   continued into the second chunk with highlight. State and `.po` restored.
 - **Backups.** `backups/pre-piper-20261217/`.
+
+## Phase 127 - Live TTS speed change (2026-12-17)
+
+- **Speed changes while reading.** The slider no longer waits for the next
+  read aloud start. Server audio (Edge, Kokoro, Azure, Piper) changes its
+  playback rate at once, with pitch kept the same. The rate is the new speed
+  divided by the speed the audio was made at. New chunks use the new speed
+  from the start.
+- **Browser voice.** A browser utterance cannot change rate in the middle.
+  On slider release, the reader starts again from the word being read, at
+  the new speed. It does not restart while paused.
+- **Tests.** `node --check` passed. Browser with Piper: rate changed from 1
+  to 1.5 on slider input while audio kept playing, then to 0.75; the next
+  chunk played at the right rate and changed to 1.5 live. Browser voice
+  restarted from the current word with rate 1.6. State and `.po` restored.
+- **Backups.** `backups/pre-tts-live-speed-20261217/`.

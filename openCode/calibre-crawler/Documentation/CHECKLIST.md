@@ -1080,3 +1080,11 @@ Last checked: 2026-12-01.
 | Speed | done | Piper `length_scale = 1 / speed`; checked 1.0 vs 1.5 |
 | Cache | done | `sw.js` is at `cc-shell-v183` |
 | Backups | done | `backups/pre-piper-20261217/` |
+
+## Batch 120 - Live TTS speed (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Change TTS speed while reading | done | slider updates playback rate at once for server audio; browser voice restarts from current word at new speed; checked live in browser |
+| Cache | done | `sw.js` is at `cc-shell-v184` |
+| Backups | done | `backups/pre-tts-live-speed-20261217/` |

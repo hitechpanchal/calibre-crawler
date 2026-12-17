@@ -7745,6 +7745,7 @@
   let speakAudio = null, speakUrl = "";
   let ttsPaused = false, ttsWaiters = [];
   let ttsClickNode = null, ttsLastAdvance = -1;
+  let ttsCurIndex = null, ttsCurChar = 0;
   const speakCtrls = new Set();
 
   function ttsEngine() {
@@ -7771,6 +7772,17 @@
     const s = ttsSpeed();
     if (el) el.value = String(s);
     if (lab) lab.textContent = Number(s.toFixed(2)) + "×";
+  }
+  // The audio was made at one speed. Playback rate scales it to the speed
+  // the slider shows now, so a change is heard at once, without a re-fetch.
+  function ttsPlaybackRate(chunkSpeed, want) {
+    return Math.max(0.25, Math.min(4, want / (chunkSpeed || 1)));
+  }
+  function applyTtsLiveSpeed(want) {
+    const w = Math.max(0.5, Math.min(2.0, Number(want) || 1));
+    if (speakAudio && speakAudio._ttsSpeed) {
+      try { speakAudio.playbackRate = ttsPlaybackRate(speakAudio._ttsSpeed, w); } catch (e) {}
+    }
   }
   function toggleTtsMenu(force) {
     const menu = $("ttsmenu"), btn = $("listen");
@@ -7861,6 +7873,7 @@
   function stopSpeak() {
     speakSeq++;
     speaking = 0;
+    ttsCurIndex = null;
     clearSpoken();
     cancelSpeech();
     syncTtsBar();
@@ -8123,10 +8136,10 @@
     const chunks = splitSpeech(clean);
     const words = wordsFor(clean);
     const voice = ttsVoiceFor(engine);
-    const speed = ttsSpeed();
     const finish = () => {
       if (seq !== speakSeq) return;
       speaking = 0;
+      ttsCurIndex = null;
       ttsPaused = false;
       syncTtsBar();
       if (typeof spoken === "function") spoken(-1, -1);
@@ -8138,6 +8151,7 @@
       finish();
     };
     const fetchChunk = async (chunk) => {
+      const speed = ttsSpeed();
       const ctrl = new AbortController();
       speakCtrls.add(ctrl);
       try {
@@ -8162,7 +8176,7 @@
             timing = JSON.parse(new TextDecoder().decode(bytes));
           } catch (e) { timing = null; }
         }
-        return { blob: await res.blob(), timing: timing };
+        return { blob: await res.blob(), timing: timing, speed: speed };
       } catch (err) {
         if (err && err.name === "AbortError") throw err;
         // One quiet retry: a short network drop should not stop the reading.
@@ -8186,15 +8200,20 @@
             timing = JSON.parse(new TextDecoder().decode(bytes));
           } catch (e) { timing = null; }
         }
-        return { blob: await res2.blob(), timing: timing };
+        return { blob: await res2.blob(), timing: timing, speed: speed };
       } finally {
         speakCtrls.delete(ctrl);
       }
     };
-    const playChunk = (blob, chunk, timing) => new Promise((resolve, reject) => {
+    const playChunk = (blob, chunk, timing, chunkSpeed) => new Promise((resolve, reject) => {
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
       audio.preload = "auto";
+      audio._ttsSpeed = chunkSpeed || 1;
+      audio.preservesPitch = true;
+      audio.webkitPreservesPitch = true;
+      audio.mozPreservesPitch = true;
+      try { audio.playbackRate = ttsPlaybackRate(audio._ttsSpeed, ttsSpeed()); } catch (e) {}
       speakAudio = audio;
       speakUrl = url;
       let raf = 0, done = false;
@@ -8275,7 +8294,7 @@
         if (seq !== speakSeq) return;
         next = i + 1 < chunks.length ? fetchChunk(chunks[i + 1]) : null;
         if (next) next.catch(() => {});
-        await playChunk(got.blob, chunks[i], got.timing);
+        await playChunk(got.blob, chunks[i], got.timing, got.speed);
         if (seq !== speakSeq) return;
       }
       finish();
@@ -8304,15 +8323,18 @@
     else speakServer(engine, clean, seq, onDone, spoken);
   }
 
-  function startReadAloud(index, fromChar) {
+  function startReadAloud(index, fromChar, keepMenu) {
     const text = index.text.slice(fromChar);
     if (!text.trim()) { toast("Nothing to read from here."); return; }
     ttsLastAdvance = -1;
-    toggleTtsMenu(false);
+    ttsCurIndex = index;
+    ttsCurChar = fromChar;
+    if (!keepMenu) toggleTtsMenu(false);
     markToggle($("listen"), true, "Stop read aloud (L)", "Read aloud (L)");
     speakText(text, stopSpeak, (start, end) => {
       if (start < 0) { clearSpoken(); return; }
       const s = fromChar + start, e = fromChar + end;
+      ttsCurChar = s;
       paintSpoken(index, s, e);
       ttsFollow(index, s, e);
     });
@@ -8389,13 +8411,21 @@
   if (ttsSpeedEl) {
     ttsSpeedEl.addEventListener("input", () => {
       const lab = $("ttsspeedval");
-      if (lab) lab.textContent = Number(Number(ttsSpeedEl.value).toFixed(2)) + "×";
+      const s = Number(ttsSpeedEl.value) || 1;
+      if (lab) lab.textContent = Number(Number(s.toFixed(2)) + "×");
+      // Server audio changes rate at once. A browser voice has to restart
+      // from the current word, so that waits for the slider release.
+      applyTtsLiveSpeed(s);
     });
     ttsSpeedEl.addEventListener("change", () => {
       const p = prefs();
       p.ttsspeed = Math.max(0.5, Math.min(2.0, Number(ttsSpeedEl.value) || 1));
       savePrefs(p);
       syncTtsSpeedUI();
+      applyTtsLiveSpeed(p.ttsspeed);
+      if (speaking && !ttsPaused && ttsEngine() === "browser" && ttsCurIndex) {
+        startReadAloud(ttsCurIndex, ttsCurChar, true);
+      }
     });
   }
   if (window.speechSynthesis && speechSynthesis.addEventListener) {
