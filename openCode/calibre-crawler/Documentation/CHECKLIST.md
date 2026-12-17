@@ -1035,3 +1035,13 @@ Last checked: 2026-12-01.
 | Auto-scroll max speed 30 | done | Range 1–30 in settings and `reader.py` clamp; checked in browser |
 | Cache | done | `sw.js` is at `cc-shell-v179` |
 | Backups | done | `backups/pre-tts-flip-20261217/` |
+
+## Batch 116 - focus start, click to start, TTS cassette bar (2026-12-17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Focus mode starts from first word of current view | done | `focusRestore()` picks first visible target at top edge; checked in browser |
+| Click a word to start focus reading from it | done | `focusPickAt()` and page click listener; checked in browser |
+| Cassette bar for TTS when invoked | done | `#ttsbar` with pause/continue and stop, engine label and reels; checked in browser |
+| Cache | done | `sw.js` is at `cc-shell-v180` |
+| Backups | done | `backups/pre-focus-ttsbar-20261217/` |

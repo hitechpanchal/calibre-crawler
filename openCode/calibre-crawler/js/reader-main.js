@@ -6835,19 +6835,67 @@
       if (!targets.length) return;
       const max = Math.max(1, scroller.scrollHeight - scroller.clientHeight);
       scroller.scrollTop = Math.min(max, Math.max(0, (ratio || 0) * max));
-      let best = 0, bestDist = Infinity;
       const sr = scroller.getBoundingClientRect();
-      const center = sr.top + sr.height / 2;
-      targets.forEach((t, i) => {
-        const r = t.getBoundingClientRect();
-        const mid = r.top + r.height / 2;
-        const d = Math.abs(mid - center);
-        if (d < bestDist) { bestDist = d; best = i; }
-      });
+      // Start from the first word (or unit) in the current view, not the one
+      // nearest the middle of the screen.
+      const topEdge = sr.top + 4;
+      let best = -1;
+      for (let i = 0; i < targets.length; i++) {
+        const r = targets[i].getBoundingClientRect();
+        if (r.bottom > topEdge && r.top < sr.bottom) { best = i; break; }
+      }
+      if (best < 0) {
+        let bestDist = Infinity;
+        const center = sr.top + sr.height / 2;
+        targets.forEach((t, i) => {
+          const r = t.getBoundingClientRect();
+          const mid = r.top + r.height / 2;
+          const d = Math.abs(mid - center);
+          if (d < bestDist) { bestDist = d; best = i; }
+        });
+      }
       if (targets[best]) applyFocusHighlight(targets[best], focusUnit());
       focusPinUntil = Date.now() + 400;
       if (window.__focusModeOn && autoWpm) scheduleAuto();
     }
+    // Click a word in focus mode to start from it.
+    function focusPickAt(x, y) {
+      if (!window.__focusModeOn || !page) return false;
+      const targets = focusTargets();
+      if (!targets.length) return false;
+      const unit = focusUnit();
+      let target = null;
+      const el = document.elementFromPoint(x, y);
+      if (el && page.contains(el)) {
+        if (el.closest && el.closest("a,button,input,select,textarea,img,svg")) return false;
+        if (unit === "paragraph") target = focusBlockOf(el);
+        else {
+          const fw = el.closest ? el.closest(".fw") : null;
+          if (fw && targets.indexOf(fw) >= 0) target = fw;
+        }
+      }
+      if (!target) {
+        let best = null, bestDist = Infinity;
+        targets.forEach((t) => {
+          const r = t.getBoundingClientRect();
+          const inside = x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+          const d = inside ? 0 : Math.abs((r.top + r.bottom) / 2 - y);
+          if (d < bestDist) { bestDist = d; best = t; }
+        });
+        target = best;
+      }
+      if (!target) return false;
+      applyFocusHighlight(target, unit);
+      focusPinUntil = Date.now() + 400;
+      if (window.__focusModeOn && autoWpm) scheduleAuto();
+      return true;
+    }
+    page.addEventListener("click", (e) => {
+      if (!window.__focusModeOn) return;
+      if (window.getSelection && window.getSelection().toString().trim()) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      focusPickAt(e.clientX, e.clientY);
+    });
     function focusLast() {
       if (!page || !scroller) return;
       const targets = focusTargets();
@@ -7572,11 +7620,55 @@
   /* ------------------------------ read aloud -------------------------- */
   let speaking = 0, speakSeq = 0;
   let speakAudio = null, speakUrl = "";
+  let ttsPaused = false, ttsWaiters = [];
   const speakCtrls = new Set();
 
   function ttsEngine() {
     const e = prefs().ttsengine;
     return ["edge", "kokoro", "azure", "browser"].includes(e) ? e : "edge";
+  }
+  function ttsEngineLabel() {
+    const e = ttsEngine();
+    return e === "kokoro" ? "Kokoro" : e === "azure" ? "Azure TTS"
+      : e === "browser" ? "Browser voice" : "Edge TTS";
+  }
+  function waitTtsResume() {
+    if (!ttsPaused) return Promise.resolve();
+    return new Promise((resolve) => ttsWaiters.push(resolve));
+  }
+  function syncTtsBar() {
+    const bar = $("ttsbar");
+    if (!bar) return;
+    const on = !!speaking;
+    bar.hidden = !on;
+    bar.classList.toggle("paused", on && ttsPaused);
+    document.body.classList.toggle("tts-on", on);
+    const meta = $("ttsmeta");
+    if (meta) meta.textContent = ttsEngineLabel();
+    const state = $("ttsstate");
+    if (state) state.textContent = ttsPaused ? "Paused" : "Read aloud";
+    const play = $("ttplay");
+    if (play) {
+      play.textContent = ttsPaused ? "▶" : "⏸";
+      play.title = ttsPaused ? "Continue read aloud" : "Pause read aloud";
+      play.setAttribute("aria-label", ttsPaused ? "Continue" : "Pause");
+    }
+  }
+  function toggleTtsPause() {
+    if (!speaking) return;
+    ttsPaused = !ttsPaused;
+    if (ttsPaused) {
+      if (speakAudio) { try { speakAudio.pause(); } catch (e) {} }
+      try { if (window.speechSynthesis) speechSynthesis.pause(); } catch (e) {}
+    } else {
+      if (speakAudio) { try { speakAudio.play().catch(() => {}); } catch (e) {} }
+      try { if (window.speechSynthesis) speechSynthesis.resume(); } catch (e) {}
+      const ws = ttsWaiters;
+      ttsWaiters = [];
+      ws.forEach((r) => r());
+    }
+    syncTtsBar();
+    toast(ttsPaused ? "Read aloud paused" : "Read aloud on");
   }
 
   // Chrome lists its voices a moment after the page loads. An empty list is not
@@ -7587,6 +7679,10 @@
   }
 
   function cancelSpeech() {
+    ttsPaused = false;
+    const ws = ttsWaiters;
+    ttsWaiters = [];
+    ws.forEach((r) => r());
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     if (speakAudio) {
       try { speakAudio.pause(); } catch (e) {}
@@ -7605,6 +7701,7 @@
     speaking = 0;
     clearSpoken();
     cancelSpeech();
+    syncTtsBar();
     markToggle($("listen"), false, "Read this page aloud (L)",
       "Read this page aloud (L)");
   }
@@ -7710,6 +7807,8 @@
     const finish = () => {
       if (seq !== speakSeq) return;
       speaking = 0;
+      ttsPaused = false;
+      syncTtsBar();
       if (typeof spoken === "function") spoken(-1, -1);
       if (typeof onDone === "function") onDone();
     };
@@ -7767,6 +7866,8 @@
     const finish = () => {
       if (seq !== speakSeq) return;
       speaking = 0;
+      ttsPaused = false;
+      syncTtsBar();
       if (typeof spoken === "function") spoken(-1, -1);
       if (typeof onDone === "function") onDone();
     };
@@ -7825,11 +7926,16 @@
         clearInterval(timer);
         timer = setInterval(tick, 80);
       };
-      audio.play().then(() => {
-        if (!timer && isFinite(audio.duration) && audio.duration > 0) {
-          timer = setInterval(tick, 80);
-        }
-      }).catch((err) => bad(err));
+      const startPlay = () => {
+        if (done || seq !== speakSeq) return;
+        audio.play().then(() => {
+          if (!timer && isFinite(audio.duration) && audio.duration > 0) {
+            timer = setInterval(tick, 80);
+          }
+        }).catch((err) => bad(err));
+      };
+      if (ttsPaused) waitTtsResume().then(startPlay);
+      else startPlay();
     });
     try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
     try {
@@ -7863,9 +7969,15 @@
     const seq = ++speakSeq;
     cancelSpeech();
     speaking = 1;
+    ttsPaused = false;
+    syncTtsBar();
     if (engine === "browser") speakBrowser(clean, seq, onDone, spoken);
     else speakServer(engine, clean, seq, onDone, spoken);
   }
+  const ttPlay = $("ttplay");
+  if (ttPlay) ttPlay.onclick = () => toggleTtsPause();
+  const ttExit = $("ttsexit");
+  if (ttExit) ttExit.onclick = () => stopSpeak();
 
   function toggleListen() {
     if (speaking) { stopSpeak(); return; }

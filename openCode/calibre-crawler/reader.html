@@ -1223,29 +1223,29 @@
     border-color:var(--btn-line);font-weight:600}
   .sheet .acts button.primary:hover{background:var(--btn-hover)}
 
-  /* ---- auto-scroll cassette bar ---- */
-  #autobar{
+  /* ---- auto-scroll and read-aloud cassette bars ---- */
+  #autobar,#ttsbar{
     position:fixed;left:50%;bottom:18px;transform:translateX(-50%);
     display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:12px;
     background:#1b2027;color:#f4efe4;border:1px solid #3a414c;
     box-shadow:0 8px 24px rgba(0,0,0,.35);z-index:70;font:12px var(--ui);
   }
-  #autobar[hidden]{display:none}
-  #autobar button{
+  #autobar[hidden],#ttsbar[hidden]{display:none}
+  #autobar button,#ttsbar button{
     min-width:28px;height:28px;padding:0 7px;border-radius:7px;cursor:pointer;
     border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);
     color:inherit;font:600 12px var(--ui);
   }
-  #autobar button:hover{background:rgba(255,255,255,.18)}
-  #abplay{min-width:34px;background:var(--accent)!important;
+  #autobar button:hover,#ttsbar button:hover{background:rgba(255,255,255,.18)}
+  #abplay,#ttplay{min-width:34px;background:var(--accent)!important;
     color:var(--accent-ink,#111)!important;font-size:14px}
-  #abexit{color:#ffb4a8}
+  #abexit,#ttsexit{color:#ffb4a8}
   .abtape{display:flex;align-items:center;gap:5px;padding:0 4px}
   .abreel{width:13px;height:13px;border-radius:50%;border:2px solid #d9cfa9;
     position:relative;animation:abspin 2.4s linear infinite}
   .abreel::after{content:"";position:absolute;inset:3px;border-radius:50%;
     border:1px solid #d9cfa9}
-  #autobar.paused .abreel{animation-play-state:paused;opacity:.5}
+  #autobar.paused .abreel,#ttsbar.paused .abreel{animation-play-state:paused;opacity:.5}
   @keyframes abspin{to{transform:rotate(360deg)}}
   .abinfo{display:flex;flex-direction:column;line-height:1.15;min-width:78px}
   .abinfo b{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:#f2c14e}
@@ -1253,7 +1253,8 @@
   #abmode{min-width:56px}
   #autobtn.on{background:var(--accent)!important;color:var(--accent-ink,#111)!important;
     box-shadow:0 0 0 2px rgba(255,255,255,.28)}
-  body.auto-on #toast{bottom:80px}
+  body.auto-on #toast,body.tts-on #toast{bottom:80px}
+  body.auto-on.tts-on #ttsbar{bottom:70px}
 
   #toast{
     position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;
@@ -2403,6 +2404,12 @@
   <div class="abinfo"><b id="abstate">Auto-scroll</b><small id="abmeta">Line · 4</small></div>
   <button id="abmode" type="button" title="Change auto-scroll step">Line</button>
   <button id="abexit" type="button" title="Exit auto-scroll (Esc)" aria-label="Exit auto-scroll">✕</button>
+</div>
+<div id="ttsbar" role="group" aria-label="Read aloud controls" hidden>
+  <button id="ttplay" type="button" title="Pause or continue read aloud" aria-label="Pause">⏸</button>
+  <div class="abtape" aria-hidden="true"><span class="abreel"></span><span class="abreel"></span></div>
+  <div class="abinfo"><b id="ttsstate">Read aloud</b><small id="ttsmeta">Edge TTS</small></div>
+  <button id="ttsexit" type="button" title="Stop read aloud" aria-label="Stop read aloud">✕</button>
 </div>
 <div id="toast"></div>
 <div id="helpmodal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="helptitle">

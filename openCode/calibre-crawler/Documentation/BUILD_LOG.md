@@ -2646,3 +2646,22 @@ combination nor a fixed key`; restoring it passes.
   `pageFlipIn` animation. Speed slider max was 30. State and `.po` were
   restored after the test.
 - **Backups.** `backups/pre-tts-flip-20261217/`.
+
+## Phase 123 - Batch 116: focus start at top, click to start, TTS cassette bar (2026-12-17)
+- **Problem.** Focus mode picked the word nearest the middle of the screen
+  when it started. That was the old `focusRestore()` rule, not a deliberate
+  reading rule. It also had no way to start from a clicked word.
+- **Fix.** `focusRestore()` now picks the first focus unit in the current view
+  (first word, line, sentence or paragraph at the top edge). A click on the
+  page in focus mode moves the focus to the clicked word or unit. Links and
+  text selections are left alone.
+- **TTS cassette bar.** New `#ttsbar` appears when read aloud starts. It shows
+  the engine name, spinning reels, a pause/continue button and a stop button.
+  Pause works for server audio and browser speech. It hides when read aloud
+  stops or ends. Escape still stops read aloud.
+- **Tests.** Browser: focus mode started on the first visible word at the top
+  edge. A click on a word in the page moved the focus to that word. Edge TTS
+  showed the bar, pause changed to Paused and play icon, continue resumed, and
+  stop hid the bar and turned off the listen button. State and `.po` restored
+  after the test.
+- **Backups.** `backups/pre-focus-ttsbar-20261217/`.
