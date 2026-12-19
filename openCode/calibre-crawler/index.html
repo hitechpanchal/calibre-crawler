@@ -298,6 +298,11 @@
   .mi-del{color:var(--dim);padding:7px 9px;border-radius:6px;font-size:14px;line-height:1}
   .mi-del:hover{color:var(--err-text);background:var(--hover)}
   .menu-empty{color:var(--dim);font-size:12.5px;padding:4px 8px 10px;line-height:1.5}
+  .recent-title{display:flex;align-items:center;justify-content:space-between;
+    border-top:1px solid var(--line);margin-top:6px;padding-top:9px}
+  #recentClear{font-size:11px;color:var(--dim);padding:2px 6px;border-radius:5px;
+    border:1px solid transparent}
+  #recentClear:hover{color:var(--text);border-color:var(--line);background:var(--hover)}
   #saveForm input{width:100%;padding:8px 10px;border-radius:8px;background:var(--panel2);
     border:1px solid var(--line);outline:none;color:var(--text);font-size:13px}
   #saveForm input:focus{border-color:var(--accent)}
@@ -869,9 +874,18 @@
   html[data-theme="classic-red-gold-dark"]{  --bg:#a4893d; --panel:#D6CAA8; --panel2:#C4B281; --line:#907936; --text:#282315; --muted:#292414; --dim:#292313; --accent:#ff3a22; --accent-soft:#B47B38; --accent-line:#C86932; --accent-ink:#1f1f1f; --press-bg:#B47B38; --press-text:#420902; --btn-bg:#ff3a22; --btn-ink:#1f1f1f; --btn-hover:#FF5E4B; --btn-line:#ff3a22; --link:#47100a; --hover:#C4B281; --sel:#C4B281; --sel-line:#C86932; --thumb:#907936; --shadow:0 1px 4px rgba(0,0,0,.14); --head-bg:#ff3a22; --head-text:#1f1f1f; --head-dim:#3b140e; --head-item:rgba(255,255,255,0.09); --head-item-line:rgba(255,255,255,0.24); --search-bg:#D6CAA8; --search-text:#605433; --tag-bg:#C4B281; --tag-text:#4f4426; --tag-line:#907936; --chip-bg:#B47B38; --chip-text:#420902; --chip-line:#C86932; --badge-bg:#C4B281; --badge-text:#4f4426; --badge-line:#907936; --overlay:rgba(0,0,0,.55); --scroll:#907936; --scroll-hover:#655526; --err-text:#491002; --row-line:#9A813A;}
   html[data-theme="metallic-blue-light"]{  --bg:#d9d9d9; --panel:#EEEEEE; --panel2:#E6E6E6; --line:#BFBFBF; --text:#091f36; --muted:#52606F; --dim:#575e66; --accent:#0f2862; --accent-soft:#B5B9C4; --accent-line:#8892A9; --accent-ink:#FFFFFF; --press-bg:#B5B9C4; --press-text:#0C1F4C; --btn-bg:#0f2862; --btn-ink:#FFFFFF; --btn-hover:#143685; --btn-line:#0f2862; --link:#0f2862; --hover:#E6E6E6; --sel:#E6E6E6; --sel-line:#8892A9; --thumb:#BFBFBF; --shadow:0 1px 4px rgba(0,0,0,.14); --head-bg:#0f2862; --head-text:#FFFFFF; --head-dim:#8b94a9; --head-item:rgba(255,255,255,0.09); --head-item-line:rgba(255,255,255,0.24); --search-bg:#EEEEEE; --search-text:#091f36; --tag-bg:#E6E6E6; --tag-text:#52606F; --tag-line:#BFBFBF; --chip-bg:#B5B9C4; --chip-text:#0C1F4C; --chip-line:#8892A9; --badge-bg:#E6E6E6; --badge-text:#52606F; --badge-line:#BFBFBF; --overlay:rgba(0,0,0,.55); --scroll:#BFBFBF; --scroll-hover:#868686; --err-text:#B12704; --row-line:#CCCCCC;}
   html[data-theme="metallic-blue-dark"]{  --bg:#091f36; --panel:#182c41; --panel2:#10263C; --line:#2B3E52; --text:#8994a3; --muted:#8894a1; --dim:#8994a0; --accent:#9e363a; --accent-soft:#242337; --accent-line:#4C2938; --accent-ink:#FFFFFF; --press-bg:#242337; --press-text:#cf7275; --btn-bg:#9e363a; --btn-ink:#FFFFFF; --btn-hover:#BC4045; --btn-line:#9e363a; --link:#c28083; --hover:#10263C; --sel:#242337; --sel-line:#4C2938; --thumb:#2B3E52; --shadow:0 2px 10px rgba(0,0,0,.55); --head-bg:#9e363a; --head-text:#FFFFFF; --head-dim:#dccfd0; --head-item:rgba(255,255,255,0.06); --head-item-line:rgba(255,255,255,0.14); --search-bg:#182C42; --search-text:#8994a3; --tag-bg:#10263C; --tag-text:#828e9c; --tag-line:#2B3E52; --chip-bg:#242337; --chip-text:#cf7275; --chip-line:#4C2938; --badge-bg:#10263C; --badge-text:#828e9c; --badge-line:#2B3E52; --overlay:rgba(0,0,0,.72); --scroll:#2B3E52; --scroll-hover:#36485D; --err-text:#e2715e; --row-line:#1A2E44;}
+
+  /* ---- accessibility: skip link and a visible keyboard focus ---- */
+  .skiplink{position:absolute;left:-9999px;top:0;z-index:9999;padding:8px 12px;
+    background:var(--panel);color:var(--text);border:1px solid var(--accent);
+    border-radius:0 0 8px 0;font:600 12px/1.2 var(--ui)}
+  .skiplink:focus{left:0}
+  :where(button,a,input,select,textarea,summary,[tabindex]):focus-visible{
+    outline:2px solid var(--accent);outline-offset:2px}
 </style>
 </head>
 <body>
+<a class="skiplink" href="#results">Skip to book list</a>
 
 <header>
   <div class="brand"><img src="/favicon.svg" alt="" aria-hidden="true"><span class="brandmark" role="img" aria-label="Calibre Crawler"></span></div>
@@ -958,7 +972,9 @@
         chosen library come back on a reload; a link with its own search wins.</div>
       <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Shelves (Favorites, To be read, Continue reading)</div>
             <div class="cheat-note">Each shelf folds with the caret. The count now reads as
-        <b>Favorites (12)</b> so the number is never on its own. <b>❄ Freeze</b>
+        <b>Favorites (12)</b> so the number is never on its own. <b>☰ List</b>
+        switches the entries to compact rows in a scrollable box; <b>▦ Cards</b>
+        brings the cards back. <b>❄ Freeze</b>
         pins the shelves while the book list scrolls underneath. The Continue
         reading strip now shows as many cards as fit (at least one) plus a
         trailing “See all” tile when more remain, re-rendering on resize. A
@@ -998,6 +1014,7 @@
     </div>
   </div>
   <div class="counts" id="counts"></div>
+  <button class="iconbtn" id="recordBtn" title="Reading record">📊</button>
   <button class="iconbtn" id="settings" title="Choose the readers and the book editor">⚙</button>
   <div class="themewrap">
     <button class="iconbtn" id="theme" title="App theme" aria-haspopup="true"
@@ -1041,7 +1058,21 @@
       <label>App opens in</label>
       <button id="chooseBrowserBtn" class="btn" type="button">Choose browser…</button>
     </div>
+    <div class="menu-title" style="margin-top:10px">Your data</div>
+    <div class="setrow">
+      <label>Backup all your data</label>
+      <a id="dataExportBtn" class="btn" href="/api/user-data/export" download>Export .zip</a>
+    </div>
+    <div class="setrow">
+      <label>Restore from a backup</label>
+      <button id="dataImportBtn" class="btn" type="button">Import .zip…</button>
+      <input id="dataImportFile" type="file" accept=".zip,application/zip" hidden>
+    </div>
     <div class="setnote" id="setnote"></div>
+  </div>
+  <div class="menu" id="recordMenu" hidden style="position:fixed;top:54px;right:100px;width:260px;z-index:55">
+    <div class="menu-title">Reading record</div>
+    <div id="recordBody" class="setnote">Loading…</div>
   </div>
 </header>
 
@@ -1053,6 +1084,10 @@
       <div class="menu-title">Saved searches</div>
       <div id="savedList"></div>
       <div class="menu-empty" id="savedEmpty">Nothing saved yet. Build a search — query, filters, dates, sort — then press <b>＋ Save</b>.</div>
+      <div class="menu-title recent-title">Recent queries
+        <button id="recentClear" title="Clear the recent query list">Clear</button></div>
+      <div id="recentList"></div>
+      <div class="menu-empty" id="recentEmpty">No recent queries yet. Searches you type collect here.</div>
     </div>
     <div class="menu" id="saveForm" hidden>
       <div class="menu-title">Name this search</div>
@@ -1137,6 +1172,8 @@
   <section id="results">
     <div id="strips" hidden>
       <div class="striptools">
+        <button id="stripsView" class="stripfreeze" type="button" aria-pressed="false"
+                title="Show shelves as a compact scrollable list">☰ List</button>
         <button id="stripsFreeze" class="stripfreeze" type="button" aria-pressed="false"
                 title="Keep these shelves in place while the list scrolls">❄ Freeze</button>
       </div>
@@ -1194,7 +1231,7 @@
     </div>
   </div>
 </div>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <div id="thememaker" hidden>
   <div class="card">
     <h2>Theme maker</h2>
@@ -1264,6 +1301,7 @@
     shelfLabels: { favorite: "Favorites", tbr: "To be read" },
     readingBooks: [],
     stripsFrozen: localStorage.getItem("crawlerStripsFrozen") === "1",
+    stripsView: localStorage.getItem("crawlerStripsView") === "list" ? "list" : "cards",
     shelfView: null,
     selected: null, facets: null, expanded: new Set(), collapsed: new Set(),
     facetQuery: "", sources: { viewer: "", editor: "" },
@@ -1992,6 +2030,7 @@ const APP_THEMES = {
       collapsed: [...state.collapsed],
       shelfCollapsed: [...stripCollapsed()],
       stripsFrozen: state.stripsFrozen,
+      stripsView: state.stripsView,
     };
     UI_FILTERS.forEach((k) => { out[k] = state[k].slice(); });
     return out;
@@ -2037,6 +2076,11 @@ const APP_THEMES = {
       try {
         localStorage.setItem("crawlerStripsFrozen", s.stripsFrozen ? "1" : "0");
       } catch (e) {}
+      renderStrips();
+    }
+    if (s.stripsView === "list" || s.stripsView === "cards") {
+      state.stripsView = s.stripsView;
+      try { localStorage.setItem("crawlerStripsView", s.stripsView); } catch (e) {}
       renderStrips();
     }
   }
@@ -2153,6 +2197,7 @@ const APP_THEMES = {
     if (inflight) inflight.abort();
     inflight = new AbortController();
     if (reset) { state.offset = 0; runFacets(); }
+    if (reset && state.q) rememberQuery(state.q);
     const p = queryParams({ noFacets: true });
     if (reset) $("rows").innerHTML = "";
     $("results").classList.add("busy");
@@ -2433,6 +2478,46 @@ const APP_THEMES = {
         </button>
         <button class="mi-del" data-del="${esc(s.name)}" title="Delete this saved search">×</button>
       </div>`).join("");
+    renderRecent();
+  }
+
+  // Recent queries: the last few text searches, kept in this browser only.
+  const RECENT_KEY = "crawlerRecentQueries";
+  function recentQueries() {
+    try {
+      const list = JSON.parse(localStorage.getItem(RECENT_KEY) || "[]");
+      return Array.isArray(list)
+        ? list.filter((x) => typeof x === "string" && x.trim()).slice(0, 8) : [];
+    } catch (e) { return []; }
+  }
+  function rememberQuery(q) {
+    q = String(q || "").trim();
+    if (!q) return;
+    let list = recentQueries().filter((x) => x.toLowerCase() !== q.toLowerCase());
+    list.unshift(q);
+    list = list.slice(0, 8);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function renderRecent() {
+    const list = recentQueries();
+    const box = $("recentList");
+    if (!box) return;
+    if ($("recentEmpty")) $("recentEmpty").hidden = list.length > 0;
+    const clr = $("recentClear");
+    if (clr) clr.hidden = !list.length;
+    box.innerHTML = list.map((q) => `
+      <div class="mi-row">
+        <button class="mi" data-recent="${esc(q)}" title="Run this search again">
+          <span class="mi-name">${esc(q)}</span>
+        </button>
+        <button class="mi-del" data-recentdel="${esc(q)}" title="Remove from recent queries">×</button>
+      </div>`).join("");
+  }
+  function applyRecent(q) {
+    closeMenus();
+    state.q = q;
+    $("q").value = q;
+    runSearch(true);
   }
 
   function closeMenus() {
@@ -2955,6 +3040,37 @@ const APP_THEMES = {
     await refreshSettings();
   });
 
+  $("recordBtn").addEventListener("click", async (e) => {
+    e.stopPropagation();
+    $("settingsMenu").hidden = true;
+    $("helpMenu").hidden = true;
+    const m = $("recordMenu");
+    if (!m.hidden) { m.hidden = true; return; }
+    m.hidden = false;
+    try {
+      renderRecord(await api("/api/reading-record"));
+    } catch (err) {
+      $("recordBody").innerHTML = esc(err.message);
+    }
+  });
+  function renderRecord(d) {
+    const t = d.today || {}, tot = d.total || {};
+    const rows = (d.recent || []).map((r) =>
+      `<div style="display:flex;justify-content:space-between;gap:8px;padding:1px 0">
+         <span>${esc(String(r.date).slice(5))}</span>
+         <span>${r.minutes ? r.minutes + " min" : "—"} · ${r.pages || 0} p</span>
+       </div>`).join("");
+    $("recordBody").innerHTML =
+      `<div style="display:flex;gap:14px;margin-bottom:6px">
+         <div><b style="font-size:16px;color:var(--text)">${t.minutes || 0}</b> min today</div>
+         <div><b style="font-size:16px;color:var(--text)">${t.pages || 0}</b> pages today</div>
+       </div>
+       <div style="margin-bottom:6px">Streak: <b style="color:var(--text)">${d.streak || 0}</b> day${d.streak === 1 ? "" : "s"}</div>
+       <div style="margin-bottom:6px">All time: ${tot.minutes || 0} min · ${tot.pages || 0} pages</div>
+       <div style="border-top:1px solid var(--line);margin:6px 0;padding-top:5px;font-weight:600;color:var(--text)">Last 7 days</div>
+       ${rows}`;
+  }
+
   $("helpBtn").addEventListener("click", (e) => {
     e.stopPropagation();
     $("settingsMenu").hidden = true;
@@ -3014,6 +3130,23 @@ const APP_THEMES = {
     try {
       await post("/api/choose-browser", {});
       toast("Pick your browser in the window that opened");
+    } catch (err) { toast(err.message, true); }
+  });
+  $("dataImportBtn").addEventListener("click", () => $("dataImportFile").click());
+  $("dataImportFile").addEventListener("change", async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    if (!confirm("Import this backup? Your current reader data will be replaced.")) return;
+    try {
+      const res = await fetch("/api/user-data/import", {
+        method: "POST", headers: { "Content-Type": "application/zip" },
+        body: await f.arrayBuffer(),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "import failed");
+      toast(`Restored ${data.restored} file${data.restored === 1 ? "" : "s"}`);
+      setTimeout(() => location.reload(), 1200);
     } catch (err) { toast(err.message, true); }
   });
 
@@ -3189,6 +3322,12 @@ const APP_THEMES = {
     if (INITIAL_SHELF && ["favorite", "tbr", "reading"].includes(INITIAL_SHELF)) {
       await enterShelfView(INITIAL_SHELF);
     }
+    try {
+      if (localStorage.getItem("crawlerMoonExportNote") === "1") {
+        localStorage.removeItem("crawlerMoonExportNote");
+        toast("Synced to Moon+ Reader");
+      }
+    } catch (e) {}
   }
 
   // ---------------- wiring ----------------
@@ -3201,6 +3340,16 @@ const APP_THEMES = {
   });
   const qInput = $("q");
   qInput.addEventListener("input", () => { state.q = qInput.value; scheduleSearch(); });
+
+  $("stripsView").addEventListener("click", () => {
+    state.stripsView = state.stripsView === "list" ? "cards" : "list";
+    try {
+      localStorage.setItem("crawlerStripsView", state.stripsView);
+    } catch (e) { /* this visit only */ }
+    renderStrips();
+    saveUiSoon();
+    toast(state.stripsView === "list" ? "shelves as a scrollable list" : "shelves as cards");
+  });
 
   $("stripsFreeze").addEventListener("click", () => {
     state.stripsFrozen = !state.stripsFrozen;
@@ -3324,8 +3473,11 @@ const APP_THEMES = {
       $("helpMenu").hidden = true;
       $("helpBtn").setAttribute("aria-expanded", "false");
     }
+    if (!e.target.closest("#recordMenu") && !e.target.closest("#recordBtn")) {
+      $("recordMenu").hidden = true;
+    }
     if (!e.target.closest("#openMenu") && !e.target.closest("[data-open]")) closeOpenMenu();
-    const t = e.target.closest("[data-open],[data-reader],[data-notebook],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-unread],[data-unread-all],[data-shelf],[data-select],[data-strip-toggle]");
+    const t = e.target.closest("[data-open],[data-reader],[data-notebook],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-recent],[data-recentdel],[data-unread],[data-unread-all],[data-shelf],[data-select],[data-strip-toggle],#recentClear");
     if (!t) return;
     // Declared before any branch that needs it: a const further down would be
     // unreachable from here (and took the Reader button down with it).
@@ -3408,6 +3560,27 @@ const APP_THEMES = {
     if (t.dataset.del !== undefined) {
       e.preventDefault(); e.stopPropagation();
       deleteSaved(t.dataset.del);
+      return;
+    }
+    if (t.dataset.recent !== undefined) {
+      e.preventDefault(); e.stopPropagation();
+      applyRecent(t.dataset.recent);
+      return;
+    }
+    if (t.dataset.recentdel !== undefined) {
+      e.preventDefault(); e.stopPropagation();
+      const q = t.dataset.recentdel;
+      try {
+        localStorage.setItem(RECENT_KEY, JSON.stringify(
+          recentQueries().filter((x) => x !== q)));
+      } catch (err) {}
+      renderRecent();
+      return;
+    }
+    if (t.id === "recentClear") {
+      e.preventDefault(); e.stopPropagation();
+      try { localStorage.removeItem(RECENT_KEY); } catch (err) {}
+      renderRecent();
       return;
     }
     if (t.dataset.facet !== undefined && t.dataset.v !== undefined) {
@@ -3812,6 +3985,16 @@ const APP_THEMES = {
     btn.title = state.stripsFrozen
       ? "The shelves stay put while the list scrolls — click to unfreeze"
       : "Keep these shelves in place while the list scrolls";
+    const listView = state.stripsView === "list";
+    wrap.classList.toggle("view-list", listView);
+    const viewBtn = $("stripsView");
+    if (viewBtn) {
+      viewBtn.setAttribute("aria-pressed", listView ? "true" : "false");
+      viewBtn.textContent = listView ? "▦ Cards" : "☰ List";
+      viewBtn.title = listView
+        ? "Show shelves as cards"
+        : "Show shelves as a compact scrollable list";
+    }
   }
 
   async function loadShelves() {
@@ -4021,11 +4204,52 @@ const APP_THEMES = {
 })();
 </script>
 <script>
-  if ("serviceWorker" in navigator) {
+  // PWA update prompt: a new service worker waits until the reader presses
+  // Reload; the first install has no controller and activates at once.
+  (function () {
+    if (!("serviceWorker" in navigator)) return;
+    function showUpdate(reg) {
+      if (document.getElementById("swUpdate")) return;
+      const box = document.createElement("div");
+      box.id = "swUpdate";
+      box.setAttribute("role", "status");
+      box.style.cssText = "position:fixed;left:50%;bottom:22px;transform:translateX(-50%);" +
+        "z-index:9999;display:flex;align-items:center;gap:10px;padding:9px 12px;" +
+        "border-radius:10px;background:#1f2937;color:#f9fafb;font:12.5px/1.4 system-ui,sans-serif;" +
+        "box-shadow:0 8px 24px rgba(0,0,0,.35)";
+      const txt = document.createElement("span");
+      txt.textContent = "A new version is ready.";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = "Reload";
+      btn.style.cssText = "padding:4px 10px;border-radius:7px;border:0;cursor:pointer;" +
+        "background:#f9fafb;color:#1f2937;font:600 12px system-ui,sans-serif";
+      btn.addEventListener("click", () => {
+        if (reg && reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
+        location.reload();
+      });
+      const later = document.createElement("button");
+      later.type = "button";
+      later.textContent = "×";
+      later.title = "Dismiss";
+      later.style.cssText = "border:0;background:none;color:#cbd5e1;font-size:16px;cursor:pointer";
+      later.addEventListener("click", () => box.remove());
+      box.append(txt, btn, later);
+      document.body.appendChild(box);
+    }
     window.addEventListener("load", () => {
-      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then((reg) => {
+        if (reg.waiting && navigator.serviceWorker.controller) showUpdate(reg);
+        reg.addEventListener("updatefound", () => {
+          const nw = reg.installing;
+          if (!nw) return;
+          nw.addEventListener("statechange", () => {
+            if (nw.state === "installed" && navigator.serviceWorker.controller) showUpdate(reg);
+          });
+        });
+      }).catch(() => {});
     });
-  }
+  })();
 </script>
 </body>
 </html>

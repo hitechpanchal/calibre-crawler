@@ -127,7 +127,7 @@ Implemented:
 - [x] Saved theme bundles (Apply/Save/Delete)
 
 Still to do:
-- [ ] Quick presets (AMOLED, Sepia, Forest, Ocean, Sunset, Nord)
+- [x] Quick presets (AMOLED, Sepia, Forest, Ocean, Sunset, Nord)
 - [ ] Export a theme as a Moon+ `.mrthemes` file
 - [ ] Per-theme text colour independent of the page theme
 
@@ -141,5 +141,5 @@ Still to do:
 
 Still to do:
 - [ ] Password-protected PDFs (PDF.js can ask; no prompt is wired yet)
-- [ ] Clickable links inside PDF pages
+- [x] Clickable links inside PDF pages
 - [ ] A page-thumbnails rail for long books

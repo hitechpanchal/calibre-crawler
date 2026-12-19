@@ -2805,3 +2805,202 @@ combination nor a fixed key`; restoring it passes.
   new ship files and TTS setup.
 - **Check.** `pack-ship.bat` ran from cmd.exe and wrote
   `calibre-crawler-ship-20261217-155315.zip` (267 files, exit 0).
+
+## Phase 129 - Finish shelf cards/list view (2026-12-18)
+
+- **Asked for:** continue with the next item in the pending list. That is
+  item 20 (shelf display mode), marked started, with the note to finish it
+  first.
+- **What was missing.** The `#strips.view-list` CSS was present, but the
+  `#stripsView` button, its click handler, the saved state and the class
+  toggle were gone.
+- **The fix.** Added the `#stripsView` button next to Freeze in `#strips`
+  (☰ List / ▦ Cards), `state.stripsView` (starts from
+  `localStorage.crawlerStripsView`), `renderStrips()` toggles
+  `view-list` and the button label, and the choice saves to
+  `crawlerStripsView` and `stripsView` in `/api/ui` and restores in
+  `applyUiLook()`. Help panel Shelves block now names the button.
+- **Stale item.** Item 3 (accessibility fonts) is already in `reader-main.js`
+  and `vendor/reader-fonts/accessibility/`, so it is marked done.
+- **Check.** `node --check` passed on the inline script (extracted); server
+  serves `index.html`. UI not viewed in a browser.
+- **Cache.** `sw.js` v191 -> v192.
+- **Backup.** `backups/index.pre-shelfdisplay-finish-20261218.html`.
+
+## Phase 130 - Card style row layout fix (2026-12-18)
+
+- **Asked for:** the menu items on the Flashcard and Vocabulary cards were
+  not arranged well and looked cut off.
+- **The fix.** `.cardset` is now a responsive grid
+  (`repeat(auto-fit,minmax(140px,1fr))`). Each label sits above its select,
+  and the select is `width:100%;min-width:0`. The Theme, Question font and
+  Answer font controls line up in columns and shrink to fit the sheet.
+  `.overlay` now scrolls (`overflow:auto`) and `.overlay .sheet` uses
+  `margin:auto` instead of flex centering alone, so a tall sheet (long card
+  plus controls) cannot clip its top off-screen.
+- **Check.** CSS-only change in `reader.html`; rules inspected. UI was not
+  viewed in a browser.
+- **Follow-up.** The select text was still cut. The cause was `.sheet select`
+  later in the same stylesheet: it added 8px padding, 10px bottom margin and
+  13px font to the 28px-high card selects. `.cardset label select` now beats
+  it and sets height 30px, padding 0 8px, margin 0 and 12px font. The row is
+  a two-column grid: label text on the left, a full-width select on the right.
+- **Cache.** `sw.js` v192 -> v194.
+- **Backups.** `backups/reader.pre-cardmenu-20261218.html`,
+  `backups/reader.pre-cardmenu2-20261218.html`.
+
+## Phase 131 - Reader Help overlay rebuilt (2026-12-18)
+
+- **Asked for:** a nice Help section that explains all the features, how to
+  access them, and the updated keyboard shortcuts, section by section.
+- **What changed.** `#helpmodal` in `reader.html` is now a two-column help
+  sheet: a sticky header, a sticky left section list, and 21 anchored
+  sections grouped as Start here, Reading, Look and feel, Tools, Study and
+  More. Each section says where the feature lives (button, panel, menu or
+  key) and the key table for that feature sits in the same section. The
+  shortcut tables keep the exact `h4` names the Help checker reads.
+- **Shortcut updates.** `A` now reads "Toggle auto-scroll". `[` / `]` are
+  checked by `tools/check_help.py` (they were listed but had no case). The
+  Folds note no longer says `B` folds the page in normal reading: `B` folds
+  the current passage in Focus mode, and the folded corner on the page edge
+  folds in normal reading. A "Keyboard rules" section covers rebinding and
+  keys ignored while typing.
+- **Navigation.** `buildHelpNav()` in `js/reader-main.js` intercepts the
+  section links, scrolls inside the sheet and highlights the section in
+  view; `openHelp()` resets to the top and syncs the marker. The top bar
+  reading-settings tooltip no longer claims the `S` key.
+- **Check.** `tools/check_help.py` and `node --check js/reader-main.js`.
+  UI was not viewed in a browser.
+- **Cache.** `sw.js` v194 -> v195.
+- **Backups.** `backups/reader.pre-helpv2-20261218.html`,
+  `backups/reader-main.pre-helpv2-20261218.js`.
+
+## Phase 132 - Small items batch 1 (2026-12-18)
+
+- **Item 4 - Auto page turn.** `autoTurn` (0 = off, 10-120 s) lives in
+  ☰ → Speed reading with a 10 s step slider. A one-second check turns the
+  page after the reader is idle; key, wheel, pointer and touch restart the
+  count. Focus mode, auto-scroll, read aloud, open dialogs and text fields
+  hold it. `reader.py` accepts `autoTurn` (0-120).
+- **Item 5 - Reading session timer.** ☰ → Reading session: length
+  `sessionMin` (5-120, default 25) and Start / Stop buttons. The end time
+  is kept in `localStorage` (`crawlerSessionEnd`), the status bar chip
+  `#sessionchip` shows the countdown (click to stop), and zero shows a
+  toast and plays a three-tone beep. `reader.py` accepts `sessionMin`.
+- **Item 6 - Perception expander.** Text settings checkbox `guideLines`
+  shows `#guides`: two vertical lines framing the text column. `placeGuides()`
+  follows the page or PDF view on apply, resize and page changes.
+  `reader.py` accepts `guideLines`.
+- **Item 7 - Per-book speed reader WPM.** The speed reader already saved
+  `spritzWpm` in the book prefs, but `reader.py` dropped it. The allowlist
+  and the 150-700 range now keep it per book.
+- **Item 8, 9, 14, 18 - already present.** Folds are the reading bookmarks
+  and fill the Folds tab; a highlight opens its `#annpop` card on click or
+  tap; reader themes and Theme → Page colours already set the text colour;
+  marks export to Markdown, HTML, Text, Obsidian, Joplin and Notion. They
+  are marked done.
+- **Item 11 - Export button.** Removed the toolbar `Export ▾` markup and
+  the JS removal shim. The side panels hold every export. Help updated.
+- **Item 12 - Password PDFs.** `pdfOpenPageView()` sets `task.onPassword`
+  on the PDF.js loading task. It prompts, retries after a wrong password,
+  and cancels the task when the prompt is dismissed. Help and OVERVIEW
+  updated. Not tested with a real encrypted PDF here.
+- **Checks.** `node --check js/reader-main.js`, `python -m py_compile
+  reader.py`, `python tools/check_help.py` (81 keys). UI and the PDF
+  prompt were not viewed in a browser.
+- **Cache.** `sw.js` v195 -> v200.
+- **Backups.** `backups/*.pre-item4-20261218.*` through
+  `pre-item12-20261218`, plus `pre-item7` and `pre-item11`.
+
+## Phase 133 - item 10 (flashcard review boxes)
+- Added `box` and `due` to cards in `reader.py` (`_clean_card`, `_normalize_card`), plus `review_card()`.
+- Added `op=review` to `_reader_card` in `server.py`.
+- Added Review button and grading buttons (Again/Hard/Good) plus keyboard shortcuts in the study modal in `reader.html`/`js/reader-main.js`.
+- Bumped `sw.js` v203 -> v204.
+- Backups: `reader.pre-item10-20261218.*`, `server.pre-item10-20261218.py`, `reader-main.pre-item10-20261218.js`, `reader.pre-item10-20261218.html`.
+
+## Phase 134 - item 15 (PDF thumbnails rail)
+- Added `#pdfthumbs` rail in `reader.html` with CSS; renders 327-page thumbnails lazily (first 8 eager, rest on scroll) in `js/reader-main.js` `pdfRenderThumbs()`; click navigates via `pdfGoto`.
+- Bumped `sw.js` v205 -> v206.
+- Backups: `reader.pre-item15-20261218.html`, `reader-main.pre-item15-20261218.js`.
+
+## Phase 135 - Moon+ import direction (phone -> app)
+- Added `sync_for_key()` in `moon_import.py`: brings in Moon+ marks for one book on demand by matching `.an`/`.po` files in the Moon+ Cache.
+- Added `/api/reader/moon-import` endpoint in `server.py` that runs `sync_for_key` for the open book and returns the updated state.
+- Reader calls `/api/reader/moon-import` on book open, so folds added on a phone appear in the Folds tab without a manual Moon-Sync run.
+- Server now runs `moon_import.py --all` in a background thread at startup.
+- `showMoonSyncNote()` now opens the Folds tab when new folds are imported.
+- Bumped `sw.js` v206 -> v207.
+
+## Phase 136 - Small items 13, 16, 17, 19 and fold-removal fix (2026-12-19)
+- Fixed a crash in fold-removal sync: `server.py` called `moon_import.remove_folds()` but the function did not exist. Added it in `moon_import.py` to drop our bookmark records from the `.an` file and forget them in `moon_out`.
+- Item 13: "Export .mrthemes" in the reader theme maker; `POST /api/reader/theme-export` builds the zip (`theme_<Name>.xml`).
+- Item 16: user-data zip export/import (`/api/user-data/export`, `/api/user-data/import`), with "Your data" in the shelf settings menu.
+- Item 17: reading record (`user/reading-record.json`), tracked from reader heartbeats and shown behind the shelf 📊 button.
+- Item 19: `tools/test_sort_paging.js` harness for the sort/paging race.
+- Bumped `sw.js` v207 -> v208.
+- Backups: `backups/*.pre-smallitems-20261219.*`.
+
+## Phase 137 - User-data import hardening and page-count fix (2026-12-19)
+- `user_data_import()` now checks each JSON file against the shape the app writes (`_valid_user_json()`) and each theme image against its type and file header (`_valid_user_image()`). Bad files are skipped and never replace the current file.
+- Reading record: `goPage()` counts a page only on a real forward move (same-page jump and clamped chapter end no longer count). `pdfStep()` counts only when the PDF page moves forward; continuous PDF scroll does not count at the bottom.
+- Bumped `sw.js` v208 -> v209.
+- Backups: `backups/server.pre-hardening-20261219.py`, `backups/reader-main.pre-hardening-20261219.js`.
+
+## Phase 138 - Medium item 24: profiles (2026-12-19 11:08)
+- Added header Profiles button `#profilebtn` and panel `#profilepanel` in `reader.html`; saves the current reader prefs as a named profile, applies it, and deletes it.
+- Profiles live in localStorage `crawlerProfiles` and are synced in the `/api/ui` reader state (`profiles`), restored when this browser has none.
+- Bumped `sw.js` v209 -> v210.
+- Backups: `backups/reader.pre-medium24-20261219-110448.html`, `backups/reader-main.pre-medium24-20261219-110448.js`, `backups/sw.pre-medium24-20261219-110448.js`.
+
+## Phase 139 - Medium item 28: searchable annotations (2026-12-19 11:13)
+- Added `#marksearch` in the Marks pane (`reader.html`) and filtered highlights and book notes by quote, note text and chapter in `renderMarks()` (`js/reader-main.js`).
+- Bumped `sw.js` v210 -> v211.
+- Backups: `backups/reader.pre-medium28-20261219-111135.html`, `backups/reader-main.pre-medium28-20261219-111135.js`, `backups/sw.pre-medium28-20261219-111135.js`.
+
+## Phase 140 - Medium item 27: word-level resume for the speed reader (2026-12-19 11:17)
+- Spritz/Swift keeps the word index per book and chapter in localStorage `crawler.spritz.<key>.<chapter>`, with word count and word text as a check. Re-opening resumes at that word; a changed chapter starts at word 1; Restart clears it.
+- Backups: `backups/reader-main.pre-medium27-20261219-111452.js`, `backups/sw.pre-medium27-20261219-111452.js`.
+
+## Phase 141 - Medium item 26: word frequency for the speed reader (2026-12-19 11:17)
+- Added bundled `js/english-frequency.js` (`window.__EN_FREQ`, ordered common-word list) and loaded it in `reader.html`; added to `sw.js` SHELL.
+- `spritzDelay()` uses `enFreqRank()`: words not in the list get +16% time, top-120 words -8%, words after rank 420 +8%.
+- Bumped `sw.js` v211 -> v213.
+- Backups: `backups/reader-main.pre-medium26-20261219-111627.js`, `backups/reader.pre-medium26-20261219-111627.html`, `backups/sw.pre-medium26-20261219-111627.js`.
+
+## Phase 142 - Medium item 31: recent queries (2026-12-19 11:24)
+- Saved searches already existed; added recent text queries to the same Saved menu. The last 8 queries live in this browser only (`crawlerRecentQueries`), are recorded when a search runs, and can be run again, removed one by one, or cleared.
+- Backups: `backups/index.pre-medium31-20261219-111927.html`, `backups/sw.pre-medium31-20261219-111927.js`.
+
+## Phase 143 - Medium item 34: PWA update prompt (2026-12-19 11:24)
+- `sw.js` no longer calls `skipWaiting()` on install; it waits for a `SKIP_WAITING` message from the page.
+- `index.html` and `reader.html` show a dismissable "A new version is ready — Reload" prompt when a new worker is installed and an old one is controlling the page; Reload asks the waiting worker to take over and reloads.
+- Bumped `sw.js` v213 -> v215.
+- Backups: `backups/index.pre-medium34-20261219-112207.html`, `backups/reader.pre-medium34-20261219-112207.html`, `backups/sw.pre-medium34-20261219-112207.js`.
+
+## Phase 144 - Medium item 32: theme contrast safety (2026-12-19 11:27)
+- Reader theme maker (`js/reader-main.js`) now measures eight text/background pairs with WCAG 2.1 contrast (`relLuminance()`, `contrastRatio()`, `rthemeContrastIssues()`), shows a live report (`#rtmcontrast`) in the maker, and asks before saving a theme with text under 4.5:1.
+- `tools/check_contrast.py` reports all built-in library and reader themes meet the targets.
+- Backups: `backups/reader.pre-medium32-20261219-112601.html`, `backups/reader-main.pre-medium32-20261219-112601.js`, `backups/sw.pre-medium32-20261219-112601.js`.
+
+## Phase 145 - Medium item 29: word-anchored bookmarks (2026-12-19 11:26)
+- Verified already present: `addFold()` stores `anchor: positionAnchor()` and a 12-word preview; `restoreFoldAt()` and `foldPageIndex()` use the word anchor; the Folds list shows the live words (`previewOf()`), and Go flashes them. No code change.
+
+## Phase 146 - Medium item 37: bulk actions in the side panel (2026-12-19 11:29)
+- Flashcards and Vocabulary panes get a `.bulkbar` (`Select all`, `Delete selected`, count) and a checkbox on each card/word. `bulkDelete()` deletes the selected items through the existing delete routes; selections are kept in memory and pruned when the item is gone.
+- Bumped `sw.js` v215 -> v217.
+- Backups: `backups/reader.pre-medium37-20261219-112745.html`, `backups/reader-main.pre-medium37-20261219-112745.js`, `backups/sw.pre-medium37-20261219-112745.js`.
+
+## Phase 147 - Medium item 33: accessibility pass (2026-12-19 11:33)
+- Added a `Skip to reading` / `Skip to book list` link and a visible `:focus-visible` outline in `reader.html` and `index.html`.
+- Toasts now announce (`role="status" aria-live="polite"`); reader header selects have `aria-label`; study, vocabulary, speed reader and MoonReader overlays have `role="dialog" aria-modal="true"`; `#page` is focusable (`tabindex="-1"`).
+- Backups: `backups/reader.pre-medium33-20261219-113148.html`, `backups/index.pre-medium33-20261219-113148.html`, `backups/sw.pre-medium33-20261219-113148.js`.
+
+## Phase 148 - Medium item 36: resume robustness (2026-12-19 11:33)
+- Verified already present: `savePosition()` stores a text anchor and ratio; `beginRestore()`/`applyRestore()`/`settleRestore()` re-apply the anchor on layout, font and image settle, with a 4 s timeout and fallback to the ratio. No code change.
+- Bumped `sw.js` v217 -> v219.
+
+## Phase 149 - Docs update and app overview (2026-12-19 13:03)
+- `OVERVIEW.md` and the regenerated `OVERVIEW.html` gained a short introductory overview of the app with an at-a-glance list, and now cite the features shipped since the last commit: saved recent queries, the PWA update prompt, reader profiles, the live theme contrast report, the mark search box, bulk actions for flashcards and vocabulary, speed-reader word resume and word-frequency timing, and the accessibility pass.
+- `js/english-frequency.js` and `tools/test_sort_paging.js` listed in the architecture and checks notes.
+- Backups: `backups/OVERVIEW.pre-overview-20261219-114500.md`, `backups/OVERVIEW.pre-overview-20261219-114500.html`.

@@ -185,7 +185,7 @@ def book_state(key: str) -> dict:
     return {
         "annotations": [dict(a) for a in (ent.get("annotations") or [])],
         "notes": [dict(n) for n in (ent.get("notes") or [])],
-        "cards": [dict(c) for c in (ent.get("cards") or [])],
+        "cards": [_normalize_card(c) for c in (ent.get("cards") or [])],
         "vocab": [_normalize_vocab(v) for v in (ent.get("vocab") or [])],
         "folds": [dict(f) for f in (ent.get("folds") or [])],
         "last": dict(ent.get("last") or {}),
@@ -494,6 +494,13 @@ def _clean_card(raw: dict) -> dict:
         chapter = max(1, int((raw or {}).get("chapter") or 1))
     except (TypeError, ValueError):
         chapter = 1
+    try:
+        box = max(0, min(4, int((raw or {}).get("box", 0))))
+    except (TypeError, ValueError):
+        box = 0
+    due = str((raw or {}).get("due") or "").strip()[:10]
+    if not due:
+        due = datetime.date.today().isoformat()
     return {
         "id": str((raw or {}).get("id") or "")[:40],
         "front": str((raw or {}).get("front") or "").strip()[:4000],
@@ -502,7 +509,23 @@ def _clean_card(raw: dict) -> dict:
         "chapter_title": str((raw or {}).get("chapter_title") or "")[:200],
         "created": str((raw or {}).get("created") or "")[:40]
         or time.strftime("%Y-%m-%dT%H:%M:%S"),
+        "box": box,
+        "due": due,
     }
+
+
+def _normalize_card(raw) -> dict:
+    c = dict(raw or {})
+    try:
+        box = max(0, min(4, int(c.get("box", 0))))
+    except (TypeError, ValueError):
+        box = 0
+    c["box"] = box
+    due = str(c.get("due") or "").strip()[:10]
+    if not due:
+        due = datetime.date.today().isoformat()
+    c["due"] = due
+    return c
 
 
 def add_card(key: str, raw: dict) -> dict:
@@ -544,6 +567,31 @@ def delete_card(key: str, card_id: str) -> bool:
         return len(ent["cards"]) != before
 
     return bool(_mutate(key, work))
+
+
+def review_card(key: str, card_id: str, grade: str) -> dict | None:
+    def work(ent: dict) -> dict | None:
+        for c in ent["cards"]:
+            if c.get("id") == card_id:
+                g = grade if grade in ("again", "hard", "good") else "good"
+                box = c.get("box", 0)
+                try:
+                    box = max(0, min(4, int(box)))
+                except (TypeError, ValueError):
+                    box = 0
+                if g == "again":
+                    box = 0
+                elif g == "hard":
+                    box = max(0, box - 1)
+                elif g == "good":
+                    box = min(4, box + 1)
+                c["box"] = box
+                c["due"] = (datetime.date.today()
+                            + datetime.timedelta(days=BOX_INTERVALS[box])).isoformat()
+                return dict(c)
+        return None
+
+    return _mutate(key, work)
 
 
 # A vocabulary card is a word and what it means - a dictionary definition or
@@ -1176,13 +1224,18 @@ def save_prefs(key: str, raw) -> dict:
         # Auto-scroll, wheel stepping and read-aloud engine
         "wstep", "ascroll", "autospeed", "ttsengine", "ttsspeed",
         "ttsvoice_edge", "ttsvoice_kokoro", "ttsvoice_azure", "ttsvoice_piper", "ttsvoice_browser",
+        "progressMode", "cardTheme", "cardFontQ", "cardFontA",
+        "autoTurn", "sessionMin", "guideLines", "spritzWpm",
     }
     bools = {"hyphen", "antialias", "glyphs", "pinbar", "side",
-             "sidePinned", "blueauto", "focusMode", "sideHover"}
+             "sidePinned", "blueauto", "focusMode", "sideHover",
+             "guideLines"}
     ints = {"size": (14, 32), "cols": (1, 3), "padx": (0, 400),
             "pady": (0, 120), "padb": (0, 200), "bgOpacity": (0, 100),
             "overlayOpacity": (0, 100), "focusWpm": (0, 1200),
-            "bright": (20, 150), "blue": (0, 100), "autospeed": (1, 30)}
+            "bright": (20, 150), "blue": (0, 100), "autospeed": (1, 30),
+            "autoTurn": (0, 120), "sessionMin": (5, 120),
+            "spritzWpm": (150, 700)}
     floats = {"lh", "ps", "indent"}
     colours = {"overlayColor", "pageBgColor", "pageTextColor", "foldc"}
     prefs = {}
@@ -1215,6 +1268,17 @@ def save_prefs(key: str, raw) -> dict:
             elif k == "ttsengine":
                 if v in ("edge", "kokoro", "azure", "piper", "browser"):
                     prefs[k] = v
+            elif k == "progressMode":
+                if v in ("page", "percent", "both"):
+                    prefs[k] = v
+            elif k == "cardTheme":
+                if v in ("classic", "dark", "ocean", "sunset",
+                         "forest", "amber", "rose"):
+                    prefs[k] = v
+            elif k in ("cardFontQ", "cardFontA"):
+                if v in ("serif", "sans", "literata", "merriweather",
+                         "source", "mono", "poppins"):
+                    prefs[k] = v
             elif k == "ttsspeed":
                 try:
                     prefs[k] = max(0.5, min(2.0, round(float(v), 2)))
@@ -1231,6 +1295,111 @@ def save_prefs(key: str, raw) -> dict:
         return dict(prefs)
 
     return _mutate(key, work)
+
+
+READING_RECORD_PATH = USER_DIR / "reading-record.json"
+_RECORD_LOCK = threading.Lock()
+
+
+def _load_record() -> dict:
+    try:
+        data = json.loads(READING_RECORD_PATH.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and isinstance(data.get("days"), dict):
+            return data
+    except Exception:
+        pass
+    return {"days": {}}
+
+
+def _record_summary(data: dict) -> dict:
+    days = data.get("days") if isinstance(data.get("days"), dict) else {}
+
+    def mins(ent: dict) -> float:
+        try:
+            return round(float(ent.get("seconds") or 0) / 60.0, 1)
+        except (TypeError, ValueError):
+            return 0.0
+
+    def pages_of(ent: dict) -> int:
+        try:
+            return max(0, int(ent.get("pages") or 0))
+        except (TypeError, ValueError):
+            return 0
+
+    def active(day: str) -> bool:
+        ent = days.get(day)
+        if not isinstance(ent, dict):
+            return False
+        try:
+            return (float(ent.get("seconds") or 0) > 0
+                    or int(ent.get("pages") or 0) > 0)
+        except (TypeError, ValueError):
+            return False
+
+    total_sec = 0.0
+    total_pages = 0
+    for ent in days.values():
+        if not isinstance(ent, dict):
+            continue
+        try:
+            total_sec += float(ent.get("seconds") or 0)
+        except (TypeError, ValueError):
+            pass
+        total_pages += pages_of(ent)
+    today = datetime.date.today()
+    t = days.get(today.isoformat())
+    t = t if isinstance(t, dict) else {}
+    base = today
+    if not active(base.isoformat()):
+        base = base - datetime.timedelta(days=1)
+    streak = 0
+    cur = base
+    while active(cur.isoformat()):
+        streak += 1
+        cur = cur - datetime.timedelta(days=1)
+    recent = []
+    for i in range(6, -1, -1):
+        d = (today - datetime.timedelta(days=i)).isoformat()
+        ent = days.get(d) if isinstance(days.get(d), dict) else {}
+        recent.append({"date": d, "minutes": mins(ent),
+                       "pages": pages_of(ent)})
+    return {"today": {"minutes": mins(t), "pages": pages_of(t)},
+            "total": {"minutes": round(total_sec / 60.0, 1),
+                      "pages": total_pages},
+            "streak": streak,
+            "days_read": sum(1 for d in days if active(d)),
+            "recent": recent}
+
+
+def reading_record() -> dict:
+    """Pages read, minutes read and the current daily streak."""
+    return _record_summary(_load_record())
+
+
+def add_reading(seconds, pages) -> dict:
+    """Add a reading session to today's record and return the new summary."""
+    try:
+        sec = max(0.0, min(3600.0, float(seconds or 0)))
+    except (TypeError, ValueError):
+        sec = 0.0
+    try:
+        pg = max(0, min(500, int(pages or 0)))
+    except (TypeError, ValueError):
+        pg = 0
+    with _RECORD_LOCK:
+        data = _load_record()
+        day = datetime.date.today().isoformat()
+        ent = data["days"].get(day)
+        if not isinstance(ent, dict):
+            ent = {"seconds": 0.0, "pages": 0}
+        ent["seconds"] = round(float(ent.get("seconds") or 0) + sec, 2)
+        ent["pages"] = int(ent.get("pages") or 0) + pg
+        data["days"][day] = ent
+        READING_RECORD_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = READING_RECORD_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        os.replace(tmp, READING_RECORD_PATH)
+    return _record_summary(data)
 
 
 def progress_books() -> list[dict]:

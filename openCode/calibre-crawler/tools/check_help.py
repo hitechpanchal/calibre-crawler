@@ -70,6 +70,8 @@ READER_CASES: dict[tuple[str, str], tuple[str, dict, bool]] = {
     ("Reading", "Space"): ("main", {"key": " "}, True),
     ("Reading", "A"): ("main", {"key": "a"}, True),
     ("Reading", "L"): ("main", {"key": "l"}, True),
+    ("Reading", "["): ("main", {"key": "["}, True),
+    ("Reading", "]"): ("main", {"key": "]"}, True),
     ("Reading", "S"): ("main", {"key": "s"}, True),
     ("Reading", "F"): ("main", {"key": "f"}, True),
     ("Reading", "Esc"): ("main", {"key": "Escape"}, True),

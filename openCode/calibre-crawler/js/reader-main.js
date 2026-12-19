@@ -415,6 +415,10 @@
       if (Array.isArray(mine) && mine.length && !rthemes().length) {
         persistRThemes(mine);
       }
+      const prof = saved.reader && saved.reader.profiles;
+      if (Array.isArray(prof) && prof.length && !profiles().length) {
+        persistProfiles(prof.map(cleanProfile).filter(Boolean));
+      }
     } catch (e) { /* the stored local choice stays */ }
   }
   /* ------------------------ reader custom themes --------------------- */
@@ -456,6 +460,56 @@
   let rthemeEdit = null;
   let rthemeOriginal = "";
   let rthemeBase = {};
+  const RTHEME_PRESETS = {
+    "AMOLED": {
+      paper: "#000000", ink: "#e6e6e6",
+      "head-bg": "#0a0a0a", "head-text": "#ffffff", "head-dim": "#a0a0a0",
+      "side-bg": "#0a0a0a", "side-text": "#e6e6e6", "side-dim": "#a0a0a0",
+      "foot-bg": "#0a0a0a", "foot-dim": "#a0a0a0",
+      "btn-bg": "#ffffff", "btn-ink": "#000000",
+      line: "#2a2a2a", accent: "#ff9900", link: "#5ab0ff"
+    },
+    "Sepia": {
+      paper: "#f4ecd8", ink: "#3b2f2f",
+      "head-bg": "#3b2f2f", "head-text": "#f4ecd8", "head-dim": "#c9b89a",
+      "side-bg": "#efe3c8", "side-text": "#3b2f2f", "side-dim": "#7a6a55",
+      "foot-bg": "#efe3c8", "foot-dim": "#7a6a55",
+      "btn-bg": "#8b6f47", "btn-ink": "#f4ecd8",
+      line: "#c9b89a", accent: "#8b4513", link: "#5a3e2b"
+    },
+    "Forest": {
+      paper: "#e8f0e8", ink: "#1f3320",
+      "head-bg": "#2d4a2e", "head-text": "#e8f0e8", "head-dim": "#a3c1a4",
+      "side-bg": "#dde9dd", "side-text": "#1f3320", "side-dim": "#5a7a5b",
+      "foot-bg": "#dde9dd", "foot-dim": "#5a7a5b",
+      "btn-bg": "#3a6b3c", "btn-ink": "#ffffff",
+      line: "#a3c1a4", accent: "#2e7d32", link: "#1b5e20"
+    },
+    "Ocean": {
+      paper: "#e8f1f8", ink: "#1a2b3c",
+      "head-bg": "#1a3a5c", "head-text": "#e8f1f8", "head-dim": "#9bb6d4",
+      "side-bg": "#dde8f3", "side-text": "#1a2b3c", "side-dim": "#5a7a9e",
+      "foot-bg": "#dde8f3", "foot-dim": "#5a7a9e",
+      "btn-bg": "#2a6fa8", "btn-ink": "#ffffff",
+      line: "#9bb6d4", accent: "#1976d2", link: "#0d47a1"
+    },
+    "Sunset": {
+      paper: "#fdf0e6", ink: "#3a2418",
+      "head-bg": "#7a3b1e", "head-text": "#fdf0e6", "head-dim": "#e0a07a",
+      "side-bg": "#f7e3d3", "side-text": "#3a2418", "side-dim": "#8a5a3a",
+      "foot-bg": "#f7e3d3", "foot-dim": "#8a5a3a",
+      "btn-bg": "#d96a2b", "btn-ink": "#ffffff",
+      line: "#e0a07a", accent: "#e65100", link: "#bf360c"
+    },
+    "Nord": {
+      paper: "#eceff4", ink: "#2e3440",
+      "head-bg": "#2e3440", "head-text": "#eceff4", "head-dim": "#d8dee9",
+      "side-bg": "#e5e9f0", "side-text": "#2e3440", "side-dim": "#4c566a",
+      "foot-bg": "#e5e9f0", "foot-dim": "#4c566a",
+      "btn-bg": "#5e81ac", "btn-ink": "#eceff4",
+      line: "#d8dee9", accent: "#88c0d0", link: "#5e81ac"
+    }
+  };
 
   function rClean(v) {
     v = String(v == null ? "" : v).trim();
@@ -506,7 +560,7 @@
   }
   function readerUiState() {
     return { theme: document.documentElement.dataset.apptheme || "light",
-             customThemes: rthemes() };
+             customThemes: rthemes(), profiles: profiles() };
   }
   function saveReaderUi() {
     try {
@@ -546,6 +600,55 @@
     });
     return vars;
   }
+  // Contrast safety for a reader theme: the pairs the page really puts
+  // together are measured with WCAG 2.1 ratios. The maker shows a live report
+  // and asks before saving a theme with low-contrast text.
+  const RTHEME_CONTRAST_PAIRS = [
+    ["paper", "ink", "Reading text"],
+    ["head-bg", "head-text", "Top bar text"],
+    ["head-bg", "head-dim", "Top bar muted text"],
+    ["side-bg", "side-text", "Side panel text"],
+    ["side-bg", "side-dim", "Side panel muted text"],
+    ["foot-bg", "foot-dim", "Status bar text"],
+    ["btn-bg", "btn-ink", "Button text"],
+    ["paper", "link", "Links on the page"],
+  ];
+  function relLuminance(hex) {
+    const h = rHex(hex);
+    if (!h) return null;
+    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  function contrastRatio(a, b) {
+    const la = relLuminance(a), lb = relLuminance(b);
+    if (la === null || lb === null) return null;
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  function rthemeContrastIssues(vars) {
+    const low = [];
+    RTHEME_CONTRAST_PAIRS.forEach(([fk, bk, label]) => {
+      const ratio = contrastRatio(vars[fk], vars[bk]);
+      if (ratio !== null && ratio < 4.5) {
+        low.push({ label, ratio: Math.round(ratio * 10) / 10 });
+      }
+    });
+    return low;
+  }
+  function paintContrastReport(vars) {
+    const box = $("rtmcontrast");
+    if (!box) return;
+    const low = rthemeContrastIssues(vars);
+    box.classList.toggle("ok", !low.length);
+    box.classList.toggle("warn", !!low.length);
+    if (!low.length) {
+      box.innerHTML = "<b>Contrast check:</b> all text meets WCAG AA (4.5:1).";
+    } else {
+      box.innerHTML = "<b>Contrast check:</b> low contrast (below 4.5:1): " +
+        low.map((x) => `${esc(x.label)} (${x.ratio}:1)`).join(", ") +
+        ". Pick a lighter or darker colour to fix it.";
+    }
+  }
   function previewRTheme() {
     const vars = rthemeMakerVars();
     let st = document.getElementById("rthemeDraftCss");
@@ -557,6 +660,7 @@
     st.textContent =
       `html[data-rtheme="${RTHEME_DRAFT}"][data-rtheme]{${rthemeCss(vars)}}`;
     document.documentElement.dataset.rtheme = RTHEME_DRAFT;
+    paintContrastReport(vars);
   }
   function buildRThemeMaker() {
     if ($("rtmaker")) return;
@@ -587,14 +691,28 @@
       textContent: "Cancel" });
     const save = mk("button", { type: "button", id: "rtmsave",
       textContent: "Save theme" });
-    foot.append(del, mk("span", { className: "rtmgrow" }), cancel, save);
+    const exp = mk("button", { type: "button", className: "ghost", id: "rtmexport",
+      textContent: "Export .mrthemes" });
+    foot.append(del, exp, mk("span", { className: "rtmgrow" }), cancel, save);
+    const presetRow = mk("div", { className: "rtmpresets" });
+    presetRow.appendChild(mk("span", { className: "rtmpresetlabel",
+      textContent: "Quick presets" }));
+    Object.keys(RTHEME_PRESETS).forEach((name) => {
+      const b = mk("button", { type: "button", className: "ghost rtmpreset",
+        textContent: name });
+      b.addEventListener("click", () => applyRThemePreset(name));
+      presetRow.appendChild(b);
+    });
+    const contrastBox = mk("div", { id: "rtmcontrast", className: "rtmcontrast",
+      "aria-live": "polite" });
     card.append(mk("h2", { textContent: "Reader theme" }),
       mk("p", { className: "rtmnote", textContent: "Each card is one part of " +
         "the reading page. Pick its colours, then save it under My themes." }),
-      nameRow, cards, foot);
+      nameRow, presetRow, cards, contrastBox, foot);
     wrap.appendChild(card);
     wrap.addEventListener("click", (e) => { if (e.target === wrap) closeRThemeMaker(true); });
     del.addEventListener("click", deleteRTheme);
+    exp.addEventListener("click", exportRTheme);
     cancel.addEventListener("click", () => closeRThemeMaker(true));
     save.addEventListener("click", saveRTheme);
     document.body.appendChild(wrap);
@@ -637,6 +755,20 @@
     previewRTheme();
     setTimeout(() => $("rtmname").focus(), 0);
   }
+  function applyRThemePreset(name) {
+    const preset = RTHEME_PRESETS[name];
+    if (!preset) return;
+    rthemeBase = { ...preset };
+    RTHEME_FIELDS.forEach(([k]) => {
+      const inp = $("rtcol-" + k);
+      if (inp) inp.value = rHex(rthemeBase[k]) || "#000000";
+    });
+    const nm = $("rtmname");
+    if (nm && (!nm.value || nm.value === "My reader theme"))
+      nm.value = name;
+    previewRTheme();
+    toast("Preset applied: " + name + ". Save to keep it.");
+  }
   function closeRThemeMaker(restore) {
     const box = $("rtmaker");
     if (box) box.hidden = true;
@@ -652,6 +784,10 @@
       $("rtmname").focus();
       return;
     }
+    const low = rthemeContrastIssues(rthemeMakerVars());
+    if (low.length && !confirm("This theme has low-contrast text: " +
+        low.map((x) => x.label + " (" + x.ratio + ":1)").join(", ") +
+        ". Save it anyway?")) return;
     const list = rthemes();
     let id = rthemeEdit;
     if (!id) {
@@ -670,6 +806,45 @@
     applyPrefs();
     closeRThemeMaker(false);
     toast("Saved reader theme: " + name);
+  }
+  async function exportRTheme() {
+    const vars = rthemeMakerVars();
+    const name = ($("rtmname").value || "").trim() || "Calibre Crawler Theme";
+    const p = prefs();
+    const align = String(p.align || "").toLowerCase();
+    const payload = {
+      name, paper: vars.paper, ink: vars.ink,
+      size: Number(p.size) || 19,
+      lineSpace: Math.max(0, Math.min(20,
+        Math.round(((Number(p.lh) || 1.6) - 1) * 10))),
+      paragraphSpace: Math.max(0, Math.min(40,
+        Math.round((Number(p.ps) || 0.8) * 10))),
+      padx: Math.max(0, Math.min(300, Math.round((Number(p.padx) || 0) / 2))),
+      pady: Math.max(0, Math.min(300, Math.round((Number(p.pady) || 0) / 2))),
+      justified: /just|both/.test(align),
+      bold: String(p.fw || "").toLowerCase() === "bold" || Number(p.fw) >= 600,
+      italic: false, underline: false,
+      antialias: p.antialias !== false, fontName: "",
+    };
+    try {
+      const res = await fetch("/api/reader/theme-export", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) throw new Error("server refused");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = (name.replace(/[^\w .-]+/g, "_") || "theme") + ".mrthemes";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 4000);
+      toast("Theme exported for Moon+ Reader");
+    } catch (e) {
+      toast("Could not export the theme");
+    }
   }
   function deleteRTheme() {
     if (!rthemeEdit) return;
@@ -693,6 +868,111 @@
   function savePrefs(p) {
     try { localStorage.setItem(PREFS, JSON.stringify(p)); } catch (e) {}
     scheduleBookPrefsSync(p);
+  }
+
+  /* ------------------------------ profiles ----------------------------
+     A profile is a named bundle of the reading preferences (look, text,
+     layout, shortcuts), saved apart from the book so it can be switched
+     from the header. Stored in localStorage and kept in /api/ui like the
+     other reader-side settings. */
+  const PROFILES_KEY = "crawlerProfiles";
+  function cleanProfile(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const id = String(raw.id || "");
+    if (!/^pf-[a-z0-9-]{1,60}$/.test(id)) return null;
+    const name = String(raw.name || "").trim().slice(0, 60);
+    if (!name) return null;
+    const p = raw.prefs && typeof raw.prefs === "object" ? raw.prefs : {};
+    const prefs = {};
+    Object.keys(p).forEach((k) => {
+      const v = p[k];
+      const ok = typeof v === "string" || typeof v === "number" ||
+        typeof v === "boolean" || (v && typeof v === "object");
+      if (ok && k.length <= 40) prefs[k] = v;
+    });
+    return { id, name, prefs };
+  }
+  function profiles() {
+    try {
+      const list = JSON.parse(localStorage.getItem(PROFILES_KEY) || "[]");
+      return Array.isArray(list) ? list.map(cleanProfile).filter(Boolean) : [];
+    } catch (e) { return []; }
+  }
+  function persistProfiles(list) {
+    try { localStorage.setItem(PROFILES_KEY, JSON.stringify(list || [])); } catch (e) {}
+    saveReaderUi();
+    renderProfiles();
+  }
+  function profileById(id) { return profiles().find((x) => x.id === id) || null; }
+  function renderProfiles() {
+    const box = $("profilepanel");
+    if (!box) return;
+    box.textContent = "";
+    box.appendChild(mk("div", { className: "pftitle", textContent: "Profiles" }));
+    const list = profiles();
+    if (!list.length) {
+      box.appendChild(mk("div", { className: "pfempty",
+        textContent: "No profiles yet. Save the current settings as one below." }));
+    } else {
+      list.forEach((pf) => {
+        const row = mk("div", { className: "pfrow" });
+        row.append(mk("span", { className: "pfname", textContent: pf.name,
+          title: pf.name }));
+        const apply = mk("button", { type: "button", textContent: "Apply",
+          title: "Switch to this profile" });
+        apply.addEventListener("click", () => applyProfile(pf.id));
+        const del = mk("button", { type: "button", textContent: "Delete",
+          title: "Delete this profile" });
+        del.addEventListener("click", () => deleteProfile(pf.id));
+        row.append(apply, del);
+        box.appendChild(row);
+      });
+    }
+    const form = mk("div", { className: "pfnew" });
+    const inp = mk("input", { type: "text", id: "profilename",
+      maxLength: 60, placeholder: "Profile name", autocomplete: "off",
+      "aria-label": "New profile name" });
+    const save = mk("button", { type: "button", textContent: "Save current" });
+    const doSave = () => {
+      const name = String(inp.value || "").trim();
+      if (!name) { inp.focus(); return; }
+      const list2 = profiles();
+      const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "").slice(0, 24) || "profile";
+      let id = "pf-" + slug;
+      let n = 1;
+      while (list2.some((x) => x.id === id)) id = "pf-" + slug + "-" + (++n);
+      list2.push({ id, name, prefs: prefs() });
+      persistProfiles(list2);
+      toast("Profile saved: " + name);
+    };
+    save.addEventListener("click", doSave);
+    inp.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter") return;
+      e.preventDefault();
+      doSave();
+    });
+    form.append(inp, save);
+    box.appendChild(form);
+  }
+  function applyProfile(id) {
+    const pf = profileById(id);
+    if (!pf) return;
+    const merged = Object.assign({}, prefs(), pf.prefs);
+    savePrefs(merged);
+    applyPrefs();
+    toast("Profile: " + pf.name);
+    const box = $("profilepanel");
+    if (box) box.hidden = true;
+    const btn = $("profilebtn");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+  function deleteProfile(id) {
+    const pf = profileById(id);
+    if (!pf) return;
+    if (!confirm("Delete the profile \"" + pf.name + "\"?")) return;
+    persistProfiles(profiles().filter((x) => x.id !== id));
+    toast("Profile deleted");
   }
   let _prefsSyncTimer = 0;
   let bookPrefsReady = false;
@@ -1007,6 +1287,7 @@
     // A setting changes the page's type, so the band that copies it has to
     // draw again. The text is cached, so this costs no network.
     if (window.__ptRefresh) window.__ptRefresh();
+    if ($("scard") || $("vcard")) applyCardStyle();
   }
 
   /* ------------------------------ look: spacing, light, fold --------- */
@@ -1117,6 +1398,30 @@
       el.style.width = Math.max(0, r.width) + "px";
       el.style.height = Math.max(0, r.height) + "px";
     });
+    placeGuides();
+  }
+
+  // The perception expander frames the text column with two vertical lines,
+  // inset from the page edge so the eye keeps to a comfortable width.
+  function placeGuides() {
+    const g = $("guides");
+    if (!g) return;
+    const on = !!prefs().guideLines;
+    g.hidden = !on;
+    if (!on) return;
+    const pdfview = $("pdfview");
+    const target = (PDF && pdfview && !pdfview.hidden) ? pdfview : page;
+    const sc = $("scroller");
+    if (!target || !sc) return;
+    const r = target.getBoundingClientRect();
+    const sr = sc.getBoundingClientRect();
+    const left = Math.max(sr.left, r.left);
+    const right = Math.min(sr.right, r.right);
+    const width = Math.max(0, right - left);
+    if (width < 80) { g.hidden = true; return; }
+    const inset = Math.round(width * (width > 900 ? 0.2 : 0.12));
+    g.style.left = (left + inset) + "px";
+    g.style.width = Math.max(0, width - inset * 2) + "px";
   }
 
   // In pages mode the columns live on the scroll box, so a fixed sheet width
@@ -1220,7 +1525,8 @@
   // One dropdown at a time: the settings, text and page layout panels all
   // open on the right edge, so opening one closes the others.
   function closeOtherPanels(keep) {
-    [["#settings", "settings", "setbtn"],
+    [     ["#settings", "settings", "setbtn"],
+     ["#profilewrap", "profilepanel", "profilebtn"],
      ["#themewrap", "themepanel", "themebtn"],
      ["#appthemewrap", "appthemepanel", "appthemebtn"],
      ["#textset", "textsetmenu", "textbtn"],
@@ -1255,6 +1561,14 @@
     const asLvl = Math.min(30, Math.max(1, Number(p.autospeed) || 4));
     set("autospeed", String(asLvl));
     txt("autospeedval", String(asLvl));
+    const turnSec = Math.min(120, Math.max(0,
+      Math.round((Number(p.autoTurn) || 0) / 10) * 10));
+    set("autoTurn", String(turnSec));
+    txt("autoTurnval", turnSec ? turnSec + " s" : "Off");
+    const sesMin = Math.min(120, Math.max(5,
+      Math.round(Number(p.sessionMin) || 25)));
+    set("sessionMin", String(sesMin));
+    txt("sessionMinval", sesMin + " min");
     set("anim", (["slide", "fade", "flip"].includes(p.anim)) ? p.anim : "off");
     set("fadedir", p.fadedir || "side");
     set("turnspeed", p.turnspeed || "normal");
@@ -1277,6 +1591,8 @@
     txt("bgOpacityval", (p.bgOpacity === undefined ? 100
       : Math.min(100, Math.max(0, Number(p.bgOpacity) || 0))) + "%");
     set("bgBlend", p.bgBlend || "overlay");
+    set("progressMode", (["page", "percent", "both"].includes(p.progressMode)
+      ? p.progressMode : "both"));
     set("sidePos", p.sidePos === "right" ? "right" : "left");
     chk("sideHover", p.sideHover !== false);
     const ovop = Math.min(100, Math.max(0, Number(p.overlayOpacity) || 0));
@@ -1309,6 +1625,7 @@
     set("fw", String(p.fw || "400"));
     chk("antialias", p.antialias);
     chk("glyphs", p.glyphs);
+    chk("guideLines", p.guideLines);
     set("width", p.width === "fill" ? "fill" : p.width === "comfort"
       ? "comfort" : "a4");
     // Untouched sliders show the padding this layout uses, not a bare 0:
@@ -1568,6 +1885,9 @@
       addPage(rangeRow("Bottom padding", "padb", 0, 200, 2,
         "Blank space below the page"));
       addPage(setRow("Alignment", $("align"), "Text alignment"));
+      addPage(pickRow("Progress display", "progressMode",
+        [["page", "Page number"], ["percent", "Percentage"], ["both", "Both"]],
+        "How reading progress shows in the status bar"));
     }
 
     const textmenu = $("textsetmenu");
@@ -1594,6 +1914,8 @@
       addText(pickRow("Font weight", "fw", [["400", "Normal"], ["700", "Bold"]], "Weight of the reading text"));
       addText(checkRow("Smooth text (antialiasing)", "antialias", "Softer letter edges on screen"));
       addText(checkRow("Ligatures & glyphs", "glyphs", "Join letters like fi, fl and use fancy glyphs"));
+      addText(checkRow("Perception expander (guide lines)", "guideLines",
+        "Two vertical guide lines frame the text column"));
       const rr = document.createElement("div");
       rr.className = "setrow"; rr.style.justifyContent = "flex-end";
       const rb = document.createElement("button");
@@ -1889,6 +2211,24 @@
       ["light", "Light"], ["hitech", "Hi-tech"],
       ["hitechblack", "Hi-tech black"]],
       "The surface the Swift speed reader sits on"));
+    add(rangeRow("Auto page turn", "autoTurn", 0, 120, 10,
+      "Turn to the next page after this many seconds; 0 is off"));
+
+    add(heading("Reading session"));
+    add(rangeRow("Session length", "sessionMin", 5, 120, 5,
+      "Ring an alarm after this many minutes"));
+    const sesRow = mk("div", { className: "setrow",
+      style: "justify-content:flex-end;gap:6px" });
+    const sesStart = mk("button", { type: "button", id: "sessionstart",
+      className: "keybtn", textContent: "Start session" });
+    const sesStop = mk("button", { type: "button", id: "sessionstop",
+      className: "keybtn", textContent: "Stop session" });
+    sesStart.dataset.reset = "1";
+    sesStop.dataset.reset = "1";
+    sesStart.addEventListener("click", () => startSession());
+    sesStop.addEventListener("click", () => stopSession(true));
+    sesRow.append(sesStart, sesStop);
+    add(sesRow);
 
     add(heading("Bookmark fold"));
     add(pickRow("Fold colour", "foldcolor", [["red", "Red"], ["gold", "Gold"],
@@ -1948,6 +2288,8 @@
     live("pady", "pady", Number);
     live("padb", "padb", Number);
     live("autospeed", "autospeed", Number);
+    live("autoTurn", "autoTurn", Number);
+    live("sessionMin", "sessionMin", Number);
     const flag = (id, key) => {
       const node = $(id);
       if (!node) return;
@@ -1961,6 +2303,7 @@
     flag("hyphen", "hyphen");
     flag("antialias", "antialias");
     flag("glyphs", "glyphs");
+    flag("guideLines", "guideLines");
     const pick = (id, key) => {
       const node = $(id);
       if (!node) return;
@@ -2008,6 +2351,9 @@
     pick("bgTexture", "bgTexture");
     pick("bgBlend", "bgBlend");
     pick("sidePos", "sidePos");
+    pick("progressMode", "progressMode");
+    const pmSel = $("progressMode");
+    if (pmSel) pmSel.addEventListener("change", () => updatePos());
     flag("sideHover", "sideHover");
     live("bgOpacity", "bgOpacity", Number);
     if ($("bgTexture")) $("bgTexture").addEventListener("change", () => {
@@ -2267,20 +2613,44 @@
   }
   // The words at the top of the page on screen, as a fold names itself. The
   // preview and the fold's anchor come from the same spot, so the entry in the
-  // panel always describes the page the reader actually folded.
+  // panel always describes the page the reader actually folded. Capture at
+  // least 10 words (up to 12) so a short first line cannot leave a near-empty
+  // fold entry: walk forward through the following text nodes when needed.
   function pageSnippet() {
+    const TARGET = 12;
+    const MIN = 10;
     try {
       const vis = firstVisibleTextNode();
       if (vis && vis.node && vis.node.data) {
-        const words = vis.node.data.slice(vis.off).trim()
-          .split(/\s+/).filter(Boolean);
-        if (words.length) return words.slice(0, 12).join(" ");
+        const words = [];
+        const collect = (node, start) => {
+          const data = (node && node.data) ? String(node.data) : "";
+          const parts = data.slice(Math.max(0, start || 0)).split(/\s+/).filter(Boolean);
+          for (let i = 0; i < parts.length && words.length < TARGET; i++) words.push(parts[i]);
+        };
+        collect(vis.node, vis.off);
+        // Walk the text nodes that follow the first visible one, so a short
+        // opening line is completed to at least MIN words.
+        if (words.length < MIN) {
+          let found = false;
+          const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
+          let n;
+          while ((n = walker.nextNode())) {
+            if (!found) { if (n === vis.node) found = true; continue; }
+            if (!n || !n.data || !String(n.data).trim()) continue;
+            collect(n, 0);
+            if (words.length >= TARGET) break;
+          }
+        }
+        if (words.length) return words.slice(0, TARGET).join(" ");
       }
     } catch (e) {}
     try {
       const t = (page && page.innerText ? page.innerText : (page.textContent || ""))
         .replace(/\s+/g, " ").trim();
-      return t.split(" ").filter(Boolean).slice(0, 12).join(" ");
+      const all = t.split(" ").filter(Boolean);
+      const take = Math.min(TARGET, Math.max(MIN, Math.min(all.length, TARGET)));
+      return all.slice(0, take).join(" ");
     } catch (e) { return ""; }
   }
 
@@ -2878,12 +3248,21 @@
     renderCards();
     renderVocab();
     renderSummary();
-    const anns = st.annotations;
-    $("markcount").textContent = anns.length ? "(" + anns.length + ")" : "";
+    const allAnns = st.annotations;
+    const allNotes = st.notes;
+    const mq = (($("marksearch") && $("marksearch").value) || "").trim().toLowerCase();
+    const hit = (parts) => !mq || parts.join(" ").toLowerCase().includes(mq);
+    const anns = mq ? allAnns.filter((a) => hit([a.quote || "", a.note || "",
+      a.chapter_title || "", "Chapter " + a.chapter])) : allAnns;
+    const notes = mq ? allNotes.filter((n) => hit([n.text || "",
+      n.chapter_title || ""])) : allNotes;
+    $("markcount").textContent = allAnns.length ? "(" + allAnns.length + ")" : "";
     const list = $("annlist");
-    if (!anns.length) {
+    if (!allAnns.length) {
       list.innerHTML = '<div class="noteempty">Select text to highlight it, add a note, ' +
         "or look a word up.</div>";
+    } else if (!anns.length) {
+      list.innerHTML = '<div class="noteempty">No highlights match that search.</div>';
     } else {
       list.innerHTML = anns.map((a) => `
         <div class="markcard" data-ann="${esc(a.id)}">
@@ -2898,16 +3277,21 @@
           </div>
         </div>`).join("");
     }
-    const notes = st.notes;
     const nb = $("notelist");
-    nb.innerHTML = notes.length ? notes.map((n) => `
+    if (!allNotes.length) {
+      nb.innerHTML = '<div class="noteempty">No book notes yet.</div>';
+    } else if (!notes.length) {
+      nb.innerHTML = '<div class="noteempty">No notes match that search.</div>';
+    } else {
+      nb.innerHTML = notes.map((n) => `
       <div class="markcard">
         <div class="n" style="color:var(--text)">${esc(n.text)}</div>
         <div class="foot">
           <span>${esc(n.chapter_title || "")}</span>
           <button class="rm" data-rmnote="${esc(n.id)}">delete</button>
         </div>
-      </div>`).join("") : '<div class="noteempty">No book notes yet.</div>';
+      </div>`).join("");
+    }
     document.querySelectorAll("[data-exp]").forEach((a) => {
       a.href = "/api/reader/export?key=" + ENC + "&fmt=" + a.dataset.exp;
     });
@@ -3045,9 +3429,13 @@
     const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
     const left = Math.max(0, Math.min(max,
       pageOriginX() + g.pad + k * g.pitch * g.count));
+    const before = scroller.scrollLeft;
     scroller.scrollTo({ left: left, behavior: "instant" });
     updatePos();
     turn(dir, left);
+    // Count only a real forward move: a jump on the same page or a step
+    // clamped at the chapter end is not a page turn.
+    if (left > before + 2) recPage();
     // A turn from the keys or the band is a new page for the translation too.
     if (pageTransOn) ptFollow();
     savePosition();
@@ -3448,13 +3836,27 @@
     const pct = total ? Math.min(100, bookPct()) : 0;
     if ($("pos")) $("pos").textContent = total ? cur + " / " + total + " · " + pct + "%" : "—";
     if ($("sfill")) $("sfill").style.width = pct + "%";
-    // The status bar speaks about the book: the percentage is the whole book,
-    // and the second number is how far through this chapter, not a page count
-    // that means nothing in a reflowed EPUB.
-    if ($("stpage")) $("stpage").textContent = total
-      ? pct + "% of the book · " + Math.round(ratio * 100) + "% of this chapter"
-      : "";
+    // Estimate a page number from the book's size: about 300 words per page.
+    // If the book carries a page count in its metadata, use that instead.
+    let pageText = "";
+    if (total) {
+      const chars = (M.chapters || []).reduce((a, c) => a + (Number(c.chars) || 0), 0);
+      const metaPages = M && M.pages ? Number(M.pages) : 0;
+      const pages = metaPages > 0 ? metaPages
+        : Math.max(1, Math.round(chars / 1650));
+      const curPage = Math.max(1, Math.min(pages,
+        Math.round(pages * (pct / 100)) || 1));
+      const mode = (["page", "percent", "both"].includes(prefs().progressMode)
+        ? prefs().progressMode : "both");
+      const pagePart = "p. " + curPage + " / " + pages;
+      const pctPart = pct + "%";
+      if (mode === "page") pageText = pagePart;
+      else if (mode === "percent") pageText = pctPart;
+      else pageText = pagePart + " · " + pctPart;
+    }
+    if ($("stpage")) $("stpage").textContent = total ? pageText : "";
     paintFold();
+    if (typeof placeGuides === "function") placeGuides();
   }
 
   /* ------------------------------ restoring the place ----------------
@@ -4737,19 +5139,53 @@
   // fold is saved with an anchor, so a change of font or columns keeps it true.
   function anchorAtWords(words) {
     const want = flatText(words);
-    if (want.length < 6) return null;
+    if (want.length < 4) return null;
     const idx = pageTextIndex();
     if (!idx.str) return null;
-    const hit = idx.str.toLowerCase().indexOf(want.toLowerCase());
-    if (hit < 0) return null;
-    const node = idx.nodes[hit];
+    // Try the full phrase first, then shorter prefixes: Moon+ words can carry
+    // a trailing difference (a smart quote, an extra space) that breaks an
+    // exact match, so a shorter prefix still lands on the right line.
+    const parts = want.split(/\s+/).filter(Boolean);
+    const candidates = [want];
+    if (parts.length > 6) candidates.push(parts.slice(0, 6).join(" "));
+    if (parts.length > 4) candidates.push(parts.slice(0, 4).join(" "));
+    if (parts.length > 2) candidates.push(parts.slice(0, 2).join(" "));
+    for (let c = 0; c < candidates.length; c++) {
+      const cand = candidates[c];
+      if (!cand || cand.length < 4) continue;
+      const hit = idx.str.toLowerCase().indexOf(cand.toLowerCase());
+      if (hit < 0) continue;
+      const node = idx.nodes[hit];
+      if (!node || !node.data) continue;
+      const at = Math.min(idx.at[hit], node.data.length);
+      const pos = posOf(node, at);
+      if (!pos) continue;
+      pos.text = node.data.slice(at, at + 32);
+      // No vertical hint: the words themselves place the fold. A hint measured
+      // here would describe the whole chapter, not the page the corner names.
+      pos.dy = 0;
+      return pos;
+    }
+    // Last resort: match ignoring all whitespace and punctuation, so a
+    // difference in spacing or a quote mark cannot defeat the anchor.
+    const normNeedle = want.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (normNeedle.length < 6) return null;
+    const normChars = [];
+    const normMap = [];
+    for (let i = 0; i < idx.str.length; i++) {
+      const ch = idx.str[i];
+      if (/[a-z0-9]/i.test(ch)) { normChars.push(ch.toLowerCase()); normMap.push(i); }
+    }
+    const normHay = normChars.join("");
+    const nhit = normHay.indexOf(normNeedle.slice(0, Math.min(normNeedle.length, 48)));
+    if (nhit < 0) return null;
+    const origIdx = normMap[nhit];
+    const node = idx.nodes[origIdx];
     if (!node || !node.data) return null;
-    const at = Math.min(idx.at[hit], node.data.length);
+    const at = Math.min(idx.at[origIdx], node.data.length);
     const pos = posOf(node, at);
     if (!pos) return null;
     pos.text = node.data.slice(at, at + 32);
-    // No vertical hint: the words themselves place the fold. A hint measured
-    // here would describe the whole chapter, not the page the corner names.
     pos.dy = 0;
     return pos;
   }
@@ -6015,6 +6451,8 @@
   $("findprev").onclick = () => findStep(-1);
   $("findclear").onclick = () => { clearFind(); $("findq").value = ""; $("findstatus").textContent = ""; savedFindPos = null; };
   const scb = $("searchclearbtn"); if (scb) scb.onclick = () => { const sl = $("searchlist"); if (sl) sl.innerHTML = ""; const scc = $("searchcount"); if (scc) scc.textContent = ""; };
+  const markSearch = $("marksearch");
+  if (markSearch) markSearch.addEventListener("input", () => renderMarks());
   $("findhome").onclick = () => { if (savedFindPos) { openChapter(savedFindPos.chapter, true); setTimeout(() => setScroll(savedFindPos.scroll), 400); savedFindPos = null; toast("Returned to reading position."); } };
   // Re-run highlight when mode/case changes while a query is active
   ["findmode","findcase"].forEach((id) => { const el = $(id); if (el) el.addEventListener("change", () => { const q = ($( "findq").value||"").trim(); if (q) { clearFind(); highlightFind(q); const m = findMarks(); if (m.length) m[0].scrollIntoView({block:"center"}); } }); });
@@ -6046,7 +6484,27 @@
   };
   $("sclose").onclick = () => $("study").classList.remove("on");
   $("studybtn").onclick = () => openStudy();
+  if ($("cardreviewbtn")) $("cardreviewbtn").onclick = () => openCardReview();
+  if ($("scagain")) $("scagain").onclick = () => gradeCard("again");
+  if ($("schard")) $("schard").onclick = () => gradeCard("hard");
+  if ($("scgood")) $("scgood").onclick = () => gradeCard("good");
   $("newcard").onclick = () => makeCard("");
+  ["cardlist", "vocablist"].forEach((id) => {
+    const box = $(id);
+    if (!box) return;
+    box.addEventListener("change", (e) => {
+      const c = e.target.closest("[data-bulksel]");
+      if (!c) return;
+      const kind = c.dataset.bulksel;
+      const sel = kind === "card" ? selCards : selVocab;
+      if (c.checked) sel.add(c.dataset.id); else sel.delete(c.dataset.id);
+      paintBulk(kind);
+    });
+  });
+  if ($("cardSelAll")) $("cardSelAll").addEventListener("change", (e) => selectAllBulk("card", e.target.checked));
+  if ($("vocabSelAll")) $("vocabSelAll").addEventListener("change", (e) => selectAllBulk("vocab", e.target.checked));
+  if ($("cardDelSel")) $("cardDelSel").onclick = () => bulkDelete("card");
+  if ($("vocabDelSel")) $("vocabDelSel").onclick = () => bulkDelete("vocab");
   $("bookfmt").onchange = (e) => {
     location.href = "/reader?key=" + ENC + "&bfmt=" +
       encodeURIComponent(e.target.value);
@@ -6263,6 +6721,12 @@
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipCard(); return; }
       if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); studyStep(1); return; }
       if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); studyStep(-1); return; }
+      if (cardReviewMode) {
+        const gk = e.key.toLowerCase();
+        if (gk === "1" || gk === "a") { e.preventDefault(); gradeCard("again"); return; }
+        if (gk === "2" || gk === "h") { e.preventDefault(); gradeCard("hard"); return; }
+        if (gk === "3" || gk === "g") { e.preventDefault(); gradeCard("good"); return; }
+      }
       return;
     }
     const vocabOpen = $("vstudy").classList.contains("on");
@@ -6454,12 +6918,52 @@
     if (plain && hit("focus", e)) { if (window.__toggleFocusMode) window.__toggleFocusMode(); return; }
   });
 
-  window.addEventListener("beforeunload", () => savePosition(true));
+  // Reading record: active minutes and pages turned, sent in small batches.
+  let recSeconds = 0;
+  let recPages = 0;
+  let recTick = 0;
+  let recTimer = 0;
+  function recFlush(keepalive) {
+    if (!KEY || (recSeconds < 5 && recPages <= 0)) return;
+    const seconds = Math.round(recSeconds);
+    const pages = recPages;
+    recSeconds = 0; recPages = 0;
+    try {
+      fetch("/api/reading-record", {
+        method: "POST", keepalive: !!keepalive,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seconds, pages }),
+      }).catch(() => {});
+    } catch (e) {}
+  }
+  function recStart() {
+    if (recTimer) return;
+    recTick = Date.now();
+    recTimer = setInterval(() => {
+      const now = Date.now();
+      const dt = Math.min(120, Math.max(0, (now - recTick) / 1000));
+      recTick = now;
+      if (document.visibilityState === "visible" && M) recSeconds += dt;
+      if (recSeconds >= 60 || recPages >= 5) recFlush(false);
+    }, 15000);
+  }
+  function recPage() {
+    recPages += 1;
+    if (recPages >= 5) recFlush(false);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) recFlush(false);
+    else recTick = Date.now();
+  });
+
+  window.addEventListener("beforeunload", () => { recFlush(true); savePosition(true); });
 
   // Let the book file go when this page goes: a held EPUB cannot be edited or
   // replaced in Calibre until this process closes it.
   window.addEventListener("pagehide", () => {
     if (!KEY) return;
+    recFlush(true);
+    try { localStorage.setItem("crawlerMoonExportNote", "1"); } catch (e) {}
     // Send the current place with the close call: the server saves it and
     // then writes it into Moon+ Reader's .po file, so Moon+ resumes there.
     const body = { key: KEY };
@@ -7691,6 +8195,37 @@
     const helpBtn = $("helpbtn");
     const helpModal = $("helpmodal");
     const helpClose = $("helpclose");
+    // Help navigation: click a section name, jump to it; the list marks the
+    // section in view while the sheet scrolls.
+    let helpLinks = [], helpSheet = null, helpNavBusy = 0;
+    function syncHelpNav() {
+      if (!helpSheet || !helpLinks.length) return;
+      const top = helpSheet.getBoundingClientRect().top + 72;
+      let cur = helpLinks[0];
+      helpLinks.forEach((a) => {
+        const sec = helpModal.querySelector(a.getAttribute("href"));
+        if (sec && sec.getBoundingClientRect().top <= top) cur = a;
+      });
+      helpLinks.forEach((a) => a.classList.toggle("on", a === cur));
+    }
+    function buildHelpNav() {
+      if (!helpModal) return;
+      helpSheet = helpModal.querySelector(".sheet");
+      helpLinks = [...helpModal.querySelectorAll(".help-nav a")];
+      helpLinks.forEach((a) => {
+        a.addEventListener("click", (e) => {
+          const sec = helpModal.querySelector(a.getAttribute("href"));
+          if (!sec) return;
+          e.preventDefault();
+          helpNavBusy = Date.now() + 500;
+          helpLinks.forEach((x) => x.classList.toggle("on", x === a));
+          sec.scrollIntoView({ block: "start", behavior: "smooth" });
+        });
+      });
+      if (helpSheet) helpSheet.addEventListener("scroll", () => {
+        if (Date.now() > helpNavBusy) syncHelpNav();
+      }, { passive: true });
+    }
     // One open/close pair for the button, the `?` key and Escape, so the focus
     // always goes into the sheet and comes back to whatever opened it.
     let helpOpener = null;
@@ -7706,6 +8241,7 @@
       helpModal.classList.add("on");
       const sheet = helpModal.querySelector(".sheet");
       if (sheet) sheet.scrollTop = 0;
+      syncHelpNav();
       if (helpClose) helpClose.focus();
     }
     function closeHelp() {
@@ -7736,6 +8272,9 @@
     if (helpBtn && helpModal) helpBtn.addEventListener("click", openHelp);
     if (helpClose && helpModal) helpClose.addEventListener("click", closeHelp);
     if (helpModal) helpModal.addEventListener("click", (e) => { if (e.target === helpModal) closeHelp(); });
+    // Help navigation: the left section list jumps inside the sheet without
+    // changing the page URL, and follows the section in view.
+    buildHelpNav();
     if (!headerPinnedNow()) scheduleHide();
   })();
 
@@ -8655,12 +9194,63 @@
     return st.cards || [];
   }
 
+  // Bulk selection for the side panel: tick cards or words, then delete them
+  // in one go. The sets stay in memory for this visit and are pruned when
+  // their item is gone.
+  const selCards = new Set(), selVocab = new Set();
+  function paintBulk(kind) {
+    const ids = (kind === "card" ? cards() : vocab()).map((x) => x.id);
+    const sel = kind === "card" ? selCards : selVocab;
+    [...sel].forEach((id) => { if (!ids.includes(id)) sel.delete(id); });
+    const bar = $(kind + "Bulk");
+    const del = $(kind + "DelSel");
+    const all = $(kind + "SelAll");
+    const cnt = $(kind + "SelCount");
+    if (bar) bar.hidden = !ids.length;
+    if (del) del.disabled = !sel.size;
+    if (cnt) cnt.textContent = sel.size ? sel.size + " selected" : "";
+    if (all) {
+      all.checked = ids.length > 0 && ids.every((id) => sel.has(id));
+      all.indeterminate = sel.size > 0 && !all.checked;
+    }
+  }
+  async function bulkDelete(kind) {
+    const sel = kind === "card" ? selCards : selVocab;
+    if (!sel.size) return;
+    const noun = kind === "card" ? "card" : "word";
+    if (!confirm("Delete " + sel.size + " " + noun + (sel.size === 1 ? "" : "s") +
+        "? This cannot be undone.")) return;
+    const ids = [...sel];
+    let done = 0;
+    try {
+      for (const id of ids) {
+        const data = await api("/api/reader/" + kind,
+          { key: KEY, op: "delete", id: id });
+        st = data.state;
+        done++;
+      }
+    } catch (err) { toast(err.message); }
+    sel.clear();
+    renderMarks();
+    if (done) toast(done + " " + noun + (done === 1 ? "" : "s") + " deleted");
+  }
+  function selectAllBulk(kind, on) {
+    const ids = (kind === "card" ? cards() : vocab()).map((x) => x.id);
+    const sel = kind === "card" ? selCards : selVocab;
+    sel.clear();
+    if (on) ids.forEach((id) => sel.add(id));
+    const box = $(kind === "card" ? "cardlist" : "vocablist");
+    if (box) box.querySelectorAll("[data-bulksel]").forEach((c) => { c.checked = on; });
+    paintBulk(kind);
+  }
+
   function renderCards() {
     const list = cards();
     $("cardcount").textContent = list.length ? "(" + list.length + ")" : "";
     $("studybtn").disabled = !list.length;
     $("cardlist").innerHTML = list.length
       ? list.map((c) => `<div class="markcard">
+          <input type="checkbox" class="bulkchk" data-bulksel="card" data-id="${esc(c.id)}"${selCards.has(c.id) ? " checked" : ""} aria-label="Select this card">
           <div class="q">${esc(c.front)}</div>
           <div class="n">${c.back ? esc(c.back) : "<em>No answer yet</em>"}</div>
           <div class="foot">
@@ -8670,6 +9260,7 @@
           </div>
         </div>`).join("")
       : '<div class="noteempty">Select a passage, press Card, then write the question for the front.</div>';
+    paintBulk("card");
   }
 
   // A card made from a selection asks which side the words take. The
@@ -8807,11 +9398,46 @@
     } catch (err) { toast(err.message); }
   }
 
+  let cardReviewMode = false;
   function openStudy() {
+    cardReviewMode = false;
     deck = cards().slice();
     if (!deck.length) { toast("Make a card first, then study it."); return; }
     idx = 0;
+    placeCardSet("study", "scard");
     $("study").classList.add("on");
+    const g = $("scardgrade"); if (g) g.style.display = "none";
+    showCard();
+  }
+  function openCardReview() {
+    const today = new Date().toISOString().slice(0, 10);
+    const due = cards().filter((c) => !c.due || c.due <= today);
+    if (!cards().length) { toast("Make a card first, then review it."); return; }
+    if (!due.length) { toast("No cards due right now."); return; }
+    cardReviewMode = true;
+    deck = due.slice();
+    idx = 0;
+    placeCardSet("study", "scard");
+    $("study").classList.add("on");
+    const g = $("scardgrade"); if (g) g.style.display = "flex";
+    showCard();
+  }
+  async function gradeCard(grade) {
+    const c = deck[idx];
+    if (!c) return;
+    try {
+      const data = await api("/api/reader/card",
+        { key: KEY, op: "review", id: c.id, grade: grade });
+      st = data.state;
+      renderMarks();
+    } catch (err) { toast(err.message); return; }
+    deck.splice(idx, 1);
+    if (!deck.length) {
+      toast("All due cards reviewed.");
+      $("study").classList.remove("on");
+      return;
+    }
+    if (idx >= deck.length) idx = 0;
     showCard();
   }
 
@@ -8821,9 +9447,82 @@
     $("sback").textContent = c.back || "No answer yet — press Edit answer in the Cards tab.";
     $("scount").textContent = deck.length ? (idx + 1) + " / " + deck.length : "";
     $("scard").classList.remove("flipped");
+    applyCardStyle();
   }
 
   function flipCard() { $("scard").classList.toggle("flipped"); }
+
+  const CARD_THEMES = [
+    ["classic", "Classic"], ["dark", "Dark"], ["ocean", "Ocean"],
+    ["sunset", "Sunset"], ["forest", "Forest"], ["amber", "Amber"],
+    ["rose", "Rose"],
+  ];
+  const CARD_FONTS = [
+    ["serif", "Serif (Georgia)", "Georgia, 'Times New Roman', serif"],
+    ["sans", "Sans (system)", "system-ui, -apple-system, 'Segoe UI', sans-serif"],
+    ["literata", "Literata", "Literata, Georgia, serif"],
+    ["merriweather", "Merriweather", "Merriweather, Georgia, serif"],
+    ["source", "Source Serif", "'Source Serif 4', Georgia, serif"],
+    ["mono", "Mono", "'JetBrains Mono', 'Courier New', monospace"],
+    ["poppins", "Poppins", "Poppins, system-ui, sans-serif"],
+  ];
+  function cardPick(v, list, def) {
+    return list.some((x) => x[0] === v) ? v : def;
+  }
+  function cardTheme() { return cardPick(prefs().cardTheme, CARD_THEMES, "classic"); }
+  function cardFontQ() { return cardPick(prefs().cardFontQ, CARD_FONTS, "serif"); }
+  function cardFontA() { return cardPick(prefs().cardFontA, CARD_FONTS, "sans"); }
+  function fontStackCard(id, fallback) {
+    const hit = CARD_FONTS.find((f) => f[0] === id);
+    return hit ? hit[2] : fallback;
+  }
+  function applyCardStyle() {
+    const theme = cardTheme();
+    const fq = fontStackCard(cardFontQ(), "var(--serif)");
+    const fa = fontStackCard(cardFontA(), "var(--ui)");
+    ["scard", "vcard"].forEach((id) => {
+      const card = $(id);
+      if (!card) return;
+      card.dataset.cardtheme = theme;
+      card.style.setProperty("--card-font-q", fq);
+      card.style.setProperty("--card-font-a", fa);
+    });
+    [["cardtheme", theme], ["cardfontq", cardFontQ()], ["cardfonta", cardFontA()]]
+      .forEach(([id, val]) => {
+        const sel = $(id);
+        if (sel && document.activeElement !== sel) sel.value = val;
+      });
+  }
+  function buildCardSet() {
+    const fill = (id, list) => {
+      const sel = $(id);
+      if (!sel) return null;
+      if (!sel.options.length) {
+        list.forEach(([v, t]) => sel.add(new Option(t, v)));
+      }
+      return sel;
+    };
+    const onPick = (id, key) => {
+      const sel = $(id);
+      if (sel) sel.onchange = () => {
+        const q = prefs(); q[key] = sel.value; savePrefs(q); applyCardStyle();
+      };
+    };
+    fill("cardtheme", CARD_THEMES);
+    fill("cardfontq", CARD_FONTS);
+    fill("cardfonta", CARD_FONTS);
+    onPick("cardtheme", "cardTheme");
+    onPick("cardfontq", "cardFontQ");
+    onPick("cardfonta", "cardFontA");
+    applyCardStyle();
+  }
+  // One set of theme and font controls serves both study screens. The row is
+  // moved into whichever overlay opens.
+  function placeCardSet(overlayId, cardId) {
+    const set = $("cardset"), sheet = $(overlayId).querySelector(".sheet");
+    if (set && sheet && set.parentNode !== sheet) sheet.insertBefore(set, $(cardId));
+    buildCardSet();
+  }
 
   function studyStep(d) {
     if (!deck.length) return;
@@ -8851,6 +9550,7 @@
     // Newest first: the word just saved is the one at the top.
     $("vocablist").innerHTML = list.length
       ? list.slice().reverse().map((v) => `<div class="markcard">
+          <input type="checkbox" class="bulkchk" data-bulksel="vocab" data-id="${esc(v.id)}"${selVocab.has(v.id) ? " checked" : ""} aria-label="Select this word">
           <div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div>
           <div class="n">${esc(v.meaning)}</div>
           <div class="foot">
@@ -8870,6 +9570,7 @@
     document.querySelectorAll("[data-mastervocab]").forEach((a) => {
       a.href = "/api/reader/export-master?fmt=" + a.dataset.mastervocab;
     });
+    paintBulk("vocab");
   }
 
   function renderMasterVocab(list) {
@@ -9014,6 +9715,7 @@
     vdeck = due.slice();
     vstudyMaster = false;
     vidx = 0;
+    placeCardSet("vstudy", "vcard");
     $("vstudy").classList.add("on");
     $("vtitle").textContent = "Vocabulary · this book";
     showVocabCard();
@@ -9032,6 +9734,7 @@
       vdeck = due.slice();
       vstudyMaster = true;
       vidx = 0;
+      placeCardSet("vstudy", "vcard");
       $("vstudy").classList.add("on");
       $("vtitle").textContent = "Vocabulary · all books";
       showVocabCard();
@@ -9044,6 +9747,7 @@
     $("vback").textContent = v.meaning;
     $("vcount").textContent = vdeck.length ? (vidx + 1) + " / " + vdeck.length : "";
     $("vcard").classList.remove("flipped");
+    applyCardStyle();
   }
 
   function flipVocab() { $("vcard").classList.toggle("flipped"); }
@@ -9369,6 +10073,17 @@
         cMapPacked: true,
         standardFontDataUrl: "/vendor/pdfjs/standard_fonts/",
       });
+      // Password-protected PDFs: PDF.js asks here. Reason 1 is the first
+      // try, reason 2 is a wrong password. Cancel stops the load instead of
+      // leaving the opening message on screen.
+      task.onPassword = (updatePassword, reason) => {
+        const msg = reason === 1
+          ? "This PDF is password protected. Enter the password:"
+          : "That password was not right. Enter the PDF password again:";
+        const pw = window.prompt(msg, "");
+        if (pw === null) { task.destroy(); return; }
+        updatePassword(pw);
+      };
       const doc = await task.promise;
       const savedLayout = pdfStored(PDF_LAYOUT_KEY, "single");
       const savedZoom = pdfStored(PDF_ZOOM_KEY, "fit-page");
@@ -9390,6 +10105,7 @@
       pdfSyncControls();
       await pdfRebuild(PDF.num);
       pdfRenderOutline();
+      pdfRenderThumbs();
     } catch (e) {
       const detail = (e && (e.message || e.name)) || "unknown error";
       $("pdfview").innerHTML = '<div class="pdfstatus">This PDF could not be drawn here (' +
@@ -9522,6 +10238,84 @@
     container.appendChild(frag);
   }
 
+  async function pdfBuildLinkLayer(pageObj, vp, entry) {
+    if (!entry || !entry.el) return;
+    if (entry.linkEl) { try { entry.linkEl.remove(); } catch (e) {} entry.linkEl = null; }
+    let annots = [];
+    try { annots = await pageObj.getAnnotations({ intent: "display" }); } catch (e) { return; }
+    if (!annots || !annots.length) return;
+    const layer = document.createElement("div");
+    layer.className = "pdfLinkLayer";
+    layer.style.position = "absolute";
+    layer.style.left = "0";
+    layer.style.top = "0";
+    layer.style.width = vp.width + "px";
+    layer.style.height = vp.height + "px";
+    layer.style.pointerEvents = "none";
+    let any = false;
+    for (const a of annots) {
+      if (a.subtype !== "Link") continue;
+      const rect = (typeof vp.convertToViewportRectangle === "function")
+        ? vp.convertToViewportRectangle(a.rect) : a.rect;
+      const x1 = Math.min(rect[0], rect[2]);
+      const y1 = Math.min(rect[1], rect[3]);
+      const x2 = Math.max(rect[0], rect[2]);
+      const y2 = Math.max(rect[1], rect[3]);
+      if (x2 - x1 < 2 || y2 - y1 < 2) continue;
+      const link = document.createElement("a");
+      link.className = "pdfLink";
+      link.style.position = "absolute";
+      link.style.left = x1 + "px";
+      link.style.top = y1 + "px";
+      link.style.width = (x2 - x1) + "px";
+      link.style.height = (y2 - y1) + "px";
+      link.style.pointerEvents = "auto";
+      link.style.display = "block";
+      if (a.url) {
+        link.href = a.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.title = a.url;
+      } else if (a.dest != null) {
+        link.href = "#";
+        link.addEventListener("click", (e) => {
+          e.preventDefault();
+          pdfGoToDest(a.dest).catch(() => {});
+        });
+      } else {
+        continue;
+      }
+      layer.appendChild(link);
+      any = true;
+    }
+    if (!any) return;
+    entry.el.appendChild(layer);
+    entry.linkEl = layer;
+  }
+
+  async function pdfGoToDest(dest) {
+    if (!PDF || !PDF.doc) return;
+    let d = dest;
+    try {
+      if (typeof dest === "string") {
+        d = await PDF.doc.getDestination(dest);
+      }
+    } catch (e) { d = null; }
+    if (!Array.isArray(d) || !d.length) return;
+    const ref = d[0];
+    let pageIndex = -1;
+    try {
+      if (ref && typeof ref === "object") {
+        pageIndex = await PDF.doc.getPageIndex(ref);
+      } else if (typeof ref === "number") {
+        pageIndex = ref;
+      }
+    } catch (e) { pageIndex = -1; }
+    if (pageIndex < 0) return;
+    const n = pageIndex + 1;
+    if (n >= 1 && n <= PDF.doc.numPages) pdfGoto(n, null, true);
+  }
+
   async function pdfRenderEntry(entry) {
     if (!PDF || !entry || entry.busy || entry.done) return;
     entry.busy = true;
@@ -9548,6 +10342,7 @@
       entry.textEl.textContent = "";
       entry.textEl.style.setProperty("--scale-factor", String(vp.scale));
       try { await pdfBuildTextLayer(pageObj, vp, entry.textEl); } catch (e) {}
+      try { await pdfBuildLinkLayer(pageObj, vp, entry); } catch (e) {}
       entry.done = true;
       pdfPaintHighlights();
       if (pdfFindState.q) pdfMarkFind(entry.n, pdfFindState.q);
@@ -9564,6 +10359,7 @@
     entry.canvas.width = 0;
     entry.canvas.height = 0;
     entry.textEl.textContent = "";
+    if (entry.linkEl) { try { entry.linkEl.remove(); } catch (e) {} entry.linkEl = null; }
   }
 
   // Only the pages around the viewport are drawn, and a page that has been
@@ -9673,11 +10469,16 @@
   function pdfStep(dir) {
     if (!PDF) return;
     if (PDF.layout === "continuous") {
-      $("pdfview").scrollBy({ top: dir * $("pdfview").clientHeight * 0.9, behavior: "smooth" });
+      const view = $("pdfview");
+      const max = Math.max(0, view.scrollHeight - view.clientHeight);
+      if (dir > 0 && view.scrollTop < max - 4) recPage();
+      view.scrollBy({ top: dir * view.clientHeight * 0.9, behavior: "smooth" });
       return;
     }
     const step = PDF.layout === "facing" ? 2 : 1;
-    pdfGoto(PDF.num + dir * step);
+    const next = Math.max(1, Math.min(PDF.doc.numPages, PDF.num + dir * step));
+    if (next > PDF.num) recPage();
+    pdfGoto(next);
   }
 
   function pdfSetZoom(value) {
@@ -9721,6 +10522,9 @@
       if (document.activeElement !== inp) inp.value = String(PDF.num);
     }
     if ($("pdfpagecount")) $("pdfpagecount").textContent = "/ " + total;
+    document.querySelectorAll("#pdfthumbs .pdfthumb").forEach((el) => {
+      el.classList.toggle("active", parseInt(el.dataset.page, 10) === PDF.num);
+    });
     const step = PDF.layout === "facing" ? 2 : 1;
     if ($("pdfprev")) $("pdfprev").disabled = PDF.num <= 1;
     if ($("pdfnext")) $("pdfnext").disabled = PDF.num + step > total;
@@ -10019,6 +10823,53 @@
     };
     await walk(outline, 0);
     pane.innerHTML = rows.join("") || '<div class="noteempty">This PDF has no contents list.</div>';
+  }
+
+  async function pdfRenderThumbs() {
+    const rail = $("pdfthumbs");
+    if (!rail || !PDF) return;
+    if (PDF.thumbObs) { try { PDF.thumbObs.disconnect(); } catch (e) {} PDF.thumbObs = null; }
+    rail.hidden = false;
+    rail.innerHTML = "";
+    const total = PDF.doc.numPages || 0;
+    for (let n = 1; n <= total; n++) {
+      const item = document.createElement("div");
+      item.className = "pdfthumb";
+      item.dataset.page = String(n);
+      item.innerHTML = '<canvas></canvas><span>' + n + '</span>';
+      item.onclick = () => { if (PDF) pdfGoto(n); };
+      rail.appendChild(item);
+    }
+    const renderThumb = async (n, canvas) => {
+      if (!canvas || canvas.dataset.done) return;
+      canvas.dataset.done = "1";
+      try {
+        const p = await PDF.doc.getPage(n);
+        const vp = p.getViewport({ scale: 0.18, rotation: PDF.rot });
+        canvas.width = vp.width;
+        canvas.height = vp.height;
+        const ctx = canvas.getContext("2d");
+        await p.render({ canvasContext: ctx, viewport: vp }).promise;
+      } catch (e) {}
+    };
+    const items = Array.from(rail.querySelectorAll(".pdfthumb"));
+    items.slice(0, 8).forEach((el) =>
+      renderThumb(parseInt(el.dataset.page, 10), el.querySelector("canvas")));
+    let scrollTimer = null;
+    rail.addEventListener("scroll", () => {
+      clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
+        const rect = rail.getBoundingClientRect();
+        items.forEach((el) => {
+          const r = el.getBoundingClientRect();
+          if (r.bottom > rect.top - 240 && r.top < rect.bottom + 240) {
+            renderThumb(parseInt(el.dataset.page, 10), el.querySelector("canvas"));
+          }
+        });
+      }, 80);
+    }, { passive: true });
+    PDF.thumbObs = { disconnect() {} };
+    pdfUpdateChrome();
   }
 
   /* ---------------------------- snapshots --------------------------- */
@@ -10323,6 +11174,13 @@
     st = data.state || st;
     // Folds come back with the book, so another browser sees the same corners.
     adoptServerFolds(st && st.folds);
+    // Pick up folds/places added on a phone since the last sync.
+    try {
+      const miRes = await fetch("/api/reader/moon-import?key=" + ENC);
+      const mi = await miRes.json().catch(() => ({}));
+      if (mi && mi.state) { st = mi.state; adoptServerFolds(st && st.folds); }
+    } catch (e) {}
+    recStart();
     // This book's settings win over the browser-wide copy. On first open the
     // global look is copied to the book so later changes stay book-specific.
     bookPrefsReady = true;
@@ -10411,6 +11269,10 @@
     if (!parts.length) return;
     setTimeout(() => {
       toast("Moon+ sync: " + parts.join(", "));
+      if (m.folds) {
+        const fb = document.querySelector('[data-tab="folds"]');
+        if (fb) fb.click();
+      }
       api("/api/reader/moon-sync", { key: KEY }).catch(() => {});
       delete st.moon_sync;
     }, delay);
@@ -10419,15 +11281,14 @@
   /* ------------------------------ chrome ----------------------------- */
     buildSettings();
     buildAppThemePanel();
+    buildCardSet();
   paintKeys();
   syncSetPanel(prefs());
   if (prefs().focusMode && window.__toggleFocusMode) window.__toggleFocusMode(true);
 
   (function chrome() {
-    // exports already live in the Marks and Cards panels
-    const expwrap = $("expwrap");
-    if (expwrap) expwrap.remove();
-
+    // Exports live in the Marks, Flashcards and Vocabulary panels; the old
+    // toolbar Export menu is gone.
     const cover = $("bcover");
     if (cover && KEY && !KEY.startsWith("ext:")) {
       cover.src = "/cover/" + ENC;
@@ -10445,6 +11306,26 @@
         syncSetPanel(prefs());
       }
     });
+
+    const profileBox = $("profilepanel");
+    const profileBtn = $("profilebtn");
+    if (profileBtn && profileBox) {
+      profileBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        profileBox.hidden = !profileBox.hidden;
+        profileBtn.setAttribute("aria-expanded", String(!profileBox.hidden));
+        if (!profileBox.hidden) {
+          closeOtherPanels("#profilewrap");
+          renderProfiles();
+        }
+      });
+      document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest("#profilewrap")) {
+          profileBox.hidden = true;
+          profileBtn.setAttribute("aria-expanded", "false");
+        }
+      });
+    }
 
     const themeBox = $("themepanel");
     const themebtn = $("themebtn");
@@ -10744,6 +11625,7 @@
 
   /* ============================== spritz ========================== */
   let spritzWords = [], spritzIdx = 0, spritzTimer = null, spritzPlaying = false;
+  let spritzShown = 0;   // index of the word on screen; spritzIdx is the next one
   function spritzStyle() {
     return prefs().speedstyle === "swift" ? "swift" : "spritz";
   }
@@ -10775,6 +11657,37 @@
   // a little longer than one the text keeps repeating. No external list.
   let spritzFreq = new Map();
   let spritzSaveTimer = 0;
+  // Word-level resume: keep the word index beside the chapter, with the word
+  // itself as a check. A re-open lands on the same word even if the chapter
+  // text changed length around it; a changed chapter falls back to the start.
+  function spritzKey() { return "crawler.spritz." + ENC + "." + cur; }
+  function spritzNorm(w) {
+    return String(w || "").toLowerCase().replace(/[^\p{L}\p{N}'’-]+/gu, "");
+  }
+  function saveSpritzPlace() {
+    if (!KEY || !spritzWords.length) return;
+    try {
+      localStorage.setItem(spritzKey(), JSON.stringify({
+        i: spritzShown, n: spritzWords.length,
+        w: spritzNorm(spritzWords[spritzShown] || ""),
+      }));
+    } catch (e) {}
+  }
+  function loadSpritzPlace() {
+    try {
+      const v = JSON.parse(localStorage.getItem(spritzKey()));
+      if (!v || typeof v !== "object") return 0;
+      const i = Math.floor(Number(v.i));
+      if (!Number.isFinite(i) || i < 0 || i >= spritzWords.length) return 0;
+      if (Number(v.n) !== spritzWords.length) return 0;
+      if (spritzNorm(spritzWords[i]) !== String(v.w || "")) return 0;
+      return i;
+    } catch (e) { return 0; }
+  }
+  function clearSpritzPlace() {
+    if (!KEY) return;
+    try { localStorage.removeItem(spritzKey()); } catch (e) {}
+  }
 
   function openSpritz() {
     // innerText, not textContent: block elements need a break between them or
@@ -10782,11 +11695,14 @@
     const text = (page.innerText || page.textContent || "").replace(/\s+/g, " ").trim();
     spritzWords = text.split(" ").filter(Boolean);
     spritzIdx = 0;
+    spritzShown = 0;
     spritzFreq = new Map();
     for (const w of spritzWords) {
-      const k = w.toLowerCase().replace(/[^\p{L}\p{N}'’-]+/gu, "");
+      const k = spritzNorm(w);
       if (k) spritzFreq.set(k, (spritzFreq.get(k) || 0) + 1);
     }
+    const resumeAt = loadSpritzPlace();
+    if (resumeAt > 0) { spritzIdx = resumeAt; spritzShown = resumeAt; }
     // This book's own pace, not one global number.
     const pb = prefs();
     if (pb.spritzWpm && $("spritzwpm")) {
@@ -10797,6 +11713,9 @@
     applySpritzStyle();
     renderSpritzWord();
     $("spritzmeta").textContent = spritzWords.length + " words";
+    if (resumeAt > 0) {
+      toast("Speed reader resumed at word " + (resumeAt + 1) + " of " + spritzWords.length);
+    }
   }
   // The optimum-recognition letter: one step in from the start for short
   // words, a little further for long ones. Keeping it still is the whole
@@ -10811,6 +11730,7 @@
   }
 
   function renderSpritzWord() {
+    spritzShown = Math.max(0, Math.min(spritzIdx, spritzWords.length - 1));
     const w = spritzWords[spritzIdx] || "";
     const i = Math.min(orpIndex(w), Math.max(0, w.length - 1));
     const box = $("spritzword");
@@ -10847,6 +11767,17 @@
       (Number($("spritzwpm").value) || 300) + " wpm";
   }
 
+  // Bundled English frequency rank (js/english-frequency.js); built once.
+  let enFreqMap = null;
+  function enFreqRank(word) {
+    if (!enFreqMap) {
+      enFreqMap = new Map();
+      const list = Array.isArray(window.__EN_FREQ) ? window.__EN_FREQ : [];
+      list.forEach((w, i) => { if (!enFreqMap.has(w)) enFreqMap.set(w, i); });
+    }
+    return enFreqMap.has(word) ? enFreqMap.get(word) : -1;
+  }
+
   // Punctuation earns a longer look, long words a little extra, and the first
   // few words run slowly so the reader can settle into the rhythm.
   function spritzDelay(w) {
@@ -10856,10 +11787,17 @@
     else if (/[,;:][\"'\u201d\u2019)\]]?$/.test(w)) ms *= 1.6;
     if (w.length > 9) ms *= 1.15;
     if (w.length <= 2) ms *= 0.88;
-    const key = w.toLowerCase().replace(/[^\p{L}\p{N}'’-]+/gu, "");
+    const key = spritzNorm(w);
     const seen = spritzFreq.get(key) || 0;
     if (seen <= 1) ms *= 1.18;      // first time in this chapter: hold it
     else if (seen >= 8) ms *= 0.9;  // a word the book leans on: quicker
+    // Bundled common-word rank: a rare word gets more time, a top word less.
+    if (key) {
+      const rank = enFreqRank(key);
+      if (rank < 0) ms *= 1.16;        // not in the common list: rarer
+      else if (rank < 120) ms *= 0.92; // a very common word: quicker
+      else if (rank > 420) ms *= 1.08;
+    }
     if (spritzIdx < 3) ms *= 1.5;
     return Math.max(60, Math.round(ms));
   }
@@ -10883,7 +11821,136 @@
     spritzTick();
   }
   function stopSpritz() { spritzPlaying = false; $("spritzplay").textContent = "Play";
-    if (spritzTimer) { clearTimeout(spritzTimer); spritzTimer = null; } }
+    if (spritzTimer) { clearTimeout(spritzTimer); spritzTimer = null; }
+    saveSpritzPlace(); }
+
+  window.addEventListener("resize", () => {
+    if (typeof placeGuides === "function") placeGuides();
+  });
+
+  /* ------------------------------ reading session --------------------
+     A wall-clock countdown kept in localStorage, so a reload does not lose
+     it. The chip in the status bar shows the time left; click it to stop. */
+  const SESSION_KEY = "crawlerSessionEnd";
+  function sessionEndRaw() {
+    try { return Number(localStorage.getItem(SESSION_KEY) || 0) || 0; }
+    catch (e) { return 0; }
+  }
+  function sessionActive() {
+    const end = sessionEndRaw();
+    return end > Date.now() ? end : 0;
+  }
+  function sessionBeep() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const now = ctx.currentTime;
+      [880, 660, 880].forEach((f, i) => {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        o.type = "sine";
+        o.frequency.value = f;
+        const at = now + i * 0.35;
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(0.22, at + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.3);
+        o.connect(g);
+        g.connect(ctx.destination);
+        o.start(at);
+        o.stop(at + 0.32);
+      });
+      setTimeout(() => { try { ctx.close(); } catch (e) {} }, 2000);
+    } catch (e) {}
+  }
+  function paintSession() {
+    const chip = $("sessionchip");
+    const end = sessionActive();
+    const startBtn = $("sessionstart"), stopBtn = $("sessionstop");
+    if (!end) {
+      if (chip) { chip.hidden = true; chip.textContent = ""; }
+      if (startBtn) startBtn.disabled = false;
+      if (stopBtn) stopBtn.disabled = true;
+      return;
+    }
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    const mm = String(Math.floor(left / 60)).padStart(2, "0");
+    const ss = String(left % 60).padStart(2, "0");
+    if (chip) {
+      chip.hidden = false;
+      chip.textContent = "⏱ " + mm + ":" + ss;
+      chip.title = "Reading session — click to stop";
+    }
+    if (startBtn) startBtn.disabled = true;
+    if (stopBtn) stopBtn.disabled = false;
+  }
+  function startSession() {
+    const p = prefs();
+    const mins = Math.min(120, Math.max(5,
+      Math.round(Number(p.sessionMin) || 25)));
+    try { localStorage.setItem(SESSION_KEY, String(Date.now() + mins * 60000)); }
+    catch (e) {}
+    paintSession();
+    toast("Reading session started: " + mins + " minutes");
+  }
+  function stopSession(announce) {
+    const was = sessionActive();
+    try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    paintSession();
+    if (announce && was) toast("Reading session stopped");
+  }
+  if ($("sessionchip")) {
+    $("sessionchip").addEventListener("click", () => stopSession(true));
+  }
+  setInterval(() => {
+    const raw = sessionEndRaw();
+    if (!raw) { paintSession(); return; }
+    if (Date.now() >= raw) {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) {}
+      paintSession();
+      toast("Reading session finished — time for a break.");
+      sessionBeep();
+      return;
+    }
+    paintSession();
+  }, 1000);
+  paintSession();
+
+  /* ------------------------------ auto page turn ---------------------
+     The interval lives in Speed reading (autoTurn, 0 = off). Any key,
+     wheel, click or touch restarts the count, and open dialogs, focus
+     mode, auto-scroll and read aloud all hold it. */
+  let turnActivityAt = Date.now();
+  let autoTurnAt = 0;
+  let autoTurnSec = 0;
+  function autoTurnBlocked() {
+    if (document.hidden || !M) return true;
+    if (window.__focusModeOn || autoOn || speaking) return true;
+    const busy = ["helpmodal", "spritzmodal", "moonmodal", "vstudy", "study",
+      "modal", "linkpop", "fmtpick", "calibmodal"].some((id) => {
+      const el = $(id);
+      return !!(el && el.classList.contains("on"));
+    });
+    if (busy) return true;
+    return /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || "");
+  }
+  ["keydown", "wheel", "pointerdown", "touchstart"].forEach((ev) => {
+    document.addEventListener(ev, () => { turnActivityAt = Date.now(); },
+      { passive: true, capture: true });
+  });
+  setInterval(() => {
+    const sec = Math.min(120, Math.max(0, Math.round((Number(prefs().autoTurn) || 0) / 10) * 10));
+    if (sec !== autoTurnSec) { autoTurnSec = sec; autoTurnAt = 0; }
+    if (!sec) { autoTurnAt = 0; return; }
+    const now = Date.now();
+    if (autoTurnBlocked()) { autoTurnAt = now; return; }
+    if (!autoTurnAt) { autoTurnAt = now; return; }
+    if (now - turnActivityAt >= sec * 1000 && now - autoTurnAt >= sec * 1000) {
+      autoTurnAt = now;
+      turnActivityAt = now;
+      step(1);
+    }
+  }, 1000);
 
   /* ============================== moonreader import ================ */
   function doMoonImport() {
@@ -10936,7 +12003,8 @@
   if ($("moonimport")) $("moonimport").onclick = doMoonImport;
   if ($("spritzplay")) $("spritzplay").onclick = () => spritzPlaying ? stopSpritz() : startSpritz();
   if ($("spritzrestart")) $("spritzrestart").onclick = () => {
-    stopSpritz(); spritzIdx = 0; $("spritzprog").value = 0; renderSpritzWord(); };
+    stopSpritz(); spritzIdx = 0; spritzShown = 0; clearSpritzPlace();
+    $("spritzprog").value = 0; renderSpritzWord(); };
   if ($("spritzwpm")) $("spritzwpm").addEventListener("input", () => {
     $("spritzwpmval").textContent = $("spritzwpm").value;
     if (spritzStyle() === "swift" && $("swiftspeed")) {

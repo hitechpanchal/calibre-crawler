@@ -1,5 +1,5 @@
 /* Calibre Crawler service worker — offline app shell. */
-const CACHE = "cc-shell-v186";
+const CACHE = "cc-shell-v219";
 const SHELL = [
   "/",
   "/index.html",
@@ -8,6 +8,7 @@ const SHELL = [
   "/notebook",
   "/notebook.html",
   "/js/reader-main.js",
+  "/js/english-frequency.js",
   "/favicon.svg",
   "/favicon.png",
   "/manifest.webmanifest",
@@ -16,10 +17,17 @@ const SHELL = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting())
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL))
   );
+});
+
+// The page shows an "Update ready" prompt; it asks the waiting worker to take
+// over when the reader presses Reload. First install has no controller and
+// activates at once.
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("activate", (event) => {

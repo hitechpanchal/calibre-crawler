@@ -40,6 +40,7 @@ import urllib.parse
 import urllib.request
 import uuid
 import webbrowser
+import zipfile
 from html.parser import HTMLParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -2674,6 +2675,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(500, f"database error: {exc}")
         if path == "/api/ui":
             return self._json({"state": load_ui_state()})
+        if path == "/api/reading-record":
+            return self._json(book_reader.reading_record())
+        if path == "/api/user-data/export":
+            try:
+                body = user_data_zip()
+            except Exception as exc:
+                return self._error(500, f"could not export: {exc}")
+            name = time.strftime("calibre-crawler-data-%Y%m%d.zip")
+            return self._send_download(body, "application/zip", name)
         if path == "/api/reader/master-vocab":
             return self._json({"vocab": book_reader.master_vocab()})
         if path == "/api/reader/export-master":
@@ -2748,6 +2758,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/reader/upload":
             name = (urllib.parse.parse_qs(parsed.query).get("name") or [""])[0]
             return self._reader_upload(name)
+        if path == "/api/user-data/import":
+            return self._user_data_import()
         if path == "/api/reader/theme-image":
             ext = (urllib.parse.parse_qs(parsed.query).get("ext") or [""])[0]
             return self._theme_image(ext)
@@ -2781,6 +2793,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._set_shelf(payload)
         if path == "/api/ui":
             return self._set_ui(payload)
+        if path == "/api/reading-record":
+            return self._add_reading_record(payload)
         if path == "/api/reader/annotation":
             return self._reader_annotation(payload)
         if path == "/api/reader/card":
@@ -2797,6 +2811,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_translate(payload)
         if path == "/api/reader/tts":
             return self._reader_tts(payload)
+        if path == "/api/reader/theme-export":
+            return self._reader_theme_export(payload)
         if path == "/api/reader/tts/voices":
             return self._reader_tts_voices(payload)
         if path == "/api/reader/folds":
@@ -3012,6 +3028,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(500, f"could not save: {exc}")
         return self._json({"ok": True, "key": key, "unread": on})
 
+    def _add_reading_record(self, payload):
+        try:
+            sec = float(payload.get("seconds") or 0)
+            pg = int(payload.get("pages") or 0)
+        except (TypeError, ValueError):
+            return self._error(400, "bad record values")
+        try:
+            return self._json({"ok": True, **book_reader.add_reading(sec, pg)})
+        except OSError as exc:
+            return self._error(500, f"could not save: {exc}")
+
     # -- saved page state -------------------------------------------------
     def _set_ui(self, payload):
         """Store the library's or the reader's last state for this user."""
@@ -3063,6 +3090,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(404, "book not found")
         if what == "state":
             return self._json({"key": key, "state": book_reader.book_state(key)})
+        if what == "moon-import":
+            try:
+                import moon_import as _mi
+                from pathlib import Path as _P
+                moon = _P.home() / "Dropbox" / "Apps" / "Books" / ".Moon+"
+                if moon.is_dir():
+                    _mi.sync_for_key(key, moon, False)
+            except Exception as exc:
+                return self._json({"ok": False, "error": str(exc)})
+            return self._json({"ok": True, "state": book_reader.book_state(key)})
         if what == "notebook":
             # The notebook must open even when this book has no file our
             # reader can use, so the contents list is optional.
@@ -3234,6 +3271,13 @@ class Handler(BaseHTTPRequestHandler):
         except (BrokenPipeError, ConnectionAbortedError):
             pass
 
+    def _reader_theme_export(self, payload):
+        try:
+            body, filename = build_mrthemes(payload)
+        except Exception as exc:
+            return self._error(400, f"could not build theme: {exc}")
+        return self._send_download(body, "application/octet-stream", filename)
+
     def _reader_annotation(self, payload):
         key = str(payload.get("key", ""))
         if not valid_key(key):
@@ -3270,6 +3314,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._error(404, "no such card")
             elif op == "delete":
                 book_reader.delete_card(key, str(payload.get("id", "")))
+            elif op == "review":
+                book_reader.review_card(key, str(payload.get("id", "")),
+                                      str(payload.get("grade") or "good"))
             else:
                 return self._error(400, "unknown operation")
         except book_reader.Unsupported as exc:
@@ -3494,7 +3541,16 @@ class Handler(BaseHTTPRequestHandler):
                 wrote = moon_import.write_folds(key)
             except Exception as exc:
                 wrote = {"ok": False, "why": str(exc)}
-        return self._json({"ok": True, "folds": folds, "moon": wrote})
+        removed_moon = None
+        if (not key.startswith("ext:") and
+                payload.get("remove")):
+            try:
+                removed_moon = moon_import.remove_folds(
+                    key, payload.get("remove") or [])
+            except Exception as exc:
+                removed_moon = {"ok": False, "why": str(exc)}
+        return self._json({"ok": True, "folds": folds,
+                           "moon": wrote, "moon_removed": removed_moon})
 
     def _reader_position(self, payload):
         key = str(payload.get("key", ""))
@@ -3605,6 +3661,21 @@ class Handler(BaseHTTPRequestHandler):
                 pass
         return None
 
+    def _user_data_import(self):
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > 200 * 1024 * 1024:
+            return self._error(400, "that file is empty or too large")
+        data = self.rfile.read(length)
+        if len(data) != length:
+            return self._error(400, "the upload was cut short")
+        try:
+            result = user_data_import(data)
+        except ValueError as exc:
+            return self._error(400, str(exc))
+        except Exception as exc:
+            return self._error(500, f"could not import: {exc}")
+        return self._json(result)
+
     def _reader_upload(self, name: str):
         clean = re.sub(r"[^A-Za-z0-9._ -]", "_", str(name or "book"))[:120]
         suffix = Path(clean).suffix.lower()
@@ -3650,6 +3721,18 @@ class Handler(BaseHTTPRequestHandler):
                 wrote_folds = moon_import.write_folds(key)
             except Exception as exc:
                 wrote_folds = {"ok": False, "why": str(exc)}
+            # Propagate any fold removals that did not reach the server as a
+            # separate push (for example when the tab closed too quickly).
+            try:
+                st = book_reader.book_state(key)
+                current_ids = {str(f.get("id")) for f in (st.get("folds") or [])
+                               if f.get("id") is not None}
+                tracked = (st.get("moon_out") or {}).get("folds") or {}
+                removed_ids = [fid for fid in tracked if fid not in current_ids]
+                if removed_ids:
+                    moon_import.remove_folds(key, removed_ids)
+            except Exception:
+                pass
             try:
                 wrote = moon_import.write_place(key)
             except Exception as exc:
@@ -3995,6 +4078,242 @@ def dict_lookup(word: str) -> dict:
 
 
 UI_LOCK = threading.Lock()
+
+
+def _mrthemes_argb(colour: str) -> int:
+    """A #rrggbb colour as Moon+ stores it (signed 32-bit ARGB)."""
+    m = re.fullmatch(r"#([0-9a-fA-F]{6})", str(colour or "").strip())
+    if not m:
+        return -1
+    n = 0xFF000000 | int(m.group(1), 16)
+    return n - 0x100000000 if n >= 0x80000000 else n
+
+
+def build_mrthemes(payload: dict) -> tuple[bytes, str]:
+    """Make a Moon+ Reader .mrthemes zip from one of our reader themes.
+
+    A .mrthemes file is a zip with ``theme_<Name>.xml`` (Android
+    SharedPreferences XML). Moon+ imports it under Themes > Import.
+    """
+    payload = payload if isinstance(payload, dict) else {}
+    name = re.sub(r"[^A-Za-z0-9 _.-]+", "", str(payload.get("name") or "")).strip()
+    name = " ".join(name.split())[:40] or "Calibre Crawler Theme"
+    flat = re.sub(r"[^A-Za-z0-9]+", "_", name).strip("_") or "Theme"
+
+    def num(key: str, default: float, lo: float, hi: float) -> float:
+        try:
+            v = float(payload.get(key, default))
+        except (TypeError, ValueError):
+            v = default
+        return max(lo, min(hi, v))
+
+    def flag(key: str, default: bool = False) -> bool:
+        v = payload.get(key, default)
+        if isinstance(v, bool):
+            return v
+        return str(v).lower() in ("1", "true", "yes")
+
+    bg = _mrthemes_argb(payload.get("paper") or "#ffffff")
+    fg = _mrthemes_argb(payload.get("ink") or "#1a1a1a")
+    size = num("size", 19, 8, 48)
+    line = int(round(num("lineSpace", 3, 0, 20)))
+    para = int(round(num("paragraphSpace", 7, 0, 40)))
+    padx = int(round(num("padx", 68, 0, 300)))
+    pady = int(round(num("pady", 60, 0, 300)))
+    font = re.sub(r"[^A-Za-z0-9_.-]+", "", str(payload.get("fontName") or ""))[:80]
+    xml = (
+        "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
+        "<map>\n"
+        '    <boolean name="pUseBackgroundImage" value="false" />\n'
+        f'    <boolean name="pFontUnderline" value="{str(flag("underline")).lower()}" />\n'
+        f'    <boolean name="pFontBold" value="{str(flag("bold")).lower()}" />\n'
+        f'    <boolean name="pFontItalic" value="{str(flag("italic")).lower()}" />\n'
+        f'    <int name="pTopMargin2" value="{pady}" />\n'
+        f'    <boolean name="pFontAnti" value="{str(flag("antialias", True)).lower()}" />\n'
+        f'    <int name="pBottomMargin2" value="{pady}" />\n'
+        f'    <int name="pParagraphSpace" value="{para}" />\n'
+        '    <int name="pFontScale" value="0" />\n'
+        '    <string name="pBackgroundImage">readbg222</string>\n'
+        f'    <int name="pLeftMargin" value="{padx}" />\n'
+        '    <boolean name="pFontShadow" value="false" />\n'
+        f'    <float name="pFontSize" value="{size:.1f}" />\n'
+        f'    <int name="pLineSpace" value="{line}" />\n'
+        '    <int name="pFontSpace" value="0" />\n'
+        f'    <string name="pFontName">{html_mod.escape(font)}</string>\n'
+        f'    <int name="pFontColor" value="{fg}" />\n'
+        f'    <int name="pRightMargin" value="{padx}" />\n'
+        f'    <boolean name="pTextJustified" value="{str(flag("justified")).lower()}" />\n'
+        f'    <int name="pBackgroundColor" value="{bg}" />\n'
+        "</map>\n"
+    )
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr(f"theme_{flat}.xml", xml)
+    filename = re.sub(r"[^A-Za-z0-9._ -]", "_", f"{name}.mrthemes")
+    return buf.getvalue(), filename
+
+
+USER_DATA_FILES = ("user/reader-state.json", "user/ui-state.json",
+                   "user/reading-record.json", "shelves.json",
+                   "searches.json", "unread.json")
+_USER_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
+
+
+def _valid_user_image(base: str, payload: bytes) -> bool:
+    """True when a restored theme image has an allowed type and its header."""
+    ext = os.path.splitext(base)[1].lower()
+    if ext not in _USER_IMAGE_EXTS or not payload:
+        return False
+    if ext == ".png":
+        return payload.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext in (".jpg", ".jpeg"):
+        return payload.startswith(b"\xff\xd8\xff")
+    if ext == ".gif":
+        return payload.startswith((b"GIF87a", b"GIF89a"))
+    if ext == ".webp":
+        return (len(payload) >= 12 and payload[:4] == b"RIFF"
+                and payload[8:12] == b"WEBP")
+    if ext == ".svg":
+        head = payload[:2048].lstrip().lower()
+        return (head.startswith(b"<svg") or head.startswith(b"<?xml")
+                or head.startswith(b"<!--"))
+    return False
+
+
+def _valid_user_json(name: str, parsed) -> bool:
+    """True when one restored JSON file has the shape the app writes."""
+    if name == "user/reader-state.json":
+        if not isinstance(parsed, dict):
+            return False
+        if not isinstance(parsed.get("books"), dict):
+            return False
+        return parsed.get("vocab") is None or isinstance(parsed.get("vocab"), list)
+    if name == "user/ui-state.json":
+        if not isinstance(parsed, dict):
+            return False
+        keys = [k for k in ("library", "reader") if k in parsed]
+        return bool(keys) and all(isinstance(parsed[k], dict) for k in keys)
+    if name == "user/reading-record.json":
+        days = parsed.get("days") if isinstance(parsed, dict) else None
+        if not isinstance(days, dict):
+            return False
+        for day, ent in days.items():
+            if not isinstance(day, str) or not isinstance(ent, dict):
+                return False
+            for key in ("seconds", "pages"):
+                val = ent.get(key, 0)
+                if isinstance(val, bool) or not isinstance(val, (int, float)):
+                    return False
+                if val != val or val in (float("inf"), float("-inf")) or val < 0:
+                    return False
+        return True
+    if name == "shelves.json":
+        if not isinstance(parsed, dict):
+            return False
+        for key in ("favorite", "tbr"):
+            if key in parsed:
+                items = parsed[key]
+                if not isinstance(items, list):
+                    return False
+                if not all(isinstance(k, str) for k in items):
+                    return False
+        return True
+    if name == "searches.json":
+        return isinstance(parsed, list) and all(
+            isinstance(s, dict) and isinstance(s.get("name"), str)
+            for s in parsed)
+    if name == "unread.json":
+        items = parsed.get("unread") if isinstance(parsed, dict) else parsed
+        return isinstance(items, list) and all(isinstance(k, str) for k in items)
+    return False
+
+
+def user_data_zip() -> bytes:
+    """One zip with all the reader's own data, for backup or a new machine."""
+    buf = io.BytesIO()
+    manifest = {"app": "Calibre Crawler", "kind": "user-data", "version": 1,
+                "at": time.strftime("%Y-%m-%dT%H:%M:%S"), "files": []}
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for rel in USER_DATA_FILES:
+            p = HERE / rel
+            if p.is_file():
+                z.write(p, rel)
+                manifest["files"].append(rel)
+        if THEME_IMAGE_DIR.is_dir():
+            for p in sorted(THEME_IMAGE_DIR.iterdir()):
+                if p.is_file():
+                    rel = f"user/theme-images/{p.name}"
+                    z.write(p, rel)
+                    manifest["files"].append(rel)
+        z.writestr("manifest.json", json.dumps(manifest, indent=2))
+    return buf.getvalue()
+
+
+def user_data_import(data: bytes) -> dict:
+    """Put back the files from a user-data zip, keeping a backup of the old."""
+    if not data or len(data) > 200 * 1024 * 1024:
+        raise ValueError("that file is empty or too large")
+    try:
+        z = zipfile.ZipFile(io.BytesIO(data))
+    except zipfile.BadZipFile:
+        raise ValueError("that is not a Calibre Crawler data zip")
+    allowed = set(USER_DATA_FILES)
+    restored = skipped = 0
+    is_image = False
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    backup_dir = HERE / "backups" / f"user-import-{stamp}"
+    with z:
+        for info in z.infolist():
+            name = info.filename.replace("\\", "/")
+            if name == "manifest.json" or name.endswith("/"):
+                continue
+            if name in allowed:
+                target = HERE / name
+            elif name.startswith("user/theme-images/"):
+                base = Path(name).name
+                if not base or base in (".", ".."):
+                    skipped += 1
+                    continue
+                if os.path.splitext(base)[1].lower() not in _USER_IMAGE_EXTS:
+                    skipped += 1
+                    continue
+                target = THEME_IMAGE_DIR / base
+                is_image = True
+            else:
+                skipped += 1
+                continue
+            payload = z.read(info)
+            if name.endswith(".json"):
+                try:
+                    parsed = json.loads(payload.decode("utf-8"))
+                except Exception:
+                    skipped += 1
+                    continue
+                if not _valid_user_json(name, parsed):
+                    skipped += 1
+                    continue
+            elif is_image and not _valid_user_image(base, payload):
+                skipped += 1
+                continue
+            if target.is_file():
+                backup_dir.mkdir(parents=True, exist_ok=True)
+                try:
+                    rel = target.relative_to(HERE)
+                except ValueError:
+                    rel = Path(target.name)
+                dest_bak = backup_dir / rel
+                dest_bak.parent.mkdir(parents=True, exist_ok=True)
+                try:
+                    shutil.copy2(target, dest_bak)
+                except OSError:
+                    pass
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp = target.with_name(target.name + ".tmp")
+            tmp.write_bytes(payload)
+            os.replace(tmp, target)
+            restored += 1
+    return {"ok": True, "restored": restored, "skipped": skipped,
+            "backup": str(backup_dir) if backup_dir.is_dir() else ""}
 
 
 def load_ui_state() -> dict:
@@ -4446,6 +4765,25 @@ def main() -> int:
     print(f"Instance: pid {os.getpid()}  (exclusive bind on port {PORT})")
     if args.open:
         open_browser(url)
+    # Bring in Moon+ marks in the background, so the reader picks up folds
+    # and places added on a phone without a manual Moon-Sync run.
+    def _moon_sync_bg():
+        try:
+            import time, subprocess, sys as _sys
+            time.sleep(2)
+            moon = Path.home() / "Dropbox" / "Apps" / "Books" / ".Moon+"
+            if not moon.is_dir():
+                return
+            script = Path(__file__).resolve().parent / "moon_import.py"
+            subprocess.run([_sys.executable, str(script), "--all",
+                            "--moon-dir", str(moon), "--quiet"],
+                           stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL)
+        except Exception:
+            pass
+    import threading
+    threading.Thread(target=_moon_sync_bg, daemon=True).start()
+
     try:
         httpd.serve_forever()
     except KeyboardInterrupt:

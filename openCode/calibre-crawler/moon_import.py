@@ -905,6 +905,75 @@ def write_folds(key: str, moon: Path | None = None) -> dict:
     return result
 
 
+def remove_folds(key: str, fold_ids, moon: Path | None = None) -> dict:
+    """Remove our reader's folds from the book's Moon+ ``.an`` file.
+
+    A fold removed in the reader must not come back on the next phone sync.
+    Each fold is a bookmark record whose first line is the fold id. Records
+    with an id in ``fold_ids`` are dropped. The file is backed up first.
+    """
+    moon = Path(moon) if moon else MOON_DEFAULT
+    head, sep, tail = key.partition(":")
+    if not sep or not tail.isdigit():
+        return {"ok": False, "why": "not a library book"}
+    wanted = {str(x) for x in (fold_ids or []) if str(x).strip()}
+    if not wanted:
+        return {"ok": True, "unchanged": True, "removed": 0}
+    library = library_from_key(key)
+    if not library:
+        return {"ok": False, "why": "no library for this key"}
+    cache = moon / "Cache"
+    if not cache.is_dir():
+        return {"ok": False, "why": "no Moon+ folder"}
+    index = library_index()
+    target = (library, int(tail))
+    an = None
+    for file in sorted(cache.glob("*.an")):
+        if book_for_an(file, index) == target:
+            an = file
+            break
+    if an is None:
+        return {"ok": False, "why": "no Moon+ .an file for this book"}
+    try:
+        raw = zlib.decompressobj().decompress(an.read_bytes()).decode("utf-8")
+    except Exception as exc:
+        return {"ok": False, "why": f"cannot read .an: {exc}", "file": an.name}
+    parts = raw.replace("\r\n", "\n").split("\n#\n")
+    if len(parts) < 2:
+        return {"ok": True, "unchanged": True, "removed": 0, "file": an.name}
+    header, blocks = parts[0], parts[1:]
+    kept: list[str] = []
+    removed = 0
+    for block in blocks:
+        lines = block.split("\n")
+        record_id = (lines[0] or "").strip() if lines else ""
+        if record_id in wanted:
+            removed += 1
+            continue
+        kept.append(block)
+    if not removed:
+        return {"ok": True, "unchanged": True, "removed": 0, "file": an.name}
+    new_raw = "\n#\n".join([header] + kept)
+    if not new_raw.endswith("\n"):
+        new_raw += "\n"
+    backup = _backup_file(an)
+    tmp = an.with_name(an.name + ".tmp")
+    tmp.write_bytes(zlib.compress(new_raw.encode("utf-8")))
+    os.replace(tmp, an)
+
+    def forget(outp: dict) -> None:
+        saved = outp.get("folds")
+        if isinstance(saved, dict):
+            for fid in list(saved.keys()):
+                if str(fid) in wanted:
+                    saved.pop(fid, None)
+            if not saved:
+                outp.pop("folds", None)
+    reader.mutate_moon_out(key, forget)
+    return {"ok": True, "file": an.name, "removed": removed,
+            "backup": str(backup)}
+
+
 def reconcile_book(key: str, moon: Path | None = None) -> dict:
     """Put back our Moon+ writes if the phone replaced them with old data.
 
@@ -1278,6 +1347,55 @@ def sync_book(library: str, book_id: int, marks: list[dict],
     if not dry_run and (added or f_added):
         reader.set_moon_note(key, f_added, added)
     return missing + f_missing
+
+
+def sync_for_key(key: str, moon: Path, dry_run: bool = False) -> int:
+    """Bring in Moon+ marks for one book whose key we already know."""
+    library = library_from_key(key)
+    if not library:
+        return 1
+    try:
+        book_id = int(key.split(":", 1)[1])
+    except ValueError:
+        return 1
+    index = library_index()
+    hit = (library, book_id)
+    cache = moon / "Cache"
+    marks: list[dict] = []
+    place = None
+    best_activity = -1
+    if cache.is_dir():
+        for file in sorted(cache.glob("*.an")):
+            if book_for_an(file, index) != hit:
+                continue
+            here = parse_annotations(file)
+            marks.extend(here)
+            activity = 0
+            for m in here:
+                try:
+                    activity = max(activity, int(m.get("created") or 0))
+                except (TypeError, ValueError):
+                    pass
+            po = file.with_suffix(".po")
+            if po.is_file():
+                p = parse_position(po)
+                if p is not None and activity >= best_activity:
+                    best_activity = activity
+                    place = p
+        for file in sorted(cache.glob("*.po")):
+            if book_for_an(file, index) != hit:
+                continue
+            if place is None:
+                place = parse_position(file)
+    if not dry_run:
+        try:
+            reconcile_book(key, moon)
+        except Exception:
+            pass
+    try:
+        return 1 if sync_book(library, book_id, marks, [], dry_run, place) else 0
+    except Exception:
+        return 1
 
 
 def sync_all(moon: Path, dry_run: bool) -> int:

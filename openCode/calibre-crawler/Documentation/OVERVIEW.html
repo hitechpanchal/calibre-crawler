@@ -247,29 +247,52 @@
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">OVERVIEW</h1>
-</header>
 <h1 id="calibre-crawler-application-overview">Calibre Crawler —
 Application Overview</h1>
 <blockquote>
-<p>Last updated: 2026-12-05</p>
+<p>Last updated: 2026-12-19</p>
 </blockquote>
 <h2 id="what-calibre-crawler-is">What Calibre Crawler is</h2>
-<p>Calibre Crawler is a local, single-user reading desk for a Calibre
-ebook library. It runs as one small Python process on the reader’s own
-computer and opens in the browser. It does two things:</p>
+<p><strong>Calibre Crawler is your own reading room for a Calibre
+library.</strong> It turns the books already on your computer into a
+fast, quiet place to search, open and read — without opening Calibre
+itself and without an internet connection.</p>
+<p>It runs as one small Python program on your computer and opens in the
+browser. It has two parts:</p>
 <ol type="1">
-<li><strong>Library</strong> — browse, search and inspect every book in
-one or more Calibre libraries without opening Calibre itself.</li>
-<li><strong>Reader</strong> — open a book and read it in a purpose-built
-reader with typography controls, highlights, notes, flashcards,
-vocabulary, focus mode and a native PDF page view.</li>
+<li><strong>Library</strong> — search and browse every book in one or
+more Calibre libraries, see covers and full details, and keep shelves,
+saved searches and a reading list.</li>
+<li><strong>Reader</strong> — open a book and read it with your own
+typography, themes, highlights, notes, flashcards, vocabulary, focus
+mode, read-aloud, a speed reader and a real PDF page view.</li>
 </ol>
-<p>It is deliberately offline: no account, no cloud service, no
-telemetry, no external Python packages. The Calibre libraries are
-read-only. The only things the app writes are its own reader state and
-copies of files the reader opens from outside the libraries.</p>
+<p>Everything stays on your machine. There is no account, no cloud
+service and no telemetry. The Calibre libraries are read-only, and the
+app writes only its own state and copies of files you open from outside
+the libraries.</p>
+<h3 id="at-a-glance">At a glance</h3>
+<ul>
+<li><strong>Search first.</strong> Faceted search and a small query
+language find a book by title, author, series, tag, publisher, language,
+format or date. Saved searches and recent queries bring a query back in
+one click.</li>
+<li><strong>Read without leaving.</strong> EPUB, MOBI, AZW3 and PDF open
+where you found them, with position, marks and study material kept with
+the book.</li>
+<li><strong>Make it yours.</strong> Page layout, fonts, reading themes,
+page textures, page turns, eye protection, focus mode and profiles fit
+the reader.</li>
+<li><strong>Study while you read.</strong> Highlights, notes,
+flashcards, vocabulary, summaries, translation, dictionary lookup and
+export are built in.</li>
+<li><strong>Offline and durable.</strong> The app installs as a PWA,
+works without a network, keeps state in plain JSON and asks before an
+update reloads the page.</li>
+<li><strong>Easy to reach.</strong> Keyboard shortcuts for almost
+everything, a Help overlay for each area, skip links and visible focus
+outlines.</li>
+</ul>
 <h2 id="why-it-exists">Why it exists</h2>
 <p>Calibre is an excellent librarian but a heavy reading application.
 The goals here are:</p>
@@ -291,59 +314,65 @@ library only, with PDF.js vendored for page rendering.</li>
 <h2 id="the-two-surfaces">The two surfaces</h2>
 <h3 id="library">Library (<code>/</code>)</h3>
 <ul>
-<li><strong>Multi-library browsing.</strong> Every Calibre
+<li><p><strong>Multi-library browsing.</strong> Every Calibre
 <code>metadata.db</code> under the configured roots is discovered and
 can be selected individually or searched together (“All
-libraries”).</li>
-<li><strong>Faceted search.</strong> Filter chips for authors, series,
-tags, publishers, languages, formats and publish/added dates; free-text
-search with fields (<code>title:</code>, <code>author:</code>,
+libraries”).</p></li>
+<li><p><strong>Faceted search.</strong> Filter chips for authors,
+series, tags, publishers, languages, formats and publish/added dates;
+free-text search with fields (<code>title:</code>, <code>author:</code>,
 <code>tag:</code>, <code>series:</code>, <code>pub:1960-1980</code>, …),
 <code>+</code>/<code>-</code> requirements, quoted phrases and
-<code>OR</code>.</li>
-<li><strong>Saved searches.</strong> Named queries that reappear as
-one-click chips.</li>
-<li><strong>Book grid and detail panel.</strong> Covers, format badges,
-series and tag chips; the detail panel shows the full metadata record,
-identifiers, description, formats and actions. The description keeps
-Calibre's own formatting — paragraphs, separator rules, lists, emphasis and
-links open in their own tab — with scripts, inline styling and images
-stripped out first. The panel is resizable.</li>
-<li><strong>Reading list.</strong> A “Reading” view collects books in
-progress with their percentage — the same number the reader prints, saved
-when the page moves — and resumes them.</li>
-<li><strong>Open a book from disk.</strong> EPUB/MOBI/AZW3/PDF files
+<code>OR</code>.</p></li>
+<li><p><strong>Saved searches and recent queries.</strong> Named queries
+reappear as one-click chips. The Saved menu also lists the last eight
+queries you ran (<code>crawlerRecentQueries</code>); click one to run it
+again, remove it, or press <strong>Clear</strong> to empty the
+list.</p></li>
+<li><p><strong>Book grid and detail panel.</strong> Covers, format
+badges, series and tag chips; the detail panel shows the full metadata
+record, identifiers, description, formats and actions. The description
+keeps Calibre’s own formatting — paragraphs, separator rules, lists,
+emphasis and links open in their own tab — with scripts, inline styling
+and images stripped out first. The panel is resizable.</p></li>
+<li><p><strong>Reading list.</strong> A “Reading” view collects books in
+progress with their percentage — the same number the reader prints,
+saved when the page moves — and resumes them.</p></li>
+<li><p><strong>Open a book from disk.</strong> EPUB/MOBI/AZW3/PDF files
 outside the library can be opened directly; a copy is kept in the reader
 cache and given an <code>ext:</code> key so marks and progress still
-work.</li>
-<li><strong>More menu.</strong> Library management, review and
+work.</p></li>
+<li><p><strong>More menu.</strong> Library management, review and
 statistics views; rescan; settings for which external viewer/editor
-opens each format.</li>
-<li><strong>Sorting and persistence.</strong> Sort by title, author,
-published, added, series, rating, last read or size. Each sort opens in its own
-direction — date added, published, size, last read and rating newest/largest
-first (↓), title, author and series A→Z — and choosing a sort resets the arrow
-to it, so “date added” can never quietly mean oldest first. The row’s date
-column follows the sort — the date added while sorted by it, the published
-year otherwise — and books added in the same batch keep Calibre’s insertion
-order, so the last book added is the first row. A sort, or a flip of the
-arrow, rebuilds the list from the top: paging only ever extends the list
-already on the page, so the first row is always the book the sort put there.
-The list arrives 80 books at a time and adds the next page as you reach the
-bottom. The same order holds when
-several libraries are shown together, and a stored add date in the future
-(Calibre’s 9999 no-date marker) is replaced by the book folder’s own date, so
-those books stay where they were added. The row’s right-hand column always
-shows the value being sorted by — date added, size, rating or last read, and
-the published year otherwise — and records with no usable published date sort
-last. The arrow still flips any of them, and a first visit opens on date added, newest first; the
-chosen library, sort and filters then survive a reload. The library saves its last state per user
-through <code>POST /api/ui</code> (<code>user/ui-state.json</code>): the query,
-every facet, the dates, sort and order, the collapsed facets, the folded strips
-and Freeze, and the app theme. On a plain reload <code>GET /api/ui</code> puts
-that state back before the first search, so the library opens where it was
-left; a URL with its own search still wins over the saved filters.</li>
-<li><strong>67 app themes, also available in the reader.</strong> A
+opens each format.</p></li>
+<li><p><strong>Sorting and persistence.</strong> Sort by title, author,
+published, added, series, rating, last read or size. Each sort opens in
+its own direction — date added, published, size, last read and rating
+newest/largest first (↓), title, author and series A→Z — and choosing a
+sort resets the arrow to it, so “date added” can never quietly mean
+oldest first. The row’s date column follows the sort — the date added
+while sorted by it, the published year otherwise — and books added in
+the same batch keep Calibre’s insertion order, so the last book added is
+the first row. A sort, or a flip of the arrow, rebuilds the list from
+the top: paging only ever extends the list already on the page, so the
+first row is always the book the sort put there. The list arrives 80
+books at a time and adds the next page as you reach the bottom. The same
+order holds when several libraries are shown together, and a stored add
+date in the future (Calibre’s 9999 no-date marker) is replaced by the
+book folder’s own date, so those books stay where they were added. The
+row’s right-hand column always shows the value being sorted by — date
+added, size, rating or last read, and the published year otherwise — and
+records with no usable published date sort last. The arrow still flips
+any of them, and a first visit opens on date added, newest first; the
+chosen library, sort and filters then survive a reload. The library
+saves its last state per user through <code>POST /api/ui</code>
+(<code>user/ui-state.json</code>): the query, every facet, the dates,
+sort and order, the collapsed facets, the folded strips and Freeze, and
+the app theme. On a plain reload <code>GET /api/ui</code> puts that
+state back before the first search, so the library opens where it was
+left; a URL with its own search still wins over the saved
+filters.</p></li>
+<li><p><strong>67 app themes, also available in the reader.</strong> A
 searchable theme gallery in the header (and in the reader’s Theme
 panel): four signature themes (Light, Dark, Hitech, Hitech Night) plus
 light and dark palettes ported from the reference reader project. The
@@ -353,154 +382,93 @@ by name as you type. Each theme fills the whole library token set
 (panels, borders, header, chips, badges, scrollbars, overlays). Every
 foreground in every theme is checked against the surfaces it is drawn on
 to meet WCAG 4.5:1, so body, muted, dim, link, button, chip, badge and
-error text stay readable in both the library and the reader. The choice
-is stored in <code>localStorage</code> under
-<code>crawlerTheme</code> and saved per user through <code>/api/ui</code>. The
-
-
-
-
-
-reader keeps its own app theme (<code>crawlerReaderTheme</code>, the reader
-
-
-
-
-
-section of <code>/api/ui</code>), so choosing a theme on one page never repaints
-
-
-
-
-
-the other. The reader has its own maker in its Theme panel:
-
-
-
-
-
-<strong>New theme…</strong> opens the same kind of card list for the parts of
-
-
-
-
-
-the reading page — Reading page, Top bar, Side panel, Status bar, Buttons and
-
-
-
-
-
-borders, Highlight and links — previews it live, and saves it under
-
-
-
-
-
-<strong>My themes</strong> in <code>crawlerReaderCustomThemes</code> and the
-
-
-
-
-
-reader section of <code>/api/ui</code>. The reader's UI theme menu also lists
-
-
-
-
-
-the themes you made in the library, under <strong>Custom</strong>; a library
-
-
-
-
-
-theme's Aside and Footer colors paint the background and the text of the
-
-reader's side panel and status bar too, and a saved reader theme still wins
-
-on those two parts. A theme maker in the same menu starts from any built-in theme
-
-
-
-and groups the colors by the part of the app they paint: Page, Top bar,
-
-
-
-
-
-Main toolbar, Aside, Listing, Book information, Shelves, Footer, Buttons
-
-
-
-
-
-and borders, and Highlight and links. Each part sets its own background,
-
-
-
-
-
-text and muted text color, so a region can differ from the page. A part
-
-
-
-
-
-with no color of its own copies the token that painted it before, so the
-
-
-
-
-
-built-in themes do not change. The maker also sets the app and heading
-
-
-
-
-
-fonts, previews the result live, and saves it under Custom in
-
-
-
-
-
-<code>crawlerCustomThemes</code> and the library section of
-
-
-
-
-
-<code>/api/ui</code>. <code>tools/check_contrast.py</code> checks every
-pair in every theme and fails if any falls under the target.</li>
-<li><strong>Continue reading shelf.</strong> The books you have open in the
-reader sit in a strip above the grid with their cover, author, progress bar
-and chapter, newest first; each card opens the reader where you left off.</li>
-<li><strong>Favorites and To be read.</strong> Two shelves above the grid
-keep the books you mark with ★ or TBR on any row, or from the details
-panel. Each shelf draws its own cards and a ✕ takes a book back out; the
-keys live in <code>shelves.json</code> beside the app, never in Calibre’s
-metadata. The whole area inverts the app theme — a dark theme's light colour
-is the panel background with its dark colour as text, and a light theme's dark
-colour is the background — so the shelves stand apart from the page in every
-theme. Each strip (Favorites, To be read and Continue reading) folds from its
-caret; the count now reads as <code>Favorites (12)</code> instead of a bare
-number. <strong>☰ List / ▦ Cards</strong> switches between the cover cards and
-a compact scrollable list; <strong>Freeze</strong> pins the whole area to the
-top of the list so the books scroll underneath it. The main library page
-shows a "See all N →" link per shelf; clicking a shelf category in the
-sidebar renders that shelf's books as library rows in place, with a “← Back
-to library” button. The Continue reading strip sizes itself to the viewport,
-showing as many cards as fit (at least one) and keeping a trailing “See all
-N →” tile whenever there are more books than fit, re-rendering on resize; the
-reading pill's pressed state is preserved across inline shelf views. The panel
-has square corners, frozen or not.</li>
-<li><strong>Marks and notes search.</strong> The More menu has a Notes view
-that searches the quotes and notes written in every book at once and links
-each hit to its book.</li>
-<li><strong>Offline app shell.</strong> Installable PWA with a service
-worker and an offline fallback page; the library and reader load without
-a network.</li>
+error text stay readable in both the library and the reader.
+<code>tools/check_contrast.py</code> checks every pair in every theme
+and fails if any falls under the target. The choice is stored in
+<code>localStorage</code> under <code>crawlerTheme</code> and saved per
+user through <code>/api/ui</code>. A theme maker in the same menu starts
+from any built-in</p>
+<p>theme and groups the colors by the part of the app they paint: Page,
+Top</p>
+<p>bar, Main toolbar, Aside, Listing, Book information, Shelves,
+Footer,</p>
+<p>Buttons and borders, and Highlight and links. Each part sets its
+own</p>
+<p>background, text and muted text color, so a region can differ from
+the</p>
+<p>page. A part with no color of its own copies the token that painted
+it</p>
+<p>before, so the built-in themes do not change. The maker also sets the
+app</p>
+<p>and heading fonts, previews the result live, and saves it under
+Custom in</p>
+<p><code>crawlerCustomThemes</code> and the library section of
+<code>/api/ui</code>. The reader keeps its own app theme
+(<code>crawlerReaderTheme</code>, the reader section of
+<code>/api/ui</code>), so choosing a theme on one page never repaints
+the other. The reader has its own maker in the Theme panel: <strong>New
+theme…</strong> opens the same kind of card list for the parts of the
+reading page — Reading page, Top bar, Side panel, Status bar, Buttons
+and borders, Highlight and links. It previews live and saves under
+<strong>My themes</strong> in <code>crawlerReaderCustomThemes</code> and
+the reader section of <code>/api/ui</code>. A saved reader theme is
+picked beside the Light / Sepia / Dark choice; the page colour overrides
+still win over it. The reader’s UI theme menu also lists the themes you
+made in the library, under <strong>Custom</strong>. A library theme’s
+Aside and Footer colours paint the background and the text of the
+reader’s side panel and status bar too; a saved reader theme still wins
+on those two parts. The maker’s <strong>Export .mrthemes</strong> button
+downloads the current theme as a Moon+ Reader theme file (zip with
+<code>theme_&lt;Name&gt;.xml</code>), so the same colours can be
+imported in Moon+ Reader. In the reader theme maker a live contrast
+report checks the eight text/background pairs against WCAG 4.5:1 and
+asks before saving a theme with low contrast.</p></li>
+<li><p><strong>Continue reading shelf.</strong> The books you have open
+in the reader sit in a strip above the grid with their cover, author,
+progress bar and chapter, newest first; each card opens the reader where
+you left off.</p></li>
+<li><p><strong>Favorites and To be read.</strong> Two shelves above the
+grid keep the books you mark with ★ or TBR on any row, or from the
+details panel. Each shelf draws its own cards and a ✕ takes a book back
+out; the keys live in <code>shelves.json</code> beside the app, never in
+Calibre’s metadata. Each strip (Favorites, To be read and Continue
+reading) folds from its caret. The count now reads as
+<code>Favorites (12)</code> rather than a bare number. <strong>☰ List /
+▦ Cards</strong> switches between the cover cards and a compact
+scrollable list. <strong>Freeze</strong> pins the whole area to the top
+of the list so the books scroll underneath it. The main library page
+shows only the first three entries per shelf plus a “See all N →” link
+(or a shelf category in the sidebar) switches the sidebar to three shelf
+categories and renders that shelf’s books as library rows in place, with
+a “← Back to library” button. The Continue reading strip now sizes
+itself to the viewport: it shows as many cards as fit (at least one) and
+keeps a trailing “See all N →” tile whenever there are more books than
+fit, re-rendering on resize. The reading pill’s pressed state is
+preserved when entering and leaving an inline shelf view. The panel has
+square corners, frozen or not. The whole area inverts the app theme — a
+dark theme’s light colour is the panel background with its dark colour
+as text, and a light theme’s dark colour is the background — so the
+shelves stand apart from the page in every theme.</p></li>
+<li><p><strong>Marks and notes search.</strong> The More menu has a
+Notes view that searches the quotes and notes written in every book at
+once and links each hit to its book (the server resolves titles across
+libraries).</p></li>
+<li><p><strong>Your data backup.</strong> Settings → Your data →
+<strong>Export .zip</strong> downloads one archive of reader state,
+library/reader page state, reading record, shelves, saved searches,
+unread marks and theme images. <strong>Import .zip…</strong> restores it
+and first copies the replaced files to
+<code>backups/user-import-&lt;stamp&gt;/</code>.</p></li>
+<li><p><strong>Reading record.</strong> The 📊 button in the header
+shows minutes read and pages turned today, the all-time totals, the
+current daily streak and the last seven days (kept in
+<code>user/reading-record.json</code>).</p></li>
+<li><p><strong>Offline app shell and update prompt.</strong> Installable
+PWA with a service worker and an offline fallback page; the library and
+reader load without a network. A new service worker waits instead of
+taking over at once. When an update is ready, both pages show a
+dismissable “A new version is ready — Reload” prompt, and
+<strong>Reload</strong> switches to the new version.</p></li>
 </ul>
 <h3 id="reader-reader">Reader (<code>/reader</code>)</h3>
 <p>The reader is a separate page keyed by a book key
@@ -529,8 +497,9 @@ per-page chapters, full typography controls and the same
 marks/notes/cards tooling, for PDFs whose text can be extracted
 cleanly.</li>
 </ul></li>
-<li><strong>Password-protected PDFs</strong> are not prompted for; the
-page view reports that it cannot open the file.</li>
+<li><strong>Password-protected PDFs</strong> ask for the password when
+they open in the page view, retry after a wrong password, and stop if
+the prompt is dismissed.</li>
 </ul>
 <p><strong>Opening a multi-format book.</strong> When a book has more
 than one format, the reader’s format chip menu offers “Read here”, which
@@ -592,8 +561,8 @@ as soon as focus reading starts again. <code>F</code> or
 listing every shortcut.</li>
 <li><strong>Progress and place:</strong> chapter progress against the
 whole book, a status bar, resume-at-last-position, and rabbit-ear folds
-that mark a page and scroll offset in the chosen colour. The Go button in
-the Folds panel opens a fold and blinks its words in that fold’s own
+that mark a page and scroll offset in the chosen colour. The Go button
+in the Folds panel opens a fold and blinks its words in that fold’s own
 colour.</li>
 <li><strong>Search inside the book</strong> from one toolbar button that
 opens a search panel: Contains / Whole words / Regex / Nearby words,
@@ -607,71 +576,91 @@ panel, Page layout can place it on the left or right (with the tab rail
 and panel text mirrored on the right), and edge-hover reopening can be
 turned off so a hidden panel stays hidden. The bookmark fold stays on
 the page’s own corner in front of the panel.</li>
+<li><strong>Profiles:</strong> the profile button in the reader header
+saves the current reader settings as a named bundle. Apply a saved
+profile to change the look at once, or delete a profile you no longer
+need. Profiles are kept in <code>crawlerProfiles</code> and the reader
+section of <code>/api/ui</code>.</li>
+<li><strong>Accessibility:</strong> both pages have a skip link and a
+visible focus outline, toasts announce their text to screen readers, the
+reader header selects carry labels, and the reader overlays are marked
+as modal dialogs.</li>
 <li><strong>Per-book memory:</strong> each book keeps its own app theme,
 page theme, font and size, spacing, margins, columns, background
 image/texture and blend, colour overlay, warmth, folds and focus-reading
 settings, along with its last position, highlights, notes, vocabulary,
 cards and progress. A new book starts from the browser-wide look.</li>
-<li><strong>Read aloud:</strong> the speaker button opens a menu with the
-engine, voice and speed, and a cassette bar appears while reading. Engines:
-Edge TTS (online, free), Kokoro (local, free), Azure TTS (needs a key), Piper
-(local, fast, free) and the browser voice. Each engine loads its voice list
-live (Kokoro 54 voices, Edge 310, Piper 159, Azure when a key is set, or the
-browser voices). Speed runs from 0.5× to 2×. Reading starts at the first word
-in view; click a word to start there or to jump while reading. The spoken word
-is highlighted and follows the page (a page turn in paged layout, a scroll in
-continuous layout). Space pauses from the bar. The speed can change while
-reading: server audio changes its playback rate at once, and the browser
-voice starts again from the current word. <code>[</code> and <code>]</code>
-change the speed by 0.05×. The browser voice needs nothing extra; the server
-engines need the optional packages from <code>install-tts.bat</code>. Plus an
-RSVP speed-reader overlay.</li>
+<li><strong>Read aloud:</strong> the speaker button opens a menu with
+the engine, voice and speed, and a cassette bar appears while reading.
+Engines: Edge TTS (online, free), Kokoro (local, free), Azure TTS (needs
+a key), Piper (local, fast, free) and the browser voice. Each engine
+loads its voice list live (Kokoro 54 voices, Edge 310, Piper 159, Azure
+when a key is set, or the browser voices). Speed runs from 0.5× to 2×.
+Reading starts at the first word in view; click a word to start there or
+to jump while reading. The spoken word is highlighted and follows the
+page (a page turn in paged layout, a scroll in continuous layout). Space
+pauses from the bar. The speed can change while reading: server audio
+changes its playback rate at once, and the browser voice starts again
+from the current word. <code>[</code> and <code>]</code> change the
+speed by 0.05×. The browser voice needs nothing extra; the server
+engines need the optional packages from <code>install-tts.bat</code>.
+Plus an RSVP speed-reader overlay.</li>
 </ul>
 <p><strong>Study and sharing tools</strong></p>
 <ul>
 <li>Highlights in four colours with notes; a marks list that jumps back
-and exports to Markdown, HTML or text.</li>
+and exports to Markdown, HTML or text. A search box over the Marks panel
+filters highlights and book notes as you type.</li>
 <li>Book notes.</li>
-<li>A summary notebook per book: paste one summary per chapter from another
-AI chat, keep a short whole-book summary, and download all of it as one
-Markdown file. A second summary for a chapter asks first, then replaces
-the old text. The <code>Summary</code> button on a library book row or
-details panel opens the notebook on its own, even for a book the reader
-cannot open. Markdown and HTML tags in a pasted summary show as formatting,
-in the reader's side panel and on the notebook page, and the notebook
-downloads as Markdown or HTML, or opens as a web page. A delete asks first,
-so a wrong click keeps the pasted text. A search box finds a chapter by its
-name or by a word in its summary, and a result opens that chapter in the
-reader.</li>
-<li>Translate the page in view: one button in the reader covers the reading
-pane with the translation, and a switch returns to the original text.
-The page keeps its paragraphs, headings, lists and its own type and
-spacing, because each block carries the page's styles, and every text,
-spacing or page-layout setting shows in the translation as well, and the
-translation keeps the page's columns, one to three pages abreast. The same
-keys, wheel and edge clicks turn the page, and the new page is translated
-too. A selection in the translation opens the same bar, and a highlight
-or a note goes to the book's words at the same place in the paragraph.
-A highlight blinks its words, in its own colour, when the reader opens it
-from the Highlights panel or clicks the words. The band has no extra Google button. Google Translate does the work,
-and only the text on screen is sent.</li>
-<li>Flashcards with a study mode and Anki / CSV / JSON export. A card made
-from a selection starts with the selection as the answer, and two buttons
-in the dialog put it on the front instead.</li>
+<li>A summary notebook per book: paste one summary per chapter from
+another AI chat, keep a short whole-book summary, and download all of it
+as one Markdown file. A second summary for a chapter asks first, then
+replaces the old text. The <code>Summary</code> button on a library book
+row or details panel opens the notebook on its own, even for a book the
+reader cannot open. Markdown and HTML tags in a pasted summary show as
+formatting, in the reader’s side panel and on the notebook page, and the
+notebook downloads as Markdown or HTML, or opens as a web page. A delete
+asks first, so a wrong click keeps the pasted text. A search box finds a
+chapter by its name or by a word in its summary, and a result opens that
+chapter in the reader.</li>
+<li>Translate the page in view: one button in the reader covers the
+reading pane with the translation, and a switch returns to the original
+text. The page keeps its paragraphs, headings, lists and its own type
+and spacing, because each block carries the page’s styles, and every
+text, spacing or page-layout setting shows in the translation as well,
+and the translation keeps the page’s columns, one to three pages
+abreast. The same keys, wheel and edge clicks turn the page, and the new
+page is translated too. A selection in the translation opens the same
+bar, and a highlight or a note goes to the book’s words at the same
+place in the paragraph. A highlight blinks its words, in its own colour,
+when the reader opens it from the Highlights panel or clicks the words.
+The band has no extra Google button. Google Translate does the work, and
+only the text on screen is sent.</li>
+<li>Flashcards with a study mode and Anki / CSV / JSON export. A card
+made from a selection starts with the selection as the answer, and two
+buttons in the dialog put it on the front instead. Each card has a
+checkbox, with <strong>Select all</strong> and <strong>Delete
+selected</strong> above the list, so several cards can be removed at
+once.</li>
 <li>Word lookup and translation with a separate vocabulary builder and a
 master vocabulary view. Its panel buttons and export links share one
 height, and the long master heading keeps its two buttons on a second
-row.</li>
+row. The vocabulary list has the same checkboxes, <strong>Select
+all</strong> and <strong>Delete selected</strong> bulk actions as the
+flashcards.</li>
 <li>Keyboard actions for a selection: <code>H</code> highlights it,
-<code>Shift+N</code> highlights and notes it, <code>C</code> makes a card,
-<code>D</code> looks the word up — the same buttons as the selection bar, so
-there is one implementation of each.</li>
-<li>Dictionary lookups go through the server, which caches every answer in
-<code>user/dict-cache.json</code>: the first lookup of a word is the only one
-that leaves the machine, and repeat lookups work offline.</li>
+<code>Shift+N</code> highlights and notes it, <code>C</code> makes a
+card, <code>D</code> looks the word up — the same buttons as the
+selection bar, so there is one implementation of each.</li>
+<li>Dictionary lookups go through the server, which caches every answer
+in <code>user/dict-cache.json</code>: the first lookup of a word is the
+only one that leaves the machine, and repeat lookups work offline.</li>
 <li>Speed reader pace is stored per book, and the dwell time follows the
-words: a word met for the first time in a chapter is held longer than one
-the text repeats.</li>
+words: a word met for the first time in a chapter is held longer than
+one the text repeats. A bundled English word-frequency list gives common
+words less time and rare words more. The speed reader also resumes at
+the saved word index in each chapter, and <strong>Restart</strong>
+clears that place.</li>
 <li>Quote maker for turning a selection into a shareable image.</li>
 <li>PDF snapshots: a dragged region, the current page or the selected
 passage is composited to a PNG on the clipboard.</li>
@@ -685,25 +674,30 @@ moon_import.py     Moon+ Reader .an/.po import and write-back
 tts_reader.py      Read aloud engines: Edge, Kokoro, Azure, Piper, browser
 index.html         library UI (all CSS and JS inline)
 reader.html        reader UI and CSS; its script is js/reader-main.js
-js/reader-main.js  the reader's logic, served as one file (tools/split_reader.py)
+js/reader-main.js  the reader&#39;s logic, served as one file (tools/split_reader.py)
+js/english-frequency.js  common English words in frequency order, used
+                   by the speed reader timing
 user/              user data (created on first run)
 user/reader-state.json  per-book annotations, notes, cards, vocabulary,
                    position, progress and reader preferences; an older
                    root reader-state.json is copied in and kept as backup
 user/theme-images/ copies of custom theme background images
+user/reading-record.json  daily minutes read and pages turned (for the
+                   reading record and streak)
 .reader-cache/     copies of externally opened files (uploads/)
 vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
 config.json        roots, libraries, active library, external viewers, port
 CC.bat, install.bat, Moon-Sync.bat, install-tts.bat, run.sh
                    launchers and setup (Windows batch files, Linux script)
 Documentation/     build log, roadmap, checklist, master prompt, publishing
-                       guide (PUBLISHING.md), screenshots/ (store pictures)
-                       and this file</code></pre>
+                   guide (PUBLISHING.md), screenshots/ (store pictures)
+                   and this file</code></pre>
 <ul>
 <li><strong>One process, loopback only.</strong> The server binds
-<code>127.0.0.1</code> (port 8765 by default) and, when that port is busy,
-walks upward to the first free one; it never shares a port. It is not
-designed to be exposed to a network.</li>
+<code>127.0.0.1</code> (port 8765 by default) and, when that port is
+busy, walks upward to the first free one so the app still starts. It
+refuses to share a port with another instance and is not designed to be
+exposed to a network.</li>
 <li><strong>Read-only libraries.</strong> <code>metadata.db</code> is
 opened read-only and book folders are never written. Reader state and
 copied theme images live in <code>user/</code>; state is written with a
@@ -721,37 +715,54 @@ PDF.js can stream them.</li>
 carry their own CSS; the reader’s JavaScript is one served file
 (<code>js/reader-main.js</code>) split out of the page by
 <code>tools/split_reader.py</code>. The vendored PDF.js is the only
-bundled third-party runtime. The optional server Read aloud engines use pip
-packages (edge-tts, piper-tts, kokoro-onnx) when they are installed.</li>
-<li><strong>Checks.</strong> <code>tools/check_help.py</code> turns every key
-printed in both Help panels into a synthetic keydown and runs it through the
-app’s own handlers (<code>tools/check_keys.js</code>, against a small fake
-DOM), so a listed key that stopped working fails the check. It also probes
-the served pages (<code>--http</code>);
-<code>tools/backup_snapshot.py</code> writes a timestamped zip of the whole
-app.</li>
+bundled third-party runtime. The optional server Read aloud engines use
+pip packages (edge-tts, piper-tts, kokoro-onnx) when they are
+installed.</li>
+<li><strong>Theme and accessibility checks.</strong>
+<code>tools/check_contrast.py</code> checks every text colour pair in
+every built-in library and reader theme, and the reader theme maker
+shows the same check live. Skip links, focus outlines, status toasts,
+select labels and dialog roles cover the keyboard and screen-reader
+path.</li>
+<li><strong>Checks.</strong> <code>tools/check_help.py</code> turns
+every key printed in both Help panels into a synthetic keydown and runs
+it through the app’s own handlers (<code>tools/check_keys.js</code>,
+against a small fake DOM), so a listed key that has stopped working
+fails the check. It also probes the served pages (<code>--http</code>),
+and <code>tools/backup_snapshot.py</code> writes a timestamped zip of
+the whole app.</li>
 </ul>
 <h2 id="running-it">Running it</h2>
 <div class="sourceCode" id="cb2"><pre
 class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="bu">cd</span> calibre-crawler</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> server.py</span></code></pre></div>
-<p>Then open the URL it prints (port 8765 when free, otherwise the first free
-port above it). Configure the Calibre
-roots and libraries in <code>config.json</code> (or through the app’s
-library settings) and rescan. On Windows, <code>CC.bat</code> /
-<code>install.bat</code> wrap the same commands; on Linux <code>./run.sh</code>
-does, and <code>./run.sh --install-menu</code> adds the app to the
-application menu (<code>python3 install.py</code> installs it into
+<p>Then open the URL it prints (port 8765 when free, otherwise the first
+free port above it). Configure the Calibre roots and libraries in
+<code>config.json</code> (or through the app’s library settings) and
+rescan. On Windows, <code>CC.bat</code> / <code>install.bat</code> wrap
+the same commands; on Linux <code>./run.sh</code> does, and
+<code>./run.sh --install-menu</code> adds the app to the application
+menu (<code>python3 install.py</code> installs it into
 <code>~/.local/share</code> that way). The port can also be set in
-<code>config.json</code>. For the server Read aloud engines on Windows, run
-<code>install-tts.bat</code> once (installs <code>edge-tts</code> and
-<code>piper-tts</code>); on Linux run <code>pip install edge-tts piper-tts</code>.
-The browser voice needs no package. Kokoro needs <code>kokoro-onnx</code> and
-its model files in <code>user/kokoro/</code>; Azure needs your key and region
-in <code>config.json</code>.</p>
+<code>config.json</code>. For the server Read aloud engines on Windows,
+run <code>install-tts.bat</code> once (installs <code>edge-tts</code>
+and <code>piper-tts</code>); on Linux run
+<code>pip install edge-tts piper-tts</code>. The browser voice needs no
+package. Kokoro needs <code>kokoro-onnx</code> and its model files in
+<code>user/kokoro/</code>; Azure needs your key and region in
+<code>config.json</code>.</p>
 <h2 id="keyboard-quick-reference">Keyboard quick reference</h2>
-<p>Every shortcut is also listed in the app itself: the library’s <code>?</code> Help menu holds the search syntax and the library keys, and in the reader <code>?</code> (or the header <code>?</code> button) opens a Help overlay covering reading, text and light, focus mode, find, the PDF page view, the speed reader and the study cards. The reader’s letter keys and its size, theme and help keys can be rebound in Settings → Keyboard, with several combinations per action; the arrows, Space, Page Up/Down, Home and End are fixed.</p>
-<h3 id="library">Library (<code>/</code>)</h3>
+<p>Every shortcut is also listed in the app itself: the library’s
+<code>?</code> Help menu holds the search syntax and the library keys,
+and in the reader <code>?</code> (or the header <code>?</code> button)
+opens a section-wise Help overlay: a left section list beside notes on
+every feature, how to open it, and the shortcut table for that feature
+(reading, selection, text and light, focus mode, find, PDF page view,
+speed reader, flashcards and vocabulary). The reader’s letter keys and
+its size, theme and help keys can be rebound in Settings → Keyboard,
+with several combinations per action; the arrows, Space, Page Up/Down,
+Home and End are fixed.</p>
+<h3 id="library-1">Library (<code>/</code>)</h3>
 <table>
 <thead>
 <tr>
@@ -790,8 +801,12 @@ in <code>config.json</code>.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="reader">Reader (<code>/reader</code>)</h3>
+<h3 id="reader-reader-1">Reader (<code>/reader</code>)</h3>
 <table>
+<colgroup>
+<col style="width: 50%" />
+<col style="width: 50%" />
+</colgroup>
 <thead>
 <tr>
 <th>Key</th>
@@ -800,12 +815,14 @@ in <code>config.json</code>.</p>
 </thead>
 <tbody>
 <tr>
-<td><code>←</code> / <code>→</code>, <code>PageUp</code> / <code>PageDown</code></td>
+<td><code>←</code> / <code>→</code>, <code>PageUp</code> /
+<code>PageDown</code></td>
 <td>Turn the page</td>
 </tr>
 <tr>
 <td><code>↑</code> / <code>↓</code></td>
-<td>Previous / next chapter (one-chapter book or PDF page view: previous / next page)</td>
+<td>Previous / next chapter (one-chapter book or PDF page view: previous
+/ next page)</td>
 </tr>
 <tr>
 <td><code>Home</code> / <code>End</code></td>
@@ -817,7 +834,7 @@ in <code>config.json</code>.</p>
 </tr>
 <tr>
 <td><code>A</code></td>
-<td>Toggle auto-read</td>
+<td>Toggle auto-scroll</td>
 </tr>
 <tr>
 <td><code>L</code></td>
@@ -825,7 +842,8 @@ in <code>config.json</code>.</p>
 </tr>
 <tr>
 <td><code>[</code> / <code>]</code></td>
-<td>Read aloud slower / faster by 0.05× (rebindable; in focus mode these change the auto-read pace)</td>
+<td>Read aloud slower / faster by 0.05× (rebindable; in focus mode these
+change the auto-read pace)</td>
 </tr>
 <tr>
 <td><code>S</code></td>
@@ -833,11 +851,13 @@ in <code>config.json</code>.</p>
 </tr>
 <tr>
 <td><code>F</code></td>
-<td>Toggle focus mode (select text first to start from that passage)</td>
+<td>Toggle focus mode (select text first to start from that
+passage)</td>
 </tr>
 <tr>
 <td><code>Esc</code></td>
-<td>Close the open panel or dialog, stop auto-read or listening, or leave focus mode</td>
+<td>Close the open panel or dialog, stop auto-read or listening, or
+leave focus mode</td>
 </tr>
 <tr>
 <td><code>?</code></td>
@@ -857,7 +877,8 @@ in <code>config.json</code>.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="selection">Selection (reader, with text selected)</h3>
+<h3 id="selection-reader-with-text-selected">Selection (reader, with
+text selected)</h3>
 <table>
 <thead>
 <tr>
@@ -931,8 +952,14 @@ in <code>config.json</code>.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="find-pdf-and-study-cards">Find, PDF, speed reader and study cards</h3>
+<h3 id="find-pdf-speed-reader-and-study-cards">Find, PDF, speed reader
+and study cards</h3>
 <table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
 <thead>
 <tr>
 <th>Where</th>
@@ -988,7 +1015,8 @@ in <code>config.json</code>.</p>
 </tr>
 <tr>
 <td>Vocabulary</td>
-<td><code>1</code>/<code>A</code>, <code>2</code>/<code>H</code>, <code>3</code>/<code>G</code></td>
+<td><code>1</code>/<code>A</code>, <code>2</code>/<code>H</code>,
+<code>3</code>/<code>G</code></td>
 <td>Grade Again / Hard / Good</td>
 </tr>
 <tr>

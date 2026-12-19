@@ -20,7 +20,7 @@ Last checked: 2026-12-01.
 | 8 | Icons with dropdown panels and tooltips on the library screen | done | `index.html` header icons, `#moremenu` (Libraries / Review / Stats) |
 | 9 | Page-curl animation | superseded | shipped in Phase 4, then removed on request (#18) in favour of the fade |
 | 10 | Click left/right of the reading pane to turn pages | done | `reader.html` click zones, left/right 12% |
-| 11 | Duplicate export buttons in the top toolbar | open | the side panels export; the toolbar still has `Export ▾` |
+| 11 | Duplicate export buttons in the top toolbar | done | toolbar `Export ▾` removed; exports live in the Marks, Flashcards and Vocabulary panels; Help updated |
 | 12 | Show the book cover in the reader | done | `#bcover` in the reader header |
 | 13 | Line spacing, paragraph spacing, first-line indent, hyphenation | done | Text panel (`#textsetmenu`) |
 | 14 | Font-size slider plus rebindable shortcuts (size, theme) | done | gear panel → Keyboard; several combos per action |
@@ -1108,3 +1108,119 @@ Last checked: 2026-12-01.
 | Backups | done | `backups/pre-ship-fix-20261217/` |
 | pack-ship.bat Python not found | done | now finds Python like CC.bat (PATH, py -3, registry, folders); ran from cmd.exe |
 | Update all docs | done | OVERVIEW.md/html, PUBLISHING.md, MASTER_PROMPT.md, FEATURE_ROADMAP.md, BUILD_LOG.md, CHECKLIST.md |
+
+## Batch 123 - Shelf cards/list view finished (2026-12-18)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Finish shelf display mode (pending item 20) | done | `index.html`: `#stripsView` (☰ List / ▦ Cards) next to Freeze, `state.stripsView`, `#strips.view-list`, saved as `crawlerStripsView` and `stripsView` in `/api/ui`; Help Shelves block updated |
+| Cache | done | `sw.js` is at `cc-shell-v192` |
+| Backups | done | `backups/index.pre-shelfdisplay-finish-20261218.html` |
+
+## Batch 124 - Card style row layout fix (2026-12-18)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Fix card style menu cut off in Flashcards and Vocabulary | done | `reader.html`: `.cardset` is now a responsive grid (label above a full-width select), so the three controls line up and do not overflow the sheet; `.overlay` scrolls and `.overlay .sheet` uses `margin:auto`, so tall sheets never clip their top |
+| Dropdown text cut | done | `.sheet select` overrode the padding, margin and font of the card selects; `.cardset label select` now sets its own height, padding and font, and the controls use a two-column grid (label, full-width select) |
+| Cache | done | `sw.js` is at `cc-shell-v194` |
+| Backups | done | `backups/reader.pre-cardmenu-20261218.html`, `backups/reader.pre-cardmenu2-20261218.html` |
+
+## Batch 125 - Reader Help overlay rebuilt (2026-12-18)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Nice Help section, section wise, with features, how to access them and updated shortcuts | done | `reader.html` `#helpmodal`: sticky header, left section list (Start here, Reading, Look and feel, Tools, Study, More), anchored sections with short feature notes and shortcut tables in each matching section; `js/reader-main.js` `buildHelpNav()` jumps inside the sheet and marks the section in view |
+| Updated shortcuts | done | Reading: `A` now says auto-scroll; `[` / `]` listed with their 0.05× range; Folds text corrected (`B` folds in Focus mode; the folded corner folds on the page); keyboard rules section added; `tools/check_help.py` gained `[` and `]` cases for Reading |
+| Accurate tooltips | done | top bar `setbtn` title no longer claims `(S)`; Help button title names features and shortcuts |
+| Cache | done | `sw.js` is at `cc-shell-v195` |
+| Backups | done | `backups/reader.pre-helpv2-20261218.html`, `backups/reader-main.pre-helpv2-20261218.js` |
+
+## Batch 126 - Small items 4-9, 11, 12, 14, 18 (2026-12-18)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 4 Auto page turn interval (10-120 s) | done | ☰ → Speed reading → `Auto page turn` (`autoTurn`, 0 = off, steps of 10 s); timer in `js/reader-main.js` turns the page after idle time; any key, wheel, click or touch restarts it; off in focus mode, auto-scroll, read aloud and dialogs; `reader.py` accepts `autoTurn` (0-120) |
+| 5 Reading session timer (25 min alarm) | done | ☰ → Reading session: `Session length` (`sessionMin` 5-120), `Start session` / `Stop session`; status-bar chip `#sessionchip` shows the countdown and stops on click; alarm toast and three-tone beep at zero; end time kept in localStorage; `reader.py` accepts `sessionMin` |
+| 6 Perception expander | done | Text settings → `Perception expander (guide lines)` (`guideLines`); `#guides` in `reader.html` draws two vertical lines framing the text column; placed on apply, resize, page turns and PDF view; `reader.py` accepts `guideLines` |
+| 7 Per-book speed reader WPM | done | `reader.py` now stores `spritzWpm` (150-700) per book; the speed reader already loaded and saved it |
+| 8 Bookmarks while reading | done (already present) | Folds added from the page edge or `B` in Focus mode fill the Folds tab (`#bookmarklist`) and persist in the book state |
+| 9 Tap a highlight to open its card | done (already present) | Clicking or tapping a highlight opens `#annpop` with quote, note, Edit/Add note, Define and Remove; PDF highlights use the same popover |
+| 11 Duplicate Export button | done | removed `#expwrap` from the top toolbar HTML and its runtime removal in `js/reader-main.js`; Help no longer lists `Export ▾`; panels keep every export |
+| 12 Password-protected PDFs | done | PDF.js `task.onPassword` prompt wired in `pdfOpenPageView()` with retry on a wrong password and cancel |
+| 14 Per-theme text colour | done (already present) | Theme → Page colours → Text colour (`pageTextColor`) and My themes → Reading page → Text (`ink`) already set the text colour apart from the background |
+| 18 Reader annotations export | done (already present) | Marks and notes tab exports Markdown, HTML, Text, Obsidian, Joplin and Notion; cards and vocabulary have their own exports |
+| Help text | done | Text and page layout section names Auto page turn, session timer and guide lines; PDF section says password PDFs ask for the password |
+| Cache | done | `sw.js` is at `cc-shell-v200` |
+| Backups | done | `backups/{reader.html,js/reader-main.js,reader.py,sw.js}` copies under `backups/` with `pre-item4` to `pre-item12` and `pre-item7`/`pre-item11` names |
+
+## Batch 127 - Item 10 (flashcard review boxes) (2026-12-18)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 10 Review boxes for flashcards (Again/Hard/Good, due dates, like vocabulary) | done | Flashcards panel gains a `Review` button; study modal shows `Again` / `Hard` / `Good` buttons in review mode and 1/2/3 shortcuts; `reader.py` stores `box` and `due` on cards and adds `review_card()`; `server.py` `_reader_card` handles `op=review`; `sw.js` v204 |
+
+## Batch 128 - Small items 13, 16, 17, 19 and fold-removal fix (2026-12-19)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Fix missing `remove_folds` (called by server, not defined) | done | `moon_import.py` now defines `remove_folds(key, fold_ids, moon)` to drop our fold records from the Moon+ `.an` file and forget them in `moon_out` |
+| 13 Export a theme as Moon+ `.mrthemes` | done | reader Theme maker footer has "Export .mrthemes"; `POST /api/reader/theme-export` in `server.py` builds a zip with `theme_<Name>.xml` (colours, size, line/paragraph space, margins, justification) |
+| 16 Export/import user data in one zip | done | `GET /api/user-data/export`, `POST /api/user-data/import`; settings menu "Your data" (Export .zip, Import .zip) with backup of replaced files under `backups/user-import-<stamp>/` |
+| 17 Small reading record | done | `reader.py` `reading_record()`/`add_reading()` in `user/reading-record.json`; reader sends active minutes and forward page turns; shelf 📊 button shows today, all time, streak and last 7 days |
+| 19 Test harness for sort/paging race | done | `tools/test_sort_paging.js` lifts the real sort handler, scroll sentinel and `runSearch()` from `index.html` and checks busy/empty/stale-response cases |
+| Cache | done | `sw.js` is at `cc-shell-v208` |
+| Backups | done | `backups/*.pre-smallitems-20261219.*` |
+
+## Batch 129 - Medium item 24 (Profiles) (2026-12-19 11:08)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Profiles (saved bundles of prefs, switchable from header) | done | header `#profilebtn` / `#profilepanel` in `reader.html`; JS `profiles()`, `persistProfiles()`, `applyProfile()`, `deleteProfile()` in `js/reader-main.js`; stored in `crawlerProfiles` and `/api/ui` reader state |
+| Cache | done | `sw.js` is at `cc-shell-v210` |
+| Backups | done | `backups/{reader.html,js/reader-main.js,sw.js}` with `pre-medium24-20261219-110448` names |
+
+## Batch 130 - Medium item 28 (searchable annotations) (2026-12-19 11:13)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Search box over notes and highlights in Marks | done | `#marksearch` in the Marks pane filters both lists in `renderMarks()` |
+| Cache | done | `sw.js` is at `cc-shell-v211` |
+| Backups | done | `backups/{reader.html,js/reader-main.js,sw.js}` with `pre-medium28-20261219-111135` names |
+
+## Batch 131 - Medium items 26 and 27 (speed reader) (2026-12-19 11:17)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 26 Word frequency for the speed reader | done | bundled `js/english-frequency.js`; `spritzDelay()` holds rare words longer, passes top words quicker |
+| 27 Word-level resume for the speed reader | done | localStorage `crawler.spritz.<key>.<chapter>` saves word index + word check; open resumes there, Restart clears it |
+| Cache | done | `sw.js` is at `cc-shell-v213` |
+| Backups | done | `backups/*.pre-medium26-20261219-111627.*`, `backups/*.pre-medium27-20261219-111452.*` |
+
+## Batch 132 - Medium items 31 and 34 (2026-12-19 11:24)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 31 Saved searches + recent queries | done | last 8 text queries in localStorage `crawlerRecentQueries`, shown in the Saved menu with run again, remove and Clear |
+| 34 Offline / PWA hardening (cache versioning + update prompt) | done | `sw.js` waits for `SKIP_WAITING`; both pages show a dismissable "A new version is ready — Reload" prompt |
+| Cache | done | `sw.js` is at `cc-shell-v215` |
+| Backups | done | `backups/*.pre-medium31-20261219-111927.*`, `backups/*.pre-medium34-20261219-112207.*` |
+
+## Batch 133 - Medium items 29, 32 and 37 (2026-12-19 11:29)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 29 Bookmarks that point at a word | done (already present) | folds keep `anchor: positionAnchor()` + 12-word preview; `restoreFoldAt()` returns to the words |
+| 32 Theme polish and contrast safety | done | `#rtmcontrast` live WCAG 4.5:1 report in the reader theme maker; save asks before low-contrast themes; `tools/check_contrast.py` passes |
+| 37 Bulk actions in the side panel | done | flashcards and vocabulary have per-item checkboxes, Select all, Delete selected |
+| Cache | done | `sw.js` is at `cc-shell-v217` |
+| Backups | done | `backups/*.pre-medium32-20261219-112601.*`, `backups/*.pre-medium37-20261219-112745.*` |
+
+## Batch 134 - Medium items 33 and 36 (2026-12-19 11:33)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 33 Accessibility pass | done | skip links, visible `:focus-visible` outlines, `role="status"` toasts, header select `aria-label`s, `role="dialog" aria-modal="true"` overlays |
+| 36 Reader progress sync / resume robustness | done (already present) | text-anchor position save and settle-based restore |
+| Cache | done | `sw.js` is at `cc-shell-v219` |
+| Backups | done | `backups/*.pre-medium33-20261219-113148.*` |

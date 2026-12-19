@@ -3,7 +3,7 @@
 Ranked by value (highest first). Each item gets its own backup + BUILD_LOG
 phase + CHECKLIST batch when started.
 
-1. Shelf display mode: tooltip labels + icons vs. scrollable list. (started)
+1. Shelf display mode: tooltip labels + icons vs. scrollable list. (✅ **done**)
 2. Reader progress sync / resume robustness.
 3. Search ergonomics: saved searches + recent queries.
 4. Theme polish and contrast safety.
