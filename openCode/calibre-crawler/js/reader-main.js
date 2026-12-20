@@ -20,7 +20,7 @@
   let st = { annotations: [], notes: [], cards: [], last: {},
              summary: { overview: "", chapters: [] } };
   let cur = 1;
-  let spread = false, turning = false;
+  let spread = false, turning = false, ttsQuietTurn = false;
   // Focus mode's auto-read pace, shared because a chapter change re-arms it.
   let autoWpm = 0;
   let live = [];             // [{ann, range}] for the current chapter
@@ -2752,6 +2752,7 @@
       chip.textContent = list.length ? "folds · " + list.length : "";
     }
     renderBookmarks();
+    renderProgressMarks();
   }
 
   function addFold() {
@@ -2774,6 +2775,7 @@
         created: Date.now(), preview: pageSnippet(), anchor: positionAnchor() };
       list.push(made);
       saveFolds(list, [made]);
+      renderProgressMarks();
       toast("Corner folded · " + bookPct() + "% of the book");
     }
     paintFold();
@@ -2781,6 +2783,7 @@
 
   function removeFold(id) {
     saveFolds(loadFolds().filter((f) => f.id !== id), null, [id]);
+    renderProgressMarks();
     paintFold(); toast("Bookmark removed");
   }
 
@@ -3166,13 +3169,18 @@
 
   // One row per entry in the book's own contents. Only entries with something
   // inside them get a caret, and only the caret folds: the number still jumps.
-  function tocRow(n, label, depth, path, kids) {
+  let tocActivePath = null;
+  let tocActiveN = cur;
+  let tocActiveFor = null;
+  function tocRow(n, label, depth, path, kids, frag, active) {
     const caret = path && kids
       ? `<span class="twist" data-twist="${path}" aria-hidden="true"></span>`
       : `<span class="twist off"></span>`;
+    const fragAttr = frag ? ` data-frag="${esc(frag)}"` : "";
+    const pathAttr = path ? ` data-tocpath="${esc(path)}"` : "";
     return `<button class="tocitem d${Math.min(depth, 2)}` +
-      `${n === cur ? " on" : ""}" data-goto="${n}">` +
-      `${caret}<span class="no">${n}</span><span>${esc(label)}</span></button>`;
+      `${active ? " on" : ""}" data-goto="${n}"${fragAttr}${pathAttr}>` +
+      `${caret}<span>${esc(label)}</span></button>`;
   }
 
   // A part heading has no page of its own, so the whole row folds it.
@@ -3194,6 +3202,21 @@
   }
 
   function renderToc() {
+    if (tocActiveFor !== M || tocActiveN !== cur) {
+      const findPath = (items, prefix) => {
+        for (let i = 0; i < (items || []).length; i++) {
+          const it = items[i];
+          const p = prefix ? prefix + "." + i : String(i);
+          if (it && it.n === cur) return p;
+          const r = findPath(it && it.children, p);
+          if (r) return r;
+        }
+        return null;
+      };
+      tocActivePath = (M && Array.isArray(M.toc)) ? findPath(M.toc, "") : null;
+      tocActiveN = cur;
+      tocActiveFor = M;
+    }
     const box = $("tocpane");
     if (!M || !M.chapters.length) {
       box.innerHTML = tocTools() +
@@ -3205,7 +3228,8 @@
     // No nav and no NCX: the book wrote no contents, so list the spine files.
     if (!toc.length) {
       box.innerHTML = tocTools() +
-        M.chapters.map((c) => tocRow(c.n, c.title, 0)).join("");
+        M.chapters.map((c) => tocRow(c.n, c.title, 0, null, 0, null,
+          tocActiveN === c.n && tocActivePath === null)).join("");
       tocFinish(box);
       return;
     }
@@ -3219,7 +3243,8 @@
       const kids = it.children || [];
       if (it.n) covered.add(it.n);
       const row = it.n
-        ? tocRow(it.n, it.label || ("Chapter " + it.n), depth, path, kids.length)
+        ? tocRow(it.n, it.label || ("Chapter " + it.n), depth, path, kids.length, it.frag,
+            path === tocActivePath)
         : (it.label ? tocHead(it.label, depth, path, kids.length) : "");
       if (!kids.length) return row;
       // Only where the reader is opens by itself — the part that holds the
@@ -3238,13 +3263,15 @@
     const rest = M.chapters.filter((c) => !covered.has(c.n));
     box.innerHTML = tocTools() + tree + (rest.length
       ? `<div class="tocmore">Not in the contents</div>` +
-        rest.map((c) => tocRow(c.n, c.title, 0)).join("")
+        rest.map((c) => tocRow(c.n, c.title, 0, null, 0, null,
+          tocActiveN === c.n && tocActivePath === null)).join("")
       : "");
     tocFinish(box);
   }
 
   function renderMarks() {
     renderBookmarks();
+    renderProgressMarks();
     renderCards();
     renderVocab();
     renderSummary();
@@ -3265,7 +3292,7 @@
       list.innerHTML = '<div class="noteempty">No highlights match that search.</div>';
     } else {
       list.innerHTML = anns.map((a) => `
-        <div class="markcard" data-ann="${esc(a.id)}">
+        <div class="markcard" data-ann="${esc(a.id)}" data-jump="${esc(a.id)}">
           <div class="q">${a.quote ? esc(a.quote) : "<em>no quote</em>"}</div>
           ${a.note ? `<div class="n">${esc(a.note)}</div>` : ""}
           <div class="foot">
@@ -3432,7 +3459,7 @@
     const before = scroller.scrollLeft;
     scroller.scrollTo({ left: left, behavior: "instant" });
     updatePos();
-    turn(dir, left);
+    turn(dir, left, ttsQuietTurn);
     // Count only a real forward move: a jump on the same page or a step
     // clamped at the chapter end is not a page turn.
     if (left > before + 2) recPage();
@@ -3459,8 +3486,8 @@
     return s === "slow" ? 1.8 : s === "fast" ? 0.7 : 1;
   }
 
-  function turn(dir, restoreLeft) {
-    const raw = prefs().anim;
+  function turn(dir, restoreLeft, quiet) {
+    const raw = quiet ? "off" : prefs().anim;
     const anim = ["slide", "fade", "flip"].includes(raw) ? raw : "off";
     if (anim === "off") { turning = false; return; }
     const top = (prefs().fadedir || "side") === "top";
@@ -3570,7 +3597,8 @@
     // The pin stops the panel from closing on its own; it must not take away
     // the only way back when it is closed anyway (S, or Go on a fold), so the
     // strip follows what is on screen rather than the pin.
-    strip.hidden = !$("side").hidden || prefs().sideHover === false;
+    strip.hidden = (document.documentElement.dataset.side === "shown") ||
+      prefs().sideHover === false;
   }
   function applyPin() {
     const btn = $("sidepin");
@@ -3591,8 +3619,16 @@
       (document.documentElement.dataset.side === "shown") !== !!show;
     const keepPlace = sideChanged && holdPlace();
     document.documentElement.dataset.side = show ? "shown" : "hidden";
-    $("side").hidden = !show;
-    $("side").classList.remove("open");
+    const _sideEl = $("side");
+    if (_sideEl) { _sideEl.hidden = false; _sideEl.classList.remove("open"); }
+    const _collapseBtn = $("sidecollapse");
+    if (_collapseBtn) {
+      const _open = !!show;
+      _collapseBtn.title = _open ? "Collapse side panel" : "Expand side panel";
+      _collapseBtn.setAttribute("aria-label",
+        _open ? "Collapse side panel" : "Expand side panel");
+      _collapseBtn.setAttribute("aria-expanded", _open ? "true" : "false");
+    }
     const p = prefs();
     p.side = show;
     savePrefs(p);
@@ -3608,6 +3644,7 @@
     applyCols();
     requestAnimationFrame(() => { applyCols(); paintFold(); tocReveal(); });
     setTimeout(() => { applyCols(); paintFold(); tocReveal(); }, 80);
+    setTimeout(() => { applyCols(); paintFold(); tocReveal(); placeTints(); }, 320);
     paintFold();
     if (!isPinned() && show) scheduleSideHide(); else clearSideTimer();
     syncSideHover();
@@ -3828,6 +3865,165 @@
     for (let i = 0; i < curCh - 1 && i < sizes.length; i++) before += sizes[i];
     const here = sizes[curCh - 1] || 0;
     return Math.min(100, Math.round(((before + here * ratio) / all) * 100));
+  }
+
+  const annRatioCache = new Map();
+  const annChapterPending = new Set();
+  const annChapterFetch = new Map();
+  function annRatioKey(a, c) {
+    return KEY + "|" + (BFMT || "") + "|" + c + "|" + (a.id || "") + "|" +
+      JSON.stringify(a.start || null);
+  }
+  function ratioFromPos(start, root, totalChars) {
+    if (!root || !start || !Array.isArray(start.path)) return null;
+    try {
+      let n = root;
+      for (let i = 0; i < start.path.length; i++) {
+        if (!n) return null;
+        n = n.childNodes[start.path[i]];
+      }
+      if (!n) return null;
+      const before = charAtPoint(root, n, Math.max(0, Number(start.offset) || 0));
+      const total = totalChars || (root.textContent || "").length;
+      return total ? Math.min(1, Math.max(0, before / total)) : 0;
+    } catch (e) { return null; }
+  }
+  function loadChapterHtml(n) {
+    const ck = KEY + "|" + (BFMT || "") + "|" + n;
+    if (!annChapterFetch.has(ck)) {
+      annChapterFetch.set(ck, fetch("/api/reader/chapter?key=" + FQ + "&n=" + n)
+        .then((res) => res.ok ? res.json() : null)
+        .then((data) => (data && data.html) || null)
+        .catch(() => null));
+    }
+    return annChapterFetch.get(ck);
+  }
+  function cacheChapterRatios(html, c) {
+    if (!st) return;
+    let root = null;
+    let total = 0;
+    if (html) {
+      root = document.createElement("div");
+      root.innerHTML = html;
+      total = (root.textContent || "").length;
+    }
+    (st.annotations || []).forEach((a) => {
+      if (a.kind !== "highlight" || Number(a.chapter) !== c) return;
+      if (!a.start || typeof a.start === "number") return;
+      const key = annRatioKey(a, c);
+      if (annRatioCache.has(key)) return;
+      const r = root ? ratioFromPos(a.start, root, total) : null;
+      annRatioCache.set(key, r == null ? 0 : r);
+    });
+  }
+  function epubAnnRatio(a, c) {
+    const chars = Number((M.chapters[c - 1] || {}).chars) || 0;
+    if (a.start == null) return 0;
+    if (typeof a.start === "number") {
+      return chars ? Math.min(1, Math.max(0, a.start / chars)) : 0;
+    }
+    const key = annRatioKey(a, c);
+    if (annRatioCache.has(key)) return annRatioCache.get(key);
+    if (c === cur && page) {
+      const live = ratioFromPos(a.start, page, (page.textContent || "").length);
+      if (live != null) {
+        annRatioCache.set(key, live);
+        return live;
+      }
+    }
+    const ck = KEY + "|" + (BFMT || "") + "|" + c;
+    if (KEY && !annChapterPending.has(ck)) {
+      annChapterPending.add(ck);
+      const book = M;
+      loadChapterHtml(c).then((html) => {
+        if (M === book) cacheChapterRatios(html, c);
+        annChapterPending.delete(ck);
+        if (M === book) renderProgressMarks();
+      });
+    }
+    return 0;
+  }
+  function renderProgressMarks() {
+    const box = $("progmarks");
+    if (!box || !M) return;
+    box.innerHTML = "";
+    const ch = (M && M.chapters) || [];
+    if (!ch.length) return;
+    const usedPct = [];
+    const placePct = (pct) => {
+      const base = Math.min(100, Math.max(0, pct));
+      const free = (x) => !usedPct.some((u) => Math.abs(u - x) < 0.6);
+      let p = base;
+      if (!free(p)) {
+        let right = base;
+        let left = base;
+        let found = null;
+        for (let i = 0; i < 400 && found === null; i++) {
+          right = Math.min(100, right + 0.6);
+          if (free(right)) { found = right; break; }
+          left = Math.max(0, left - 0.6);
+          if (free(left)) { found = left; break; }
+        }
+        p = found === null ? base : found;
+      }
+      usedPct.push(p);
+      return p;
+    };
+    // Folds first.
+    const folds = (typeof loadFolds === "function") ? loadFolds() : [];
+    folds.forEach((f) => {
+      const pct = placePct(bookPct(f.c, f.r));
+      const d = document.createElement("span");
+      d.className = "pm";
+      d.style.left = pct + "%";
+      d.style.background = (typeof foldColor === "function") ? foldColor(f.color) : "var(--accent)";
+      d.title = "Fold · " + pct + "%";
+      d.addEventListener("click", (e) => { e.stopPropagation(); if (typeof gotoFold === "function") gotoFold(Number(f.id)); });
+      box.appendChild(d);
+    });
+    // Highlights.
+    const isPdf = !!(window.PDF && PDF.doc);
+    if (isPdf) {
+      const total = (PDF.doc && PDF.doc.numPages) ? PDF.doc.numPages : 1;
+      (st.annotations || []).forEach((a) => {
+        if (a.kind !== "highlight") return;
+        const page = Number(a.page) || Number(a.chapter) || 0;
+        if (!page || page < 1 || page > total) return;
+        const pct = placePct(Math.min(100, Math.max(0, Math.round((page / total) * 100))));
+        const d = document.createElement("span");
+        d.className = "pm";
+        d.style.left = pct + "%";
+        if (a.color && typeof isHex === "function" && isHex(a.color)) d.style.background = a.color;
+        else d.style.background = "var(--accent)";
+        d.title = (a.quote || "Highlight") + " · " + pct + "%";
+        d.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (typeof pdfGoto === "function") pdfGoto(page);
+        });
+        box.appendChild(d);
+      });
+    } else {
+      (st.annotations || []).forEach((a) => {
+        if (a.kind !== "highlight") return;
+        const c = Number(a.chapter);
+        if (!c || c < 1 || c > ch.length) return;
+        const rr = epubAnnRatio(a, c);
+        const pct = placePct(bookPct(c, rr));
+        const d = document.createElement("span");
+        d.className = "pm";
+        d.style.left = pct + "%";
+        if (a.color && typeof isHex === "function" && isHex(a.color)) d.style.background = a.color;
+        else d.style.background = "var(--accent)";
+        d.title = (a.quote || "Highlight") + " · " + pct + "%";
+        d.addEventListener("click", async (e) => {
+          e.stopPropagation();
+          if (c !== cur && typeof openChapter === "function") await openChapter(c, false);
+          const ann = (st.annotations || []).find((x) => x.id === a.id);
+          if (ann && typeof jumpToAnn === "function") jumpToAnn(ann);
+        });
+        box.appendChild(d);
+      });
+    }
   }
 
   function updatePos() {
@@ -5031,16 +5227,19 @@
     // painted over each page, so they are refreshed here as well.
     pdfPaintHighlights();
     live = [];
+    st.annotations.forEach((a) => {
+      if (a.kind !== "highlight" || a.chapter !== cur) return;
+      let range = (a.start && a.end) ? resolveRange(a.start, a.end) : null;
+      if (!range || range.collapsed) range = rangeForQuote(a.quote);
+      if (!range || range.collapsed) return;
+      live.push({ ann: a, range: range });
+    });
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
     HL.forEach((c) => CSS.highlights.delete("crawler-" + c));
     hlCustomUsed.forEach((n) => CSS.highlights.delete(n));
     hlCustomUsed = [];
     const groups = {};
-    st.annotations.forEach((a) => {
-      if (a.kind !== "highlight" || a.chapter !== cur || !a.start || !a.end) return;
-      const range = resolveRange(a.start, a.end);
-      if (!range || range.collapsed) return;
-      live.push({ ann: a, range: range });
+    live.forEach(({ ann: a, range: range }) => {
       const name = hlName(a.color);
       if (!name) return;
       (groups[name] || (groups[name] = [])).push(range);
@@ -5126,7 +5325,7 @@
       try {
         const data = await api("/api/reader/annotation",
           { key: KEY, op: "update", id: ann.id, patch: { start: start, end: end } });
-        st = data.state;
+        st = data.state; renderProgressMarks();
         saved++;
       } catch (e) { /* the next visit tries again */ }
     }
@@ -5632,7 +5831,7 @@
     if (!ann.start || !ann.end) { toast("That selection cannot be anchored."); return; }
     try {
       const data = await api("/api/reader/annotation", { key: KEY, op: "add", ann: ann });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       applyHighlights();
       renderMarks();
       window.getSelection().removeAllRanges();
@@ -5646,7 +5845,7 @@
   async function updateAnn(id, patch) {
     try {
       const data = await api("/api/reader/annotation", { key: KEY, op: "update", id: id, patch: patch });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       applyHighlights();
       renderMarks();
       closeBars();
@@ -5657,7 +5856,7 @@
     const gone = ((st && st.annotations) || []).find((a) => a.id === id);
     try {
       const data = await api("/api/reader/annotation", { key: KEY, op: "delete", id: id });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       applyHighlights();
       renderMarks();
       closeBars();
@@ -5670,7 +5869,7 @@
     try {
       const data = await api("/api/reader/annotation",
         { key: KEY, op: "add", ann: ann });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       applyHighlights();
       renderMarks();
       toast("Highlight is back.");
@@ -5681,7 +5880,7 @@
     const gone = ((st && st.notes) || []).find((n) => n.id === id);
     try {
       const data = await api("/api/reader/note", { key: KEY, op: "delete", id: id });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       if (gone) toastUndo("Note removed.", "Undo", () => restoreNote(gone));
       else toast("Note removed.");
@@ -5692,7 +5891,7 @@
     try {
       const data = await api("/api/reader/note",
         { key: KEY, op: "add", note: note });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       toast("Note is back.");
     } catch (e) { toast(e.message); }
@@ -5997,7 +6196,7 @@
       const data = await api("/api/reader/summary", {
         key: KEY, op: "chapter", summary: body,
       });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       toast(replaced ? "Summary replaced."
         : (body.id ? "Summary updated." : "Summary saved."));
@@ -6144,6 +6343,19 @@
   // card beside the words where they now sit.
   function jumpToAnn(ann) {
     let tries = 0;
+    const align = (item) => {
+      const pane = scroller.getBoundingClientRect();
+      const rect = item.range.getBoundingClientRect();
+      if (spread) {
+        const g = colGeom();
+        const k = Math.max(0, Math.floor((rect.left - pane.left + scroller.scrollLeft -
+          pageOriginX()) / (g.pitch * g.count) + 0.02));
+        if (k !== pageIndex()) goPage(k);
+      } else {
+        scroller.scrollTop = Math.max(0, scroller.scrollTop + rect.top - pane.top -
+          pane.height * 0.3);
+      }
+    };
     const go = () => {
       const item = live.find((x) => x.ann.id === ann.id);
       if (!item) {
@@ -6151,18 +6363,9 @@
         setTimeout(go, 100);
         return;
       }
-      const pane = scroller.getBoundingClientRect();
-      const rect = item.range.getBoundingClientRect();
-      if (spread) {
-        const g = colGeom();
-        const k = Math.floor((rect.left - pane.left + scroller.scrollLeft -
-          pageOriginX()) / (g.pitch * g.count) + 0.02);
-        goPage(Math.max(0, k));
-      } else {
-        scroller.scrollTop = Math.max(0, scroller.scrollTop + rect.top - pane.top -
-          pane.height * 0.3);
-      }
+      align(item);
       setTimeout(() => {
+        align(item);
         const now = item.range.getBoundingClientRect();
         showAnnPop(item, Math.min(window.innerWidth - 40, now.left + 60),
           Math.max(120, now.top));
@@ -6272,6 +6475,8 @@
       if (window.innerWidth <= 820) $("side").classList.remove("open");
       return;
     }
+    const rmAnn = e.target.closest("[data-rmann]");
+    if (rmAnn) { removeAnn(rmAnn.dataset.rmann); return; }
     const jump = e.target.closest("[data-jump]");
     if (jump) {
       const ann = st.annotations.find((a) => a.id === jump.dataset.jump);
@@ -6281,8 +6486,6 @@
       setTimeout(() => jumpToAnn(ann), 150);
       return;
     }
-    const rmAnn = e.target.closest("[data-rmann]");
-    if (rmAnn) { removeAnn(rmAnn.dataset.rmann); return; }
     const editCardQ = e.target.closest("[data-cardq]");
     if (editCardQ) { editCardFront(editCardQ.dataset.cardq); return; }
     const editCardBtn = e.target.closest("[data-card]");
@@ -6298,6 +6501,7 @@
 
     const tab = e.target.closest("[data-tab]");
     if (tab) {
+      if (document.documentElement.dataset.side !== "shown") setSide(true);
       document.querySelectorAll("[data-tab]").forEach((b) =>
         b.classList.toggle("on", b === tab));
             $("tocpane").hidden = tab.dataset.tab !== "toc";
@@ -6320,7 +6524,7 @@
           key: KEY, op: "add",
           note: { text: text.trim(), chapter: cur, chapter_title: currentTitle() },
         });
-        st = data.state;
+        st = data.state; renderProgressMarks();
         renderMarks();
         document.querySelector('[data-tab="marks"]').click();
         toast("Note saved.");
@@ -6349,7 +6553,7 @@
         const data = await api("/api/reader/summary", {
           key: KEY, op: "overview", text: text,
         });
-        st = data.state;
+        st = data.state; renderProgressMarks();
         renderMarks();
         toast("Whole-book summary saved.");
       } catch (err) { toast(err.message); }
@@ -6381,7 +6585,7 @@
         const data = await api("/api/reader/summary", {
           key: KEY, op: "chapter-delete", id: rmSumBtn.dataset.rmsum,
         });
-        st = data.state;
+        st = data.state; renderProgressMarks();
         renderMarks();
         toast("Summary removed.");
       } catch (err) { toast(err.message); }
@@ -6557,8 +6761,33 @@
       if (!go) return;
       e.stopPropagation();
       const n = Number(go.dataset.goto);
-      openChapter(n, n === cur);
-      if (window.innerWidth <= 820) $("side").classList.remove("open");
+      const frag = go.dataset.frag;
+      tocActiveN = n;
+      tocActivePath = go.dataset.tocpath || null;
+      tocActiveFor = M;
+      const finish = () => {
+        try { renderToc(); } catch (e) {}
+        if (frag) {
+          let el = null;
+          try { el = document.getElementById(frag); } catch (e) {}
+          if (!el) {
+            try { el = document.getElementById(decodeURIComponent(frag)); } catch (e) {}
+          }
+          if (!el) {
+            try { el = document.querySelector('[id="' + frag.replace(/"/g, '\\"') + '"]'); } catch (e) {}
+          }
+          if (el) el.scrollIntoView({ block: "start" });
+        }
+        if (window.innerWidth <= 820) $("side").classList.remove("open");
+      };
+      if (frag && n === cur) {
+        finish();
+      } else if (frag) {
+        openChapter(n, false).then(finish).catch(finish);
+      } else {
+        openChapter(n, n === cur);
+        if (window.innerWidth <= 820) $("side").classList.remove("open");
+      }
     });
   }
   if (tocPane) {
@@ -6578,7 +6807,7 @@
   const sidehover = $("sidehover");
   if (sidehover) sidehover.addEventListener("mouseenter", () => {
     if (window.__focusModeOn || prefs().sideHover === false) return;
-    if (!isPinned() && $("side").hidden) setSide(true);
+    if (!isPinned() && document.documentElement.dataset.side !== "shown") setSide(true);
   });
   const sidebtn = $("sidebtn");
   if (sidebtn) sidebtn.onclick = () => setSide($("side").hidden);
@@ -6586,16 +6815,25 @@
   if (sideEl) {
     sideEl.addEventListener("mouseenter", () => {
       if (window.__focusModeOn) return;
-      if (!isPinned() && !sideEl.hidden) { clearSideTimer(); scheduleSideHide(); }
+      if (document.documentElement.dataset.side === "shown" && !isPinned()) {
+        clearSideTimer(); scheduleSideHide();
+      }
     });
     sideEl.addEventListener("mousemove", () => {
       if (window.__focusModeOn) return;
-      if (!isPinned() && !sideEl.hidden) { clearSideTimer(); scheduleSideHide(); }
+      if (document.documentElement.dataset.side === "shown" && !isPinned()) {
+        clearSideTimer(); scheduleSideHide();
+      }
     });
     sideEl.addEventListener("mouseleave", () => {
-      if (!isPinned() && !sideEl.hidden) scheduleSideHide();
+      if (document.documentElement.dataset.side === "shown" && !isPinned()) {
+        scheduleSideHide();
+      }
     });
   }
+  const sidecollapse = $("sidecollapse");
+  if (sidecollapse) sidecollapse.onclick = () =>
+    setSide(document.documentElement.dataset.side !== "shown");
   $("lclose").onclick = closeLink;
   $("lgoto").onclick = () => {
     const n = linkN;
@@ -6731,7 +6969,7 @@
     }
     const vocabOpen = $("vstudy").classList.contains("on");
     if (vocabOpen) {
-      if (e.key === "Escape") { $("vstudy").classList.remove("on"); return; }
+      if (e.key === "Escape") { stopVocabSpeech(); $("vstudy").classList.remove("on"); return; }
       if (e.key === " " || e.key === "Enter") { e.preventDefault(); flipVocab(); return; }
             if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); vocabStep(1); return; }
       if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); vocabStep(-1); return; }
@@ -6767,6 +7005,13 @@
       return;
     }
     if (typing) return;
+    // Read aloud owns Space while it is on: pause or continue it instead of
+    // turning the page or moving auto-scroll.
+    if (speaking && e.key === " " && !e.altKey && !e.ctrlKey && !e.metaKey) {
+      e.preventDefault();
+      toggleTtsPause();
+      return;
+    }
     // While auto-scroll runs: Space pauses or continues, Up and Down change
     // the speed. Esc exits (handled above).
     if (autoOn) {
@@ -6914,7 +7159,11 @@
     if (plain && hit("ttsFast", e)) {
       e.preventDefault(); setTtsSpeed(ttsSpeed() + 0.05); return;
     }
-    if (plain && hit("side", e)) { setSide($("side").hidden); return; }
+    if (plain && hit("side", e)) {
+      const shown = !!(document.documentElement && document.documentElement.dataset &&
+        document.documentElement.dataset.side === "shown");
+      setSide(!shown); return;
+    }
     if (plain && hit("focus", e)) { if (window.__toggleFocusMode) window.__toggleFocusMode(); return; }
   });
 
@@ -8357,6 +8606,7 @@
       closeOtherPanels("#ttswrap");
       syncTtsVoiceOptions();
       syncTtsSpeedUI();
+      syncTtsGapUI();
       ensureTtsVoices(ttsEngine());
       syncTtsBar();
     }
@@ -8446,13 +8696,42 @@
   // The page's words flattened with every run of whitespace as one space, so a
   // character offset in the spoken text points back at the text node that holds
   // it - which is how the spoken word gets its Range.
+  // Block tags start a new paragraph for read aloud. The break is stored as an
+  // offset into the flat text so the page text itself stays unchanged.
+  const PAGE_BLOCK_TAGS = /^(P|DIV|LI|UL|OL|BLOCKQUOTE|H[1-6]|PRE|SECTION|ARTICLE|ASIDE|HEADER|FOOTER|FIGURE|FIGCAPTION|TABLE|TR|TD|TH|DT|DD|HR|MAIN|NAV)$/;
+
+  function pageBlockOf(node) {
+    let el = node.parentElement;
+    while (el && el !== page) {
+      if (PAGE_BLOCK_TAGS.test(el.tagName)) return el;
+      el = el.parentElement;
+    }
+    return page;
+  }
+
   function pageWords() {
     const chars = [];
     const out = [];
-    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
-    let node, space = true;
+    const breaks = [];
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let node, space = true, lastBlock = null, pendingBreak = false;
     while ((node = walker.nextNode())) {
+      if (node.nodeType === 1) {
+        if (node.tagName === "BR") pendingBreak = true;
+        continue;
+      }
       const data = node.data;
+      const block = pageBlockOf(node);
+      if (out.length && (pendingBreak || (lastBlock && block !== lastBlock))) {
+        if (!space) {
+          out.push(" ");
+          chars.push({ node: node, offset: 0 });
+          space = true;
+        }
+        breaks.push(out.length);
+      }
+      pendingBreak = false;
+      lastBlock = block;
       for (let i = 0; i < data.length; i++) {
         if (/\s/.test(data.charAt(i))) {
           if (space) continue;
@@ -8467,7 +8746,7 @@
       }
     }
     if (out.length && out[out.length - 1] === " ") { out.pop(); chars.pop(); }
-    return { text: out.join(""), chars: chars };
+    return { text: out.join(""), chars: chars, breaks: breaks };
   }
 
   // The spoken word is painted with the Custom Highlight API: the page's own
@@ -8553,86 +8832,430 @@
     return s;
   }
 
-  // First word in the current view. TTS starts there, not at chapter start.
-  function firstVisibleChar(index) {
-    const sr = scroller.getBoundingClientRect();
-    if (!sr.width || !sr.height) return 0;
-    const bottom = Math.min(sr.bottom - 4, sr.top + 260);
-    for (let y = sr.top + 6; y < bottom; y += 16) {
-      for (let x = sr.left + 4; x < sr.right - 4; x += 16) {
-        const i = charIndexAtPoint(index, x, y);
-        if (i >= 0) return wordStartAt(index, i);
-      }
-    }
-    return 0;
+  // The visible reading box: the scrollport, without the paper borders. The
+  // scroller's own box includes the border padding, and a page waiting to the
+  // right can sit inside that border area while it is still clipped from view.
+  function ttsViewBox() {
+    const r = scroller.getBoundingClientRect();
+    const left = r.left + (scroller.clientLeft || 0);
+    const top = r.top + (scroller.clientTop || 0);
+    const width = scroller.clientWidth || r.width;
+    const height = scroller.clientHeight || r.height;
+    return { left: left, top: top, right: left + width, bottom: top + height,
+      width: width, height: height };
   }
 
-  // Keep the spoken word on screen. In page layout this turns the page; in
-  // continuous layout it scrolls one screen ahead.
-  function ttsFollow(index, start, end) {
-    if (!index || start < 0 || !index.chars[start] || start === ttsLastAdvance) return;
-    const a = index.chars[start];
-    const b = index.chars[Math.min(index.chars.length - 1, Math.max(start, end - 1))] || a;
-    let r;
+  // True when the word at [start, end) has a box inside the reading pane right
+  // now. Used to pick a start word and to ignore a stale click after a scroll.
+  function wordInView(index, start, end) {
+    const a = index.chars[start], b = index.chars[end - 1];
+    if (!a || !b) return false;
+    const sr = ttsViewBox();
+    if (!sr.width || !sr.height) return false;
     try {
       const range = document.createRange();
       range.setStart(a.node, a.offset);
       range.setEnd(b.node, b.offset + 1);
-      r = range.getBoundingClientRect();
-    } catch (e) { return; }
-    if (!r || (!r.width && !r.height)) return;
-    const sr = scroller.getBoundingClientRect();
+      const r = range.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 &&
+        r.right > sr.left && r.left < sr.right &&
+        r.bottom > sr.top && r.top < sr.bottom;
+    } catch (e) { return false; }
+  }
+
+  function wordAtStart(index, pos) {
+    const t = index.text;
+    const s = wordStartAt(index, pos);
+    let e = s;
+    while (e < t.length && /\S/.test(t.charAt(e))) e++;
+    return [s, e];
+  }
+
+  // First word of the first line in the current view. TTS starts there, not at
+  // chapter start and not at a hidden word above or beside the view. Words are
+  // measured in reading order; whole text nodes outside the view are skipped
+  // so a long chapter stays fast.
+  function firstVisibleChar(index) {
+    const sr = ttsViewBox();
+    if (!sr.width || !sr.height) return 0;
+    const top = sr.top + 1, bottom = sr.bottom - 1;
+    const left = sr.left + 1, right = sr.right - 1;
+    const range = document.createRange();
+    // A start word must be fully inside the view: a line cut off at the top
+    // edge is still readable, but starting on it would scroll the page up.
+    const inView = (r) => r && r.width > 0 && r.height > 0 &&
+      r.top >= top && r.bottom <= bottom && r.right > left && r.left < right;
+    const nodeInView = (node) => {
+      try {
+        range.selectNodeContents(node);
+        const list = range.getClientRects();
+        for (let j = 0; j < list.length; j++) if (inView(list[j])) return true;
+      } catch (e) {}
+      return false;
+    };
+    const seen = new Map();
+    let curNode = null, ok = false;
+    for (const w of wordsFor(index.text)) {
+      const a = index.chars[w[0]];
+      if (!a) continue;
+      if (a.node !== curNode) {
+        curNode = a.node;
+        if (!seen.has(curNode)) seen.set(curNode, nodeInView(curNode));
+        ok = seen.get(curNode);
+      }
+      if (!ok) {
+        const b = index.chars[w[1] - 1];
+        if (!b || b.node === a.node) continue;
+        if (!seen.has(b.node)) seen.set(b.node, nodeInView(b.node));
+        if (!seen.get(b.node)) continue;
+      }
+      const wr = ttsWordRect(index, w[0], w[1]);
+      if (wr && inView(wr)) return w[0];
+    }
+    return 0;
+  }
+
+  function ttsWordRect(index, start, end) {
+    const a = index.chars[start];
+    const b = index.chars[Math.min(index.chars.length - 1, Math.max(start, end - 1))] || a;
+    if (!a || !b) return null;
+    try {
+      const range = document.createRange();
+      range.setStart(a.node, a.offset);
+      range.setEnd(b.node, b.offset + 1);
+      const r = range.getBoundingClientRect();
+      return r && r.width > 0 && r.height > 0 ? r : null;
+    } catch (e) { return null; }
+  }
+
+  // Keep the spoken word on screen. In page layout this turns the page; in
+  // continuous layout it scrolls one screen ahead. The page turns when the last
+  // word on it is spoken, so the next page is already on screen when its audio
+  // starts. A turn from read aloud skips the turn animation so the change is
+  // seen at once.
+  function ttsFollow(index, start, end) {
+    if (!index || start < 0 || !index.chars[start] || start === ttsLastAdvance) return;
+    const r = ttsWordRect(index, start, end);
+    if (!r) return;
+    const sr = ttsViewBox();
+    if (!sr.width || !sr.height) return;
     if (spread) {
-      if (r.left > sr.right - 24 || r.right < sr.left + 8) {
+      const t = index.text;
+      let ns = end;
+      while (ns < t.length && /\s/.test(t.charAt(ns))) ns++;
+      let ne = ns;
+      while (ne < t.length && /\S/.test(t.charAt(ne))) ne++;
+      const next = ne > ns ? ttsWordRect(index, ns, ne) : null;
+      const past = r.left > sr.right - 24 || r.right < sr.left + 8;
+      const ahead = next && next.left > sr.right - 2;
+      if (past || ahead) {
         ttsLastAdvance = start;
-        step(1);
+        ttsQuietTurn = true;
+        try { step(1); } finally { ttsQuietTurn = false; }
       }
       return;
     }
     if (r.bottom > sr.bottom - 24) {
       ttsLastAdvance = start;
       scroller.scrollBy({ top: scroller.clientHeight * 0.82, behavior: "smooth" });
-    } else if (r.top < sr.top + 8) {
+    } else if (r.bottom < sr.top + 4) {
       ttsLastAdvance = start;
       scroller.scrollBy({ top: -scroller.clientHeight * 0.82, behavior: "smooth" });
     }
   }
 
-  // Split the page into small requests at sentence ends, keeping each piece's
-  // character range in the clean page text so the highlight follows the audio.
-  function splitSpeech(clean) {
-    const pieces = [];
-    const re = /[^.!?]+[.!?]*\s*/g;
-    let m;
-    while ((m = re.exec(clean))) pieces.push({ text: m[0], index: m.index });
-    if (!pieces.length) pieces.push({ text: clean, index: 0 });
-    const out = [];
-    let cur = null;
-    const add = (index, text) => {
-      if (!text || !text.trim()) return;
-      if (cur && cur.text.length + text.length > 320) { out.push(cur); cur = null; }
-      if (!cur) cur = { start: index, end: index + text.length, text: text };
-      else { cur.end = index + text.length; cur.text += text; }
-    };
-    for (const piece of pieces) {
-      let text = piece.text, idx = piece.index;
-      while (text.length > 320) {
-        let cut = text.lastIndexOf(" ", 300);
-        if (cut < 100) cut = 300;
-        add(idx, text.slice(0, cut));
-        if (cur && cur.text.length >= 300) { out.push(cur); cur = null; }
-        idx += cut;
-        text = text.slice(cut);
-      }
-      add(idx, text);
+  // Default pauses between sentence pieces in ms. The reader can tune these in
+  // the Read aloud menu; prefs hold the chosen values.
+  const TTS_GAP_DEFAULTS = { sentence: 150, dash: 350, paragraph: 650 };
+  const TTS_GAP_KEYS = {
+    sentence: "ttsgap_sentence",
+    dash: "ttsgap_dash",
+    paragraph: "ttsgap_para",
+  };
+
+  function ttsGap(kind) {
+    const def = TTS_GAP_DEFAULTS[kind];
+    if (def === undefined) return 0;
+    let v;
+    try { v = Number(prefs()[TTS_GAP_KEYS[kind]]); } catch (e) { v = NaN; }
+    return isFinite(v) ? Math.max(0, Math.min(2000, Math.round(v))) : def;
+  }
+
+  function syncTtsGapUI() {
+    for (const kind of ["sentence", "dash", "paragraph"]) {
+      const el = $("ttsgap-" + kind), lab = $("ttsgap-" + kind + "-val");
+      const ms = ttsGap(kind);
+      if (el) el.value = String(ms);
+      if (lab) lab.textContent = ms + " ms";
     }
-    if (cur) out.push(cur);
-    return out.map((c) => {
-      const raw = c.text;
-      const lead = raw.length - raw.trimStart().length;
-      const text = raw.trim();
-      return { start: c.start + lead, end: c.start + lead + text.length, text: text };
+  }
+
+  function setTtsGap(kind, want) {
+    const key = TTS_GAP_KEYS[kind];
+    if (!key) return;
+    const v = Math.max(0, Math.min(2000, Math.round((Number(want) || 0) / 50) * 50));
+    const p = prefs();
+    p[key] = v;
+    savePrefs(p);
+    syncTtsGapUI();
+  }
+
+  // Keep a full stop when an expanded abbreviation ends its sentence, so the
+  // next sentence still starts a new piece with a pause.
+  function ttsStopEnds(s) {
+    return (m, text) => {
+      const after = text.slice(m.index + m[0].length);
+      return /^\s*(?:$|[A-Z"\u201c\u2018(\[])/.test(after) ? s + "." : s;
+    };
+  }
+
+  function ttsStreetOrSaint(m, text) {
+    const after = text.slice(m.index + m[0].length);
+    const before = text.slice(0, m.index).match(/([A-Za-z]+)\s+$/);
+    if (/^\s*(?:$|[a-z"\u201d\u2019.,;:!?])/.test(after)) return "Street";
+    if (before && /^[A-Z][a-z]/.test(before[1])) {
+      return "Street" + (/^\s+[A-Z]/.test(after) ? "." : "");
+    }
+    return "Saint";
+  }
+
+  function ttsInitials(m, text) {
+    const base = m[1].replace(/\./g, "").replace(/\s+/g, " ");
+    const after = text.slice(m.index + m[0].length);
+    return /^\s*(?:$|[A-Z"\u201c\u2018(\[])/.test(after) ? base + "." : base;
+  }
+
+  function ttsDotted(m, text) {
+    const base = m[1] + " " + m[2];
+    const after = text.slice(m.index + m[0].length);
+    return /^\s*(?:$|[A-Z"\u201c\u2018(\[])/.test(after) ? base + "." : base;
+  }
+
+  // Day-to-day abbreviations that TTS engines read with a false full stop or
+  // say wrong. Only the speech text is changed; the page text stays the same.
+  // Each rule is [regex, replacement]. Longer forms come before shorter ones.
+  const TTS_ABBREV = [
+    [/\bPh\.\s?D\./gi, ttsStopEnds("P H D")],
+    [/\bM\.\s?D\./g, ttsStopEnds("M D")],
+    [/\bD\.D\.S\./g, ttsStopEnds("D D S")],
+    [/\bB\.\s?Sc\./g, ttsStopEnds("B Sc")],
+    [/\bM\.\s?Sc\./g, ttsStopEnds("M Sc")],
+    [/\bU\.S\.A\./g, ttsStopEnds("U S A")],
+    [/\bU\.S\./g, ttsStopEnds("U S")],
+    [/\bU\.K\./g, ttsStopEnds("U K")],
+    [/\bU\.N\./g, ttsStopEnds("U N")],
+    [/\bE\.U\./g, ttsStopEnds("E U")],
+    [/\bB\.C\./g, ttsStopEnds("B C")],
+    [/\bA\.D\./g, ttsStopEnds("A D")],
+    [/\bD\.C\./g, ttsStopEnds("D C")],
+    [/\ba\.k\.a\./gi, "also known as"],
+    [/\ba\.m\./gi, ttsStopEnds("A M")],
+    [/\bp\.m\./gi, ttsStopEnds("P M")],
+    [/\be\.g\./gi, ttsStopEnds("for example")],
+    [/\bi\.e\./gi, ttsStopEnds("that is")],
+    [/\bet al\./gi, ttsStopEnds("et al")],
+    [/\betc\./gi, ttsStopEnds("et cetera")],
+    [/\bvs\./gi, ttsStopEnds("versus")],
+    [/\bMr\./g, "Mister"],
+    [/\bMrs\./g, "Missus"],
+    [/\bMs\./g, "Miss"],
+    [/\bDr\./g, "Doctor"],
+    [/\bProf\./g, "Professor"],
+    [/\bRev\./g, "Reverend"],
+    [/\bHon\./g, "Honorable"],
+    [/\bCapt\./g, "Captain"],
+    [/\bCpt\./g, "Captain"],
+    [/\bCol\./g, "Colonel"],
+    [/\bGen\./g, "General"],
+    [/\bLt\./g, "Lieutenant"],
+    [/\bSgt\./g, "Sergeant"],
+    [/\bGov\./g, "Governor"],
+    [/\bSen\./g, "Senator"],
+    [/\bRep\./g, "Representative"],
+    [/\bPres\./g, "President"],
+    [/\bSupt\./g, "Superintendent"],
+    [/\bInsp\./g, "Inspector"],
+    [/\bDet\./g, "Detective"],
+    [/\bFr\./g, "Father"],
+    [/\bJr\./g, ttsStopEnds("Junior")],
+    [/\bSr\./g, ttsStopEnds("Senior")],
+    [/\bEsq\./g, ttsStopEnds("Esquire")],
+    [/\bInc\./g, ttsStopEnds("Incorporated")],
+    [/\bLtd\./g, ttsStopEnds("Limited")],
+    [/\bCorp\./g, ttsStopEnds("Corporation")],
+    [/\bBros\./g, ttsStopEnds("Brothers")],
+    [/\bCo\./g, ttsStopEnds("Company")],
+    [/\bAve\./g, ttsStopEnds("Avenue")],
+    [/\bBlvd\./g, ttsStopEnds("Boulevard")],
+    [/\bRd\./g, ttsStopEnds("Road")],
+    [/\bLn\./g, ttsStopEnds("Lane")],
+    [/\bCt\./g, ttsStopEnds("Court")],
+    [/\bPl\./g, ttsStopEnds("Place")],
+    [/\bSq\./g, ttsStopEnds("Square")],
+    [/\bMt\./g, "Mount"],
+    [/\bFt\./g, "Fort"],
+    [/\bSt\.(?=\s+(?:Louis|Paul|Petersburg|Augustine|Patrick|Mary|John|Joseph|James|George|Michael|Francis|Thomas|Anne|Anthony|Andrew|Nicholas|Helena|Charles|Clair|Croix|Lucia|Vincent|Lawrence|Stephen|Martin|Peter)\b)/g, "Saint"],
+    [/\bSt\./g, ttsStreetOrSaint],
+    [/\bapprox\./gi, ttsStopEnds("approximately")],
+    [/\bdept\./gi, ttsStopEnds("department")],
+    [/\best\./gi, ttsStopEnds("established")],
+    [/\bmisc\./gi, ttsStopEnds("miscellaneous")],
+    [/\bFig\./g, ttsStopEnds("Figure")],
+    [/\bfig\./g, ttsStopEnds("figure")],
+    [/\bNo\.(?=\s*\d)/g, "Number"],
+    [/\bJan\./g, ttsStopEnds("January")],
+    [/\bFeb\./g, ttsStopEnds("February")],
+    [/\bMar\./g, ttsStopEnds("March")],
+    [/\bApr\./g, ttsStopEnds("April")],
+    [/\bJun\./g, ttsStopEnds("June")],
+    [/\bJul\./g, ttsStopEnds("July")],
+    [/\bAug\./g, ttsStopEnds("August")],
+    [/\bSept?\./g, ttsStopEnds("September")],
+    [/\bOct\./g, ttsStopEnds("October")],
+    [/\bNov\./g, ttsStopEnds("November")],
+    [/\bDec\./g, ttsStopEnds("December")],
+    [/\bMon\./g, ttsStopEnds("Monday")],
+    [/\bTues?\./g, ttsStopEnds("Tuesday")],
+    [/\bWed\./g, ttsStopEnds("Wednesday")],
+    [/\bThur?s?\./g, ttsStopEnds("Thursday")],
+    [/\bFri\./g, ttsStopEnds("Friday")],
+    [/\bSat\./g, ttsStopEnds("Saturday")],
+    [/\bSun\./g, ttsStopEnds("Sunday")],
+    [/\b([A-Z])\.(?:\s+[A-Z]\.)+/g, (m) => m[0].replace(/\./g, " ").replace(/\s+/g, " ").trim()],
+    [/\b([A-Z])\.([A-Z])\./g, ttsDotted],
+  ];
+
+  // Stretched sounds and interjections that engines spell letter by letter.
+  // The target spellings were checked with Piper's phonemizer, so "hmm",
+  // "ohh", "ahh", "uh", "um" and "shush" come out as sounds, not letters.
+  const TTS_SOUNDS = [
+    // "Oh-h-h", "Hm-m-m", "Ah-h": join the drawn-out tail to the word.
+    [/\b([A-Za-z]+)((?:[-\u2010\u2011\u2013\u2014'\u2019][A-Za-z](?![A-Za-z]))+)\b/g, (m) => {
+      const base = m[1];
+      const parts = m[2].match(/[A-Za-z]/g) || [];
+      const tail = base.charAt(base.length - 1).toLowerCase();
+      if (!parts.length || !parts.every((c) => c.toLowerCase() === tail)) return m[0];
+      return base + parts.join("");
+    }],
+    // Runs of the same letter over two add nothing for speech and can make
+    // engines spell a word. Two letters keep the drawl: "Nooooo" -> "Noo".
+    [/([A-Za-z])\1{2,}/g, (m) => m[1] + m[1]],
+    // Humming and murmurs. Piper spells "hm", "hmnn", "mmm" and "mhm".
+    [/\bh+m+n*\b/gi, "hmm"],
+    [/\bm{2,}\b/gi, "hmm"],
+    [/\bmhm+\b/gi, "hmm-hmm"],
+    // Short sounds that are spelled when written with extra letters.
+    [/\buh+\b/gi, "uh"],
+    [/\bum+\b/gi, "um"],
+    [/\bshh?\b/gi, "shush"],
+  ];
+
+  // Rewrite one paragraph for speech and keep a map from each new character
+  // back to its place in the page text, so highlights stay on the right word.
+  function speechRewrite(raw) {
+    let text = raw;
+    let origin = [];
+    for (let i = 0; i < raw.length; i++) origin.push(i);
+    for (const rule of TTS_ABBREV.concat(TTS_SOUNDS)) {
+      const re = rule[0], repl = rule[1];
+      re.lastIndex = 0;
+      const outText = [];
+      const outMap = [];
+      let last = 0, m, changed = false;
+      while ((m = re.exec(text))) {
+        const hit = m[0];
+        if (!hit.length) { re.lastIndex++; continue; }
+        changed = true;
+        for (let i = last; i < m.index; i++) { outText.push(text.charAt(i)); outMap.push(origin[i]); }
+        const rep = typeof repl === "function" ? String(repl(m, text)) : repl;
+        const hl = hit.length;
+        for (let j = 0; j < rep.length; j++) {
+          outText.push(rep.charAt(j));
+          // Spread the new letters over the old span so its first and last
+          // letter map to the real first and last letter of the page word.
+          const at = rep.length > 1 ? Math.round((j * (hl - 1)) / (rep.length - 1)) : 0;
+          outMap.push(origin[m.index + Math.min(hl - 1, at)]);
+        }
+        last = m.index + hl;
+      }
+      if (!changed) continue;
+      for (let i = last; i < text.length; i++) { outText.push(text.charAt(i)); outMap.push(origin[i]); }
+      text = outText.join("");
+      origin = outMap;
+    }
+    return { text: text, origin: origin };
+  }
+
+  // Split one paragraph of speech text into small requests: one per sentence,
+  // at dashes, and at spaces when a sentence is over ~320 characters. Each
+  // chunk keeps its range in the page text and the pause to wait after it.
+  function speechChunks(text, origin, base, gaps) {
+    const units = [];
+    const add = (a, b, gap) => {
+      while (a < b && /\s/.test(text.charAt(a))) a++;
+      while (b > a && /\s/.test(text.charAt(b - 1))) b--;
+      if (b > a) units.push({ a: a, b: b, gap: gap });
+    };
+    const re = /([.!?]+["'”’)\]]*)\s+|\s*(?:—|–|--)\s*|\s+-\s+/g;
+    let pos = 0, m;
+    while ((m = re.exec(text))) {
+      if (m[1] !== undefined) {
+        // "A. Smith" and "J. K. Rowling" are names, not sentence ends.
+        const before = text.slice(0, m.index);
+        if (m[1] === "." && /(?:^|[\s"'(\[])[A-Z]$/.test(before) && !/[A-Z]\s+[A-Z]$/.test(before)) continue;
+        add(pos, m.index + m[1].length, gaps.sentence);
+      } else {
+        add(pos, m.index, gaps.dash);
+      }
+      pos = m.index + m[0].length;
+    }
+    add(pos, text.length, 0);
+    const chunks = [];
+    for (const u of units) {
+      let a = u.a, b = u.b, gap = u.gap;
+      while (b - a > 320) {
+        let cut = text.lastIndexOf(" ", a + 300);
+        if (cut <= a + 100) cut = text.indexOf(" ", a + 300);
+        if (cut <= a) cut = a + 300;
+        if (cut >= b) break;
+        chunks.push({ a: a, b: cut, gap: 0 });
+        a = cut;
+        while (a < b && /\s/.test(text.charAt(a))) a++;
+      }
+      if (b > a) chunks.push({ a: a, b: b, gap: gap });
+    }
+    return chunks.map((c) => {
+      const map = [];
+      for (let i = c.a; i < c.b; i++) map.push(base + origin[i]);
+      return {
+        start: map[0],
+        end: map[map.length - 1] + 1,
+        text: text.slice(c.a, c.b),
+        gap: c.gap,
+        map: map,
+      };
     });
+  }
+
+  function splitSpeech(clean, breaks) {
+    const gaps = { sentence: ttsGap("sentence"), dash: ttsGap("dash"), paragraph: ttsGap("paragraph") };
+    const cuts = [0];
+    for (const b of (breaks || [])) {
+      const at = Number(b);
+      if (at > cuts[cuts.length - 1] && at < clean.length) cuts.push(at);
+    }
+    cuts.push(clean.length);
+    const out = [];
+    for (let i = 0; i < cuts.length - 1; i++) {
+      const raw = clean.slice(cuts[i], cuts[i + 1]);
+      if (!raw.trim()) continue;
+      const rw = speechRewrite(raw);
+      const part = speechChunks(rw.text, rw.origin, cuts[i], gaps);
+      if (!part.length) continue;
+      part[part.length - 1].gap = gaps.paragraph;
+      out.push(...part);
+    }
+    return out;
   }
 
   function speakBrowser(clean, seq, onDone, spoken) {
@@ -8695,8 +9318,19 @@
     }, 80);
   }
 
-  async function speakServer(engine, clean, seq, onDone, spoken) {
-    const chunks = splitSpeech(clean);
+  function waitTtsGap(ms, seq) {
+    return new Promise((resolve) => {
+      const end = Date.now() + ms;
+      const tick = () => {
+        if (seq !== speakSeq || Date.now() >= end) { resolve(); return; }
+        setTimeout(tick, Math.min(50, Math.max(1, end - Date.now())));
+      };
+      setTimeout(tick, Math.min(50, ms));
+    });
+  }
+
+  async function speakServer(engine, clean, seq, onDone, spoken, breaks) {
+    const chunks = splitSpeech(clean, breaks);
     const words = wordsFor(clean);
     const voice = ttsVoiceFor(engine);
     const finish = () => {
@@ -8804,11 +9438,14 @@
           let at = t.indexOf(word, search);
           if (at < 0) at = t.toLowerCase().indexOf(word.toLowerCase(), search);
           if (at < 0) continue;
+          const sPos = (chunk.map && chunk.map[at] !== undefined) ? chunk.map[at] : chunk.start + at;
+          const eAt = at + word.length - 1;
+          const ePos = (chunk.map && chunk.map[eAt] !== undefined) ? chunk.map[eAt] + 1 : chunk.start + at + word.length;
           list.push({
             t: Number(w.t) || 0,
             d: Math.max(0.05, Number(w.d) || 0.2),
-            s: chunk.start + at,
-            e: chunk.start + at + word.length,
+            s: sPos,
+            e: ePos,
           });
           search = at + word.length;
         }
@@ -8859,6 +9496,8 @@
         if (next) next.catch(() => {});
         await playChunk(got.blob, chunks[i], got.timing, got.speed);
         if (seq !== speakSeq) return;
+        const gap = chunks[i].gap || 0;
+        if (gap > 0 && i + 1 < chunks.length) await waitTtsGap(gap, seq);
       }
       finish();
     } catch (err) {
@@ -8869,7 +9508,7 @@
 
   // `spoken(start, end)` paints the word being read; -1 clears it. Dictionary
   // pronunciations pass no `spoken`, so only read-aloud marks the page.
-  function speakText(text, onDone, spoken) {
+  function speakText(text, onDone, spoken, breaks) {
     const clean = String(text || "").replace(/\s+/g, " ").trim();
     if (!clean) { toast("Select some text first."); return; }
     const engine = ttsEngine();
@@ -8883,7 +9522,7 @@
     ttsPaused = false;
     syncTtsBar();
     if (engine === "browser") speakBrowser(clean, seq, onDone, spoken);
-    else speakServer(engine, clean, seq, onDone, spoken);
+    else speakServer(engine, clean, seq, onDone, spoken, breaks);
   }
 
   function startReadAloud(index, fromChar, keepMenu) {
@@ -8894,24 +9533,34 @@
     ttsCurChar = fromChar;
     if (!keepMenu) toggleTtsMenu(false);
     markToggle($("listen"), true, "Stop read aloud (L)", "Read aloud (L)");
+    const relBreaks = (index.breaks || []).map((b) => b - fromChar).filter((b) => b > 0);
     speakText(text, stopSpeak, (start, end) => {
       if (start < 0) { clearSpoken(); return; }
       const s = fromChar + start, e = fromChar + end;
       ttsCurChar = s;
       paintSpoken(index, s, e);
       ttsFollow(index, s, e);
-    });
+    }, relBreaks);
   }
 
   function toggleListen() {
     if (speaking) { stopSpeak(); return; }
     if (!M || M.native) { toast("Open a book first."); return; }
+    // Auto-scroll and read aloud both move the page. Stop auto-scroll first so
+    // the page stays still while the speech follows the text.
+    if (autoOn) setAuto(false);
     const index = pageWords();
     if (!index.text.trim()) { toast("Nothing to read on this page."); return; }
     let from = -1;
     if (ttsClickNode) {
-      from = charIndexForNode(index, ttsClickNode.node, ttsClickNode.offset);
+      const at = charIndexForNode(index, ttsClickNode.node, ttsClickNode.offset);
       ttsClickNode = null;
+      // Use a clicked word only while it is still on screen, so a click from
+      // before a scroll or page turn does not start the reading somewhere else.
+      if (at >= 0) {
+        const w = wordAtStart(index, at);
+        if (wordInView(index, w[0], w[1])) from = w[0];
+      }
     }
     if (from < 0) from = firstVisibleChar(index);
     from = wordStartAt(index, from);
@@ -8991,6 +9640,15 @@
   }
   ensureTtsVoices(ttsEngine());
   syncTtsSpeedUI();
+  syncTtsGapUI();
+  document.querySelectorAll(".ttsgap").forEach((el) => {
+    const kind = el.dataset.gap;
+    el.addEventListener("input", () => {
+      const lab = $("ttsgap-" + kind + "-val");
+      if (lab) lab.textContent = Math.round(Number(el.value) || 0) + " ms";
+    });
+    el.addEventListener("change", () => setTtsGap(kind, el.value));
+  });
   document.addEventListener("mousedown", (e) => {
     const wrap = $("ttswrap");
     if (!wrap || !wrap.contains(e.target)) {
@@ -9226,7 +9884,7 @@
       for (const id of ids) {
         const data = await api("/api/reader/" + kind,
           { key: KEY, op: "delete", id: id });
-        st = data.state;
+        st = data.state; renderProgressMarks();
         done++;
       }
     } catch (err) { toast(err.message); }
@@ -9318,7 +9976,7 @@
     try {
       const data = await api("/api/reader/card", { key: KEY, op: "add", card: {
         front: front, back: back, chapter: cur, chapter_title: currentTitle() } });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       toast("Card added.");
     } catch (err) { toast(err.message); }
@@ -9358,7 +10016,7 @@
     try {
       const data = await api("/api/reader/card",
         { key: KEY, op: "update", id: id, patch: { front: front.trim() } });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
     } catch (err) { toast(err.message); }
   }
@@ -9372,7 +10030,7 @@
     try {
       const data = await api("/api/reader/card",
         { key: KEY, op: "update", id: id, patch: { back: back.trim() } });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
     } catch (err) { toast(err.message); }
   }
@@ -9381,7 +10039,7 @@
     const gone = cards().find((c) => c.id === id);
     try {
       const data = await api("/api/reader/card", { key: KEY, op: "delete", id: id });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       if (gone) toastUndo("Card deleted.", "Undo", () => restoreCard(gone));
       else toast("Card deleted.");
@@ -9392,7 +10050,7 @@
     try {
       const data = await api("/api/reader/card",
         { key: KEY, op: "add", card: card });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       toast("Card is back.");
     } catch (err) { toast(err.message); }
@@ -9428,7 +10086,7 @@
     try {
       const data = await api("/api/reader/card",
         { key: KEY, op: "review", id: c.id, grade: grade });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
     } catch (err) { toast(err.message); return; }
     deck.splice(idx, 1);
@@ -9535,6 +10193,24 @@
   // vocabulary card asks "what does this word mean" - a flashcard asks about a
   // passage from the book. Keeping them apart is the point.
   let vdeck = [], vidx = 0, vstudyMaster = false;
+  let vocabSpeechOn = false;
+
+  function stopVocabSpeech() {
+    if (!vocabSpeechOn) return;
+    vocabSpeechOn = false;
+    if (speaking) stopSpeak();
+  }
+
+  function listenVocab() {
+    const v = vdeck[vidx];
+    const word = v && String(v.word || "").trim();
+    if (!word) return;
+    if (vocabSpeechOn && speaking) { stopVocabSpeech(); return; }
+    stopVocabSpeech();
+    vocabSpeechOn = true;
+    speakText(word, () => { vocabSpeechOn = false; stopSpeak(); });
+    if (!speaking) vocabSpeechOn = false;
+  }
 
   function vocab() { return st.vocab || []; }
 
@@ -9668,7 +10344,7 @@
         phonetic: card.phonetic || "",
         book: (typeof M !== "undefined" && M && M.title) ? M.title : "",
         chapter: cur, chapter_title: currentTitle() } });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       toast(data.card && data.card.duplicate
         ? "Already in Vocabulary - meaning updated."
@@ -9690,7 +10366,7 @@
     try {
       const data = await api("/api/reader/vocab",
         { key: KEY, op: "delete", id: id });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       if (gone) toastUndo("Word removed.", "Undo", () => restoreVocab(gone));
       else toast("Word removed.");
@@ -9701,7 +10377,7 @@
     try {
       const data = await api("/api/reader/vocab",
         { key: KEY, op: "add", card: word });
-      st = data.state;
+      st = data.state; renderProgressMarks();
       renderMarks();
       toast("Word is back.");
     } catch (err) { toast(err.message); }
@@ -9742,6 +10418,7 @@
   }
 
   function showVocabCard() {
+    stopVocabSpeech();
     const v = vdeck[vidx] || { word: "", meaning: "" };
     $("vfront").textContent = v.word;
     $("vback").textContent = v.meaning;
@@ -9774,13 +10451,14 @@
       } else {
         const data = await api("/api/reader/vocab",
           { key: KEY, op: "review", id: v.id, grade: grade });
-        st = data.state;
+        st = data.state; renderProgressMarks();
         renderMarks();
       }
     } catch (err) { toast(err.message); return; }
     vdeck.splice(vidx, 1);
     if (!vdeck.length) {
       toast("All due words reviewed.");
+      stopVocabSpeech();
       $("vstudy").classList.remove("on");
       return;
     }
@@ -11171,14 +11849,14 @@
       return;
     }
     M = data;
-    st = data.state || st;
+    st = data.state || st; renderProgressMarks();
     // Folds come back with the book, so another browser sees the same corners.
     adoptServerFolds(st && st.folds);
     // Pick up folds/places added on a phone since the last sync.
     try {
       const miRes = await fetch("/api/reader/moon-import?key=" + ENC);
       const mi = await miRes.json().catch(() => ({}));
-      if (mi && mi.state) { st = mi.state; adoptServerFolds(st && st.folds); }
+      if (mi && mi.state) { st = mi.state; renderProgressMarks(); adoptServerFolds(st && st.folds); }
     } catch (e) {}
     recStart();
     // This book's settings win over the browser-wide copy. On first open the
@@ -11504,7 +12182,8 @@
       closeFoldMenu();
     });
 
-    $("foldinfo").addEventListener("click", () => {
+    const foldinfo = $("foldinfo");
+    if (foldinfo) foldinfo.addEventListener("click", () => {
       const f = foldHere();
       if (!f) return;
       gotoFold(f.id);
@@ -11966,7 +12645,7 @@
           body: JSON.stringify({ key: ENC, content: b64, name: f.name }) });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "import failed");
-        st = data.state || st;
+        st = data.state || st; renderProgressMarks();
         renderMarks();
         $("moonstatus").textContent = "Imported " + (data.imported || 0) + " highlights.";
         toast("MoonReader import done.");
@@ -11989,7 +12668,8 @@
   if ($("listen")) $("listen").onclick = () => toggleTtsMenu();
   if ($("autobtn")) $("autobtn").onclick = () => setAuto(!autoOn);
   if ($("newvocab")) $("newvocab").onclick = newVocab;
-  if ($("vclose")) $("vclose").onclick = () => $("vstudy").classList.remove("on");
+  if ($("vlisten")) $("vlisten").onclick = listenVocab;
+  if ($("vclose")) $("vclose").onclick = () => { stopVocabSpeech(); $("vstudy").classList.remove("on"); };
   if ($("vagain")) $("vagain").onclick = () => gradeVocab("again");
   if ($("vhard")) $("vhard").onclick = () => gradeVocab("hard");
   if ($("vgood")) $("vgood").onclick = () => gradeVocab("good");

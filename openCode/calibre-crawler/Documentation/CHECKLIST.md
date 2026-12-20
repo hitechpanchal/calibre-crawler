@@ -1224,3 +1224,373 @@ Last checked: 2026-12-01.
 | 36 Reader progress sync / resume robustness | done (already present) | text-anchor position save and settle-based restore |
 | Cache | done | `sw.js` is at `cc-shell-v219` |
 | Backups | done | `backups/*.pre-medium33-20261219-113148.*` |
+
+## Batch 135 - Browser review fixes (2026-12-19 14:21)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Narrow reader side panel | done | `reader.html` `max-width:820px` shows the side panel when `data-side="shown"` and removes the 318 px `#scroller` margin |
+| PWA service worker install | done | `sw.js` SHELL no longer lists 404 `/reader.html` and `/notebook.html`; `/reader` and `/notebook` stay cached |
+| Update prompt Reload | done | `index.html` and `reader.html` wait for `controllerchange` (2.5 s fallback) and remove a stale prompt when a worker activates |
+| Cache | done | `sw.js` is at `cc-shell-v224` |
+| Backups | done | `backups/*.pre-narrow-side-20261219-fix.*`, `backups/*.pre-swupdate-20261219-fix.*` |
+
+## Batch 136 - Reader sidebar redesign (2026-12-19 15:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Floating rounded sidebar card with shadow | done | `reader.html` `aside` CSS |
+| Round collapse handle on card edge | done | `reader.html` `.side-collapse`, `reader-main.js` `#sidecollapse` |
+| Collapsed state shrinks to icon rail | done | `reader.html` `html[data-side="hidden"] aside` (58 px) |
+| Floating name bubble on hover (collapsed) | done | `reader.html` `.tabs button[data-label]::after` |
+| Contents tree guide line | done | `reader.html` `.tocchildren::before` |
+| Cache | done | `sw.js` is at `cc-shell-v225` |
+| Backups | done | `backups/*.pre-sidebar-redesign-20261219-145435.*` |
+
+## Batch 137 - Fix red text in reader side panel (2026-12-19 16:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Remove hardcoded red that ignored theme | done | `reader.html` `.markcard .foot button.rm`, `.bulkbar .bulkdel` |
+| Use theme-aware error color | done | now `var(--err-text)` |
+| Cache | done | `sw.js` is at `cc-shell-v227` |
+
+## Batch 138 - Progress bar markers (2026-12-19 16:30)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Indicators on bottom progress bar for folds and highlights | done | `reader.html` `#progmarks`, `js/reader-main.js` `renderProgressMarks()` |
+| Click to jump to that position | done | dot click handlers |
+| Cache | done | `sw.js` is at `cc-shell-v228` |
+
+## Batch 139 - Sidebar polish (2026-12-19 17:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| No radius on `.tabs` / icon rail | done | `reader.html` `.tabs button { border-radius: 0 }` |
+| Selected menu not overlay colour | done | `reader.html` `.tabs button.on` |
+| Remove top hide/show button | done | removed `#sidebtn` markup |
+| `S` bound to collapse arrow | done | `js/reader-main.js` keydown handler |
+| Cache | done | `sw.js` is at `cc-shell-v229` |
+
+## Batch 140 - Side panel selected text (2026-12-19 17:15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| No overlay colour on content panel text | done | `reader.html` `.tocitem.on` |
+| Use text colour or thin border | done | accent text + inset border |
+| Cache | done | `sw.js` is at `cc-shell-v230` |
+
+## Batch 141 - Side bar radius and button visibility (2026-12-19 17:30)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Remove radius on icon rail and side bar | done | `reader.html` `aside`, `.sidebrand`, `.tabs button` |
+| Fix button colour/text in vocab/flashcard | done | `reader.html` `.sidehead button` |
+| All app themes | done | uses `--panel2`/`--line`/`--text` |
+| Cache | done | `sw.js` is at `cc-shell-v231` |
+
+## Batch 142 - Side panel gap (2026-12-19 17:45)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| No top/bottom gap in side rail | done | `reader.html` `aside` top/bottom |
+| Cache | done | `sw.js` is at `cc-shell-v232` |
+
+## Batch 143 - Left gap (2026-12-19 18:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| No left gap in icon rail | done | `reader.html` `aside` left, scroller margins |
+| Cache | done | `sw.js` is at `cc-shell-v233` |
+
+## Batch 144 - Right gap (2026-12-19 18:15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| No right gap in icon rail | done | `reader.html` right-side aside and margins |
+| Cache | done | `sw.js` is at `cc-shell-v234` |
+
+## Batch 145 - Reading pane gap (2026-12-19 18:30)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| No gap between reading pane and side rail | done | `reader.html` scroller margins |
+| Cache | done | `sw.js` is at `cc-shell-v235` |
+
+## Batch 146 - Progress dots and fold count (2026-12-19 18:45)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Dots grow on hover | done | `reader.html` `.pm:hover` |
+| Remove fold count text | done | removed `#foldinfo` markup |
+| Cache | done | `sw.js` is at `cc-shell-v236` |
+
+## Batch 147 - Book loading fix (2026-12-19 19:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Book loads again | done | `js/reader-main.js` foldinfo listener guarded |
+| Cache | done | `sw.js` is at `cc-shell-v237` |
+
+## Batch 148 - Progress bar position (2026-12-19 19:15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Progress bar on top of status bar | done | `reader.html` `#sfill`, `#progmarks` |
+| Cache | done | `sw.js` is at `cc-shell-v238` |
+
+## Batch 149 - Flashcard button (2026-12-19 19:30)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Last button not cut | done | `reader.html` `.sidehead` flex-wrap |
+| Cache | done | `sw.js` is at `cc-shell-v239` |
+
+## Batch 150 - Side panel buttons (2026-12-19 19:45)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Neat buttons in side panel | done | `reader.html` `.sidehead button` |
+| Theme-aware colours | done | uses `--btn-*` variables |
+| Cache | done | `sw.js` is at `cc-shell-v240` |
+
+## Batch 151 - Sidebar font (2026-12-19 20:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Use Noto Sans in sidebar | done | `reader.html` `aside` `--ui` |
+| Reduce serif fonts | done | flashcard fonts use `--ui` |
+| Cache | done | `sw.js` is at `cc-shell-v241` |
+
+## Batch 152 - Noto Sans apply (2026-12-19 20:15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Noto Sans visible in sidebar | done | `reader.html` `aside` font-family |
+| Cache | done | `sw.js` is at `cc-shell-v242` |
+
+## Batch 153 - Top menu radius (2026-12-19 20:30)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Reduce radius of top menu buttons | done | `reader.html` `.htools button`, `.nav` |
+| Cache | done | `sw.js` is at `cc-shell-v243` |
+
+## Batch 154 - Top menu colours (2026-12-19 20:45)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Top buttons match menu bar colour | done | `reader.html` `.htools button` |
+| Stroke in text colour | done | border uses `--head-text` |
+| Cache | done | `sw.js` is at `cc-shell-v244` |
+
+## Batch 155 - Sidebar polish review (2026-12-19 21:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Noto Sans visible in sidebar | done | `reader.html` `aside, aside *` |
+| Top menu button contrast all themes | done | `check_contrast.py` |
+| Sidebar layout reviewed | done | no leftover gaps |
+| Cache | done | `sw.js` is at `cc-shell-v245` |
+
+## Batch 156 - Glass buttons (2026-12-19 21:15)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Glass effect instead of border | done | `reader.html` `.htools button` |
+| Cache | done | `sw.js` is at `cc-shell-v246` |
+
+## Batch 157 - Top menu alignment (2026-12-19 21:30)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Top menu buttons aligned | done | `reader.html` `.nav button`, `.ibtn .ti` |
+| Cache | done | `sw.js` is at `cc-shell-v247` |
+
+## Batch 158 - PDF progress markers (2026-12-19 22:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| All highlights indicated on progress bar | done | `js/reader-main.js` `renderProgressMarks()` |
+| Cache | done | `sw.js` is at `cc-shell-v248` |
+
+## Batch 159 - Contents navigation (2026-12-19 22:30)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Hide chapter numbers in contents | done | `js/reader-main.js` `tocRow()` |
+| Child contents entries jump to their spot | done | `reader.py` toc fragments + `js/reader-main.js` |
+| Cache | done | `sw.js` is at `cc-shell-v249` |
+
+## Batch 160 - Progress markers (2026-12-19 23:00)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| All highlights shown on progress bar | done | `js/reader-main.js` `renderProgressMarks()` |
+| Cache | done | `sw.js` is at `cc-shell-v250` |
+
+## Batch 161 - Contents highlight (2026-12-19 23:30)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Exact highlight in contents | done | `js/reader-main.js` TOC active tracking |
+| Cache | done | `sw.js` is at `cc-shell-v251` |
+
+## Batch 162 - Pin icon (2026-12-19 23:45)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Pin icon changed to svgrepo pin-1 | done | `reader.html` `#pinbarbtn` |
+| Icon color follows theme | done | `#pinbarbtn svg` uses currentColor |
+| Cache | done | `sw.js` is at `cc-shell-v252` |
+
+## Batch 163 - Pin state colors (2026-12-19 23:50)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Pin color changes by pinned/unpinned state | done | `reader.html` `#pinbarbtn`, `.pinbtn` |
+| Colors follow theme | done | uses `--head-dim`, `--head-text`, `--muted`, `--accent` |
+| Cache | done | `sw.js` is at `cc-shell-v253` |
+
+## Batch 164 - Documentation pass (2026-12-19 16:45)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Back up all changed files | done | `calibre-crawler/backups/` timestamp 20261219-164340 |
+| Document all changes | done | `BUILD_LOG.md`, `CHECKLIST.md`, `done by Beam.md` |
+| Cache | done | `sw.js` is at `cc-shell-v253` |
+
+## Batch 165 - Fix issue report (2026-12-20 11:21)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/` timestamp `20261220-112102` |
+| Fix progress marker freeze | done | `renderProgressMarks()` / `placePct` in `js/reader-main.js` |
+| Fix broken side panel CSS | done | `aside` rule in `reader.html` |
+| Fix EPUB highlight marker positions | done | `epubAnnRatio()` / `cacheChapterRatios()` in `js/reader-main.js` |
+| Fix contents highlight on first load | done | `tocActiveFor` tracking in `renderToc()` |
+| Cache bump | done | `sw.js` at `cc-shell-v254` |
+
+## Batch 166 - Vocabulary listen and highlight jump (2026-12-20 12:43)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/` timestamp `20261220-124337` |
+| Listen button on Vocabulary review card | done | `#vlisten` in `reader.html`, `listenVocab()` in `js/reader-main.js` |
+| Stop word speech on card change or close | done | `stopVocabSpeech()` in `showVocabCard()`, close button, Escape and deck end |
+| Open exact highlight from side panel record | done | whole `.markcard` carries `data-jump`; delete is handled before jump; `jumpToAnn()` re-aligns after layout |
+| Highlight jump fallback | done | `applyHighlights()` fills `live` before CSS highlight check and falls back to quote search |
+| Cache bump | done | `sw.js` at `cc-shell-v255` |
+
+## Batch 167 - Side rail icons (2026-12-20 12:55)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/` timestamp `20261220-125556` |
+| New Marks and notes highlighter icon | done | `data-tab="marks"` SVG in `reader.html` |
+| New Flashcards icon (not copy/paste look) | done | `data-tab="cards"` SVG: fanned cards with lightning bolt |
+| New Vocabulary icon | done | `data-tab="vocab"` SVG: word card with "A" and lines |
+| New Summary icon | done | `data-tab="summary"` SVG: report page with folded corner and chart |
+| Icons follow the app theme | done | all use `currentColor` via `.tabs button svg`; no hardcoded colours |
+| Cache bump | done | `sw.js` at `cc-shell-v256` |
+
+## Batch 168 - Space pauses read aloud (2026-12-20 13:01)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/` timestamp `20261220-130147` |
+| Space pauses read aloud instead of turning page | done | keydown handler in `js/reader-main.js` calls `toggleTtsPause()` when `speaking` is on |
+| Help text matches | done | read-aloud menu hint and Help sections in `reader.html` |
+| Cache bump | done | `sw.js` at `cc-shell-v257` |
+
+## Batch 169 - Vocabulary Listen icon (2026-12-20 13:05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/` timestamp `20261220-130510` |
+| Replace Listen text with hear icon | done | `#vlisten` SVG waveform bars in `reader.html` |
+| Icon follows theme colours | done | `currentColor`; button uses `var(--text)`, hover/focus uses `var(--accent)` |
+| Cache bump | done | `sw.js` at `cc-shell-v258` |
+
+## Batch 170 - TTS pauses, dashes and abbreviations (2026-12-20 13:32)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/pre-tts-pauses-20261220-133150/` |
+| Short pause at sentence ends | done | `TTS_GAP_SENTENCE` (300 ms) between sentence pieces in `js/reader-main.js` |
+| Longer pause at paragraph changes | done | `pageWords()` records `breaks`; `TTS_GAP_PARAGRAPH` (1500 ms) after the last piece of a paragraph |
+| Pause at dashes | done | `splitSpeech()` splits at `-`, `–`, `—`; `TTS_GAP_DASH` (1000 ms) |
+| No pause after titles and suffixes | done | `TTS_ABBREV` rewrites Dr., Mr., Mrs., Ms., Jr., Sr. and common abbreviations only in the speech text |
+| Highlight stays in sync | done | `speechRewrite()` keeps an origin map; chunk `map` is used for the highlight and Edge timings |
+| Cache bump | done | `sw.js` at `cc-shell-v259` |
+
+## Batch 171 - TTS pause tuning (2026-12-20 13:58)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/pre-tts-gap-tune-20261220-135503/` |
+| Shorter default pauses | done | `TTS_GAP_DEFAULTS` in `js/reader-main.js`: sentence 150 ms, dash 350 ms, paragraph 650 ms |
+| Pause adjustment controls | done | three sliders in `#ttsmenu` in `reader.html`; prefs `ttsgap_sentence`, `ttsgap_dash`, `ttsgap_para`; saved in `reader.py` |
+| Cache bump | done | `sw.js` at `cc-shell-v260` |
+
+## Batch 172 - TTS start word and follow scroll (2026-12-20 14:13)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/pre-tts-start-20261220-141340/` |
+| Start at first word of first line in view | done | `firstVisibleChar()` and `wordInView()` in `js/reader-main.js` measure word boxes instead of sampling points |
+| Ignore stale clicked word | done | `toggleListen()` keeps a clicked word only while it is in view |
+| No scroll on start | done | `ttsFollow()` scrolls up only when the word is really above the view (`r.top < sr.top - 2`) |
+| Cache bump | done | `sw.js` at `cc-shell-v261` |
+
+## Batch 173 - TTS sounds and stretched words (2026-12-20 14:23)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/pre-tts-sounds-20261220-142321/` |
+| `Hmnn` read as `hmmm`, not spelled | done | `TTS_SOUNDS` in `js/reader-main.js`: hm+ / hm+n -> `hmm` |
+| `Oh-h-h` read as a long oh | done | hyphen tail joined to `Ohhh`; then run of 3+ letters cut to two -> `Ohh` |
+| Other written sounds | done | `mm`/`mmm` -> `hmm`, `mhm` -> `hmm-hmm`, `uhh` -> `uh`, `ummm` -> `um`, `shh` -> `shush` |
+| Highlight stays in sync | done | rules run through `speechRewrite()` origin map |
+| Cache bump | done | `sw.js` at `cc-shell-v262` |
+
+## Batch 174 - Read aloud page turn timing (2026-12-20 14:43)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/pre-tts-pageturn-20261220-144349/` |
+| Page turns when TTS reaches page end, not later | done | `ttsFollow()` turns when the next word is outside the view (`ahead` check) |
+| Correct visible edge with wide padding | done | `ttsViewBox()` in `js/reader-main.js` uses the scrollport, not the border box |
+| Turn seen at once | done | TTS page turns set `ttsQuietTurn`, so `turn()` skips the animation; manual turns unchanged |
+| Cache bump | done | `sw.js` at `cc-shell-v263` |
+
+## Batch 175 - Read aloud scroll on start (2026-12-20 14:59)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/pre-tts-scroll-cover-20261220-145907/` |
+| No automatic scroll on read aloud | done | `toggleListen()` stops auto-scroll; `firstVisibleChar()` needs a fully visible word; `ttsFollow()` scrolls up only when the word is fully above the view |
+| Cache bump | done | `sw.js` at `cc-shell-v264` |
+
+## Batch 176 - Cover browser for the library (2026-12-20 15:05)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/pre-tts-scroll-cover-20261220-145907/` |
+| Next pending need: item 25 Cover browser | done | view switch List / Covers / Mosaic in `index.html`; `coverHTML()`, `renderRows()`, `setBooksView()` |
+| Grid and mosaic modes | done | `#rows.view-grid` and `#rows.view-mosaic` CSS; cover tiles with title, author and progress in Covers; covers only in Mosaic |
+| Same actions as the list | done | click selects, double click opens, arrow keys move, shelf views and filters keep working |
+| View remembered | done | `crawlerBooksView` in `localStorage` and `booksView` in `/api/ui` library state |
+| Cache bump | done | `sw.js` at `cc-shell-v265` |
+
+## Batch 177 - In-app update check (2026-12-20 16:44)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Backup before changes | done | `backups/pre-update-check-20261220-164437/` |
+| Next pending need: item 35 In-app update check | done | **More → Check for updates** in `index.html`; `GET /api/update-check` in `server.py` |
+| Compare with GitHub without changing files | done | `local_build_info()` vs `remote_build_info()` (public GitHub API, 6 s timeout); status current / available / ahead / unknown / error |
+| Offline and error messages | done | dialog shows "Could not reach GitHub" and keeps the app local; network runs only on button press |
+| Limits recorded | done | `PENDING_FEATURES.md`: 38 optional only, 41 on hold, 22/23/43 need API key |
+| Cache bump | done | `sw.js` at `cc-shell-v266` |

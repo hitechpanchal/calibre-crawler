@@ -3004,3 +3004,249 @@ combination nor a fixed key`; restoring it passes.
 - `OVERVIEW.md` and the regenerated `OVERVIEW.html` gained a short introductory overview of the app with an at-a-glance list, and now cite the features shipped since the last commit: saved recent queries, the PWA update prompt, reader profiles, the live theme contrast report, the mark search box, bulk actions for flashcards and vocabulary, speed-reader word resume and word-frequency timing, and the accessibility pass.
 - `js/english-frequency.js` and `tools/test_sort_paging.js` listed in the architecture and checks notes.
 - Backups: `backups/OVERVIEW.pre-overview-20261219-114500.md`, `backups/OVERVIEW.pre-overview-20261219-114500.html`.
+
+## Phase 150 - Browser review fixes (2026-12-19 14:21)
+- Fixed narrow-window reader layout: under 820 px the side panel stayed off-screen and the reading pane kept a 318 px left margin. In `reader.html` the `max-width:820px` rules now show `aside` when `data-side="shown"` and drop the left/right margin on `#scroller`.
+- Fixed the PWA install and update prompt: `sw.js` SHELL listed `/reader.html` and `/notebook.html`, which return 404, so `cache.addAll()` failed and the service worker never installed. Removed both entries; the real routes `/reader` and `/notebook` stay cached.
+- Hardened the update prompt in `index.html` and `reader.html`: Reload now waits for `controllerchange` before reloading (with a 2.5 s fallback), and any stale prompt is removed when a new worker activates without a reload.
+- Bumped `sw.js` v219 -> v224. Browser review verified: profiles save/apply/delete, mark search filter and empty state, vocabulary and flashcard bulk bars, live theme contrast report (ok and warn), PWA prompt and Reload (old cache removed), and the overview intro.
+- Backups: `backups/reader.pre-narrow-side-20261219-fix.html`, `backups/sw.pre-narrow-side-20261219-fix.js`, `backups/index.pre-swupdate-20261219-fix.html`, `backups/reader.pre-swupdate-20261219-fix.html`, `backups/sw.pre-swupdate-20261219-fix.js`.
+
+## Phase 151 - Reader sidebar redesign (2026-12-19 15:00)
+- Redesigned the reader side panel to match the Dribbble/CodePen sidebar references: a floating rounded card with a soft shadow, a brand tile and a round collapse handle on its edge, an icon rail with rounded active tiles, floating name bubbles on hover in the collapsed state, and a guide line along nested contents.
+- Collapsed state now shrinks the card to the icon rail instead of removing it; the reading pane keeps a matching margin; the edge-hover strip still reopens it. Mobile keeps the off-canvas drawer.
+- `sw.js` bumped v224 -> v225.
+- Backups: `backups/reader.pre-sidebar-redesign-20261219-145435.*`, `backups/reader-main.pre-sidebar-redesign-20261219-145435.*`, `backups/sw.pre-sidebar-redesign-20261219-145435.js`.
+
+## Phase 152 - Fix red text in reader side panel (2026-12-19 16:00)
+- Side panel "Go"/"remove"/"delete"/"edit" buttons used `color:var(--err,#B12704)`. The `--err` variable does not exist, so the fallback `#B12704` (dark red) was always used. It is barely visible on dark themes.
+- Changed both rules to `color:var(--err-text)`, which is defined per theme (light red on dark themes). Files: `reader.html` lines for `.markcard .foot button.rm` and `.bulkbar .bulkdel`.
+- `sw.js` bumped v226 -> v227.
+
+## Phase 153 - Progress bar markers for folds and highlights (2026-12-19 16:30)
+- Added clickable dots on the bottom progress bar (`#status`) showing where folds and highlights sit in the book.
+- Each dot is placed at the book percentage of that item; clicking it jumps to that fold or highlight.
+- Fold dots use the fold colour; highlight dots use the highlight colour (or accent).
+- New `#progmarks` container and `.pm` dots in `reader.html`; `renderProgressMarks()` in `js/reader-main.js`, called on book open, state changes, fold add/remove/colour, and mark changes.
+- `sw.js` bumped v227 -> v228.
+
+## Phase 154 - Sidebar polish: square tabs, lighter selection, S toggles collapse (2026-12-19 17:00)
+- Removed rounded corners from the icon rail buttons (`.tabs button { border-radius: 0 }`).
+- Selected tab no longer uses the accent overlay background; it uses accent text plus a 1 px inset border (and bold icon).
+- Removed the top-menu hide/show button (`#sidebtn`); the `S` shortcut now toggles the collapse arrow (`sidecollapse`) instead.
+- Hover name bubbles remain defined for the collapsed rail; no change needed.
+- `sw.js` bumped v228 -> v229.
+
+## Phase 155 - No overlay colour on side panel selected text (2026-12-19 17:15)
+- `.tocitem.on` no longer paints an accent-soft background over the text; it uses accent text colour plus a thin inset border.
+- `sw.js` bumped v229 -> v230.
+
+## Phase 156 - Remove radius from side bar and fix side panel buttons (2026-12-19 17:30)
+- Removed border radius from the side bar card (`aside`), the icon rail brand tile, and the icon rail buttons.
+- Side panel heading buttons (vocab/flashcard/etc.) now use `--panel2` background, `--line` border, and `--text` colour for better visibility in all app themes.
+- `sw.js` bumped v230 -> v231.
+
+## Phase 157 - Side panel touches top and bottom bars (2026-12-19 17:45)
+- Changed `aside` top/bottom from 12px/14px to 0 so the side panel reaches the top menu and bottom status bar with no gap.
+- `sw.js` bumped v231 -> v232.
+
+## Phase 158 - Remove left gap in side rail (2026-12-19 18:00)
+- Set `aside` left to 0 and adjusted scroller margins (shown 336px, hidden 70px) to remove the left gap.
+- `sw.js` bumped v232 -> v233.
+
+## Phase 159 - Remove right gap in side rail (2026-12-19 18:15)
+- Set right-side panel to the right edge and adjusted margins (shown 336px, hidden 70px) to remove the right gap.
+- `sw.js` bumped v233 -> v234.
+
+## Phase 160 - Remove gap between reading pane and side rail (2026-12-19 18:30)
+- Set scroller margins to the panel width (shown 324px, hidden 58px) so the reading pane touches the side rail.
+- `sw.js` bumped v234 -> v235.
+
+## Phase 161 - Larger progress dots on hover and remove fold count text (2026-12-19 18:45)
+- Progress bar dots now scale up on hover/focus for easier clicking.
+- Removed the "folds · N" text from the status bar.
+- `sw.js` bumped v235 -> v236.
+
+## Phase 162 - Fix book loading (foldinfo listener) (2026-12-19 19:00)
+- The removed `#foldinfo` button still had an unguarded `addEventListener` call, which threw on load and stopped the book from opening. Guarded it.
+- `sw.js` bumped v236 -> v237.
+
+## Phase 163 - Progress bar on top of status bar (2026-12-19 19:15)
+- Moved `#sfill` and `#progmarks` from bottom to top of the status bar.
+- `sw.js` bumped v237 -> v238.
+
+## Phase 164 - Fix cut button in flashcard panel (2026-12-19 19:30)
+- Added `flex-wrap:wrap` to `.sidehead` so long button rows (flashcards/vocab) wrap instead of cutting the last button.
+- `sw.js` bumped v238 -> v239.
+
+## Phase 165 - Neat side panel buttons (2026-12-19 19:45)
+- Restyled `.sidehead button` after the uiverse.io "brave-ladybug-0" button: rounded 4px, shadow, accent colours for background/text/border that follow the theme, hover lift.
+- `sw.js` bumped v239 -> v240.
+
+## Phase 166 - Noto Sans in sidebar (2026-12-19 20:00)
+- Set the side panel `--ui` variable to "Noto Sans" so all sidebar text uses Noto Sans instead of theme serif fonts.
+- Flashcard default question/answer fonts now use `--ui` (Noto Sans) instead of serif.
+- `sw.js` bumped v240 -> v241.
+
+## Phase 167 - Ensure Noto Sans applies (2026-12-19 20:15)
+- Added explicit `font-family:"Noto Sans",sans-serif` to the side panel so the change is visible even when the theme sets a serif UI font.
+- `sw.js` bumped v241 -> v242.
+
+## Phase 168 - Reduce top menu button radius (2026-12-19 20:30)
+- Changed top menu button and nav border radius from 8px to 4px.
+- `sw.js` bumped v242 -> v243.
+
+## Phase 169 - Top menu button colours (2026-12-19 20:45)
+- Top menu buttons now use the header background colour with a border in the button text colour.
+- `sw.js` bumped v243 -> v244.
+
+## Phase 170 - Noto Sans visible, contrast, sidebar review (2026-12-19 21:00)
+- Forced Noto Sans on the sidebar with an `aside, aside *` rule using `!important`.
+- Verified top menu button contrast across all themes (`check_contrast.py` passes, including head-text on head-bg).
+- Reviewed sidebar layout: tabs 58px + sidecol 264px = 322px inside 324px aside; no leftover gaps.
+- `sw.js` bumped v244 -> v245.
+
+## Phase 171 - Glass effect on top menu buttons (2026-12-19 21:15)
+- Replaced the solid border with a glass effect: translucent background, blur, and a subtle inner highlight.
+- `sw.js` bumped v245 -> v246.
+
+## Phase 172 - Align top menu buttons (2026-12-19 21:30)
+- Made `.nav` buttons the same height as other toolbar buttons and centred their content.
+- Changed the Text button label font to Noto Sans and removed the vertical offset.
+- `sw.js` bumped v246 -> v247.
+
+## Phase 173 - PDF highlight markers (2026-12-19 22:00)
+- PDF highlights now get progress-bar markers using their page number, instead of being skipped because page numbers exceed chapter count.
+- `sw.js` bumped v247 -> v248.
+
+## Phase 174 - TOC chapter numbers and child jumps (2026-12-19 22:30)
+- Removed the chapter number from contents rows.
+- Stored the fragment from each contents entry and made child entries jump to that spot in the chapter.
+- `sw.js` bumped v248 -> v249.
+
+## Phase 175 - Show all progress markers (2026-12-19 23:00)
+- Shifted overlapping progress-bar markers so all highlights and folds stay visible.
+- Restarted the 8766 server instance for the latest reader code.
+- `sw.js` bumped v249 -> v250.
+
+## Phase 176 - Exact contents highlight (2026-12-19 23:30)
+- Contents highlighting now marks only the selected entry instead of every entry in the same chapter.
+- `sw.js` bumped v250 -> v251.
+
+## Phase 177 - Pin icon (2026-12-19 23:45)
+- Replaced the top-bar pin emoji with the SVG Repo pin-1 icon.
+- Icon uses currentColor, so it follows the selected theme.
+- `sw.js` bumped v251 -> v252.
+
+## Phase 178 - Pin state colors (2026-12-19 23:50)
+- Top-bar pin icon is muted when unpinned and full header text color when pinned.
+- Side-rail pin already uses muted/accent by state; both follow theme variables.
+- `sw.js` bumped v252 -> v253.
+
+## Documentation pass (2026-12-19 16:45)
+- Backed up changed files to `calibre-crawler/backups/` with timestamp 20261219-164340.
+- Documented phases 176 (exact contents highlight), 177 (pin icon), 178 (pin state colors).
+- Cache is at `cc-shell-v253`.
+
+## Phase 179 - Fix issue report (2026-12-20 11:21)
+- Backed up changed files to `backups/` with timestamp `20261220-112102`.
+- Progress marker overlap loop now searches left and right with a limit, so markers at 100% no longer freeze the reader.
+- Moved the side panel shadow, overflow and width transition into the valid `aside` rule.
+- EPUB highlight markers now use the saved text position (`start.path` / `start.offset`) instead of `Number(a.start)`; missing chapter positions are loaded once and cached.
+- Contents highlight recomputes on each new book, so the first row is marked on load and no path carries over from another book.
+- `sw.js` bumped `cc-shell-v253` -> `cc-shell-v254`.
+
+## Phase 180 - Vocabulary listen and highlight jump (2026-12-20 12:43)
+- Backed up changed files to `backups/` with timestamp `20261220-124337`.
+- Added a Listen button to the Vocabulary review card. It speaks the current word with the current read-aloud voice and stops on word change, close, Escape or the end of the deck.
+- Clicking anywhere on a highlight card in the Highlights panel now jumps to that highlight, not only the small open button. The delete button still deletes without jumping.
+- Jumping to a highlight now re-aligns after layout settles and still works when the browser cannot paint CSS highlights. Loose highlights can also be found by their quote text.
+- `sw.js` bumped `cc-shell-v254` -> `cc-shell-v255`.
+
+## Phase 181 - Side rail icons (2026-12-20 12:55)
+- Backed up changed files to `backups/` with timestamp `20261220-125556`.
+- New Marks and notes icon: highlighter pen with a drawn stroke.
+- New Flashcards icon: fanned deck of two cards with a lightning bolt, so it no longer looks like copy/paste.
+- New Vocabulary icon: word card with an "A" and text lines.
+- New Summary notebook icon: report page with folded corner, text lines and a small bar chart.
+- All four icons use `currentColor` through the existing `.tabs button svg` rule, so they follow the app theme, hover colour and active accent.
+- `sw.js` bumped `cc-shell-v255` -> `cc-shell-v256`.
+
+## Phase 182 - Space pauses read aloud (2026-12-20 13:01)
+- Backed up changed files to `backups/` with timestamp `20261220-130147`.
+- While read aloud is active, Space now pauses or continues the speech instead of turning the page or moving auto-scroll.
+- Updated the read-aloud hint, Help key table and Help read-aloud section to match.
+- `sw.js` bumped `cc-shell-v256` -> `cc-shell-v257`.
+
+## Phase 183 - Vocabulary Listen icon (2026-12-20 13:05)
+- Backed up changed files to `backups/` with timestamp `20261220-130510`.
+- Replaced the Vocabulary review "Listen" text with a sound-wave "hear" icon in `#vlisten`, inspired by SVG Repo's hear icon.
+- The icon uses `currentColor`, with button colour from `var(--text)` and accent on hover/focus, so it follows the app theme.
+- `sw.js` bumped `cc-shell-v257` -> `cc-shell-v258`.
+
+## Phase 184 - TTS pauses, dashes and abbreviations (2026-12-20 13:32)
+- Backed up changed files to `backups/pre-tts-pauses-20261220-133150/`.
+- `pageWords()` now records paragraph breaks and `<br>` line breaks as offsets, so read aloud knows where a new paragraph starts.
+- `splitSpeech()` sends one sentence per request and waits between pieces: 300 ms at a sentence end, 1000 ms at a dash (`-`, `–`, `—`), and 1500 ms at a paragraph break.
+- Common abbreviations and titles are rewritten only in the text sent to the speech engine: `Dr.` -> `Doctor`, `Mr.` -> `Mister`, `Mrs.` -> `Missus`, `Ms.` -> `Miss`, `Jr.` -> `Junior`, `Sr.` -> `Senior`, plus `Prof.`, `Rev.`, `Capt.`, `Sgt.`, `St.`, `vs.`, `etc.`, `e.g.`, `i.e.`, `a.m.`, `p.m.`, `U.S.`, `U.K.`, months, weekdays, degrees, addresses, initials and more. This stops Piper from adding a false full stop after a title or suffix.
+- Each speech piece keeps a character map back to the page text, so the spoken-word highlight and Edge word timings stay on the right word.
+- `sw.js` bumped `cc-shell-v258` -> `cc-shell-v259`.
+
+## Phase 185 - TTS pause tuning (2026-12-20 13:58)
+- Backed up changed files to `backups/pre-tts-gap-tune-20261220-135503/`.
+- Shortened default read-aloud pauses: sentence 300 -> 150 ms, dash 1000 -> 350 ms, paragraph 1500 -> 650 ms.
+- Added three pause sliders to the Read aloud menu: Sentence pause, Dash pause and Paragraph pause (0-2000 ms, step 50 ms). They save as `ttsgap_sentence`, `ttsgap_dash` and `ttsgap_para`.
+- `reader.py` accepts and clamps the three new prefs (0-2000 ms).
+- Pause values are read when read aloud starts, so a change applies from the next read-aloud start.
+- `sw.js` bumped `cc-shell-v259` -> `cc-shell-v260`.
+
+## Phase 186 - TTS start word and follow scroll (2026-12-20 14:13)
+- Backed up changed files to `backups/pre-tts-start-20261220-141340/`.
+- Read aloud found its start word by sampling screen points near the scroller's top-left corner. Those points can sit in padding or a border, and the browser can answer with a word just above or beside the visible view (for example the last line of the previous column). TTS then started on a hidden word and the follow logic turned the page or scrolled to reach it.
+- `firstVisibleChar()` now measures words in reading order and picks the first word whose box is inside the scroller view. Whole text nodes outside the view are skipped so a long chapter stays fast. Read aloud now starts at the first word of the first line in the current view.
+- A word clicked before a scroll or page turn is used only while it is still in view; otherwise read aloud falls back to the first visible word.
+- `ttsFollow()` no longer scrolls up for a word that is only inside the top 8 px of the view. It scrolls up only when the word is really above the view, so starting read aloud at the top line does not move the page.
+- `sw.js` bumped `cc-shell-v260` -> `cc-shell-v261`.
+
+## Phase 187 - TTS sounds and stretched words (2026-12-20 14:23)
+- Backed up changed files to `backups/pre-tts-sounds-20261220-142321/`.
+- Added `TTS_SOUNDS` rules in `js/reader-main.js`, applied only to the speech text and run through the same origin map, so highlights stay on the right word.
+- Drawn-out tails are joined: `Oh-h-h` -> `Ohhh`, `Hm-m-m` -> `Hmmm`, `Ah-h` -> `Ahh`.
+- Runs of the same letter over two are cut to two: `Nooooo` -> `Noo`, `Hmmm` -> `Hmm`.
+- Interjections that Piper spelled letter by letter are mapped to sounds: `Hm`, `Hmnn` -> `hmm`; `mm`, `mmm` -> `hmm`; `mhm` -> `hmm-hmm`; `uhh` -> `uh`; `ummm` -> `um`; `shh` -> `shush`.
+- Checked the target spellings with Piper's phonemizer (`en_GB-alan-medium`): `hmm` -> h ə m, `ohh` -> ə ʊ, `ahh` -> ɑː, `uh` -> ʌ, `um` -> ʌ m, `shush` -> ʃ ʌ ʃ. `Hmnn`, `Oh-h-h`, `mmm`, `mhm`, `uhh`, `shh` were spelled as letters before.
+- `sw.js` bumped `cc-shell-v261` -> `cc-shell-v262`.
+
+## Phase 188 - Read aloud page turn timing (2026-12-20 14:43)
+- Backed up changed files to `backups/pre-tts-pageturn-20261220-144349/`.
+- Read aloud checked the spoken word against the scroller's full box, which includes the paper borders. With wide side padding the next page could start inside that border area, so its first words did not count as off-screen at once. The page turn now uses the real scrollport (`ttsViewBox()`), without borders.
+- `ttsFollow()` now looks one word ahead: when the next word is on the next page, the page turns while the last word on the current page is spoken. The next page is already on screen when its audio starts.
+- A page turn from read aloud skips the turn animation (`ttsQuietTurn`), so it is visible at once even with a slow fade or flip. Manual page turns keep their animation.
+- `ttsViewBox()` is also used by `wordInView()` and `firstVisibleChar()` for the same border-padding reason.
+- `sw.js` bumped `cc-shell-v262` -> `cc-shell-v263`.
+
+## Phase 189 - Read aloud scroll on start (2026-12-20 14:59)
+- Backed up changed files to `backups/pre-tts-scroll-cover-20261220-145907/`.
+- `firstVisibleChar()` now takes only a word that is fully inside the view. A first line cut off at the top edge was accepted as visible, and the follow logic then scrolled up almost a full screen when that word was spoken.
+- `ttsFollow()` scrolls up only when the word is fully above the view (`r.bottom < sr.top + 4`), not when it is clipped at the top edge.
+- `toggleListen()` now stops auto-scroll before read aloud starts. Auto-scroll and read aloud both moved the page at the same time.
+- `sw.js` bumped `cc-shell-v263` -> `cc-shell-v264`.
+
+## Phase 190 - Cover browser for the library (2026-12-20 15:05)
+- Backed up changed files to `backups/pre-tts-scroll-cover-20261220-145907/`.
+- Library pending need 25: added a view switch in the filter bar with three modes: List, Covers (grid with cover, title and author) and Mosaic (dense wall of covers only).
+- `renderRows()` draws list rows or cover tiles (`coverHTML()`), so search, filters, sorting, shelf views and infinite scroll work in every mode.
+- Cover tiles show the book cover, a reading progress line and a placeholder when the book has no cover. Click selects the book and opens the detail panel; double click opens it; arrow keys and Enter work as in the list.
+- The chosen view is saved in `localStorage` (`crawlerBooksView`) and in the library UI state (`booksView`).
+- Existing row clicks, selection clearing, Escape and `markAllUnread` now include cover tiles.
+- `Documentation/PENDING_FEATURES.md` item 25 marked done.
+- `sw.js` bumped `cc-shell-v264` -> `cc-shell-v265`.
+
+## Phase 191 - In-app update check (2026-12-20 16:44)
+- Backed up changed files to `backups/pre-update-check-20261220-164437/`.
+- Library pending need 35: **More → Check for updates** opens a small dialog and calls `GET /api/update-check`.
+- `server.py` `check_for_update()` reads this copy's git commit, date, message, branch and uncommitted file count (`local_build_info()`), then reads the newest commit on the default branch of `hitechpanchal/calibre-crawler` from the public GitHub API (`remote_build_info()`). Nothing is downloaded or changed.
+- Status values: `current` (same commit), `available` (GitHub commit is not in this copy), `ahead` (GitHub commit is already in this copy's history), `unknown` (no git history, for example a zip install), and an offline / HTTP error message.
+- The dialog shows the result, a GitHub link and update steps (`install.bat` again or `./run.sh`; settings stay). The network is used only when the button or **Check again** is pressed.
+- `Documentation/PENDING_FEATURES.md` item 35 marked done; recorded the limits for items 38 (optional only), 41 (on hold) and 22/23/43 (need API key).
+- `sw.js` bumped `cc-shell-v265` -> `cc-shell-v266`.

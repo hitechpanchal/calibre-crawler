@@ -412,6 +412,29 @@
   }
   .acts button:hover{border-color:var(--btn-line);color:var(--btn-ink);background:var(--btn-bg)}
 
+  /* ---------- cover browser views ---------- */
+  .viewseg{display:flex;gap:4px;align-items:center}
+  #rows.view-grid,#rows.view-mosaic{display:grid;gap:14px;align-items:start}
+  #rows.view-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+  #rows.view-mosaic{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:9px}
+  .covercard{cursor:pointer;border:1px solid transparent;border-radius:9px;padding:7px;
+    min-width:0;color:var(--list-text,var(--text))}
+  .covercard:hover{background:var(--hover)}
+  .covercard.sel{background:var(--sel);border-color:var(--sel-line)}
+  .coverpic{position:relative;aspect-ratio:2/3;border-radius:5px;overflow:hidden;
+    background:var(--thumb);box-shadow:var(--shadow)}
+  .coverpic img{width:100%;height:100%;object-fit:cover;display:block}
+  .coverprog{position:absolute;left:0;right:0;bottom:0;height:4px;
+    background:rgba(0,0,0,.35)}
+  .coverprog i{display:block;height:100%;background:var(--accent)}
+  .covermeta{padding:6px 2px 0}
+  .covermeta .ct{font:13px/1.32 var(--serif);overflow:hidden;text-overflow:ellipsis;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .covermeta .ca{font-size:11.5px;color:var(--list-dim,var(--muted));margin-top:2px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #rows.view-mosaic .covercard{padding:3px}
+  #rows.view-mosaic .covermeta{display:none}
+
   .empty{padding:70px 24px;text-align:center;color:var(--muted)}
   .empty h2{font:400 20px var(--serif);color:var(--text);margin:0 0 8px}
   .empty code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
@@ -835,6 +858,30 @@
   #setup .card-actions{display:flex;gap:8px;justify-content:flex-end}
   #setup button.ghost{background:var(--panel2);color:var(--text);border-color:var(--line)}
   #setup button.ghost:hover{background:var(--hover)}
+  #updateDlg{position:fixed;inset:0;background:var(--overlay);display:grid;place-items:center;
+    z-index:70}
+  #updateDlg .card{width:min(520px,92vw);max-height:86vh;overflow:auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:24px;
+    box-shadow:0 24px 60px rgba(0,0,0,.4)}
+  #updateDlg h2{font:400 20px var(--serif);margin:0 0 8px}
+  #updateDlg p{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.55}
+  #updateDlg code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
+    padding:1px 5px;font-size:12px}
+  #updateDlg .urow{display:flex;gap:8px;font-size:12.5px;color:var(--muted);margin:3px 0}
+  #updateDlg .urow b{color:var(--text);font-weight:600;min-width:66px}
+  #updateDlg .ubadge{display:inline-block;font-size:12px;font-weight:600;border-radius:999px;
+    padding:3px 10px;border:1px solid var(--line);margin-bottom:10px;color:var(--text)}
+  #updateDlg .ubadge.ok{color:var(--press-text);background:var(--press-bg);
+    border-color:var(--accent-line)}
+  #updateDlg .card-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;
+    margin-top:16px}
+  #updateDlg button{padding:9px 16px;border-radius:8px;background:var(--btn-bg);
+    color:var(--btn-ink);font-weight:600;font-size:13px;border:1px solid var(--btn-line)}
+  #updateDlg button:hover{background:var(--btn-hover)}
+  #updateDlg button:disabled{opacity:.55;cursor:default}
+  #updateDlg button.ghost{background:var(--panel2);color:var(--text);border-color:var(--line)}
+  #updateDlg button.ghost:hover{background:var(--hover)}
+  #updateDlg a{color:var(--link);font-size:12.5px;word-break:break-all}
 
   @media (max-width:1180px){
     #detail{position:fixed;right:0;top:0;bottom:0;width:min(440px,94vw);max-width:94vw;
@@ -919,6 +966,9 @@
         <svg viewBox="0 0 24 24"><path d="M4 20l4-1 10-10-3-3L5 16z"/>
           <path d="M14 6l3 3"/></svg>
         Notes</button>
+      <button id="updateBtn" title="Compare this copy with the newest build on GitHub">
+        <svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 6.3"/><path d="M20 4v7h-7"/></svg>
+        Check for updates</button>
     </div>
   </div>
   <div class="search">
@@ -1008,6 +1058,9 @@
       <div class="cheat-note">Click a book first, or move with <code>↓</code> / <code>j</code>,
         then press <code>Enter</code>, <code>E</code> or <code>F</code>. The reader's own
         shortcuts are in its <code>?</code> Help.</div>
+      <div class="cheat-note"><b>More → Check for updates</b> asks GitHub for the
+        newest build. It needs the internet and runs only when you press it;
+        it never downloads or changes files.</div>
       <div class="cheat-note">Starting it: on Linux <code>./run.sh</code> (and
         <code>./run.sh --install-menu</code> puts it in the application menu);
         on Windows <code>CC.bat</code> or the desktop shortcut.</div>
@@ -1104,6 +1157,14 @@
           title="Clear the search box and every filter">Clear all</button>
   <button class="pill-toggle" id="exportBtn"
           title="Download these results as a CSV file">↓ CSV</button>
+  <div class="viewseg" role="group" aria-label="Book view">
+    <button class="pill-toggle" type="button" data-booksview="list" aria-pressed="true"
+            title="Books as a list">☰ List</button>
+    <button class="pill-toggle" type="button" data-booksview="grid" aria-pressed="false"
+            title="Book covers in a grid with title and author">▦ Covers</button>
+    <button class="pill-toggle" type="button" data-booksview="mosaic" aria-pressed="false"
+            title="A dense wall of book covers">◧ Mosaic</button>
+  </div>
   <div class="spacer"></div>
 
   <div class="field">
@@ -1280,6 +1341,17 @@
     <div id="cands" style="margin-top:14px"></div>
   </div>
 </div>
+<div id="updateDlg" style="display:none" role="dialog" aria-modal="true"
+     aria-labelledby="updateTitle">
+  <div class="card">
+    <h2 id="updateTitle">Check for updates</h2>
+    <div id="updateBody"><p>Checking GitHub for the newest build…</p></div>
+    <div class="card-actions">
+      <button type="button" class="ghost" id="updateAgain">Check again</button>
+      <button type="button" id="updateClose">Close</button>
+    </div>
+  </div>
+</div>
 
 <script>
 (() => {
@@ -1303,6 +1375,9 @@
     stripsFrozen: localStorage.getItem("crawlerStripsFrozen") === "1",
     stripsView: localStorage.getItem("crawlerStripsView") === "list" ? "list" : "cards",
     shelfView: null,
+    booksView: (localStorage.getItem("crawlerBooksView") === "grid" ||
+      localStorage.getItem("crawlerBooksView") === "mosaic")
+      ? localStorage.getItem("crawlerBooksView") : "list",
     selected: null, facets: null, expanded: new Set(), collapsed: new Set(),
     facetQuery: "", sources: { viewer: "", editor: "" },
     facetSort: (localStorage.getItem("crawlerFacetSort") === "desc" ? "desc" : "asc"),
@@ -2031,6 +2106,7 @@ const APP_THEMES = {
       shelfCollapsed: [...stripCollapsed()],
       stripsFrozen: state.stripsFrozen,
       stripsView: state.stripsView,
+      booksView: state.booksView,
     };
     UI_FILTERS.forEach((k) => { out[k] = state[k].slice(); });
     return out;
@@ -2082,6 +2158,11 @@ const APP_THEMES = {
       state.stripsView = s.stripsView;
       try { localStorage.setItem("crawlerStripsView", s.stripsView); } catch (e) {}
       renderStrips();
+    }
+    if (s.booksView === "list" || s.booksView === "grid" || s.booksView === "mosaic") {
+      state.booksView = s.booksView;
+      try { localStorage.setItem("crawlerBooksView", s.booksView); } catch (e) {}
+      syncBooksViewButtons();
     }
   }
 
@@ -2162,7 +2243,7 @@ const APP_THEMES = {
     if (!n) return;
     if (!confirm(`Mark all ${num(n)} book${n === 1 ? "" : "s"} in this list unread?\n\n`
       + "They stay in the library; only Calibre Crawler's reading list forgets them.")) return;
-    const rowKeys = [...document.querySelectorAll("#rows .row")]
+    const rowKeys = [...document.querySelectorAll("#rows .row, #rows .covercard")]
       .map((r) => r.dataset.key).filter(Boolean);
     const stripKeys = new Set((state.readingBooks || []).map((b) => b.key));
     try {
@@ -2279,10 +2360,56 @@ const APP_THEMES = {
     </div>`;
   }
 
+  // Cover browser: Covers shows a grid with title and author, Mosaic shows a
+  // dense wall of covers only. Click selects (the detail panel opens), double
+  // click opens the book, the same as a list row.
+  function coverHTML(b) {
+    const pct = b.progress > 0.002 ? Math.max(0, Math.min(100, Math.round(b.progress * 100))) : 0;
+    const img = b.cover === false ? ""
+      : `<img loading="lazy" alt="" src="/cover/${b.key}" onerror="this.style.visibility='hidden'">`;
+    const title = esc(b.title || "Untitled");
+    const author = esc((b.authors || [])[0] || "");
+    const label = title + (author ? " — " + author : "");
+    return `<div class="covercard${state.selected === b.key ? " sel" : ""}" data-key="${b.key}"
+        data-fmts="${esc(b.formats.join("|"))}" title="${label}" aria-label="${label}">
+      <div class="coverpic">${img}
+        ${pct ? `<span class="coverprog" title="Calibre's reading position"><i style="width:${pct}%"></i></span>` : ""}
+      </div>
+      <div class="covermeta">
+        <div class="ct">${title}</div>
+        <div class="ca">${author || "no author"}</div>
+      </div>
+    </div>`;
+  }
+
+  function syncBooksViewButtons() {
+    document.querySelectorAll("[data-booksview]").forEach((btn) => {
+      const on = btn.dataset.booksview === state.booksView;
+      btn.setAttribute("aria-pressed", on ? "true" : "false");
+    });
+  }
+
+  function setBooksView(view) {
+    const v = view === "grid" || view === "mosaic" ? view : "list";
+    if (state.booksView === v) return;
+    state.booksView = v;
+    try { localStorage.setItem("crawlerBooksView", v); } catch (e) {}
+    syncBooksViewButtons();
+    saveUiSoon();
+    if (state.shelfView) enterShelfView(state.shelfView);
+    else runSearch(true);
+    toast(v === "list" ? "Books as a list" : v === "grid" ? "Cover grid" : "Cover mosaic");
+  }
+
   function renderRows(books, reset) {
     const holder = $("rows");
+    const view = (state.booksView === "grid" || state.booksView === "mosaic")
+      ? state.booksView : "list";
+    holder.classList.toggle("view-grid", view === "grid");
+    holder.classList.toggle("view-mosaic", view === "mosaic");
     if (reset) {
       if (!books.length) {
+        holder.classList.remove("view-grid", "view-mosaic");
         holder.innerHTML = `<div class="empty"><h2>Nothing matches</h2>
           Try fewer filters, or search with <code>author:</code>
           <code>tag:</code> <code>pub:1990-2000</code>.</div>`;
@@ -2290,7 +2417,8 @@ const APP_THEMES = {
       }
       holder.innerHTML = "";
     }
-    holder.insertAdjacentHTML("beforeend", books.map(rowHTML).join(""));
+    holder.insertAdjacentHTML("beforeend",
+      books.map(view === "list" ? rowHTML : coverHTML).join(""));
     refreshShelfButtons();
     syncDetail();
   }
@@ -2370,7 +2498,7 @@ const APP_THEMES = {
     $("undated").setAttribute("aria-pressed", "false");
     $("readingPill").setAttribute("aria-pressed", "false");
     renderVlibs();
-    document.querySelectorAll(".row.sel").forEach((r) => r.classList.remove("sel"));
+    document.querySelectorAll(".row.sel, .covercard.sel").forEach((r) => r.classList.remove("sel"));
     syncDetail();
     runSearch(true);
   }
@@ -2662,7 +2790,7 @@ const APP_THEMES = {
 
   async function selectBook(key) {
     state.selected = key;
-    document.querySelectorAll(".row").forEach((r) =>
+    document.querySelectorAll(".row, .covercard").forEach((r) =>
       r.classList.toggle("sel", r.dataset.key === key));
     const box = $("detail");
     syncDetail();
@@ -3351,6 +3479,11 @@ const APP_THEMES = {
     toast(state.stripsView === "list" ? "shelves as a scrollable list" : "shelves as cards");
   });
 
+  document.querySelectorAll("[data-booksview]").forEach((btn) => {
+    btn.addEventListener("click", () => setBooksView(btn.dataset.booksview));
+  });
+  syncBooksViewButtons();
+
   $("stripsFreeze").addEventListener("click", () => {
     state.stripsFrozen = !state.stripsFrozen;
     try {
@@ -3481,7 +3614,7 @@ const APP_THEMES = {
     if (!t) return;
     // Declared before any branch that needs it: a const further down would be
     // unreachable from here (and took the Reader button down with it).
-    const row = e.target.closest(".row");
+    const row = e.target.closest(".row, .covercard");
     if (t.dataset.reader !== undefined) {
       e.preventDefault(); e.stopPropagation();
       const key = t.dataset.key || (row && row.dataset.key) || state.selected;
@@ -3617,7 +3750,7 @@ const APP_THEMES = {
   });
 
   document.addEventListener("dblclick", (e) => {
-    const row = e.target.closest(".row");
+    const row = e.target.closest(".row, .covercard");
     if (row) openBook(row.dataset.key, "viewer");
   });
 
@@ -3679,13 +3812,13 @@ const APP_THEMES = {
       if (typing) { qInput.blur(); return; }
       if (state.selected !== null) {
         state.selected = null;
-        document.querySelectorAll(".row.sel").forEach((r) => r.classList.remove("sel"));
+        document.querySelectorAll(".row.sel, .covercard.sel").forEach((r) => r.classList.remove("sel"));
         syncDetail();
       }
       return;
     }
     if (typing) return;
-    const rows = [...document.querySelectorAll(".row")];
+    const rows = [...document.querySelectorAll(".row, .covercard")];
     if (!rows.length) return;
     const idx = rows.findIndex((r) => r.dataset.key === state.selected);
     // Bare letters only: Ctrl+J, Ctrl+E and Ctrl+F are browser commands, and
@@ -3873,6 +4006,97 @@ const APP_THEMES = {
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && $("setup").style.display === "grid") closeLibraries();
+  });
+
+  // ---------------- update check ----------------
+  let updateBusy = false;
+  function updateRow(label, value) {
+    return value ? `<div class="urow"><b>${esc(label)}</b><span>${esc(value)}</span></div>` : "";
+  }
+  function updateDate(s) {
+    if (!s) return "";
+    const d = new Date(s);
+    return isNaN(d) ? s : d.toLocaleString();
+  }
+  function renderUpdate(d) {
+    const body = $("updateBody");
+    const again = $("updateAgain");
+    if (again) again.hidden = !d.ok ? false : d.status === "unknown" ? false : true;
+    if (!d.ok) {
+      body.innerHTML = `<span class="ubadge">Check failed</span>
+        <p>${esc(d.error || "Could not check for updates.")}</p>
+        <p>This check needs GitHub. The app stays local and only asks GitHub
+          when you press the button.</p>`;
+      return;
+    }
+    const loc = d.local || {}, rem = d.remote || {};
+    const link = `<p><a href="${esc(rem.url || d.url)}" target="_blank" rel="noopener">Open on GitHub</a></p>`;
+    if (d.status === "current") {
+      body.innerHTML = `<span class="ubadge ok">Up to date</span>
+        <p>This copy has the newest build on GitHub.</p>
+        ${updateRow("Build", `${loc.short || "?"} · ${updateDate(loc.date)}`)}
+        ${loc.dirty ? `<p>This copy also has ${num(loc.dirty)} uncommitted local change${loc.dirty === 1 ? "" : "s"}.</p>` : ""}
+        ${link}`;
+    } else if (d.status === "available") {
+      body.innerHTML = `<span class="ubadge">Update available</span>
+        <p>A newer build is on GitHub.</p>
+        ${updateRow("This copy", loc.short ? `${loc.short} · ${updateDate(loc.date)}` : "unknown build")}
+        ${updateRow("GitHub", `${rem.short} · ${updateDate(rem.date)}`)}
+        ${rem.message ? `<p>Newest change: ${esc(rem.message)}</p>` : ""}
+        <p>To update, download the new zip and run <code>install.bat</code> again
+          (or <code>./run.sh</code> on Linux). Your settings and reading data stay.</p>
+        ${link}`;
+    } else if (d.status === "ahead") {
+      body.innerHTML = `<span class="ubadge">Local copy is ahead</span>
+        <p>This copy has commits that are not on GitHub yet.</p>
+        ${updateRow("This copy", `${loc.short} · ${updateDate(loc.date)}`)}
+        ${updateRow("GitHub", `${rem.short} · ${updateDate(rem.date)}`)}
+        ${loc.dirty ? `<p>Also ${num(loc.dirty)} uncommitted local change${loc.dirty === 1 ? "" : "s"}.</p>` : ""}
+        ${link}`;
+    } else {
+      body.innerHTML = `<span class="ubadge">Compare by date</span>
+        <p>This copy has no git history, so only the newest build can be shown.</p>
+        ${updateRow("GitHub", `${rem.short} · ${updateDate(rem.date)}`)}
+        ${rem.message ? `<p>Newest change: ${esc(rem.message)}</p>` : ""}
+        <p>If GitHub is newer, download the new zip and run <code>install.bat</code>
+          again (or <code>./run.sh</code> on Linux). Your settings and reading data stay.</p>
+        ${link}`;
+    }
+  }
+  async function checkForUpdates() {
+    if (updateBusy) return;
+    updateBusy = true;
+    const again = $("updateAgain");
+    $("updateBody").innerHTML = `<p>Checking GitHub for the newest build…</p>`;
+    if (again) again.disabled = true;
+    try {
+      const d = await api("/api/update-check");
+      renderUpdate(d);
+    } catch (e) {
+      renderUpdate({ ok: false, error: e.message || "Could not check for updates." });
+    } finally {
+      updateBusy = false;
+      if (again) again.disabled = false;
+    }
+  }
+  function openUpdateCheck() {
+    $("updateDlg").style.display = "grid";
+    checkForUpdates();
+    $("updateClose").focus();
+  }
+  function closeUpdateCheck() { $("updateDlg").style.display = "none"; }
+  $("updateBtn").addEventListener("click", openUpdateCheck);
+  $("updateAgain").addEventListener("click", () => {
+    // "Check again" on the unknown/no-git card opens a fresh check as well.
+    $("updateAgain").hidden = true;
+    checkForUpdates();
+  });
+  $("updateClose").addEventListener("click", closeUpdateCheck);
+  $("updateDlg").addEventListener("mousedown", (e) => {
+    if (e.target === $("updateDlg")) closeUpdateCheck();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("updateDlg").style.display === "grid") closeUpdateCheck();
   });
 
   $("libsave").addEventListener("click", async () => {
@@ -4208,6 +4432,12 @@ const APP_THEMES = {
   // Reload; the first install has no controller and activates at once.
   (function () {
     if (!("serviceWorker" in navigator)) return;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (reloading) { reloading = false; location.reload(); return; }
+      const old = document.getElementById("swUpdate");
+      if (old) old.remove();
+    });
     function showUpdate(reg) {
       if (document.getElementById("swUpdate")) return;
       const box = document.createElement("div");
@@ -4225,8 +4455,13 @@ const APP_THEMES = {
       btn.style.cssText = "padding:4px 10px;border-radius:7px;border:0;cursor:pointer;" +
         "background:#f9fafb;color:#1f2937;font:600 12px system-ui,sans-serif";
       btn.addEventListener("click", () => {
-        if (reg && reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
-        location.reload();
+        if (reg && reg.waiting) {
+          reloading = true;
+          reg.waiting.postMessage({ type: "SKIP_WAITING" });
+          setTimeout(() => { if (reloading) { reloading = false; location.reload(); } }, 2500);
+        } else {
+          location.reload();
+        }
       });
       const later = document.createElement("button");
       later.type = "button";

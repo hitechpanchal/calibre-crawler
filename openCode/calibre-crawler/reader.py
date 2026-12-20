@@ -1223,6 +1223,7 @@ def save_prefs(key: str, raw) -> dict:
         "lang", "appTheme",
         # Auto-scroll, wheel stepping and read-aloud engine
         "wstep", "ascroll", "autospeed", "ttsengine", "ttsspeed",
+        "ttsgap_sentence", "ttsgap_dash", "ttsgap_para",
         "ttsvoice_edge", "ttsvoice_kokoro", "ttsvoice_azure", "ttsvoice_piper", "ttsvoice_browser",
         "progressMode", "cardTheme", "cardFontQ", "cardFontA",
         "autoTurn", "sessionMin", "guideLines", "spritzWpm",
@@ -1279,6 +1280,11 @@ def save_prefs(key: str, raw) -> dict:
                 if v in ("serif", "sans", "literata", "merriweather",
                          "source", "mono", "poppins"):
                     prefs[k] = v
+            elif k in ("ttsgap_sentence", "ttsgap_dash", "ttsgap_para"):
+                try:
+                    prefs[k] = max(0, min(2000, int(round(float(v)))))
+                except (TypeError, ValueError):
+                    pass
             elif k == "ttsspeed":
                 try:
                     prefs[k] = max(0.5, min(2.0, round(float(v), 2)))
@@ -2482,7 +2488,8 @@ def _prune_toc(nodes: list[dict]) -> list[dict]:
         label = re.sub(r"\s+", " ", node.get("label") or "").strip()
         if not label and not kids:
             continue
-        out.append({"label": label, "n": node.get("n"), "children": kids})
+        out.append({"label": label, "n": node.get("n"),
+                   "frag": node.get("frag"), "children": kids})
     return out
 
 
@@ -2523,9 +2530,14 @@ class _NavToc(HTMLParser):
             self.items.append(node)
             self.node = node
         elif tag == "a" and self.node is not None:
-            n = self.chapter_map.get(_norm(self.base, a.get("href") or ""))
+            href = a.get("href") or ""
+            n = self.chapter_map.get(_norm(self.base, href))
             if n and not self.node["n"]:
                 self.node["n"] = n
+            if "#" in href:
+                frag = href.split("#", 1)[1]
+                if frag and not self.node.get("frag"):
+                    self.node["frag"] = frag
             self.capture, self.buf = "a", []
         elif tag == "span" and self.node is not None:
             self.capture, self.buf = "span", []
@@ -2574,9 +2586,14 @@ class _NcxToc(HTMLParser):
             self.capture = True
             self.buf = []
         elif tag == "content" and self.stack:
-            n = self.chapter_map.get(_norm(self.base, a.get("src") or ""))
+            src = a.get("src") or ""
+            n = self.chapter_map.get(_norm(self.base, src))
             if n and not self.stack[-1]["n"]:
                 self.stack[-1]["n"] = n
+            if "#" in src:
+                frag = src.split("#", 1)[1]
+                if frag and not self.stack[-1].get("frag"):
+                    self.stack[-1]["frag"] = frag
 
     def handle_endtag(self, tag):
         if tag == "navpoint":

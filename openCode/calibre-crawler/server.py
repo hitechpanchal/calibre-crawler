@@ -2675,6 +2675,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(500, f"database error: {exc}")
         if path == "/api/ui":
             return self._json({"state": load_ui_state()})
+        if path == "/api/update-check":
+            return self._json(check_for_update())
         if path == "/api/reading-record":
             return self._json(book_reader.reading_record())
         if path == "/api/user-data/export":
@@ -4530,6 +4532,95 @@ def instance_info(port: int) -> dict:
         "script_mtime": mtime,
         "script_size": size,
     }
+
+
+UPDATE_REPO = "hitechpanchal/calibre-crawler"
+UPDATE_PAGE = f"https://github.com/{UPDATE_REPO}"
+UPDATE_TIMEOUT = 6
+
+
+def _git_run(args: list[str], timeout: float = 4) -> tuple[bool, str]:
+    """Run git in the app folder without a console window. (ok, stdout)."""
+    flags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
+    try:
+        p = subprocess.run(["git", "-C", str(HERE), *args], capture_output=True,
+                           text=True, timeout=timeout, creationflags=flags)
+    except (OSError, subprocess.SubprocessError):
+        return False, ""
+    return p.returncode == 0, p.stdout.strip()
+
+
+def local_build_info() -> dict:
+    """Commit, date and message of this copy, when it sits in a git work tree."""
+    ok, out = _git_run(["log", "-1", "--format=%H%x1f%cI%x1f%s"])
+    info = {"git": False, "commit": "", "short": "", "date": "", "message": "",
+            "branch": "", "dirty": 0}
+    parts = out.split("\x1f") if ok and out else []
+    if len(parts) == 3 and parts[0]:
+        info.update({"git": True, "commit": parts[0], "short": parts[0][:7],
+                     "date": parts[1], "message": parts[2]})
+        b_ok, branch = _git_run(["rev-parse", "--abbrev-ref", "HEAD"], timeout=3)
+        if b_ok:
+            info["branch"] = branch
+        s_ok, st = _git_run(["status", "--porcelain", "--", "."], timeout=6)
+        if s_ok and st:
+            info["dirty"] = len([ln for ln in st.splitlines() if ln.strip()])
+    return info
+
+
+def remote_build_info() -> dict:
+    """Newest commit on the default branch, from the public GitHub API."""
+    url = f"https://api.github.com/repos/{UPDATE_REPO}/commits?per_page=1"
+    req = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "CalibreCrawler/2.2",
+    })
+    with urllib.request.urlopen(req, timeout=UPDATE_TIMEOUT) as r:
+        data = json.loads(r.read().decode("utf-8", "replace"))
+    if not isinstance(data, list) or not data:
+        raise ValueError("GitHub returned no commits")
+    c = data[0]
+    commit = c.get("commit") or {}
+    committer = commit.get("committer") or {}
+    msg = str(commit.get("message") or "")
+    sha = str(c.get("sha") or "")
+    return {
+        "sha": sha,
+        "short": sha[:7],
+        "date": str(committer.get("date") or ""),
+        "message": msg.splitlines()[0] if msg else "",
+        "url": str(c.get("html_url") or UPDATE_PAGE),
+    }
+
+
+def check_for_update() -> dict:
+    """Compare this copy with GitHub. It only reads: nothing is downloaded."""
+    local = local_build_info()
+    result = {"ok": False, "repo": UPDATE_REPO, "url": UPDATE_PAGE,
+              "local": local, "remote": None, "status": "error", "error": ""}
+    try:
+        remote = remote_build_info()
+    except urllib.error.HTTPError as exc:
+        result["error"] = (f"GitHub could not show the repository (HTTP {exc.code}); it may be private or renamed."
+                           if exc.code in (403, 404)
+                           else f"GitHub answered with HTTP {exc.code}.")
+        return result
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        result["error"] = f"Could not reach GitHub: {getattr(exc, 'reason', exc)}"
+        return result
+    result["remote"] = remote
+    result["ok"] = True
+    if not local["git"]:
+        result["status"] = "unknown"
+    elif local["commit"] == remote["sha"]:
+        result["status"] = "current"
+    elif remote["sha"] and _git_run(["cat-file", "-e", remote["sha"] + "^{commit}"], timeout=3)[0]:
+        # GitHub's newest commit is already in this copy's history, so this
+        # copy also has local work that was never pushed.
+        result["status"] = "ahead"
+    else:
+        result["status"] = "available"
+    return result
 
 
 def _exclusive_bind(host: str, port: int) -> socket.socket | None:

@@ -65,8 +65,11 @@ large = more than three days. Completed items are marked ✅ **done**.
     2026-12-19 11:08 - roadmap (KOReader/Kairo saved themes); header profile
     button `#profilebtn` with `#profilepanel` (save current, Apply, Delete),
     `crawlerProfiles` in localStorage and `/api/ui` reader state
-25. Cover browser (grid/mosaic/list modes in the library) - planned - roadmap
-    (KOReader)
+25. Cover browser (grid/mosaic/list modes in the library) - ✅ **done** -
+    2026-12-20 15:05 - roadmap (KOReader); library view switch List / Covers /
+    Mosaic in `index.html` (`booksView`, `localStorage` `crawlerBooksView` and
+    library UI state), cover tiles with progress bar, click selects, double
+    click opens
 26. Word frequency for the speed reader (bundled English frequency list) -
     ✅ **done** - 2026-12-19 11:17 - roadmap (Kairo); bundled
     `js/english-frequency.js` gives a rank per common word; `spritzDelay()`
@@ -97,8 +100,14 @@ large = more than three days. Completed items are marked ✅ **done**.
 34. Offline / PWA hardening (cache versioning + update prompt) - ✅ **done** -
     2026-12-19 11:24 - backlog #6; cache versioning was in place; `sw.js`
     waits for `SKIP_WAITING` and both pages show an "Update ready — Reload"
-    prompt (dismissable)
-35. In-app update check - open - backlog #7
+    prompt (dismissable). Fixed 2026-12-19 14:21: removed two 404 shell
+    entries so the worker installs; Reload waits for `controllerchange` and a
+    stale prompt is removed on activation
+35. In-app update check - ✅ **done** - 2026-12-20 16:44 - backlog #7; library
+    **More → Check for updates** calls `GET /api/update-check`, which compares
+    this copy's git commit with the newest commit on GitHub (public API, only
+    when pressed); shows up to date / update available / local copy ahead /
+    compare by date / offline message, with a GitHub link
 36. Reader progress sync / resume robustness - ✅ **done** (already present) -
     2026-12-19 11:33 - backlog #2; position is saved with a text anchor plus
     ratio, restored across reflows with `beginRestore()`/`applyRestore()`
@@ -106,13 +115,13 @@ large = more than three days. Completed items are marked ✅ **done**.
 37. Bulk actions in the side panel (select + Delete/Move) - ✅ **done** -
     2026-12-19 11:29 - next ideas #9; flashcards and vocabulary get a
     checkbox per item, Select all and Delete selected
-38. Start with the machine and keep running (auto-start server) - open - next
-    ideas #10
+38. Start with the machine and keep running (auto-start server) - open -
+    optional only (user choice, off unless asked) - next ideas #10
 39. HTTPS with a self-made certificate - open - next ideas #11
 40. Read a chapter offline (IndexedDB cache of chapter HTML) - open - next
     ideas #12
-41. Serve the app to the local network (access code, Origin check) - open - next
-    ideas #13
+41. Serve the app to the local network (access code, Origin check) - open -
+    kept on hold by user - next ideas #13
 42. Loading screen inside the app (server before count, background thread) -
     open - next ideas #14 (also finishes next ideas #2 steps 2-3)
 43. "Ask this book" Q&A (chat panel grounded in book text) - planned -
@@ -139,3 +148,13 @@ large = more than three days. Completed items are marked ✅ **done**.
 - Profiles (item 23) covers the roadmap "saved themes" entry (same feature).
 - Update status to "done" and record the work in `BUILD_LOG.md` and
   `CHECKLIST.md` when an item ships.
+- Items 22, 23 and 43 need an external API key: do not work on them unless the
+  user asks.
+- Item 38 (auto-start) must stay optional (user choice, off unless asked).
+- Item 41 (local network server) is on hold at the user's request.
+- Next session: update the documentation and the help file for the latest
+  work (read aloud pause and sound fixes, cover browser item 25, update check
+  item 35), then continue with items 39, 40, 42 and 44.
+- Stopped for the day on 2026-12-20 after the update check (Phase 191).
+  Cache is `cc-shell-v266`. Work is saved in a local commit; nothing is
+  pushed.

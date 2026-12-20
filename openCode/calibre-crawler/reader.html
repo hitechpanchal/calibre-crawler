@@ -343,9 +343,11 @@
   #bauth{color:var(--head-dim);font-family:Roboto,"Segoe UI",Arial,sans-serif;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .htools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
   .htools button,.htools select{
-    height:32px;padding:0 10px;border-radius:8px;font-size:13px;
-    background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+    height:32px;padding:0 10px;border-radius:4px;font-size:13px;
+    background:rgba(255,255,255,.10);border:none;
     color:var(--head-text);font-family:var(--ui);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.18);
   }
   .htools button:hover,.htools select:hover{background:rgba(255,255,255,.16)}
   .htools select{outline:none;cursor:pointer;padding-right:4px}
@@ -353,13 +355,17 @@
   /* Icon-only toolbar buttons: Text, Quote and Spritz. */
   .htools .ibtn{min-width:36px;padding:0 8px;display:inline-flex;
     align-items:center;justify-content:center}
-  .ibtn .ti{font:600 17px/1 var(--serif);transform:translateY(.5px)}
+  .ibtn .ti{font:600 17px/1 "Noto Sans",sans-serif;}
   /* Drawn icons stay their own size and colour; the shared toolbar rule gives
      every button svg a 16px box and a white stroke, which would halo these. */
   .htools .ibtn .isvg{width:19px;height:19px;stroke:none;display:block}
+  #pinbarbtn{color:var(--head-dim);transition:color .2s ease,background .2s ease}
+  #pinbarbtn.on{color:var(--head-text)}
+  #pinbarbtn svg{width:18px;height:18px;fill:currentColor;stroke:none;display:block}
   .nav{display:flex;align-items:center;gap:2px;background:rgba(255,255,255,.06);
-    border-radius:8px;border:1px solid rgba(255,255,255,.14);padding:0 2px}
-  .nav button{border:none;background:none;font-size:17px;padding:0 9px}
+    border-radius:4px;border:1px solid rgba(255,255,255,.14);padding:0 2px}
+  .nav button{border:none;background:none;font-size:17px;padding:0 9px;
+    height:32px;display:inline-flex;align-items:center;justify-content:center}
   .findbox{display:flex;align-items:center;gap:4px;background:rgba(255,255,255,.06);
     border-radius:8px;border:1px solid rgba(255,255,255,.14);padding:0 4px;height:32px;flex-wrap:wrap}
   .findbox input{width:150px;height:24px;border:none;background:transparent;
@@ -468,8 +474,16 @@
     font-size:11.5px;color:var(--dim);white-space:nowrap}
   #status .mid{flex:1;text-align:center;overflow:hidden;text-overflow:ellipsis}
   #status b{color:var(--text);font-weight:600}
-  #status #sfill{position:absolute;left:0;bottom:0;height:2px;width:0;
+  #status #sfill{position:absolute;left:0;top:0;height:2px;width:0;
     background:var(--accent);transition:width .25s}
+  #status #progmarks{position:absolute;left:0;top:0;height:8px;width:100%;
+    pointer-events:none;z-index:2}
+  #status #progmarks .pm{position:absolute;top:0;width:6px;height:6px;
+    border-radius:50%;transform:translateX(-50%);pointer-events:auto;cursor:pointer;
+    border:1px solid var(--panel);box-shadow:0 0 0 1px var(--line);
+    transition:transform .12s ease}
+  #status #progmarks .pm:hover,#status #progmarks .pm:focus-visible{
+    transform:translateX(-50%) scale(1.8)}
   .fchip{border:1px solid var(--line);background:var(--panel2);color:var(--text);
     height:18px;padding:0 7px;border-radius:9px;font-size:10.5px;line-height:16px}
   .fchip:hover{background:var(--hover)}
@@ -481,28 +495,46 @@
   #guides[hidden]{display:none}
 
   /* ---- shell ---- */
-  .shell{flex:1;display:flex;min-height:0;background:var(--paper)}
-  /* The side panel floats over the reading pane instead of pushing it, so
-     showing or hiding it never reflows the page or changes its column count. */
-  aside{position:fixed;inset:52px auto 0 0;width:318px;z-index:25;
-    background:var(--panel);color:var(--text);border-right:1px solid var(--line);
-    display:flex;flex-direction:row;min-height:0;font-family:var(--ui);
-    box-shadow:var(--shadow)}
-  aside[hidden]{display:none}
-  /* The reading pane keeps a constant 318 px left margin whether the panel is
-     shown or hidden, so the panel (which floats in that margin) never reflows
-     or covers the text. */
-  /* The side panel floats over the reading pane; when it is visible the pane
-     keeps a 318 px left margin so the text never slides under it, and when it
-     is hidden the margin drops away and the page centres itself. */
-  #scroller{margin-left:0}
-  html[data-side="shown"] #scroller{margin-left:318px}
-  html[data-sidepos="right"] aside{left:auto;right:0;border-right:0;
-    border-left:1px solid var(--line);flex-direction:row-reverse}
+  .shell{flex:1;display:flex;min-height:0;background:var(--paper);position:relative}
+  /* Floating sidebar card, like the sidebar references: rounded corners, a
+     hairline, a soft shadow and a round collapse handle on its edge. Shown, it
+     holds the icon rail and the open pane; collapsed (data-side="hidden"), it
+     shrinks to the icon rail alone. The reading pane keeps a matching margin. */
+  aside{position:absolute;top:0;left:0;bottom:0;width:324px;z-index:25;
+    background:var(--panel);color:var(--text);border:1px solid var(--line);
+    border-radius:0;display:flex;flex-direction:row;min-height:0;
+    --ui:"Noto Sans",sans-serif;
+    font-family:"Noto Sans",sans-serif;
+    overflow:visible;
+    box-shadow:0 14px 36px rgba(0,0,0,.16),0 2px 8px rgba(0,0,0,.06);
+    transition:width .28s cubic-bezier(.4,0,.2,1);
+  }
+  aside,aside *{font-family:"Noto Sans",sans-serif !important;}
+  #scroller{margin-left:0;transition:margin .28s cubic-bezier(.4,0,.2,1)}
+  html[data-side="shown"] #scroller{margin-left:324px}
+  html[data-side="hidden"] #scroller{margin-left:58px}
+  html[data-sidepos="right"] aside{left:auto;right:0;flex-direction:row-reverse}
+  html[data-sidepos="right"] #scroller{margin-left:0}
+  html[data-sidepos="right"][data-side="shown"] #scroller{margin-right:324px}
+  html[data-sidepos="right"][data-side="hidden"] #scroller{margin-right:58px}
+  html[data-side="hidden"] aside{width:58px}
+  /* Round collapse handle on the card edge, like the reference chevron. */
+  .side-collapse{position:absolute;right:-12px;top:26px;width:24px;height:24px;
+    padding:0;border-radius:50%;border:1px solid var(--line);
+    background:var(--panel);color:var(--muted);display:grid;place-items:center;
+    cursor:pointer;z-index:4;box-shadow:0 3px 10px rgba(0,0,0,.18);
+    transition:color .18s ease,border-color .18s ease}
+  .side-collapse:hover,.side-collapse:focus-visible{color:var(--accent);
+    border-color:var(--accent-line)}
+  .side-collapse svg{width:13px;height:13px;stroke:currentColor;fill:none;
+    stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;
+    transition:transform .28s cubic-bezier(.4,0,.2,1)}
+  html[data-side="hidden"] .side-collapse svg{transform:rotate(180deg)}
+  html[data-sidepos="right"] .side-collapse{right:auto;left:-12px}
+  html[data-sidepos="right"] .side-collapse svg{transform:rotate(180deg)}
+  html[data-sidepos="right"][data-side="hidden"] .side-collapse svg{transform:none}
   /* Mirror the rail and the panels when the panel lives on the right. */
-  html[data-sidepos="right"] .tabs{border-right:0;border-left:1px solid var(--line)}
-  html[data-sidepos="right"] .tabmark{left:0;right:auto;border-radius:0 2px 2px 0}
-  html[data-sidepos="right"] .tabs button span{left:3px;right:auto}
+  html[data-sidepos="right"] .tabs button > span{left:2px;right:auto}
   html[data-sidepos="right"] .pane{text-align:right}
   html[data-sidepos="right"] .sidehead{flex-direction:row-reverse}
   html[data-sidepos="right"] .tocitem,
@@ -513,53 +545,87 @@
   html[data-sidepos="right"] .tochead.d1{padding-left:9px;padding-right:24px}
   html[data-sidepos="right"] .tocitem.d2,
   html[data-sidepos="right"] .tochead.d2{padding-left:9px;padding-right:40px}
-  html[data-sidepos="right"] .tocitem.on{box-shadow:inset -2px 0 0 var(--accent)}
-  html[data-sidepos="right"][data-side="shown"] #foldmenu{right:330px}
-  html[data-sidepos="right"][data-side="shown"] #scroller{margin-left:0;margin-right:318px}
-  @media (max-width:820px){#scroller{margin-left:0;margin-right:0}}
+  html[data-sidepos="right"] .tocitem.on{box-shadow:inset 0 0 0 1px var(--accent-line)}
+  html[data-sidepos="right"][data-side="shown"] #foldmenu{right:324px}
   /* A sliver on the reading edge reopens a hidden, unpinned panel on hover. */
   #sidehover{position:fixed;left:0;top:52px;width:12px;height:calc(100vh - 52px);
     z-index:20;cursor:pointer}
   html[data-sidepos="right"] #sidehover{left:auto;right:0}
   #sidehover.hidden{display:none}
-  /* Pin toggle: locks the panel open so it stops auto-hiding. */
-  .pinbtn{position:relative;z-index:1;flex:0 0 auto;width:36px;height:36px;
-    padding:0;border:0;border-radius:9px;background:none;color:var(--muted);
-    display:flex;align-items:center;justify-content:center;margin-bottom:6px;
-    transition:color .22s ease,background .22s ease}
-  .pinbtn svg{width:20px;height:20px;stroke:currentColor;fill:none;
-    stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-  .pinbtn:hover,.pinbtn:focus-visible{color:var(--text);background:var(--hover)}
-  .pinbtn.on{color:var(--accent);background:var(--hover)}
-  /* The rail is the panel's own margin, not a surface of its own: one hairline
-     against the pane, the labels set as small tracked capitals along the edge
-     (turned exactly as before), and a single accent rule that slides down the
-     rail to mark the tab in use - ceramicSoda's plate, quietened to a rule so
-     it belongs to every theme and every feel: light, sepia, dark, paper. */
-  .tabs{position:relative;display:flex;flex-direction:column;gap:2px;
-    padding:10px 0;border-right:1px solid var(--line);
-    width:42px;flex:0 0 auto;min-height:0;overflow:auto;align-items:center;}
-  /* Each tab is one drawn pictogram, not a word: the icon carries it and
-     its tooltip names it, so the rail stays quiet at 42 px. */
-  .tabs button{
-    position:relative;z-index:1;flex:0 0 auto;width:36px;height:46px;
-    padding:0;border:0;border-radius:9px;background:none;color:var(--muted);
+  /* Pin toggle: locks the panel open so it stops collapsing on its own. */
+  .pinbtn{position:relative;z-index:1;flex:0 0 auto;width:40px;height:40px;
+    padding:0;border:0;border-radius:11px;background:none;color:var(--muted);
     display:flex;align-items:center;justify-content:center;
-    transition:color .22s ease,background .22s ease;
+    transition:color .22s ease,background .22s ease}
+  .pinbtn svg{width:19px;height:19px;fill:currentColor;stroke:none}
+  .pinbtn:hover,.pinbtn:focus-visible{color:var(--text);background:var(--hover)}
+  .pinbtn.on{color:var(--accent);background:var(--accent-soft);
+    box-shadow:inset 0 0 0 1px var(--accent-line)}
+  /* The rail: a quiet icon column, as in the collapsed sidebar references.
+     A brand tile sits on top; the active tab gets a rounded filled tile. */
+  .tabs{position:relative;display:flex;flex-direction:column;gap:4px;
+    padding:12px 8px;width:58px;flex:0 0 58px;min-height:0;
+    overflow:visible;align-items:center}
+  .tabs::-webkit-scrollbar{width:0}
+  .sidebrand{flex:0 0 auto;width:40px;height:40px;border-radius:0;
+    display:grid;place-items:center;margin:0 0 6px;
+    background:var(--btn-bg);color:var(--btn-ink);
+    box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .sidebrand svg{width:21px;height:21px;stroke:currentColor;fill:none;
+    stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  .tabs button{
+    position:relative;z-index:1;flex:0 0 auto;width:40px;height:40px;
+    padding:0;border:0;border-radius:11px;background:none;color:var(--muted);
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+    transition:color .2s ease,background .2s ease,transform .2s ease;
   }
-  .tabs button svg{width:24px;height:24px;display:block;stroke:currentColor;
+  .tabs button svg{width:21px;height:21px;display:block;stroke:currentColor;
     fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
   .tabs button:hover,.tabs button:focus-visible{color:var(--text);
     background:var(--hover)}
-  .tabs button.on{color:var(--text);background:var(--hover)}
-  /* The count is a whisper in the icon's corner, not a second label. */
-  .tabs button span{position:absolute;right:3px;bottom:-1px;
-    font:600 9px/1 var(--ui);color:var(--muted);letter-spacing:0}
-  .tabmark{position:absolute;right:0;top:0;width:4px;height:44px;z-index:2;
-    pointer-events:none;border-radius:2px 0 0 2px;background:var(--accent);
-    transition:transform .22s cubic-bezier(.3,.7,.3,1),height .22s ease}
-  @media (prefers-reduced-motion:reduce){.tabmark{transition:none}}
-  .sidecol{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+  .tabs button{border-radius:0}
+  .tabs button.on{color:var(--accent);background:none;
+    box-shadow:inset 0 0 0 1px var(--accent-line);font-weight:700}
+  .tabs button.on:hover{transform:translateY(-1px)}
+  /* The count sits in the icon's corner as a small pill. */
+  .tabs button > span{position:absolute;right:2px;bottom:1px;
+    min-width:12px;padding:1px 3px;border-radius:7px;
+    font:600 9px/1 var(--ui);color:var(--muted);letter-spacing:0;
+    background:var(--panel);text-align:center}
+  .tabs button.on > span{color:var(--accent)}
+  .tabs button > span:empty{display:none}
+  /* Collapsed rail: hovering an icon shows its name in a floating bubble,
+     like the reference's submenu popover. */
+  @media (min-width:821px){
+    .tabs button[data-label]::after{
+      content:attr(data-label);position:absolute;left:calc(100% + 12px);top:50%;
+      transform:translateY(-50%) translateX(-4px);white-space:nowrap;
+      background:var(--panel);color:var(--text);border:1px solid var(--line);
+      padding:6px 10px;border-radius:8px;font:500 12px/1 var(--ui);
+      box-shadow:0 8px 22px rgba(0,0,0,.18);opacity:0;visibility:hidden;
+      pointer-events:none;transition:opacity .16s ease,transform .16s ease;
+      z-index:5;
+    }
+    html[data-side="hidden"] .tabs button[data-label]:hover::after,
+    html[data-side="hidden"] .tabs button[data-label]:focus-visible::after{
+      opacity:1;visibility:visible;transform:translateY(-50%) translateX(0)}
+    html[data-sidepos="right"] .tabs button[data-label]::after{
+      left:auto;right:calc(100% + 12px);transform:translateY(-50%) translateX(4px)}
+    html[data-sidepos="right"][data-side="hidden"] .tabs button[data-label]:hover::after,
+    html[data-sidepos="right"][data-side="hidden"] .tabs button[data-label]:focus-visible::after{
+      transform:translateY(-50%) translateX(0)}
+  }
+  @media (prefers-reduced-motion:reduce){
+    aside,#scroller,.side-collapse svg,.sidecol{transition:none}
+  }
+  .sidecol{flex:0 0 264px;width:264px;display:flex;flex-direction:column;
+    min-width:0;min-height:0;overflow:hidden;opacity:1;
+    transition:opacity .18s ease,flex-basis .28s cubic-bezier(.4,0,.2,1),
+      width .28s cubic-bezier(.4,0,.2,1)}
+  html[data-side="hidden"] .sidecol{flex-basis:0;width:0;opacity:0;
+    pointer-events:none}
+  .sidecol > *{width:264px}
+  @media (max-height:460px){.tabs{overflow-y:auto}}
   .sidebody{flex:1;overflow:auto;min-height:0}
   .credit{flex:0 0 auto;padding:7px 10px;border-top:1px solid var(--line);
     font-size:11px;color:var(--dim);text-align:center}
@@ -568,8 +634,8 @@
   .pane[hidden]{display:none}
   .sidehead{
     display:flex;align-items:center;justify-content:space-between;gap:8px;
-    padding:10px 6px 6px;font-size:11px;letter-spacing:.07em;text-transform:uppercase;
-    color:var(--muted);font-family:var(--ui);
+    flex-wrap:wrap;padding:10px 6px 6px;font-size:11px;letter-spacing:.07em;
+    text-transform:uppercase;color:var(--muted);font-family:var(--ui);
   }
   /* The master list is a drawer: its heading carries a caret to open it, so
      every book's words are only fetched when the reader asks for them. */
@@ -592,19 +658,23 @@
      lines up as a row and not as a jumble. */
   .sidehead button{
     display:inline-flex;align-items:center;justify-content:center;
-    height:28px;padding:0 10px;border-radius:7px;background:var(--accent-soft);
-    border:1px solid var(--accent-line);color:var(--text);
-    font:500 12px/1 var(--ui);text-transform:none;letter-spacing:0;
-    white-space:nowrap;
+    height:28px;padding:0 12px;border-radius:4px;
+    background:var(--btn-bg);color:var(--btn-ink);
+    border:1px solid var(--btn-line);
+    font:600 12px/1 var(--ui);text-transform:none;letter-spacing:0;
+    white-space:nowrap;cursor:pointer;overflow:hidden;
+    box-shadow:2px 2px 10px rgba(0,0,0,.16);
+    transition:background .2s ease,transform .2s ease;
   }
-  .sidehead button:hover{background:var(--hover)}
+  .sidehead button:hover{background:var(--btn-hover);transform:translateY(-1px)}
   .tocitem{
     display:flex;gap:8px;width:100%;text-align:left;padding:8px 9px;border-radius:8px;
     font-size:13px;line-height:1.35;color:var(--text);align-items:baseline;
   }
   .tocitem .no{color:var(--dim);font-size:11px;min-width:20px;text-align:right}
   .tocitem:hover{background:var(--hover)}
-  .tocitem.on{background:var(--sel);box-shadow:inset 2px 0 0 var(--accent)}
+  .tocitem.on{color:var(--accent);font-weight:600;
+    box-shadow:inset 0 0 0 1px var(--accent-line)}
   /* the book's own contents, nested as the book nests it */
   .tocitem.d1{padding-left:24px}
   .tocitem.d2{padding-left:40px}
@@ -625,6 +695,11 @@
   .tocnode:not(.closed) > .tochead .twist::before{transform:rotate(90deg)}
   .twist:hover::before{border-left-color:var(--text)}
   .tocnode.closed > .tocchildren{display:none}
+  /* A guide line along each nested group, as in the sidebar references. */
+  .tocchildren{position:relative}
+  .tocchildren::before{content:"";position:absolute;left:16px;top:2px;
+    bottom:6px;width:1px;background:var(--line);pointer-events:none}
+  html[data-sidepos="right"] .tocchildren::before{left:auto;right:16px}
   /* The contents toolbar: two buttons and a depth picker on one thin row, so
      the list keeps the width of the panel. */
   .toctools{display:flex;align-items:center;gap:5px;margin:1px 0 9px}
@@ -641,6 +716,7 @@
     border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 8px;
     background:var(--panel2);font-size:13px;
   }
+  #annlist .markcard[data-jump]{cursor:pointer}
   .markcard .q{color:var(--text);line-height:1.4;display:-webkit-box;-webkit-line-clamp:4;
     -webkit-box-orient:vertical;overflow:hidden}
   .markcard .n{color:var(--muted);margin-top:5px;font-size:12px;white-space:pre-wrap}
@@ -650,7 +726,7 @@
     margin-top:7px;color:var(--dim);font-size:11px}
   .markcard .foot a,.markcard .foot button{color:var(--link);font-size:11px;padding:0}
   .markcard .foot .acts{display:flex;align-items:center;gap:8px}
-  .markcard .foot button.rm{color:var(--err,#B12704)}
+  .markcard .foot button.rm{color:var(--err-text)}
   #sumoverview .sumtext,#sumlist .sumtext{color:var(--text);font-size:12.5px;
     line-height:1.5;white-space:normal;word-break:break-word;max-height:220px;
     overflow:auto}
@@ -687,7 +763,7 @@
   .bulkbar[hidden]{display:none}
   .bulkbar label{display:flex;align-items:center;gap:5px;cursor:pointer}
   .bulkbar input[type=checkbox]{width:14px;height:14px;accent-color:var(--accent)}
-  .bulkbar .bulkdel{color:var(--err,#B12704);font-size:11.5px}
+  .bulkbar .bulkdel{color:var(--err-text);font-size:11.5px}
   .bulkbar .bulkdel:disabled{opacity:.45;cursor:default}
   .bulkbar .bulkdel:hover:not(:disabled){text-decoration:underline}
   .bulkbar span{margin-left:auto;color:var(--dim)}
@@ -780,6 +856,7 @@
   html.focusmode header, html.focusmode .shell > aside, html.focusmode #status,
   html.focusmode .sidehover { display:none !important; }
   html.focusmode .shell { margin-left:0 !important; }
+  html.focusmode #scroller { margin-left:0 !important;margin-right:0 !important; }
   html.focusmode #page { max-width:min(var(--measure), 760px); }
   html.focusmode .focus-dim { opacity:.32; transition:opacity .25s ease; }
   html.focusmode .focus-current { opacity:1; transition:opacity .25s ease; }
@@ -1143,7 +1220,7 @@
     cursor:pointer;transform-style:preserve-3d;
     transition:transform .6s cubic-bezier(.4,0,.2,1);
     --card-bg:var(--panel2);--card-ink:var(--text);--card-muted:var(--muted);
-    --card-accent:var(--accent);--card-font-q:var(--serif);--card-font-a:var(--ui)}
+    --card-accent:var(--accent);--card-font-q:var(--ui);--card-font-a:var(--ui)}
   .flash .ffront,.flash .fback{grid-area:1/1;border-radius:14px;
     backface-visibility:hidden;-webkit-backface-visibility:hidden;
     display:flex;flex-direction:column;align-items:center;
@@ -1172,6 +1249,10 @@
   #study .lfoot,#vstudy .lfoot{display:flex;align-items:center;gap:10px;margin-top:12px}
   #study .lfoot button,#vstudy .lfoot button{padding:7px 13px;border-radius:8px;
     border:1px solid var(--line);background:var(--panel2);font-size:12.5px}
+  #vstudy .lfoot #vlisten{display:inline-flex;align-items:center;justify-content:center;
+    width:36px;padding:7px 0;color:var(--text)}
+  #vstudy .lfoot #vlisten svg{width:18px;height:18px;display:block;fill:currentColor}
+  #vstudy .lfoot #vlisten:hover,#vstudy .lfoot #vlisten:focus-visible{color:var(--accent)}
   #study .cnt,#vstudy .cnt{color:var(--muted);font-size:12px;margin-left:auto;margin-right:auto}
   #study .hint,#vstudy .hint{color:var(--dim);font-size:11.5px;text-align:center;margin:10px 0 0}
 
@@ -1392,10 +1473,22 @@
   mark.hlf{background:rgba(255,216,77,.5);color:inherit;border-radius:2px}
 
   @media (max-width:820px){
-    aside{position:fixed;inset:52px auto 0 0;z-index:25;box-shadow:var(--shadow);
-      transform:translateX(-105%);transition:transform .2s}
-    html[data-sidepos="right"] aside{inset:52px 0 0 auto;transform:translateX(105%)}
+    aside{position:fixed;top:8px;left:8px;bottom:8px;
+      width:min(324px,calc(100vw - 16px));z-index:25;overflow:hidden;
+      box-shadow:var(--shadow);
+      transform:translateX(calc(-100% - 16px));
+      transition:transform .26s cubic-bezier(.4,0,.2,1)}
+    html[data-sidepos="right"] aside{left:auto;right:8px;
+      transform:translateX(calc(100% + 16px))}
+    html[data-side="shown"] aside{transform:none}
     aside.open{transform:none}
+    html[data-side="hidden"] aside{width:min(324px,calc(100vw - 16px))}
+    #scroller,
+    html[data-side="shown"] #scroller,
+    html[data-side="hidden"] #scroller,
+    html[data-sidepos="right"][data-side="shown"] #scroller,
+    html[data-sidepos="right"][data-side="hidden"] #scroller{margin-left:0;margin-right:0}
+    .side-collapse{display:none}
     #page{padding:26px 18px 120px}
   }
 
@@ -1609,7 +1702,7 @@
   #ttsmenu{position:absolute;right:0;top:38px;width:330px;max-width:calc(100vw - 24px);
     background:var(--panel);color:var(--text);font-family:var(--ui);
     border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
-    padding:10px 10px 8px;z-index:45;text-align:left}
+    padding:10px 10px 8px;z-index:45;text-align:left;max-height:calc(100vh - 90px);overflow-y:auto}
   #ttsmenu[hidden]{display:none}
   .ttsmtitle{font-size:11px;letter-spacing:.08em;text-transform:uppercase;
     color:var(--muted);margin:0 2px 8px}
@@ -1624,6 +1717,9 @@
   .ttsspeedwrap{display:flex;align-items:center;gap:8px;max-width:220px}
   #ttsspeed{width:140px;accent-color:var(--accent)}
   #ttsspeedval{min-width:36px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+  .ttsgapwrap{display:flex;align-items:center;gap:8px;max-width:220px}
+  .ttsgap{width:110px;accent-color:var(--accent)}
+  .ttsgapval{min-width:52px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
   .ttsmhint{font-size:11px;line-height:1.35;color:var(--muted);margin:6px 2px 0}
 
   /* ---- text settings dropdown ---- */
@@ -2084,13 +2180,6 @@
         <div id="findlist" class="fpresults"></div>
       </div>
     </div>
-    <button id="sidebtn" class="ibtn" title="Hide contents and marks (S)"
-            aria-pressed="true" aria-label="Toggle side panel">
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="16" rx="2"/>
-        <path d="M9 4v16M6 8h.01M6 12h.01M6 16h.01"/>
-      </svg>
-    </button>
     <div id="textset">
       <button id="textbtn" class="ibtn" title="Text settings"
               aria-label="Text settings" aria-expanded="false"><span class="ti">T</span></button>
@@ -2130,7 +2219,25 @@
                    title="Read-aloud speed">
             <b id="ttsspeedval">1×</b>
           </span></label>
-        <div class="ttsmhint">Click a word on the page to start there. Click again to jump. Space pauses in the bar. Press [ or ] to change the speed while reading.</div>
+        <label class="setrow"><span>Sentence pause</span>
+          <span class="ttsgapwrap">
+            <input id="ttsgap-sentence" class="ttsgap" data-gap="sentence" type="range"
+                   min="0" max="2000" step="50" value="150" title="Pause after a sentence">
+            <b id="ttsgap-sentence-val" class="ttsgapval">150 ms</b>
+          </span></label>
+        <label class="setrow"><span>Dash pause</span>
+          <span class="ttsgapwrap">
+            <input id="ttsgap-dash" class="ttsgap" data-gap="dash" type="range"
+                   min="0" max="2000" step="50" value="350" title="Pause at a dash">
+            <b id="ttsgap-dash-val" class="ttsgapval">350 ms</b>
+          </span></label>
+        <label class="setrow"><span>Paragraph pause</span>
+          <span class="ttsgapwrap">
+            <input id="ttsgap-paragraph" class="ttsgap" data-gap="paragraph" type="range"
+                   min="0" max="2000" step="50" value="650" title="Pause between paragraphs">
+            <b id="ttsgap-paragraph-val" class="ttsgapval">650 ms</b>
+          </span></label>
+        <div class="ttsmhint">Click a word on the page to start there. Click again to jump. Space pauses or continues. Press [ or ] to change the speed while reading.</div>
       </div>
     </div>
     <button id="autobtn" title="Auto-scroll this page (A)" aria-label="Auto-scroll"
@@ -2259,7 +2366,12 @@
         <button id="helpbtn" class="ibtn" title="Help — features and keyboard shortcuts"
             aria-label="Help">?</button>
     <button id="pinbarbtn" class="ibtn" title="Pin the menu bar (keep it visible)"
-            aria-pressed="false" aria-label="Pin menu bar">📌</button>
+            aria-pressed="false" aria-label="Pin menu bar">
+      <svg viewBox="0 0 512 512" aria-hidden="true" focusable="false">
+        <path d="M59.1,236.3h393.8c0,0-19.7-98.5-98.5-98.5V59.1L413.5,0H98.5l59.1,59.1v78.8C78.8,137.8,59.1,236.3,59.1,236.3z M256,512
+          l39.4-256h-78.8L256,512z"/>
+      </svg>
+    </button>
     <!-- MoonReader sync is parked for the moment: the dialog and its import
          code are still below, only this menu entry is gone. Putting the line
          back is all it takes to restore it. -->
@@ -2318,50 +2430,81 @@
 <div class="shell">
   <div id="sidehover" hidden aria-hidden="true"></div>
   <aside id="side">
+    <button id="sidecollapse" class="side-collapse" type="button"
+            title="Collapse side panel" aria-label="Collapse side panel"
+            aria-controls="side" aria-expanded="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 5l-7 7 7 7"/></svg>
+    </button>
     <div class="tabs">
+      <div class="sidebrand" aria-hidden="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 6c-2-1.2-4.5-1.7-8-1.5v13c3.5-.2 6 .3 8 1.5 2-1.2 4.5-1.7 8-1.5v-13c-3.5-.2-6 .3-8 1.5z"/>
+          <path d="M12 6v13"/></svg>
+      </div>
       <button id="sidepin" class="pinbtn" title="Pin side panel"
               aria-pressed="false" aria-label="Pin side panel">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M16 3l-4 4-2 8 8-2 4-4-6-6z"/>
-          <path d="M10 15l-7 7"/></svg>
+          <path fill-rule="evenodd" clip-rule="evenodd" d="M12.9511 8.59515L12.5875 8.23781C11.069 6.7455 10.3098 5.99934 9.48673 6C9.21786 6.00021 8.95184 6.05411 8.70481 6.15843C7.94859 6.47775 7.55155 7.45818 6.75747 9.41903L6.70001 9.56094C6.47489 10.1168 6.36233 10.3948 6.18157 10.619C6.04444 10.7891 5.87938 10.9356 5.6932 11.0523C5.44779 11.2061 5.15496 11.2878 4.5693 11.4511C3.66115 11.7045 3.20707 11.8311 3.00555 12.1012C2.8558 12.302 2.7898 12.5514 2.82108 12.7984C2.86316 13.1307 3.19693 13.4588 3.86446 14.1148L4.88148 15.1143L5.92632 16.1412L5.94409 16.1586L6.97115 17.168C7.63868 17.8241 7.97244 18.1521 8.31063 18.1934C8.56197 18.2242 8.81575 18.1593 9.02 18.0121C9.29483 17.8141 9.42371 17.3678 9.68146 16.4753C9.84768 15.8997 9.9308 15.6119 10.0873 15.3708C10.2061 15.1878 10.3551 15.0256 10.5282 14.8908C10.7563 14.7132 11.0391 14.6025 11.6048 14.3813L11.7492 14.3248C13.7444 13.5444 14.742 13.1542 15.0669 12.411C15.173 12.1682 15.2279 11.9068 15.2281 11.6425C15.2287 10.8336 14.4695 10.0875 12.9511 8.59515Z" fill="currentColor"/>
+          <path opacity="0.5" d="M3.2706 18.7857L5.94386 16.1586L5.92608 16.1411L4.88125 15.1143L2.218 17.7512C1.92733 18.0369 1.92733 18.5 2.218 18.7857C2.50867 19.0714 2.97993 19.0714 3.2706 18.7857Z" fill="currentColor"/>
+          <g opacity="0.5">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M22.0003 8.37699C22.0003 8.78098 21.667 9.10848 21.256 9.10848H16.294C15.8829 9.10848 15.5497 8.78098 15.5497 8.37699C15.5497 7.97301 15.8829 7.64551 16.294 7.64551H21.256C21.667 7.64551 22.0003 7.97301 22.0003 8.37699Z" fill="currentColor"/>
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M22.0003 12.7659C22.0003 13.1699 21.667 13.4974 21.256 13.4974H17.2864C16.8753 13.4974 16.5421 13.1699 16.5421 12.7659C16.5421 12.3619 16.8753 12.0344 17.2864 12.0344H21.256C21.667 12.0344 22.0003 12.3619 22.0003 12.7659Z" fill="currentColor"/>
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M22.0003 17.1548C22.0003 17.5588 21.667 17.8863 21.256 17.8863H12.3244C11.9133 17.8863 11.5801 17.5588 11.5801 17.1548C11.5801 16.7508 11.9133 16.4234 12.3244 16.4234H21.256C21.667 16.4234 22.0003 16.7508 22.0003 17.1548Z" fill="currentColor"/>
+          </g>
+        </svg>
       </button>
-      <div class="tabmark" id="tabmark" aria-hidden="true"></div>
-            <button data-tab="toc" class="on" title="Contents" aria-label="Contents">
+            <button data-tab="toc" data-label="Contents" class="on" title="Contents" aria-label="Contents">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M4 6h.01M4 12h.01M4 18h.01M8 6h12M8 12h12M8 18h12"/></svg>
+        <span id="toccount" hidden></span>
       </button>
-      <button data-tab="search" title="Search results" aria-label="Search results">
+      <button data-tab="search" data-label="Search results" title="Search results" aria-label="Search results">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
         <span id="searchcount"></span>
       </button>
-      <button data-tab="marks" title="Marks and notes"
+      <button data-tab="marks" data-label="Marks and notes" title="Marks and notes"
               aria-label="Marks and notes">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 20l4-1 10-10-3-3L5 16z"/>
-          <path d="M14 6l3 3"/></svg>
+          <path d="M9 11l-6 6v3h9l3-3"/>
+          <path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4z"/>
+        </svg>
         <span id="markcount"></span>
       </button>
-      <button data-tab="folds" title="Folds" aria-label="Folds">
+      <button data-tab="folds" data-label="Folds" title="Folds" aria-label="Folds">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M7 4h10a1 1 0 011 1v15l-6-4-6 4V5a1 1 0 011-1z"/></svg>
         <span id="foldcount"></span>
       </button>
-      <button data-tab="cards" title="Flashcards" aria-label="Flashcards">
+      <button data-tab="cards" data-label="Flashcards" title="Flashcards" aria-label="Flashcards">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="3" y="7" width="14" height="14" rx="2"/>
-          <path d="M7 4h11a2 2 0 012 2v11"/></svg>
+          <g transform="rotate(10 14.5 12)">
+            <rect x="8" y="4" width="12" height="16" rx="2"/>
+          </g>
+          <g transform="rotate(-10 10 12)">
+            <rect x="4" y="4" width="12" height="16" rx="2"/>
+            <path d="M10.5 7.5L7.8 12h3.1l-1.2 4 4.5-5h-3.1z"/>
+          </g>
+        </svg>
         <span id="cardcount"></span>
       </button>
-      <button data-tab="vocab" title="Vocabulary" aria-label="Vocabulary">
+      <button data-tab="vocab" data-label="Vocabulary" title="Vocabulary" aria-label="Vocabulary">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M12 6c-2-1.2-4.5-1.7-8-1.5v13c3.5-.2 6 .3 8 1.5 2-1.2 4.5-1.7 8-1.5v-13c-3.5-.2-6 .3-8 1.5z"/>
-          <path d="M12 6v13"/></svg>
+          <rect x="4" y="4" width="16" height="16" rx="2"/>
+          <path d="M8 16l3-8 3 8"/>
+          <path d="M9.2 13.5h3.6"/>
+          <path d="M15 9h2.5M15 12h2.5"/>
+        </svg>
         <span id="vocabcount"></span>
       </button>
-      <button data-tab="summary" title="Summary notebook" aria-label="Summary notebook">
+      <button data-tab="summary" data-label="Summary notebook" title="Summary notebook" aria-label="Summary notebook">
         <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 3h9l4 4v14H6z"/><path d="M9 9h7M9 13h7M9 17h4"/></svg>
+          <path d="M6 3h8l4 4v14H6z"/>
+          <path d="M14 3v4h4"/>
+          <path d="M9 10h6M9 13h4"/>
+          <path d="M9 18v-2M12 18v-3M15 18v-1.5"/>
+        </svg>
         <span id="sumcount"></span>
       </button>
     </div>
@@ -2507,10 +2650,10 @@
 </div>
 
 <div id="status">
-  <button id="foldinfo" class="fchip" hidden></button>
   <button id="sessionchip" class="fchip" hidden title="Reading session"></button>
   <span class="mid" id="stpage"></span>
   <i id="sfill"></i>
+  <div id="progmarks" aria-hidden="true"></div>
   <span id="sttime"></span>
 </div>
 <div id="veil"></div>
@@ -2579,6 +2722,17 @@
     </div>
     <p class="hint">The word on the front, its meaning on the back · Space to flip · 1/A Again · 2/H Hard · 3/G Good</p>
     <div class="lfoot">
+      <button id="vlisten" type="button" title="Hear the current word" aria-label="Listen to the current word">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2.2" y="9" width="1.6" height="6" rx=".8"/>
+          <rect x="5.2" y="6" width="1.6" height="12" rx=".8"/>
+          <rect x="8.2" y="3" width="1.6" height="18" rx=".8"/>
+          <rect x="11.2" y="7" width="1.6" height="10" rx=".8"/>
+          <rect x="14.2" y="5" width="1.6" height="14" rx=".8"/>
+          <rect x="17.2" y="8" width="1.6" height="8" rx=".8"/>
+          <rect x="20.2" y="10" width="1.6" height="4" rx=".8"/>
+        </svg>
+      </button>
       <button id="vagain" title="Forgot it — review again soon">Again</button>
       <button id="vhard" title="Remembered with effort">Hard</button>
       <button id="vgood" title="Remembered easily">Good</button>
@@ -2750,7 +2904,7 @@
             <tr><td><kbd>↑</kbd> / <kbd>↓</kbd></td><td>Previous / next chapter (one-chapter book or PDF page view: previous / next page)</td></tr>
             <tr><td><kbd>Page Up</kbd> / <kbd>Page Down</kbd></td><td>Previous / next page</td></tr>
             <tr><td><kbd>Home</kbd> / <kbd>End</kbd></td><td>First / last chapter (PDF page view: first / last page)</td></tr>
-            <tr><td><kbd>Space</kbd></td><td>Next page (when no text is selected)</td></tr>
+            <tr><td><kbd>Space</kbd></td><td>Next page (pauses read aloud while it is on)</td></tr>
             <tr><td><kbd>A</kbd></td><td>Toggle auto-scroll</td></tr>
             <tr><td><kbd>L</kbd></td><td>Toggle read aloud (text to speech)</td></tr>
             <tr><td><kbd>[</kbd> / <kbd>]</kbd></td><td>Read aloud slower / faster by 0.05× (0.5× to 2×; in focus mode these set the auto-read pace)</td></tr>
@@ -2915,7 +3069,7 @@
               it while reading.</li>
             <li>The spoken word is highlighted and the page follows it. The
               cassette bar at the bottom has <b>⏸ / ▶</b> and <b>✕</b> stop.
-              <kbd>Space</kbd> pauses from the bar. <kbd>Esc</kbd> stops.</li>
+              <kbd>Space</kbd> pauses or continues. <kbd>Esc</kbd> stops.</li>
             <li><kbd>[</kbd> and <kbd>]</kbd> lower or raise the speed by
               0.05× while reading.</li>
             <li>Edge, Kokoro, Piper and Azure need the optional TTS packages
@@ -3218,6 +3372,12 @@
   // Reload, so a change never reloads the page mid-read.
   (function () {
     if (!("serviceWorker" in navigator)) return;
+    let reloading = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (reloading) { reloading = false; location.reload(); return; }
+      const old = document.getElementById("swUpdate");
+      if (old) old.remove();
+    });
     function showUpdate(reg) {
       if (document.getElementById("swUpdate")) return;
       const box = document.createElement("div");
@@ -3235,8 +3395,13 @@
       btn.style.cssText = "padding:4px 10px;border-radius:7px;border:0;cursor:pointer;" +
         "background:#f9fafb;color:#1f2937;font:600 12px system-ui,sans-serif";
       btn.addEventListener("click", () => {
-        if (reg && reg.waiting) reg.waiting.postMessage({ type: "SKIP_WAITING" });
-        location.reload();
+        if (reg && reg.waiting) {
+          reloading = true;
+          reg.waiting.postMessage({ type: "SKIP_WAITING" });
+          setTimeout(() => { if (reloading) { reloading = false; location.reload(); } }, 2500);
+        } else {
+          location.reload();
+        }
       });
       const later = document.createElement("button");
       later.type = "button";
