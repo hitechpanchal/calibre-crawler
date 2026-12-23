@@ -1841,3 +1841,12 @@ Last checked: 2026-12-01.
 | Cache bump | done | `sw.js` at `cc-shell-v293` |
 | Backup before changes | done | `backups/pre-palette-20261223-150737/` |
 | Checks | passed | `node --check`, pandoc rebuilds, browser check of opening, filtering, running a tab and a setting toggle, and closing |
+
+## Batch 200 - Library fuzzy search (item 65, Phase 214)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 65 Library fuzzy search | done | `server.py` `_fuzzy_vocab()`, `_word_distance()` (swapped pair = one edit), `correct_query()`, retry in `do_search()` with `fuzzy` and `corrected` in the answer; `index.html` count line shows `no exact match, showing “…”` |
+| Cache bump | done | `sw.js` at `cc-shell-v294`; server restarted for `server.py` |
+| Backup before changes | done | `backups/pre-fuzzy-20261223-151555/` |
+| Checks | passed | `py_compile`, curl checks of typos and exact words, browser check of the count line |

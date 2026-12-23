@@ -75,6 +75,11 @@ goals here are:
   publishers, languages, formats and publish/added dates; free-text
   search with fields (`title:`, `author:`, `tag:`, `series:`,
   `pub:1960-1980`, …), `+`/`-` requirements, quoted phrases and `OR`.
+  **Typo tolerance:** when nothing matches as typed, simple query words of
+  four or more letters are corrected against title and author words (one
+  edit, or two for longer words; a swapped pair counts as one edit) and the
+  search runs again. The count line then says `no exact match, showing “…”`
+  with the corrected words.
 - **Saved searches and recent queries.** Named queries reappear as
   one-click chips. The Saved menu also lists the last eight queries you
   ran (`crawlerRecentQueries`); click one to run it again, remove it, or

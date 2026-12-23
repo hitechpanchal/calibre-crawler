@@ -181,7 +181,7 @@ Sorted by cost, cheapest first. Features we already have are not listed.
 | 62 | Reading statistics upgrade | medium | Day-by-day calendar heatmap, average daily time, reading speed in words per minute, longest streak, per-book time with merge and delete | open |
 | 63 | Proofread replacement rules | medium | Find and replace for OCR errors and TTS-only fixes; book or library scope, regex and case options | open |
 | 64 | Command palette | medium | `Ctrl+Shift+P` opens a search box for every action and setting | ✅ done (Phase 213) - `#cmdpal` overlay built by `cmdBuild()` / `cmdOpen()` in `js/reader-main.js`: a search box over 25 commands (panel tabs, settings panels, find, read aloud, auto-scroll, focus mode, help, and toggles for page theme, E-ink mode, dialogue highlight, reading ruler, auto-save words and text size); arrows / PageUp / PageDown move, Enter runs, Esc or an outside click closes |
-| 65 | Library fuzzy search | medium | Find a book even when the query has a small typo | open |
+| 65 | Library fuzzy search | medium | Find a book even when the query has a small typo | ✅ done (Phase 214) - `do_search()` retries with a corrected query when nothing matched: `_fuzzy_vocab()` counts title and author words across active libraries (5 min cache); `correct_query()` fixes simple words of 4+ letters with an edit distance of 1 (up to 5 letters) or 2 (longer), swapped pairs counted as one edit, preferring the smallest distance and the most common word; the answer carries `fuzzy` and `corrected`, and the library count line shows `no exact match, showing “…”` |
 | 66 | FB2, TXT and CBZ support | medium | Open FB2, plain text and comic archive books (we support EPUB, PDF, MOBI and AZW3) | open |
 | 67 | Vertical text for CJK | medium | Vertical text layout for Chinese and Japanese books | open |
 | 68 | Offline audio for read aloud | medium | Save the TTS audio of a chapter so it plays with no network later | open |
@@ -228,7 +228,8 @@ Readest items not planned: AI features (X-Ray, Context Dictionary, AI translator
   words with the sentence and auto-save switch), 58 (Wiktionary and Wikipedia
   cards plus `%WORD%` web searches), 59 (E-ink mode switch), 60 (quote card QR
   and shapes)   and 61 (reading status) are done. Cache is `cc-shell-v292`. Item 64 (command
-  palette, Phase 213) is done. Cache is `cc-shell-v293`. Answer collapse/expand in the flashcard and vocabulary lists added (Phase 200, Batch 186). Previous/Next icon buttons on the review cards added (Phase 201, Batch 187). Icon buttons for answers, word and review in the study headings Answers start hidden and Vocabulary panels start collapsed (Phase 203, Batch 189). added (Phase 202, Batch 188). All documentation lists the full feature set (Phase 199, Batch 185): overview, descriptions, publishing guide and ship readme.
+  palette, Phase 213) is done. Cache is `cc-shell-v293`. Item 65 (library fuzzy
+  search, Phase 214) is done. Cache is `cc-shell-v294`. Answer collapse/expand in the flashcard and vocabulary lists added (Phase 200, Batch 186). Previous/Next icon buttons on the review cards added (Phase 201, Batch 187). Icon buttons for answers, word and review in the study headings Answers start hidden and Vocabulary panels start collapsed (Phase 203, Batch 189). added (Phase 202, Batch 188). All documentation lists the full feature set (Phase 199, Batch 185): overview, descriptions, publishing guide and ship readme.
 - Next eligible needs: 42 (loading screen), 44 (virtualized list), 45 (small
   screens), 46 (sync), 47 (WebView2).
 - Item 48 note: the "who said it" speaker line is optional per quote and is

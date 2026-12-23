@@ -2162,10 +2162,137 @@ def do_search(f: dict, want_facets: bool = True) -> dict:
     result.update(total=total, books=books,
                   took_ms=round((time.time() - t0) * 1000, 1))
 
+    # Fuzzy fallback (item 65): nothing matched the words as typed, so fix small
+    # typos against the titles and author names and search again. Only a
+    # correction that finds books is used, and the answer says what it did.
+    if total == 0 and not failed and (f.get("q") or "").strip():
+        fixed = correct_query(f["q"])
+        if fixed:
+            retry = do_search(dict(f, q=fixed), want_facets=want_facets)
+            if retry.get("total", 0) > 0:
+                retry["fuzzy"] = True
+                retry["corrected"] = fixed
+                return retry
+
     if want_facets:
         result["facets"] = merge_parts(facet_parts(libs, f))
         result["took_ms"] = round((time.time() - t0) * 1000, 1)
     return result
+
+
+# --------------------------------------------------------------------------
+# fuzzy search: small typos in the free-text query (item 65)
+# --------------------------------------------------------------------------
+
+_FUZZY_WORDS: dict = {"at": 0.0, "words": {}}
+_FUZZY_TTL = 300.0
+
+
+def _fuzzy_vocab() -> dict[str, int]:
+    """Word counts from titles and author names in the active libraries."""
+    now = time.time()
+    if _FUZZY_WORDS["words"] and now - _FUZZY_WORDS["at"] < _FUZZY_TTL:
+        return _FUZZY_WORDS["words"]
+    counts: dict[str, int] = {}
+
+    def add(text) -> None:
+        for w in re.findall(r"[a-z][a-z'\u2019-]+", str(text or "").lower()):
+            w = w.strip("'\u2019-")
+            if len(w) >= 3:
+                counts[w] = counts.get(w, 0) + 1
+
+    for lib in active_libraries():
+        try:
+            con = connect(lib["path"])
+        except sqlite3.Error:
+            continue
+        try:
+            for r in con.execute("SELECT title FROM books"):
+                add(r[0])
+            for r in con.execute("SELECT name FROM authors"):
+                add(r[0])
+        except sqlite3.Error:
+            pass
+        finally:
+            con.close()
+    _FUZZY_WORDS["at"] = now
+    _FUZZY_WORDS["words"] = counts
+    return counts
+
+
+def _word_distance(a: str, b: str, limit: int) -> int:
+    """Edit distance between a and b, with a swapped pair costing one edit.
+
+    Returns limit + 1 when the distance is larger than limit (or the lengths
+    already rule it out), so the caller can skip the word.
+    """
+    if a == b:
+        return 0
+    if abs(len(a) - len(b)) > limit:
+        return limit + 1
+    n, m = len(a), len(b)
+    d = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n + 1):
+        d[i][0] = i
+    for j in range(m + 1):
+        d[0][j] = j
+    for i in range(1, n + 1):
+        row_min = m + n
+        for j in range(1, m + 1):
+            cost = 0 if a[i - 1] == b[j - 1] else 1
+            v = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost)
+            if (i > 1 and j > 1 and a[i - 1] == b[j - 2]
+                    and a[i - 2] == b[j - 1]):
+                v = min(v, d[i - 2][j - 2] + 1)   # adjacent swap
+            d[i][j] = v
+            if v < row_min:
+                row_min = v
+        if row_min > limit:
+            return limit + 1
+    return d[n][m] if d[n][m] <= limit else limit + 1
+
+
+def correct_query(q: str) -> str:
+    """Fix small typos in simple query words. Returns "" when nothing changes."""
+    words = _fuzzy_vocab()
+    if not words:
+        return ""
+    changed = False
+    out: list[str] = []
+    for tok in str(q or "").split():
+        m = re.match(r"^(\W*)([A-Za-z][A-Za-z'\u2019-]*)(\W*)$", tok)
+        if not m or len(m.group(2)) < 4:
+            out.append(tok)
+            continue
+        lead, word, tail = m.group(1), m.group(2), m.group(3)
+        low = word.lower().replace("\u2019", "'")
+        if low in words:
+            out.append(tok)
+            continue
+        limit = 1 if len(low) <= 5 else 2
+        # Prefer the smallest edit distance; within it, the most common word.
+        # A candidate at a larger distance never beats one closer in spelling.
+        cands: list[tuple[int, int, str]] = []
+        for cand, n in words.items():
+            if cand[0] != low[0] or abs(len(cand) - len(low)) > limit:
+                continue
+            dist = _word_distance(low, cand, limit)
+            if dist <= limit:
+                cands.append((dist, n, cand))
+        best, best_n, second = "", 0, 0
+        if cands:
+            min_d = min(c[0] for c in cands)
+            near = sorted(((n, cand) for dist, n, cand in cands if dist == min_d),
+                          reverse=True)
+            best_n, best = near[0]
+            second = near[1][0] if len(near) > 1 else 0
+        if best and (second == 0 or best_n >= second * 2):
+            fixed = lead + (best.capitalize() if word[0].isupper() else best) + tail
+            out.append(fixed)
+            changed = True
+        else:
+            out.append(tok)
+    return " ".join(out) if changed else ""
 
 
 def facets_only(f: dict) -> dict:

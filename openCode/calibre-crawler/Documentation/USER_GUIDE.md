@@ -63,6 +63,11 @@ an **Update ready — Reload** prompt.
 - Use field words to narrow the search: `title:`, `author:`, `tag:`,
   `series:`, `pub:1960-1980`, `lang:`, `format:`. Use `+` to require a word,
   `-` to exclude it, quotes for a phrase and `OR` for alternatives.
+- **Small typos still find books.** If nothing matches as typed, a word of four
+  or more letters is checked against the title and author words in your
+  libraries: one wrong, missing or extra letter (two for longer words) or a
+  swapped pair is fixed and the search runs again. The count line then reads
+  `no exact match, showing “…”` with the corrected words.
 - Filter chips under the search box filter by author, series, tag, publisher,
   language, format and date. Combine chips with the search text.
 - **Saved** stores a search with a name. The same menu lists recent queries

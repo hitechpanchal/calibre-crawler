@@ -327,7 +327,12 @@ series, tags, publishers, languages, formats and publish/added dates;
 free-text search with fields (<code>title:</code>, <code>author:</code>,
 <code>tag:</code>, <code>series:</code>, <code>pub:1960-1980</code>, …),
 <code>+</code>/<code>-</code> requirements, quoted phrases and
-<code>OR</code>.</p></li>
+<code>OR</code>. <strong>Typo tolerance:</strong> when nothing matches
+as typed, simple query words of four or more letters are corrected
+against title and author words (one edit, or two for longer words; a
+swapped pair counts as one edit) and the search runs again. The count
+line then says <code>no exact match, showing “…”</code> with the
+corrected words.</p></li>
 <li><p><strong>Saved searches and recent queries.</strong> Named queries
 reappear as one-click chips. The Saved menu also lists the last eight
 queries you ran (<code>crawlerRecentQueries</code>); click one to run it

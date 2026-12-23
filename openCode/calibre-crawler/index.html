@@ -2321,7 +2321,9 @@ const APP_THEMES = {
       if (data.facets) { state.facets = data.facets; renderFacets(); }
       renderRows(data.books, reset);
       $("counts").innerHTML = `${num(data.total)} <b>book${data.total === 1 ? "" : "s"}</b>`
-        + (data.total ? ` · ${data.took_ms} ms` : "");
+        + (data.total ? ` · ${data.took_ms} ms` : "")
+        + (data.fuzzy && data.corrected
+          ? ` · no exact match, showing “${esc(data.corrected)}”` : "");
     } catch (err) {
       if (err.name === "AbortError") return;
       if (gen !== searchGen) return;
