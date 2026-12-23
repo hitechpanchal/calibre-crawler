@@ -35,6 +35,22 @@ Abandoned), shelves, library review, statistics and typo-tolerant search.
 
 ![Library page](Documentation/screenshots/git/library.png)
 
+### Covers view — a grid of covers with title, author and progress
+
+Switch between **List**, **Covers** and **Mosaic** in one click. Search,
+filter, sort, shelves and paging work in every view, and a click selects a
+book to show its details.
+
+![Covers view](Documentation/screenshots/git/covers.png)
+
+### Statistics — “Library at a glance”
+
+Totals for books, authors, series, tags, publishers and languages; formats,
+ratings, books by decade and counts by library, read straight from your
+Calibre databases.
+
+![Library statistics](Documentation/screenshots/git/stats.png)
+
 ### Reader — paged EPUB with contents, themes and quick actions
 
 Paged or continuous flow, one to three columns, reader feels and themes,
@@ -237,12 +253,12 @@ node tools/shoot_readme.cjs
 ```
 
 The script starts Chrome, Edge, Brave or Chromium headless with a throwaway
-profile, picks a book from your library and writes the five PNGs into
-`Documentation/screenshots/git/` (`library.png`, `reader.png`, `lookup.png`,
-`palette.png`, `quote-card.png`). It does not change your settings or reader
-state. It needs Node 22 or newer and internet for the Wiktionary/Wikipedia
-cards (or a warm server cache). Options: `--url`, `--chrome <path>`,
-`--out <dir>`.
+profile, picks books from your library and writes the seven PNGs into
+`Documentation/screenshots/git/` (`library.png`, `covers.png`, `stats.png`,
+`reader.png`, `lookup.png`, `palette.png`, `quote-card.png`). It does not
+change your settings, saved UI state or reader state. It needs Node 22 or
+newer and internet for the Wiktionary/Wikipedia cards (or a warm server
+cache). Options: `--url`, `--chrome <path>`, `--out <dir>`.
 
 Ideas that need no deep knowledge of the code: new Help text, more contrast
 checks, small missing-feature reports with a screenshot, and tests in

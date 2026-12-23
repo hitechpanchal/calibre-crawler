@@ -6,10 +6,12 @@
 //
 // What it does: finds Chrome, Edge, Brave or Chromium, starts it headless with a
 // throwaway profile (so your own settings and state are not touched), opens the
-// running app at 1440 x 900 and saves five PNGs:
+// running app at 1440 x 900 and saves seven PNGs:
 //
-//   library.png     library page with a book selected (details panel)
-//   reader.png      reader on the first EPUB book found
+//   library.png     library page with a book selected (details panel, Status row)
+//   covers.png      Covers view (grid of covers with title, author and progress)
+//   stats.png       Statistics overlay ("Library at a glance")
+//   reader.png      reader on the first EPUB book with real prose
 //   lookup.png      dictionary popup with the Wiktionary and Wikipedia cards
 //   palette.png     command palette (Ctrl+Shift+P)
 //   quote-card.png  quote card maker on Wide 16:9 with the QR code
@@ -156,6 +158,18 @@ async function openPage(port, url, disableAutoSave) {
   await c.send('Emulation.setDeviceMetricsOverride', {
     width: WIDTH, height: HEIGHT, deviceScaleFactor: 1, mobile: false,
   });
+  // Keep the throwaway browser from writing the app's saved UI state back to
+  // the server: view switches, panel toggles and the like stay in this run.
+  await c.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "(function(){var isUi=function(u){return /\\/api\\/ui(?:\\?|$)/.test(String(u||''));};" +
+      "var orig=window.fetch;window.fetch=function(input,init){" +
+      "try{var u=typeof input==='string'?input:(input&&input.url)||'';" +
+      "var m=((init&&init.method)||'GET').toUpperCase();" +
+      "if(isUi(u)&&m!=='GET'){return Promise.resolve(new Response('{}',{status:200,headers:{'Content-Type':'application/json'}}));}}" +
+      "catch(e){}return orig.apply(this,arguments);};" +
+      "if(navigator.sendBeacon){var sb=navigator.sendBeacon.bind(navigator);" +
+      "navigator.sendBeacon=function(u,d){if(isUi(u))return true;return sb(u,d);};}})();",
+  });
   if (disableAutoSave) {
     // Fresh profile only: keep dictionary lookups out of the reader's own state.
     await c.send('Page.addScriptToEvaluateOnNewDocument', {
@@ -273,6 +287,39 @@ async function main() {
       await closePage(port, page);
     }
 
+    // 1b. Covers view, then the Statistics overlay on a fresh library page
+    // (nothing selected, so the whole grid is in view).
+    {
+      const page = await openPage(port, BASE + '/', false);
+      await waitFor(page.c, "document.querySelectorAll('#rows .row, #rows .covercard').length > 0");
+      await sleep(600);
+      await evaluate(page.c, `(async()=>{
+        const b=document.querySelector('[data-booksview="grid"]');
+        if(b) b.click();
+        await new Promise(r=>setTimeout(r,1600));\r
+        return document.querySelectorAll('#rows .covercard').length; })()`);
+      // Wait for a few cover images so the grid is not a set of empty frames.
+      await waitFor(page.c,
+        "[...document.querySelectorAll('#rows .covercard img')].filter(i=>i.complete && i.naturalWidth>0).length >= 6", 12000);
+      await sleep(700);
+      await shot(page.c, 'covers.png');
+      await evaluate(page.c, "(()=>{ const b=document.getElementById('statsBtn'); if(b) b.click(); return true; })()");
+      // The totals scan every library, so wait until the note stops saying
+      // "Reading the libraries…" (or shows an error) before the shot.
+      const statsOk = await waitFor(page.c, `(()=>{
+        const s=document.getElementById('stats');
+        const n=document.getElementById('statsNote');
+        const b=document.getElementById('statsBody');
+        if(!s || s.style.display === 'none' || !n) return false;
+        const note=(n.textContent||'').trim();
+        return note !== 'Reading the libraries…' &&
+          ((b && b.innerText.trim().length > 40) || !/across/.test(note)); })()`, 30000);
+      if (!statsOk) console.warn('  note: the Statistics card did not fill in time');
+      await sleep(500);
+      await shot(page.c, 'stats.png');
+      await closePage(port, page);
+    }
+
     // 2-5. Reader, then lookup popup, palette and quote card on the same page.
     // The first chapter of an EPUB can be a cover, a title page or a table of
     // contents, so the page is turned on (ArrowDown) until a chapter with real
@@ -381,7 +428,7 @@ async function main() {
       return true; })()`);
     await shot(page.c, 'quote-card.png');
     await closePage(port, page);
-    console.log('Done: 5 screenshots refreshed.');
+    console.log('Done: 7 screenshots refreshed.');
   } finally {
     await stop();
   }

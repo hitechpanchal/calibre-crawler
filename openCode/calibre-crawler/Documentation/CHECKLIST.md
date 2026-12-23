@@ -1869,3 +1869,14 @@ Last checked: 2026-12-01.
 | Docs for the script | done | `README.md` (structure row + "Refresh the README screenshots"), `CONTRIBUTING.md`, `BUILD_LOG.md`, `CHECKLIST.md`, both `done by Beam.md` |
 | Backup before changes | done | `backups/pre-shotscript-20261223-155506/` |
 | Checks | passed | `node --check tools/shoot_readme.cjs`, three script runs, image sizes and two spot-checked views |
+
+## Batch 203 - Covers view and Statistics screenshots (Phase 217)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Covers view screenshot | done | `tools/shoot_readme.cjs` clicks `[data-booksview="grid"]` on a fresh library page and saves `covers.png` after the cover images load |
+| Statistics screenshot (Status row is in `library.png`) | done | clicks `#statsBtn` and waits for the totals card, then saves `stats.png` |
+| Same clean headless setup, no saved-state side effects | done | throwaway profile kept; a new page script blocks non-GET writes to `/api/ui` (`fetch` and `sendBeacon`); saved `library.booksView` was restored to `list` after the earlier run changed it |
+| README and docs | done | Covers view and Statistics sections added; "Refresh the README screenshots" lists seven PNGs; `BUILD_LOG.md` Phase 217, `CHECKLIST.md`, both `done by Beam.md` |
+| Backup before changes | done | `backups/pre-shotscript2-20261223-160640/` |
+| Checks | passed | `node --check`, script run to completion (no warnings), `ui-state.json` `booksView` still `list`, viewed `library.png`, `covers.png`, `stats.png`, all 1440 x 900 |

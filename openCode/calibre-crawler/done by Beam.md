@@ -130,3 +130,5 @@
 2026-12-23 15:45 - GitHub README rewritten (Phase 215): shows the full library, reader, study, read-aloud and offline feature set, with five new screenshots in Documentation/screenshots/git (library, reader, dictionary cards, command palette, quote card maker), project structure and contributing steps. No cache change.
 
 2026-12-23 15:58 - tools/shoot_readme.cjs added (Phase 216): regenerates the five README screenshots in Documentation/screenshots/git with headless Chrome/Edge on a throwaway profile (Node 22+, no packages; --url, --chrome, --out). README and CONTRIBUTING describe it. Screenshots refreshed. No cache change.
+
+2026-12-23 16:15 - Two more README screenshots added to tools/shoot_readme.cjs (Phase 217): Covers view (covers.png) and Statistics, Library at a glance (stats.png); the Status row is in library.png. The script now blocks URL /api/ui writes from the throwaway browser so view switches are not saved to ui-state.json, and the saved view was restored to List. Seven screenshots refreshed. No cache change.
