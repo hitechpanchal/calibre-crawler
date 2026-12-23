@@ -1562,8 +1562,8 @@
   #zetteldlg .sheet .acts button{padding:6px 12px;border-radius:8px;
     font:500 12px var(--ui)}
 
-  /* Rail icon for Zettelkasten: a calm serif Z. */
-  .zrail{font:600 15px var(--serif);color:var(--text);line-height:1}
+  /* Rail icon for Zettelkasten: theme-coloured Z from svgrepo. */
+  .tabs button svg.zrail{width:21px;height:21px;fill:currentColor;stroke:none}
 
   /* ---- Help overlay ---- */
   #helpmodal .sheet{width:min(920px,95vw);max-height:88vh;overflow:auto;padding:0}
@@ -2748,7 +2748,9 @@
         <span id="quotecount"></span>
       </button>
       <button data-tab="zettel" data-label="Zettelkasten" title="Zettelkasten notes" aria-label="Zettelkasten">
-        <span class="zrail">Z</span>
+        <svg class="zrail" viewBox="0 0 1024 1024" aria-hidden="true">
+          <path d="M685.4656 204.8a71.68 71.68 0 0 1 56.2176 116.1216L519.3728 601.7024c-30.72 38.7072-46.08 58.0608-40.3456 74.0352a30.72 30.72 0 0 0 2.9696 6.144c9.0112 14.336 33.792 14.336 83.1488 14.336H696.32A61.44 61.44 0 0 1 696.32 819.2H338.6368a71.68 71.68 0 0 1-56.2176-116.224L504.832 422.1952c30.72-38.7072 46.08-58.0608 40.3456-74.0352a30.72 30.72 0 0 0-2.9696-6.144c-9.0112-14.336-33.792-14.336-83.1488-14.336H327.68a61.44 61.44 0 0 1 0-122.88h357.7856z"/>
+        </svg>
         <span id="zettelcount"></span>
       </button>
     </div>
