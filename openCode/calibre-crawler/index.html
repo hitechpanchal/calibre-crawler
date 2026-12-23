@@ -2254,6 +2254,20 @@ const APP_THEMES = {
     }
   }
 
+  // Reading status (item 61): Reading, Complete or Abandoned, in status.json.
+  async function setStatus(key, status) {
+    if (!key) return;
+    try {
+      const r = await post("/api/reading", { key, status: status || "" });
+      const st = r.status || "";
+      toast(st ? "marked " + st : "status cleared");
+      if (state.selected === key) selectBook(key);
+      await runSearch(true);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
   async function markAllUnread() {
     const n = state.total;
     if (!n) return;
@@ -2829,6 +2843,13 @@ const APP_THEMES = {
       ? `${Math.round(b.progress * 100)}% read` + (b.lastread
           ? ` · last opened ${new Date(b.lastread * 1000).toLocaleDateString()}` : "")
       : "";
+    const stNow = b.status || "";
+    const statusBtns = [["reading", "Reading"], ["complete", "Complete"],
+                        ["abandoned", "Abandoned"]].map(([id, label]) =>
+      `<button class="ghost statusbtn${stNow === id ? " on" : ""}" data-status="${stNow === id ? "" : id}"
+        data-key="${esc(b.key)}" aria-pressed="${stNow === id ? "true" : "false"}"
+        title="${stNow === id ? "Clear this status" : "Mark this book " + label}">${label}</button>`).join("");
+    const statusRow = `<dt>Status</dt><dd class="shelfbtns">${statusBtns}</dd>`;
     const inReadingStrip = (state.readingBooks || []).some((x) => x.key === b.key);
     const readingRow = inReadingStrip
       ? `<dt>Reading</dt><dd>in continue reading
@@ -2900,6 +2921,7 @@ const APP_THEMES = {
               title="Add to or remove from To be read">${inShelf("tbr", b.key) ? "✓" : "+"} To be read</button>
           </dd>
           ${readingRow}
+          ${statusRow}
           <dt>Library</dt><dd>${esc(b.libname)}</dd>
           ${ids ? `<dt>IDs</dt><dd>${ids}</dd>` : ""}
         </dl>
@@ -3626,7 +3648,7 @@ const APP_THEMES = {
       $("recordMenu").hidden = true;
     }
     if (!e.target.closest("#openMenu") && !e.target.closest("[data-open]")) closeOpenMenu();
-    const t = e.target.closest("[data-open],[data-reader],[data-notebook],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-recent],[data-recentdel],[data-unread],[data-unread-all],[data-shelf],[data-select],[data-strip-toggle],#recentClear");
+    const t = e.target.closest("[data-open],[data-reader],[data-notebook],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-recent],[data-recentdel],[data-unread],[data-unread-all],[data-status],[data-shelf],[data-select],[data-strip-toggle],#recentClear");
     if (!t) return;
     // Declared before any branch that needs it: a const further down would be
     // unreachable from here (and took the Reader button down with it).
@@ -3687,6 +3709,12 @@ const APP_THEMES = {
     if (t.dataset.unread !== undefined) {
       e.preventDefault(); e.stopPropagation();
       setUnread(t.dataset.key || (row && row.dataset.key), t.dataset.unread === "1");
+      return;
+    }
+    if (t.dataset.status !== undefined) {
+      e.preventDefault(); e.stopPropagation();
+      setStatus(t.dataset.key || (row && row.dataset.key) || state.selected,
+        t.dataset.status);
       return;
     }
     if (t.dataset.removeReading !== undefined) {

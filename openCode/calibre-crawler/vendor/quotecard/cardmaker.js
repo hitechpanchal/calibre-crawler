@@ -61,7 +61,7 @@
     { id: 'reverse', label: 'Reverse case' }
   ];
   var HEX = /^#[0-9a-f]{6}$/i;
-  var prefs = { style: 'panel', format: 'landscape', font: 'cormorant', mime: 'image/jpeg', align: 'left', mark: 'double', nudge: 0, case: 'original', ink: '', bg: '', border: 8, borderOn: false, borderInk: '', borderInset: 16, spine: '', spineW: SPINE_DEFAULT };
+  var prefs = { style: 'panel', format: 'landscape', font: 'cormorant', mime: 'image/jpeg', align: 'left', mark: 'double', nudge: 0, case: 'original', ink: '', bg: '', border: 8, borderOn: false, borderInk: '', borderInset: 16, spine: '', spineW: SPINE_DEFAULT, qr: true };
   try {
     var saved = JSON.parse(window.localStorage.getItem(STORE_KEY) || '{}');
     for (var k in prefs) {
@@ -78,6 +78,7 @@
     if (saved && typeof saved.borderOn === 'boolean') prefs.borderOn = saved.borderOn;
     else if (saved && typeof saved.border === 'number') prefs.borderOn = saved.border > 0;
     if (saved && typeof saved.spineW === 'number') prefs.spineW = saved.spineW;
+    if (saved && typeof saved.qr === 'boolean') prefs.qr = saved.qr;
   } catch (e) { /* private mode, or a value someone edited by hand */ }
   // An older card stored a percentage (95-105). Its step was too fine to be worth
   // carrying over, so those readers start again from the card's own size.
@@ -129,6 +130,7 @@
   var canvas, ctx, status, shareBtn, downloadBtn, fontSelect, mimeNote;
   var scaleDown, scaleUp, scaleOut, scaleHint, markBox;
   var inkInput, bgInput, spineInput, borderColorInput, borderOnInput;
+  var qrBox;
   var autoColors = { ink: '#1B1710', bg: '#F7F1E5', spine: '#7A6448', border: '#1B1710' };
   var borderOut, insetOut, borderDown, borderUp, insetDown, insetUp;
   var typeEdgeSet, spineOut, spineDown, spineUp;
@@ -297,6 +299,12 @@
               el('span', { text: 'Double quotation mark' })
             ])
           ]),
+          el('div', { class: 'qm-field' }, [
+            qrBox = el('label', { class: 'qm-check' }, [
+              el('input', { type: 'checkbox', id: 'qm-qr' }),
+              el('span', { text: 'QR link to the site' })
+            ])
+          ]),
           el('fieldset', { class: 'qm-set' }, [el('legend', { text: 'File' }), el('div', { class: 'qm-chips' }, mimeBtns)]),
           el('div', { class: 'qm-actions' }, [downloadBtn, shareBtn]),
           status
@@ -375,6 +383,10 @@
       prefs.mark = ev.target.checked ? 'double' : 'single';
       redraw();
     });
+    qrBox.querySelector('input').addEventListener('change', function (ev) {
+      prefs.qr = ev.target.checked;
+      redraw();
+    });
     fontSelect.addEventListener('change', function () { prefs.font = fontSelect.value; redraw(); });
     scaleDown.addEventListener('click', function () { stepScale(-1); });
     scaleUp.addEventListener('click', function () { stepScale(1); });
@@ -414,6 +426,13 @@
     });
     fontSelect.value = prefs.font;
     if (markBox) markBox.querySelector('input').checked = prefs.mark === 'double';
+    if (qrBox) {
+      var qrIn = qrBox.querySelector('input');
+      qrIn.checked = prefs.qr !== false;
+      qrIn.disabled = !(current && current.url) || !window.qrcode;
+      qrBox.title = !window.qrcode ? 'QR library not loaded'
+        : !(current && current.url) ? 'This quote has no web link to encode' : '';
+    }
     inkInput.value = prefs.ink || autoColors.ink;
     bgInput.value = prefs.bg || autoColors.bg;
     scaleOut.textContent = (prefs.nudge > 0 ? '+' : prefs.nudge < 0 ? '\u2212' : '') + Math.abs(prefs.nudge) + ' px';
@@ -568,6 +587,9 @@
         spine: prefs.spine || undefined,
         spineW: prefs.spineW
       });
+      // Item 60: a scannable QR plate in the bottom-right corner, in the card's
+      // own colours when the quote carries a site link.
+      if (prefs.qr !== false && current.url) drawQR(ctx, current.url, fmt.W, fmt.H);
       // Remember what "automatic" resolved to, so switching a picker back to
       // it does not jump to an unrelated colour.
       if (result.inkHex) autoColors.ink = result.inkHex;
@@ -642,6 +664,68 @@
         if (!err || err.name !== 'AbortError') status.textContent = 'Sharing failed — use Download instead.';
       });
     });
+  }
+
+  // QR link (item 60). qrcode-generator (MIT) gives the module grid; the plate
+  // behind it stays white with black modules so every phone can scan it, on
+  // any card colour. A bare domain such as the site's own gets https://.
+  function qrText(url) {
+    var s = String(url || '').trim();
+    if (!s) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) s = 'https://' + s.replace(/^\/+/, '');
+    return s.slice(0, 300);
+  }
+  function drawQR(g, url, W, H) {
+    var text = qrText(url);
+    if (!text || !window.qrcode) return;
+    var qr = null;
+    try {
+      // typeNumber 0 is auto in qrcode-generator 1.4; fall back to a fixed size
+      // for an older copy that does not know it.
+      try { qr = window.qrcode(0, 'L'); qr.addData(text); qr.make(); }
+      catch (e1) {
+        for (var t = 2; t <= 10 && !qr; t++) {
+          try {
+            var q2 = window.qrcode(t, 'L');
+            q2.addData(text);
+            q2.make();
+            qr = q2;
+          } catch (e2) { qr = null; }
+        }
+      }
+    } catch (e) { qr = null; }
+    if (!qr) return;
+    var n = qr.getModuleCount();
+    var pad = 4;                       // quiet zone, in modules
+    var total = n + pad * 2;
+    var cell = Math.max(2, Math.floor(Math.min(W, H) * 0.155 / total));
+    var full = cell * total;
+    var margin = Math.round(Math.min(W, H) * 0.045);
+    var x = W - margin - full;
+    var y = H - margin - full;
+    var r = Math.round(cell * 2.4);
+    g.save();
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + full, y, x + full, y + full, r);
+    g.arcTo(x + full, y + full, x, y + full, r);
+    g.arcTo(x, y + full, x, y, r);
+    g.arcTo(x, y, x + full, y, r);
+    g.closePath();
+    g.fillStyle = '#FFFFFF';
+    g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.22)';
+    g.lineWidth = Math.max(1, Math.round(cell * 0.4));
+    g.stroke();
+    g.fillStyle = '#000000';
+    for (var row = 0; row < n; row++) {
+      for (var col = 0; col < n; col++) {
+        if (qr.isDark(row, col)) {
+          g.fillRect(x + (col + pad) * cell, y + (row + pad) * cell, cell, cell);
+        }
+      }
+    }
+    g.restore();
   }
 
   function open(opts) {

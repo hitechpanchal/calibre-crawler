@@ -1430,9 +1430,12 @@
 
   /* Custom CSS box in the Text settings panel. */
   .customcssrow{display:flex;flex-direction:column;gap:6px;margin:6px 0}
-  #customcss{width:100%;box-sizing:border-box;min-height:76px;padding:6px 8px;
+  #customcss,#websearches{width:100%;box-sizing:border-box;min-height:76px;padding:6px 8px;
     border:1px solid var(--line);border-radius:8px;background:var(--panel2);
     color:var(--text);font:12px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
+  #websearches{min-height:54px}
+  .markcard .ctx{margin-top:6px;font-size:12px;color:var(--muted);font-style:italic;
+    line-height:1.5;border-left:2px solid var(--accent-line);padding-left:8px}
   /* ---- dictionary ---- */
   #dict{
     position:fixed;right:16px;top:70px;bottom:16px;width:360px;max-width:calc(100vw - 32px);
@@ -1453,6 +1456,25 @@
   #dbody .wd{display:inline-block;margin-top:12px;font-size:12px}
   #dbody .msg{color:var(--muted);line-height:1.5}
   #dbody .word{font:600 14px var(--ui);margin-bottom:6px}
+  /* Web cards in the lookup popup: Wiktionary, Wikipedia and added searches. */
+  #dcards{margin-top:14px;border-top:1px solid var(--line);padding-top:10px;
+    display:flex;flex-direction:column;gap:8px}
+  #dcards .dcard{border:1px solid var(--line);border-radius:9px;padding:8px 10px;
+    background:var(--panel2)}
+  #dcards .dcard-h{display:flex;align-items:baseline;gap:8px;margin-bottom:4px}
+  #dcards .dcard-h b{font-size:12.5px}
+  #dcards .dcard-h a{margin-left:auto;font-size:11.5px;color:var(--link)}
+  #dcards .dcard-b{font-size:12.5px;line-height:1.55;color:var(--text)}
+  #dcards .dcard-b .pos{font-size:11.5px;margin:6px 0 2px}
+  #dcards .dcard-b ul{margin:0;padding-left:18px}
+  #dcards .dcard-b li{margin:0 0 4px}
+  #dcards .dcard-b img{max-width:100%;max-height:120px;border-radius:6px;
+    margin-bottom:6px;display:block}
+  #dcards .dcard-b .msg{color:var(--muted);font-style:italic}
+  #dcards .dlinks{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+  #dcards .dlinks a{padding:3px 8px;border:1px solid var(--line);border-radius:7px;
+    background:var(--panel2);color:var(--link)}
+  #dcards .dlinks span{color:var(--muted);font-size:11px;width:100%}
 
   /* ---- modal ---- */
   #modal, #quotedlg{
@@ -3675,6 +3697,31 @@
   </div>
 </div>
 
+<style id="einkcss">
+  /* E-ink mode (item 59): one switch = no motion, no shadows, black on white. */
+  html[data-eink="1"]{
+    --bg:#FFFFFF!important;--panel:#FFFFFF!important;--panel2:#FFFFFF!important;
+    --line:#000000!important;--text:#000000!important;--muted:#000000!important;
+    --dim:#000000!important;--paper:#FFFFFF!important;--ink:#000000!important;
+    --accent:#000000!important;--accent-line:#000000!important;
+    --accent-soft:#FFFFFF!important;--accent-ink:#000000!important;
+    --link:#000000!important;--hover:#E9E9E9!important;--sel:#D4D4D4!important;
+    --sel-line:#000000!important;--btn-bg:#000000!important;
+    --btn-ink:#FFFFFF!important;--btn-hover:#222222!important;
+    --btn-line:#000000!important;--press-bg:#000000!important;
+    --press-text:#FFFFFF!important;--err-text:#000000!important;
+    --shadow:none!important;--head-bg:#000000!important;
+    --head-text:#FFFFFF!important;--head-dim:#DDDDDD!important;
+    --head-item:#FFFFFF!important;--overlay:rgba(0,0,0,.55)!important;
+  }
+  html[data-eink="1"] *,html[data-eink="1"] *::before,html[data-eink="1"] *::after{
+    animation:none!important;transition:none!important;
+    text-shadow:none!important;box-shadow:none!important}
+  html[data-eink="1"] #page{background:#FFFFFF!important;color:#000000!important}
+  html[data-eink="1"] #page img,html[data-eink="1"] .cover img{
+    filter:grayscale(1) contrast(1.15)}
+</style>
+<script src="/vendor/quotecard/qrcode.js"></script>
 <script src="/vendor/quotecard/cardfonts.js"></script>
 <script src="/vendor/quotecard/cardengine.js"></script>
 <script src="/vendor/quotecard/cardmaker.js"></script>

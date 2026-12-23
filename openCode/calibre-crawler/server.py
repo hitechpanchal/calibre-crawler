@@ -58,6 +58,7 @@ HTTPS_DIR = USER_DIR / "https"
 CONFIG_PATH = HERE / "config.json"
 SEARCHES_PATH = HERE / "searches.json"
 UNREAD_PATH = HERE / "unread.json"
+STATUS_PATH = HERE / "status.json"
 SHELVES_PATH = HERE / "shelves.json"
 # The last state each page was left in, per user (this folder is one user's).
 UI_STATE_PATH = HERE / "user" / "ui-state.json"
@@ -458,6 +459,52 @@ def mark_all_unread(f: dict) -> int:
     return added
 
 
+# Reading status (item 61): Reading, Complete or Abandoned per book, kept in
+# status.json beside unread.json. Calibre's own data is never written to.
+STATUS_LABELS = {"reading": "Reading", "complete": "Complete",
+                 "abandoned": "Abandoned"}
+STATUS_LOCK = threading.Lock()
+STATUS_CACHE: dict = {}
+
+
+def load_status() -> dict[str, str]:
+    """{'a1b2c3:86': 'reading', ...} — the reader's status for each book."""
+    try:
+        st = STATUS_PATH.stat()
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        stamp = None
+    if stamp is not None and STATUS_CACHE.get("stamp") == stamp:
+        return STATUS_CACHE["map"]
+    out: dict[str, str] = {}
+    try:
+        data = json.loads(STATUS_PATH.read_text(encoding="utf-8"))
+        items = data.get("status") if isinstance(data, dict) else {}
+        if isinstance(items, dict):
+            out = {str(k): str(v) for k, v in items.items()
+                   if isinstance(k, str) and str(v) in STATUS_LABELS}
+    except Exception:
+        out = {}
+    STATUS_CACHE["stamp"], STATUS_CACHE["map"] = stamp, out
+    return out
+
+
+def set_status(key: str, status: str) -> str:
+    """Set (or clear, with '') one book's reading status."""
+    status = status if status in STATUS_LABELS else ""
+    with STATUS_LOCK:
+        items = dict(load_status())
+        if status:
+            items[key] = status
+        else:
+            items.pop(key, None)
+        STATUS_PATH.write_text(
+            json.dumps({"status": dict(sorted(items.items()))}, indent=2),
+            encoding="utf-8")
+        STATUS_CACHE.pop("stamp", None)
+    return status
+
+
 # Favourites and To be read: two more lists of book keys kept beside the
 # library, written here and never in Calibre.
 SHELF_LABELS = {"favorite": "Favorites", "tbr": "To be read"}
@@ -550,6 +597,7 @@ def books_by_keys(keys: list[str]) -> dict:
         try:
             marks = reading_state(con, ids, lib)
             unread = set(unread_ids(lib))
+            statuses = load_status()
             rows = con.execute(
                 f"SELECT {BOOK_COLUMNS} FROM books b WHERE b.id IN "
                 f"({','.join('?' * len(ids))})", ids).fetchall()
@@ -560,6 +608,7 @@ def books_by_keys(keys: list[str]) -> dict:
                     continue
                 book = book_dict(row, lib)
                 book["unread"] = bid in unread
+                book["status"] = statuses.get(f"{lib['key']}:{bid}", "")
                 book["progress"], book["lastread"] = (
                     (0.0, 0.0) if book["unread"]
                     else marks.get(bid, (0.0, 0.0)))
@@ -2025,8 +2074,10 @@ def _search_lib_once(con: sqlite3.Connection, lib: dict, f: dict, offset: int,
     books = [book_dict(r, lib) for r in rows]
     marks = reading_state(con, [b["id"] for b in books], lib)
     unread = set(f.get("unread") or ())
+    statuses = load_status()
     for b in books:
         b["unread"] = b["id"] in unread
+        b["status"] = statuses.get(f"{lib['key']}:{b['id']}", "")
         b["progress"], b["lastread"] = (0.0, 0.0) if b["unread"] else \
             marks.get(b["id"], (0.0, 0.0))
     return total, books
@@ -2329,6 +2380,7 @@ def book_detail(lib: dict, book_id: int) -> dict | None:
                                   "exists": path.is_file()})
         book["folder_exists"] = book_dir.is_dir()
         book["unread"] = book_id in set(unread_ids(lib))
+        book["status"] = load_status().get(f"{lib['key']}:{book_id}", "")
         book["progress"], book["lastread"] = (
             (0.0, 0.0) if book["unread"] else
             reading_state(con, [book_id], lib).get(book_id, (0.0, 0.0)))
@@ -2637,6 +2689,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path == "/api/dict":
             return self._json(dict_lookup((qs.get("word") or [""])[0]))
+        if path == "/api/dict/cards":
+            return self._json(dict_cards((qs.get("word") or [""])[0]))
         if path == "/api/notes":
             try:
                 return self._json(notes_search((qs.get("q") or [""])[0]))
@@ -3036,6 +3090,15 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
         if not found:
             return self._error(404, "book not found")
+        if "status" in payload:
+            value = str(payload.get("status") or "").strip().lower()
+            if value and value not in STATUS_LABELS:
+                return self._error(400, "unknown reading status")
+            try:
+                value = set_status(f"{lib['key']}:{book_id}", value)
+            except OSError as exc:
+                return self._error(500, f"could not save: {exc}")
+            return self._json({"ok": True, "key": key, "status": value})
         on = payload.get("unread") in (True, 1, "1", "true")
         try:
             on = set_unread(f"{lib['key']}:{book_id}", on)
@@ -4141,6 +4204,126 @@ def dict_lookup(word: str) -> dict:
     return {"word": w, "entries": entries, "cached": False}
 
 
+DICT_CARDS_CACHE = USER_DIR / "dict-cards.json"
+_DICT_CARDS_LOCK = threading.Lock()
+
+
+def _wiki_card(data) -> dict | None:
+    """Only what the Wikipedia card shows, from the summary API."""
+    if not isinstance(data, dict):
+        return None
+    if str(data.get("type") or "standard") not in ("standard", "disambiguation"):
+        return None
+    title = str(data.get("title") or "").strip()
+    extract = str(data.get("extract") or "").strip()
+    if not title and not extract:
+        return None
+    pages = ((data.get("content_urls") or {}).get("desktop") or {})
+    url = str(pages.get("page") or "").strip()
+    thumb = str(((data.get("thumbnail") or {}).get("source")) or "").strip()
+    return {"title": title[:160], "extract": extract[:1400],
+            "url": url[:500], "thumb": thumb[:500],
+            "desc": str(data.get("description") or "").strip()[:200]}
+
+
+def _wikt_card(data) -> list | None:
+    """English Wiktionary senses, tags stripped from the HTML fragments."""
+    if not isinstance(data, dict):
+        return None
+    out = []
+    for item in (data.get("en") or [])[:4]:
+        if not isinstance(item, dict):
+            continue
+        defs = []
+        for d in (item.get("definitions") or [])[:4]:
+            if not isinstance(d, dict):
+                continue
+            raw = str(d.get("definition") or "")
+            txt = re.sub(r"<[^>]+>", "", raw)
+            txt = " ".join(html_mod.unescape(txt).split())
+            if txt:
+                defs.append(txt[:300])
+        if defs:
+            out.append({"pos": str(item.get("partOfSpeech") or "")[:40],
+                        "defs": defs})
+    return out or None
+
+
+def dict_cards(word: str) -> dict:
+    """Wiktionary and Wikipedia cards for the lookup popup.
+
+    Asked once per word, then kept in user/dict-cards.json, like the
+    dictionary itself. Offline, the last saved answer (even a stale one) is
+    used; with none, the popup still shows the two web links.
+    """
+    w = re.sub(r"[^A-Za-z'\u2019-]+", "", str(word or "")).strip()[:60].lower()
+    w = w.replace("\u2019", "'")
+    if not w:
+        return {"word": "", "wikipedia": None, "wiktionary": None,
+                "error": "no word"}
+    try:
+        cache = json.loads(DICT_CARDS_CACHE.read_text(encoding="utf-8"))
+        if not isinstance(cache, dict):
+            cache = {}
+    except Exception:
+        cache = {}
+    hit = cache.get(w)
+    hit = hit if isinstance(hit, dict) else None
+    now = time.time()
+    try:
+        at = float(hit.get("at") or 0) if hit else 0
+    except (TypeError, ValueError):
+        at = 0
+    if hit and now - at < _DICT_TTL:
+        return {"word": w, "wikipedia": hit.get("wikipedia"),
+                "wiktionary": hit.get("wiktionary"), "cached": True}
+    wiki = None
+    wikt = None
+    try:
+        url = ("https://en.wikipedia.org/api/rest_v1/page/summary/"
+               + urllib.parse.quote(w, safe=""))
+        req = urllib.request.Request(url,
+                                     headers={"User-Agent": "CalibreCrawler/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as res:
+            wiki = _wiki_card(json.loads(res.read().decode("utf-8")))
+    except Exception:
+        wiki = None
+    try:
+        url = ("https://en.wiktionary.org/api/rest_v1/page/definition/"
+               + urllib.parse.quote(w, safe=""))
+        req = urllib.request.Request(url,
+                                     headers={"User-Agent": "CalibreCrawler/1.0"})
+        with urllib.request.urlopen(req, timeout=6) as res:
+            wikt = _wikt_card(json.loads(res.read().decode("utf-8")))
+    except Exception:
+        wikt = None
+    if wiki is None and wikt is None:
+        if hit:
+            return {"word": w, "wikipedia": hit.get("wikipedia"),
+                    "wiktionary": hit.get("wiktionary"), "cached": True,
+                    "stale": True}
+        return {"word": w, "wikipedia": None, "wiktionary": None,
+                "offline": True}
+    with _DICT_CARDS_LOCK:
+        cache = {k: v for k, v in cache.items() if isinstance(v, dict)}
+        cache[w] = {"at": now, "wikipedia": wiki, "wiktionary": wikt}
+        if len(cache) > _DICT_MAX:
+            def seen(kv):
+                try:
+                    return float(kv[1].get("at") or 0)
+                except (TypeError, ValueError):
+                    return 0
+            cache = dict(sorted(cache.items(), key=seen, reverse=True)[:_DICT_MAX])
+        try:
+            DICT_CARDS_CACHE.parent.mkdir(parents=True, exist_ok=True)
+            tmp = DICT_CARDS_CACHE.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+            os.replace(tmp, DICT_CARDS_CACHE)
+        except OSError:
+            pass
+    return {"word": w, "wikipedia": wiki, "wiktionary": wikt, "cached": False}
+
+
 UI_LOCK = threading.Lock()
 
 
@@ -4219,7 +4402,7 @@ def build_mrthemes(payload: dict) -> tuple[bytes, str]:
 
 USER_DATA_FILES = ("user/reader-state.json", "user/ui-state.json",
                    "user/reading-record.json", "shelves.json",
-                   "searches.json", "unread.json")
+                   "searches.json", "unread.json", "status.json")
 _USER_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 
 
@@ -4289,6 +4472,10 @@ def _valid_user_json(name: str, parsed) -> bool:
     if name == "unread.json":
         items = parsed.get("unread") if isinstance(parsed, dict) else parsed
         return isinstance(items, list) and all(isinstance(k, str) for k in items)
+    if name == "status.json":
+        items = parsed.get("status") if isinstance(parsed, dict) else None
+        return isinstance(items, dict) and all(
+            isinstance(k, str) and v in STATUS_LABELS for k, v in items.items())
     return False
 
 

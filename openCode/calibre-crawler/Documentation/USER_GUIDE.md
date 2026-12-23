@@ -77,6 +77,9 @@ an **Update ready — Reload** prompt.
   resumes them.
 - **Unread marks** hide a book from the Continue reading strip and the Reading
   list. The marks live in `unread.json`, not in Calibre.
+- **Reading status**: select a book and use the **Status** row in its details
+  to mark it **Reading**, **Complete** or **Abandoned**. Press the lit button
+  again to clear the status. Status is saved in `status.json`, not in Calibre.
 
 ### Book details and actions
 
@@ -166,6 +169,9 @@ place. Every book keeps its own reading position, marks, cards and words.
 - **Pages side by side** shows 1, 2 or 3 pages at once.
 - **Reader feel** changes spacing and texture: Classic, Play Books, iBooks,
   Paper or E-ink.
+- **E-ink mode** (Theme panel in **☰** settings) is one switch that turns off
+  all motion and shadows and paints black ink on white paper, with grey
+  pictures.
 - **Page layout** (the page icon) sets the layout, columns, side panel edge,
   page width, padding, alignment and progress display.
 
@@ -305,9 +311,16 @@ ten seconds.
 ### Dictionary and vocabulary
 
 - Double-click a word, or select it and press **Look up**. The popup shows the
-  word, its phonetics and its senses. A second lookup of the same word works
-  offline because it is cached.
-- Press **+ Vocabulary** to save the word and its meaning.
+  word, its phonetics and its senses, then **Wiktionary** and **Wikipedia**
+  cards. A second lookup of the same word works offline because it is cached.
+- Each looked-up word is saved to Vocabulary automatically, with the sentence
+  where the word was found. The sentence shows under the meaning. Turn
+  **Auto-save looked-up words** off in **☰** settings → Dictionary & web
+  search to save words by hand with **+ Vocabulary** instead.
+- **Web searches**: in **☰** settings → Dictionary & web search write one
+  search per line as `Name | URL`, with `%WORD%` for the word, for example
+  `Google | https://www.google.com/search?q=%WORD%`. Each search shows as a
+  link card in the lookup popup.
 - The **Vocabulary** tab shows this book's words and a master list for all
   books. Use **+ Master** to copy a word to the master list.
 - Each word has review boxes: **Again**, **Hard** and **Good** with due dates.
@@ -342,6 +355,10 @@ ten seconds.
   the master list.
 - Export as Markdown, HTML or EPUB, or open the whole collection as a web
   page with **View**.
+- **Quote card**: the card maker has a **QR link to the site** switch (on by
+  default) that prints a scannable QR plate in the corner of the card. Card
+  shapes include **Wide 16:9** (1600 × 900), **Square 1:1**, **Portrait 4:5**,
+  **Landscape** and **Story**.
 
 ### Summary notebook
 

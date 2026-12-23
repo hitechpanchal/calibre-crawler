@@ -636,6 +636,7 @@ def _clean_vocab(raw: dict) -> dict:
         "lang": re.sub(r"[^A-Za-z-]", "", str((raw or {}).get("lang") or ""))[:12],
         "pos": re.sub(r"[^A-Za-z .]", "", str((raw or {}).get("pos") or ""))[:40],
         "phonetic": str((raw or {}).get("phonetic") or "").strip()[:80],
+        "sentence": " ".join(str((raw or {}).get("sentence") or "").split())[:600],
         "chapter": chapter,
         "chapter_title": str((raw or {}).get("chapter_title") or "")[:200],
         "book": str((raw or {}).get("book") or "")[:200],
@@ -684,6 +685,8 @@ def add_vocab(key: str, raw: dict) -> dict:
                     old["pos"] = card["pos"]
                 if card["phonetic"]:
                     old["phonetic"] = card["phonetic"]
+                if card.get("sentence"):
+                    old["sentence"] = card["sentence"]
                 # Saving a word again makes it the newest entry again, so it
                 # returns to the top of the list.
                 ent["vocab"].pop(i)
@@ -799,6 +802,8 @@ def add_master_vocab(raw, source: str = "") -> dict:
                     old["phonetic"] = card["phonetic"]
                 if card.get("book"):
                     old["book"] = card["book"]
+                if card.get("sentence"):
+                    old["sentence"] = card["sentence"]
                 lst.pop(i)
                 lst.append(old)
                 out = dict(old)
@@ -832,8 +837,8 @@ def add_master_from_book(key: str, card_id: str = "",
     added = 0
     for v in words:
         card = {k: v.get(k) for k in ("word", "meaning", "kind", "lang",
-                                      "pos", "phonetic", "chapter",
-                                      "chapter_title", "box", "due")}
+                                      "pos", "phonetic", "sentence",
+                                      "chapter", "chapter_title", "box", "due")}
         if book_title:
             card["book"] = book_title
         saved = add_master_vocab(card, source=book_title or key)
@@ -2244,6 +2249,7 @@ def vocab_cards(key: str) -> list[dict]:
     """The book's vocabulary: the word asks, the meaning answers."""
     return [{"word": v.get("word", ""), "meaning": v.get("meaning", ""),
              "kind": v.get("kind", "definition"), "lang": v.get("lang", ""),
+             "sentence": v.get("sentence", ""),
              "chapter": v.get("chapter")}
             for v in book_state(key)["vocab"] if v.get("word")]
 

@@ -377,6 +377,12 @@ unread from its row, its details or the whole list. An unread book
 leaves the Continue reading strip and the Reading view, but stays in the
 library. Marks live in <code>unread.json</code>, not in Calibre’s
 database.</p></li>
+<li><p><strong>Reading status.</strong> A book can be marked
+<strong>Reading</strong>, <strong>Complete</strong> or
+<strong>Abandoned</strong> from its details panel
+(<strong>Status</strong> row); the lit button clears the status again.
+Status is kept in <code>status.json</code>, is included in the user-data
+backup, and is shown on search, shelf and detail results.</p></li>
 <li><p><strong>Book details panel.</strong> The sections fold from their
 caret, so a short screen shows the record, description, formats and
 actions you need. From here a book opens in the reader, in its external
@@ -557,7 +563,9 @@ slide, fade or none.</li>
 <li><strong>Reader feels:</strong> Classic, Play Books, iBooks, Paper
 (e-ink) and E-ink (Kindle) — the last uses the Design.md e-ink palette
 (#FDFBF7 paper, #1A1A1A ink), a narrow measure, flat page and grey
-pictures.</li>
+pictures. <strong>E-ink mode</strong> in the Theme panel is a separate
+one-switch mode: it turns off every animation, transition and shadow,
+paints black ink on white paper and shows pictures in grey.</li>
 <li><strong>Reading themes:</strong> light, sepia and dark page
 treatments inside the book, independent of the library’s app theme. The
 Theme panel also has optional <strong>Background colour</strong> and
@@ -697,6 +705,22 @@ Plus an RSVP speed-reader overlay.</li>
 </ul>
 <p><strong>Study and sharing tools</strong></p>
 <ul>
+<li><strong>Dictionary lookup.</strong> Double-click a word or select it
+and press Look up. The popup shows phonetics and senses from the cached
+dictionary, then <strong>Wiktionary</strong> and
+<strong>Wikipedia</strong> cards (fetched by the server and kept in
+<code>user/dict-cards.json</code>) and any web searches the reader added
+in ☰ settings → Dictionary &amp; web search (one
+<code>Name | URL</code> per line, <code>%WORD%</code> for the word).
+Each looked-up word is saved to Vocabulary automatically with the
+sentence where it was found, unless the Auto-save switch is off; the
+sentence shows under the meaning in the vocabulary lists and is in the
+JSON export.</li>
+<li><strong>Quote cards.</strong> The quote-card maker draws a scannable
+<strong>QR link</strong> plate in a corner (switch on by default;
+vendored qrcode-generator, MIT) and offers card shapes including Wide
+16:9 (1600 × 900), Square 1:1 and Portrait 4:5 beside Landscape and
+Story.</li>
 <li>Highlights in four colours (plus a custom colour) and three styles -
 highlight, underline and squiggly (wavy) - with notes; the selection bar
 has style buttons before the colour dots and the highlight popover can

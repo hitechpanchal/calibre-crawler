@@ -117,6 +117,10 @@ goals here are:
   its details or the whole list. An unread book leaves the Continue
   reading strip and the Reading view, but stays in the library. Marks
   live in `unread.json`, not in Calibre's database.
+- **Reading status.** A book can be marked **Reading**, **Complete** or
+  **Abandoned** from its details panel (**Status** row); the lit button
+  clears the status again. Status is kept in `status.json`, is included in
+  the user-data backup, and is shown on search, shelf and detail results.
 - **Book details panel.** The sections fold from their caret, so a short
   screen shows the record, description, formats and actions you need.
   From here a book opens in the reader, in its external viewer or editor,
@@ -304,7 +308,9 @@ EPUB passes its format).
 - **Reader feels:** Classic, Play Books, iBooks, Paper (e-ink) and
   E-ink (Kindle) — the last uses the Design.md e-ink palette
   (#FDFBF7 paper, #1A1A1A ink), a narrow measure, flat page and grey
-  pictures.
+  pictures. **E-ink mode** in the Theme panel is a separate one-switch
+  mode: it turns off every animation, transition and shadow, paints black
+  ink on white paper and shows pictures in grey.
 - **Reading themes:** light, sepia and dark page treatments inside the
   book, independent of the library’s app theme. The Theme panel also has
   optional **Background colour** and **Text colour** pickers that override
@@ -429,6 +435,19 @@ EPUB passes its format).
 
 **Study and sharing tools**
 
+- **Dictionary lookup.** Double-click a word or select it and press Look up.
+  The popup shows phonetics and senses from the cached dictionary, then
+  **Wiktionary** and **Wikipedia** cards (fetched by the server and kept in
+  `user/dict-cards.json`) and any web searches the reader added in ☰
+  settings → Dictionary & web search (one `Name | URL` per line, `%WORD%`
+  for the word). Each looked-up word is saved to Vocabulary automatically
+  with the sentence where it was found, unless the Auto-save switch is off;
+  the sentence shows under the meaning in the vocabulary lists and is in
+  the JSON export.
+- **Quote cards.** The quote-card maker draws a scannable **QR link** plate
+  in a corner (switch on by default; vendored qrcode-generator, MIT) and
+  offers card shapes including Wide 16:9 (1600 × 900), Square 1:1 and
+  Portrait 4:5 beside Landscape and Story.
 - Highlights in four colours (plus a custom colour) and three styles -
   highlight, underline and squiggly (wavy) - with notes; the selection bar
   has style buttons before the colour dots and the highlight popover can

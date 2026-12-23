@@ -1819,3 +1819,16 @@ Last checked: 2026-12-01.
 | Backup before changes | done | `backups/pre-footnote-20261223-135653/` |
 | Robust user document | done | `Documentation/USER_GUIDE.md` and `USER_GUIDE.html`; in-app Help updated; `README.md`; `CONTRIBUTING.md` for collaborators |
 | Checks | passed | `node --check`, `py_compile`, `_Clean` test of `data-noteref`, pandoc rebuild, browser check of the same-chapter and cross-chapter footnote popup |
+
+## Batch 198 - Readest batch 4 (items 57, 58, 59, 60, 61, Phase 212)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 57 Auto-save looked-up words with the sentence | done | `js/reader-main.js` `sentenceAt()`, `sentenceFromRange()`, `sentenceFromQuote()`, `lookup(word, sentence)` auto-save, `.ctx` under the meaning; `reader.py` `sentence` in `_clean_vocab`, `add_vocab`, `add_master_vocab`, `add_master_from_book`, `vocab_cards`; `#autosavevocab` switch (`prefs.autoSaveVocab`) |
+| 58 Wikipedia / Wiktionary cards and `%WORD%` web searches | done | `server.py` `/api/dict/cards`, `dict_cards()`, `user/dict-cards.json`; `js/reader-main.js` `loadDictCards()`, `webSearchList()`; `#websearches` textarea (`prefs.webSearches`); `#dcards` in the lookup popup |
+| 59 E-ink mode switch | done | `#einkmode` in Theme settings (`prefs.eink`); `html[data-eink="1"]`; `#einkcss` in `reader.html` (no motion or shadows, black on white, grey pictures) |
+| 60 Quote QR code and card shapes | done | `vendor/quotecard/qrcode.js` (MIT); `drawQR()` and `#qm-qr` (`prefs.qr`) in `cardmaker.js`; Wide 16:9 in `CARD_FORMATS`, Square 1:1 and Portrait 4:5 labels in `cardengine.js` |
+| 61 Reading status | done | `server.py` `status.json`, `load_status()`, `set_status()`, `POST /api/reading {status}`; `index.html` `setStatus()`, Status row in the details panel |
+| Cache bump | done | `sw.js` at `cc-shell-v292`; server restarted for `server.py` |
+| Backup before changes | done | `backups/pre-dict-20261223-143108/` |
+| Checks | passed | `node --check` (reader-main, sw, cardmaker, cardengine, qrcode), `py_compile`, `check_help.py`, `check_contrast.py`, pandoc rebuilds, browser checks of all five features |

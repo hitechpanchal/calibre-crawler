@@ -261,6 +261,12 @@ their progress, and resumes them.</li>
 <li><strong>Unread marks</strong> hide a book from the Continue reading
 strip and the Reading list. The marks live in <code>unread.json</code>,
 not in Calibre.</li>
+<li><strong>Reading status</strong>: select a book and use the
+<strong>Status</strong> row in its details to mark it
+<strong>Reading</strong>, <strong>Complete</strong> or
+<strong>Abandoned</strong>. Press the lit button again to clear the
+status. Status is saved in <code>status.json</code>, not in
+Calibre.</li>
 </ul>
 <h3 id="book-details-and-actions">Book details and actions</h3>
 <ul>
@@ -385,6 +391,9 @@ fold</strong>.</li>
 once.</li>
 <li><strong>Reader feel</strong> changes spacing and texture: Classic,
 Play Books, iBooks, Paper or E-ink.</li>
+<li><strong>E-ink mode</strong> (Theme panel in <strong>☰</strong>
+settings) is one switch that turns off all motion and shadows and paints
+black ink on white paper, with grey pictures.</li>
 <li><strong>Page layout</strong> (the page icon) sets the layout,
 columns, side panel edge, page width, padding, alignment and progress
 display.</li>
@@ -528,10 +537,19 @@ flashcard, <code>D</code> look up.</p>
 <h3 id="dictionary-and-vocabulary">Dictionary and vocabulary</h3>
 <ul>
 <li>Double-click a word, or select it and press <strong>Look
-up</strong>. The popup shows the word, its phonetics and its senses. A
+up</strong>. The popup shows the word, its phonetics and its senses,
+then <strong>Wiktionary</strong> and <strong>Wikipedia</strong> cards. A
 second lookup of the same word works offline because it is cached.</li>
-<li>Press <strong>+ Vocabulary</strong> to save the word and its
-meaning.</li>
+<li>Each looked-up word is saved to Vocabulary automatically, with the
+sentence where the word was found. The sentence shows under the meaning.
+Turn <strong>Auto-save looked-up words</strong> off in
+<strong>☰</strong> settings → Dictionary &amp; web search to save words
+by hand with <strong>+ Vocabulary</strong> instead.</li>
+<li><strong>Web searches</strong>: in <strong>☰</strong> settings →
+Dictionary &amp; web search write one search per line as
+<code>Name | URL</code>, with <code>%WORD%</code> for the word, for
+example <code>Google | https://www.google.com/search?q=%WORD%</code>.
+Each search shows as a link card in the lookup popup.</li>
 <li>The <strong>Vocabulary</strong> tab shows this book’s words and a
 master list for all books. Use <strong>+ Master</strong> to copy a word
 to the master list.</li>
@@ -574,6 +592,12 @@ optional note. Press <strong>Save quote</strong>.</li>
 All</strong> copies every quote in this book to the master list.</li>
 <li>Export as Markdown, HTML or EPUB, or open the whole collection as a
 web page with <strong>View</strong>.</li>
+<li><strong>Quote card</strong>: the card maker has a <strong>QR link to
+the site</strong> switch (on by default) that prints a scannable QR
+plate in the corner of the card. Card shapes include <strong>Wide
+16:9</strong> (1600 × 900), <strong>Square 1:1</strong>,
+<strong>Portrait 4:5</strong>, <strong>Landscape</strong> and
+<strong>Story</strong>.</li>
 </ul>
 <h3 id="summary-notebook">Summary notebook</h3>
 <ul>

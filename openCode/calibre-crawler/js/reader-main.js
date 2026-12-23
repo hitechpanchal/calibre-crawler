@@ -1332,6 +1332,9 @@
     const align = ["default", "left", "center", "justify", "right"].includes(p.align)
       ? p.align : "default";
     document.documentElement.dataset.align = align;
+    // E-ink mode (item 59): one attribute turns off motion and swaps the
+    // palette for black ink on white paper (see reader.html).
+    document.documentElement.dataset.eink = p.eink === true ? "1" : "0";
     $("align").value = align;
     applyCols();
     document.documentElement.dataset.sidepos = p.sidePos === "right" ? "right" : "left";
@@ -1741,6 +1744,9 @@
     chk("dialogue", p.dialogue === true);
     set("dialoguestyle", ["bg", "color", "bold"].includes(p.dialogueStyle)
       ? p.dialogueStyle : "bg");
+    chk("autosavevocab", p.autoSaveVocab !== false);
+    set("websearches", String(p.webSearches || ""));
+    chk("einkmode", p.eink === true);
     set("width", p.width === "fill" ? "fill" : p.width === "comfort"
       ? "comfort" : "a4");
     // Untouched sliders show the padding this layout uses, not a bare 0:
@@ -1882,6 +1888,8 @@
     addTheme(setRow("Feel", $("feel"),
       "Classic, Play Books, iBooks or Paper (grey pictures on a warm sheet)"));
     addTheme(setRow("Theme", $("theme"), "Light, sepia or dark page"));
+    addTheme(checkRow("E-ink mode", "einkmode",
+      "One switch: no motion, no shadows, black ink on white paper"));
     // A reader theme of your own paints both the page and the chrome around
     // it. It is kept here, apart from the library's app themes.
     addTheme(heading("My themes"));
@@ -2405,6 +2413,20 @@
     fcrow.id = "foldcrow";
     fcrow.hidden = true;
     add(fcrow);
+
+    add(heading("Dictionary & web search"));
+    add(checkRow("Auto-save looked-up words", "autosavevocab",
+      "Save each looked-up word and the sentence where it was found to Vocabulary"));
+    const wsRow = mk("div", { className: "customcssrow" });
+    wsRow.append(mk("textarea", {
+      id: "websearches", rows: 3, spellcheck: false,
+      placeholder: "Wiktionary | https://en.wiktionary.org/wiki/%WORD%",
+      title: "One search per line: Name | URL. Use %WORD% for the word.",
+    }));
+    add(wsRow);
+    add(mk("div", { className: "setrow",
+      style: "font-size:11px;color:var(--muted)",
+      textContent: "One per line: Name | URL with %WORD%. They show as cards in the lookup popup." }));
     const fmt = setRow("Format", $("bookfmt"), "Which file of this book you are reading");
     fmt.dataset.fmtrow = "1";
     fmt.hidden = true;
@@ -2471,7 +2493,10 @@
     flag("guideLines", "guideLines");
     flag("ruler", "ruler");
     flag("dialogue", "dialogue");
+    flag("autosavevocab", "autoSaveVocab");
+    flag("einkmode", "eink");
     live("rulerthickness", "rulerThickness", Number);
+    live("websearches", "webSearches", String);
     const rcol = $("rulercolor");
     if (rcol) rcol.addEventListener("input", () => {
       const q = prefs();
@@ -6754,6 +6779,7 @@
       lang: (extra && extra.lang) || "",
       pos: (extra && extra.pos) || "",
       phonetic: (extra && extra.phonetic) || "",
+      sentence: (extra && extra.sentence) || "",
     });
     box.append(btn);
   }
@@ -6986,10 +7012,119 @@
     return true;
   }
 
-  async function lookup(word) {
+  // The sentence a looked-up word sits in, for the vocabulary card (item 57).
+  function sentenceAt(whole, needle) {
+    const text = String(whole || "").replace(/\s+/g, " ").trim();
+    if (!text) return "";
+    const n = String(needle || "").replace(/\s+/g, " ").trim();
+    const parts = text.match(/[^.!?…]+[.!?…]+["'”’)\]]*\s*|[^.!?…]+$/g) || [text];
+    const hit = n ? parts.find((p) => p.indexOf(n) >= 0) : null;
+    return (hit || text).replace(/\s+/g, " ").trim().slice(0, 500);
+  }
+  const SENT_BLOCKS = "p,li,blockquote,dd,dt,td,th,h1,h2,h3,h4,h5,h6,figcaption,div";
+  function sentenceFromRange(range, fallbackText) {
+    const needle = String(fallbackText || (range ? range.toString() : ""))
+      .replace(/\s+/g, " ").trim();
+    if (!range || !page) return "";
+    const node = range.startContainer;
+    const el = node && node.nodeType === 3 ? node.parentElement : node;
+    const block = el && el.closest ? el.closest(SENT_BLOCKS) : null;
+    if (!block || !page.contains(block)) return "";
+    return sentenceAt(block.textContent || "", needle);
+  }
+  function sentenceFromQuote(quote) {
+    const needle = flatText(quote);
+    if (!needle || !page) return "";
+    for (const b of page.querySelectorAll(SENT_BLOCKS)) {
+      const t = (b.textContent || "").replace(/\s+/g, " ").trim();
+      if (t.indexOf(needle) < 0) continue;
+      return sentenceAt(t, needle);
+    }
+    return "";
+  }
+
+  // Web cards in the lookup popup (item 58): Wiktionary and Wikipedia summaries
+  // from the server, plus the reader's own web searches (%WORD% URLs).
+  function webSearchList() {
+    const out = [];
+    String(prefs().webSearches || "").split(/\r?\n/).forEach((line) => {
+      const s = line.trim();
+      if (!s) return;
+      let name = "", url = "";
+      const bar = s.indexOf("|");
+      const eq = s.indexOf("=");
+      let cut = -1;
+      if (bar > 0) cut = bar;
+      else if (eq > 0 && !/^https?$/i.test(s.slice(0, eq).trim())) cut = eq;
+      if (cut > 0) { name = s.slice(0, cut).trim(); url = s.slice(cut + 1).trim(); }
+      else url = s;
+      if (!/^https?:\/\//i.test(url) || url.indexOf("%WORD%") < 0) return;
+      if (!name) {
+        try { name = new URL(url.replace("%WORD%", "x")).hostname.replace(/^www\./, ""); }
+        catch (e) { name = "Search"; }
+      }
+      out.push({ name: name.slice(0, 40), url: url.slice(0, 500) });
+    });
+    return out;
+  }
+  function dictCardLink(url, label) {
+    return `<a target="_blank" rel="noopener" href="${esc(url)}">${esc(label)} ↗</a>`;
+  }
+  async function loadDictCards(word) {
+    const body = $("dbody");
+    if (!body) return;
+    let host = $("dcards");
+    if (!host || !body.contains(host)) {
+      host = document.createElement("div");
+      host.id = "dcards";
+      body.appendChild(host);
+    }
+    const w = encodeURIComponent(word);
+    const wiktUrl = "https://en.wiktionary.org/wiki/" + w;
+    const wikiUrl = "https://en.wikipedia.org/wiki/" + w;
+    const searches = webSearchList();
+    const linksHtml = searches.length
+      ? '<div class="dlinks"><span>Web search</span>' + searches.map((s) =>
+          `<a target="_blank" rel="noopener" href="${esc(s.url.replace(/%WORD%/g, w))}">${esc(s.name)} ↗</a>`).join("") + "</div>"
+      : "";
+    const draw = (wiki, wikt) => {
+      if (!host.isConnected) return;
+      let wt = '<p class="msg">No Wiktionary entry here.</p>';
+      if (wikt && wikt.length) {
+        wt = wikt.map((e) => (e.pos ? `<div class="pos">${esc(e.pos)}</div>` : "") +
+          "<ul>" + e.defs.map((d) => `<li>${esc(d)}</li>`).join("") + "</ul>").join("");
+      }
+      let wp = '<p class="msg">No Wikipedia page here.</p>';
+      if (wiki && (wiki.extract || wiki.title)) {
+        wp = (wiki.thumb ? `<img src="${esc(wiki.thumb)}" alt="" loading="lazy">` : "") +
+          (wiki.extract ? `<div>${esc(wiki.extract)}</div>` : "");
+      }
+      host.innerHTML =
+        '<div class="dcard"><div class="dcard-h"><b>Wiktionary</b>' +
+        dictCardLink(wiktUrl, "Open") + '</div><div class="dcard-b">' + wt + "</div></div>" +
+        '<div class="dcard"><div class="dcard-h"><b>Wikipedia</b>' +
+        dictCardLink((wiki && wiki.url) || wikiUrl, "Open") + '</div><div class="dcard-b">' + wp + "</div></div>" +
+        linksHtml;
+    };
+    host.innerHTML = '<div class="dcard-b"><p class="msg">Loading web cards…</p></div>' + linksHtml;
+    try {
+      const res = await fetch("/api/dict/cards?word=" + w);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && (data.wikipedia || data.wiktionary || data.cached || data.offline)) {
+        draw(data.wikipedia || null, data.wiktionary || null);
+      } else {
+        draw(null, null);
+      }
+    } catch (e) {
+      draw(null, null);
+    }
+  }
+
+  async function lookup(word, sentence) {
     const clean = String(word || "").replace(/^[^A-Za-z]+|[^A-Za-z'’-]+$/g, "")
       .replace(/[’]/g, "'").slice(0, 60);
     if (!clean) { toast("Select a word to look up."); return; }
+    const ctx = String(sentence || "").replace(/\s+/g, " ").trim().slice(0, 600);
     const box = $("dict");
     box.innerHTML = `<div class="dhead"><b>${esc(clean)}</b>
       <button id="dclose" title="Close">×</button></div>
@@ -7014,12 +7149,14 @@
       body.innerHTML = `<p class="msg">Could not reach the dictionary (no internet?).</p>
         <a class="wd" target="_blank" rel="noopener"
           href="https://en.wiktionary.org/wiki/${encodeURIComponent(clean)}">Look “${esc(clean)}” up on Wiktionary ↗</a>`;
+      loadDictCards(clean);
       return;
     }
     if (!entries.length) {
       body.innerHTML = `<p class="msg">No English entry for “${esc(clean)}”.</p>
         <a class="wd" target="_blank" rel="noopener"
           href="https://en.wiktionary.org/wiki/${encodeURIComponent(clean)}">Try Wiktionary ↗</a>`;
+      loadDictCards(clean);
       return;
     }
     const first = entries[0] || {};
@@ -7046,7 +7183,15 @@
     parts.push(`<a class="wd" target="_blank" rel="noopener"
       href="https://www.merriam-webster.com/dictionary/${encodeURIComponent(clean)}">More on Merriam-Webster ↗</a>`);
     body.innerHTML = parts.join("");
-    dictSaveButton(clean, senses.join(" / "), { pos: pos, phonetic: phon });
+    const meaning = senses.join(" / ");
+    dictSaveButton(clean, meaning, { pos: pos, phonetic: phon, sentence: ctx });
+    // Auto-save (item 57): every lookup goes to Vocabulary with its sentence
+    // unless the reader turned the switch off.
+    if (meaning && prefs().autoSaveVocab !== false) {
+      saveVocab({ word: clean, meaning: meaning, kind: "definition",
+        pos: pos || "", phonetic: phon || "", sentence: ctx });
+    }
+    loadDictCards(clean);
   }
 
   /* ------------------------------ events ----------------------------- */
@@ -7092,7 +7237,9 @@
     const sel = window.getSelection();
     const word = sel ? String(sel).trim() : "";
     if (word && /^[A-Za-z][A-Za-z'’-]*$/.test(word)) {
-      setTimeout(() => lookup(word), 10);
+      const r = sel && sel.rangeCount ? sel.getRangeAt(0) : null;
+      const sent = sentenceFromRange(r, word);
+      setTimeout(() => lookup(word, sent), 10);
     }
   });
 
@@ -7161,8 +7308,9 @@
     }
     if (what === "define") {
       const text = pending ? pending.toString() : "";
+      const sent = sentenceFromRange(pending, text);
       closeBars();
-      lookup(text);
+      lookup(text, sent);
       return;
     }
     if (what === "translate") {
@@ -7204,7 +7352,7 @@
     const ann = st.annotations.find((a) => a.id === annPopup);
     if (!ann) { closeBars(); return; }
     if (btn.dataset.ado === "define") {
-      lookup(ann.quote || "");
+      lookup(ann.quote || "", sentenceFromQuote(ann.quote || ""));
       return;
     }
     if (btn.dataset.ado === "delete") {
@@ -11298,7 +11446,7 @@
       ? list.slice().reverse().map((v) => `<div class="markcard">
           <input type="checkbox" class="bulkchk" data-bulksel="vocab" data-id="${esc(v.id)}"${selVocab.has(v.id) ? " checked" : ""} aria-label="Select this word">
           <div class="qrow">${ansCaret("vocab", v.id)}<div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div></div>
-          <div class="n"${ansHiddenAttr("vocab", v.id)}>${esc(v.meaning)}</div>
+          <div class="n"${ansHiddenAttr("vocab", v.id)}>${esc(v.meaning)}${v.sentence ? `<div class="ctx">“${esc(v.sentence)}”</div>` : ""}</div>
           <div class="foot">
             <span class="kind">${v.kind === "translation"
               ? "translation" + (v.lang ? " · " + esc(langName(v.lang)) : "")
@@ -11333,7 +11481,7 @@
     box.innerHTML = arr.length
       ? arr.slice().reverse().map((v) => `<div class="markcard">
           <div class="qrow">${ansCaret("master", v.id)}<div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div></div>
-          <div class="n"${ansHiddenAttr("master", v.id)}>${esc(v.meaning)}</div>
+          <div class="n"${ansHiddenAttr("master", v.id)}>${esc(v.meaning)}${v.sentence ? `<div class="ctx">“${esc(v.sentence)}”</div>` : ""}</div>
           <div class="foot">
             <span class="kind">${v.kind === "translation"
               ? "translation" + (v.lang ? " · " + esc(langName(v.lang)) : "")
@@ -11428,6 +11576,7 @@
         word: word, meaning: meaning, kind: card.kind || "definition",
         lang: card.lang || "", pos: card.pos || "",
         phonetic: card.phonetic || "",
+        sentence: String(card.sentence || "").slice(0, 600),
         book: (typeof M !== "undefined" && M && M.title) ? M.title : "",
         chapter: cur, chapter_title: currentTitle() } });
       st = data.state; renderProgressMarks();
@@ -13064,7 +13213,7 @@
       const sel = window.getSelection();
       const word = sel ? String(sel).trim() : "";
       if (word && /^[A-Za-z][A-Za-z'’-]*$/.test(word)) {
-        setTimeout(() => lookup(word), 10);
+        setTimeout(() => lookup(word, word), 10);
       }
     });
     document.addEventListener("keydown", (e) => {

@@ -31,8 +31,9 @@ var CARD_STYLES = [
 
 var CARD_FORMATS = [
   { id: 'landscape', label: 'Landscape', note: '1200 × 630 — link previews, X, Facebook, LinkedIn', W: 1200, H: 630 },
-  { id: 'square', label: 'Square', note: '1080 × 1080 — Instagram feed', W: 1080, H: 1080 },
-  { id: 'portrait', label: 'Portrait', note: '1080 × 1350 — Instagram portrait, the tallest feed size', W: 1080, H: 1350 },
+  { id: 'wide', label: 'Wide 16:9', note: '1600 × 900 — 16:9 screens and slides', W: 1600, H: 900 },
+  { id: 'square', label: 'Square 1:1', note: '1080 × 1080 — 1:1 Instagram feed', W: 1080, H: 1080 },
+  { id: 'portrait', label: 'Portrait 4:5', note: '1080 × 1350 — 4:5 Instagram portrait, the tallest feed size', W: 1080, H: 1350 },
   { id: 'story', label: 'Story', note: '1080 × 1920 — stories and reels', W: 1080, H: 1920 }
 ];
 
