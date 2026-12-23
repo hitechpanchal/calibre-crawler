@@ -7126,10 +7126,25 @@
     if (!clean) { toast("Select a word to look up."); return; }
     const ctx = String(sentence || "").replace(/\s+/g, " ").trim().slice(0, 600);
     const box = $("dict");
-    box.innerHTML = `<div class="dhead"><b>${esc(clean)}</b>
+    box.innerHTML = `<div class="dhead"><input id="dword" class="dword" type="text"
+      value="${esc(clean)}" spellcheck="false" aria-label="Word to look up" />
+      <button id="dgo" class="dgo" title="Look up this word">↵</button>
       <button id="dclose" title="Close">×</button></div>
       <div id="dbody"><p class="msg">Looking it up…</p></div>`;
     box.classList.add("on");
+    const wordInput = $("dword");
+    const doLookup = () => {
+      const w = String(wordInput && wordInput.value || "").trim();
+      if (w) lookup(w, ctx);
+    };
+    if (wordInput) {
+      wordInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); doLookup(); }
+        if (e.key === "Escape") { e.preventDefault(); hideDict(); }
+      });
+    }
+    const goBtn = $("dgo");
+    if (goBtn) goBtn.onclick = doLookup;
     $("dclose").onclick = hideDict;
 
     // The server keeps the only cache, on this machine, so a word looked up

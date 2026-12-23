@@ -134,3 +134,4 @@
 2026-12-23 16:15 - Two more README screenshots added to tools/shoot_readme.cjs (Phase 217): Covers view (covers.png) and Statistics, Library at a glance (stats.png); the Status row is in library.png. The script now blocks URL /api/ui writes from the throwaway browser so view switches are not saved to ui-state.json, and the saved view was restored to List. Seven screenshots refreshed. No cache change.
 
 2026-12-23 16:40 - Item 62 reading statistics upgrade (Phase 218): calendar heatmap (26 weeks), average daily time, reading speed in words per minute, longest streak, and time per book with merge and delete. Cache is cc-shell-v295.
+2026-12-23 17:35 - Editable word in the lookup popup (Phase 219): the word at the top of #dict is now an input; change it and press Enter or the arrow button to look it up again. Escape closes the popup. Cache is cc-shell-v296. Backed up to backups/pre-editword-20261223-173500/.

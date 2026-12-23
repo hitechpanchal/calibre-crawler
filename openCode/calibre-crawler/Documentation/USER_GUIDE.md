@@ -323,6 +323,8 @@ ten seconds.
 - Double-click a word, or select it and press **Look up**. The popup shows the
   word, its phonetics and its senses, then **Wiktionary** and **Wikipedia**
   cards. A second lookup of the same word works offline because it is cached.
+- The word at the top of the lookup popup can be edited: change it and press
+  Enter, or press the arrow button, to look up the new word.
 - Each looked-up word is saved to Vocabulary automatically, with the sentence
   where the word was found. The sentence shows under the meaning. Turn
   **Auto-save looked-up words** off in **☰** settings → Dictionary & web

@@ -1825,7 +1825,7 @@ Last checked: 2026-12-01.
 | Asked for | Status | Where |
 |-----------|--------|-------|
 | 57 Auto-save looked-up words with the sentence | done | `js/reader-main.js` `sentenceAt()`, `sentenceFromRange()`, `sentenceFromQuote()`, `lookup(word, sentence)` auto-save, `.ctx` under the meaning; `reader.py` `sentence` in `_clean_vocab`, `add_vocab`, `add_master_vocab`, `add_master_from_book`, `vocab_cards`; `#autosavevocab` switch (`prefs.autoSaveVocab`) |
-| 58 Wikipedia / Wiktionary cards and `%WORD%` web searches | done | `server.py` `/api/dict/cards`, `dict_cards()`, `user/dict-cards.json`; `js/reader-main.js` `loadDictCards()`, `webSearchList()`; `#websearches` textarea (`prefs.webSearches`); `#dcards` in the lookup popup |
+| 58 Wikipedia / Wiktionary cards and `%WORD%` web searches | done | `server.py` `/api/dict/cards`, `dict_cards()`, `user/dict-cards.json`; `js/reader-main.js` `loadDictCards()`, `webSearchList()`; `#websearches` textarea (`prefs.webSearches`); `#dcards` in the lookup popup; the word in `#dict` is editable and re-looks up on Enter |
 | 59 E-ink mode switch | done | `#einkmode` in Theme settings (`prefs.eink`); `html[data-eink="1"]`; `#einkcss` in `reader.html` (no motion or shadows, black on white, grey pictures) |
 | 60 Quote QR code and card shapes | done | `vendor/quotecard/qrcode.js` (MIT); `drawQR()` and `#qm-qr` (`prefs.qr`) in `cardmaker.js`; Wide 16:9 in `CARD_FORMATS`, Square 1:1 and Portrait 4:5 labels in `cardengine.js` |
 | 61 Reading status | done | `server.py` `status.json`, `load_status()`, `set_status()`, `POST /api/reading {status}`; `index.html` `setStatus()`, Status row in the details panel |

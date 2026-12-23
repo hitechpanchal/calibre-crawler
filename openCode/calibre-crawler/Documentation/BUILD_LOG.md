@@ -3478,3 +3478,11 @@ combination nor a fixed key`; restoring it passes.
 - `sw.js`: cache `cc-shell-v295`.
 - Checks: `python -m py_compile reader.py server.py`; `node --check js/reader-main.js sw.js`; `tools/check_help.py` (81 keys); `tools/check_contrast.py`; a temp-file test of legacy data, adds, merge, delete and errors; server restarted; HTTP checks of `GET /api/reading-record`, a bad operation (400), merge and delete against temporary book rows (the real `user/reading-record.json` was restored afterwards); a headless 1440 x 900 look at the open Reading record menu (8 stats, 182 calendar cells, 3 book rows). The new reader word count itself was not run live.
 - Docs: `README.md` (Reading record bullet), `USER_GUIDE.md`, `OVERVIEW.md`, `PENDING_FEATURES.md` (row 62 done, cache note), both `done by Beam.md`; `USER_GUIDE.html` and `OVERVIEW.html` rebuilt with pandoc; the repository-root `README.md` was synced again.
+
+## Phase 219 - Editable word in the lookup popup (2026-12-23)
+- Backed up `js/reader-main.js` and `reader.html` to `backups/pre-editword-20261223-173500/`.
+- `js/reader-main.js`: the `#dict` header now holds an editable `#dword` input (instead of a fixed bold word) plus a `#dgo` button. Enter in the field, or a click on the button, calls `lookup()` again with the new word. Escape closes the popup.
+- `reader.html`: CSS for `#dict .dhead input.dword` and `#dict .dhead button.dgo`.
+- `sw.js`: cache `cc-shell-v295` -> `cc-shell-v296`.
+- Docs: `USER_GUIDE.md` + `.html`, `CHECKLIST.md`, both `done by Beam.md`.
+- Checks: `node --check js/reader-main.js`; `pandoc` rebuild of `USER_GUIDE.html`.
