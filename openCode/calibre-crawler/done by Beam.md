@@ -132,3 +132,5 @@
 2026-12-23 15:58 - tools/shoot_readme.cjs added (Phase 216): regenerates the five README screenshots in Documentation/screenshots/git with headless Chrome/Edge on a throwaway profile (Node 22+, no packages; --url, --chrome, --out). README and CONTRIBUTING describe it. Screenshots refreshed. No cache change.
 
 2026-12-23 16:15 - Two more README screenshots added to tools/shoot_readme.cjs (Phase 217): Covers view (covers.png) and Statistics, Library at a glance (stats.png); the Status row is in library.png. The script now blocks URL /api/ui writes from the throwaway browser so view switches are not saved to ui-state.json, and the saved view was restored to List. Seven screenshots refreshed. No cache change.
+
+2026-12-23 16:40 - Item 62 reading statistics upgrade (Phase 218): calendar heatmap (26 weeks), average daily time, reading speed in words per minute, longest streak, and time per book with merge and delete. Cache is cc-shell-v295.

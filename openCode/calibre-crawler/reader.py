@@ -1496,41 +1496,56 @@ def _load_record() -> dict:
     return {"days": {}}
 
 
+def _save_record(data: dict) -> None:
+    READING_RECORD_PATH.parent.mkdir(parents=True, exist_ok=True)
+    tmp = READING_RECORD_PATH.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    os.replace(tmp, READING_RECORD_PATH)
+
+
 def _record_summary(data: dict) -> dict:
     days = data.get("days") if isinstance(data.get("days"), dict) else {}
+    titles = data.get("titles") if isinstance(data.get("titles"), dict) else {}
 
-    def mins(ent: dict) -> float:
+    def num(ent: dict, key: str) -> float:
         try:
-            return round(float(ent.get("seconds") or 0) / 60.0, 1)
+            return max(0.0, float(ent.get(key) or 0))
         except (TypeError, ValueError):
             return 0.0
 
+    def mins(ent: dict) -> float:
+        return round(num(ent, "seconds") / 60.0, 1)
+
     def pages_of(ent: dict) -> int:
-        try:
-            return max(0, int(ent.get("pages") or 0))
-        except (TypeError, ValueError):
-            return 0
+        return max(0, int(num(ent, "pages")))
 
     def active(day: str) -> bool:
         ent = days.get(day)
         if not isinstance(ent, dict):
             return False
+        return num(ent, "seconds") > 0 or pages_of(ent) > 0
+
+    def date_of(day: str):
         try:
-            return (float(ent.get("seconds") or 0) > 0
-                    or int(ent.get("pages") or 0) > 0)
-        except (TypeError, ValueError):
-            return False
+            return datetime.date.fromisoformat(str(day))
+        except ValueError:
+            return None
 
     total_sec = 0.0
     total_pages = 0
+    total_words = 0
+    words_sec = 0.0
     for ent in days.values():
         if not isinstance(ent, dict):
             continue
-        try:
-            total_sec += float(ent.get("seconds") or 0)
-        except (TypeError, ValueError):
-            pass
+        total_sec += num(ent, "seconds")
         total_pages += pages_of(ent)
+        w = int(num(ent, "words"))
+        total_words += w
+        if w > 0:
+            # Only time that came with a word count is used for reading speed,
+            # so older days without words do not pull it down.
+            words_sec += num(ent, "seconds")
     today = datetime.date.today()
     t = days.get(today.isoformat())
     t = t if isinstance(t, dict) else {}
@@ -1542,26 +1557,93 @@ def _record_summary(data: dict) -> dict:
     while active(cur.isoformat()):
         streak += 1
         cur = cur - datetime.timedelta(days=1)
+    # Longest run of active days in the whole record.
+    longest = 0
+    run = 0
+    prev = None
+    for day in sorted(days):
+        if not active(day):
+            continue
+        d = date_of(day)
+        if d is None:
+            continue
+        if prev is not None and d == prev + datetime.timedelta(days=1):
+            run += 1
+        else:
+            run = 1
+        prev = d
+        if run > longest:
+            longest = run
+    active_days = [d for d in days if active(d) and date_of(d)]
+    # Average time on a day you read, and the average over the last 30 days.
+    avg_daily = round(total_sec / 60.0 / len(active_days), 1) if active_days else 0.0
+    start30 = today - datetime.timedelta(days=29)
+    sec30 = 0.0
+    for day in active_days:
+        if start30 <= date_of(day) <= today:
+            sec30 += num(days[day], "seconds")
+    avg30 = round(sec30 / 60.0 / 30.0, 2)
+    wpm = (int(round(total_words / (words_sec / 60.0)))
+           if words_sec >= 60 and total_words > 0 else 0)
+    # Calendar heatmap: the last 26 weeks, Monday first.
+    start = today - datetime.timedelta(days=today.weekday() + 7 * 25)
+    hm_minutes = {}
+    d = start
+    while d <= today:
+        if active(d.isoformat()):
+            hm_minutes[d.isoformat()] = mins(days[d.isoformat()])
+        d += datetime.timedelta(days=1)
+    # Per-book time, for the list with merge and delete.
+    per = {}
+    for ent in days.values():
+        if not isinstance(ent, dict):
+            continue
+        bs = ent.get("books") if isinstance(ent.get("books"), dict) else {}
+        for key, bv in bs.items():
+            if not isinstance(bv, dict):
+                continue
+            rec = per.setdefault(str(key), {"key": str(key), "seconds": 0.0, "words": 0})
+            rec["seconds"] += num(bv, "seconds")
+            rec["words"] += int(num(bv, "words"))
+    books = []
+    for key, rec in per.items():
+        if rec["seconds"] <= 0 and rec["words"] <= 0:
+            continue
+        books.append({"key": key, "title": str(titles.get(key) or key),
+                      "seconds": round(rec["seconds"], 1),
+                      "minutes": round(rec["seconds"] / 60.0, 1),
+                      "words": rec["words"]})
+    books.sort(key=lambda b: (-b["seconds"], b["title"].lower()))
     recent = []
     for i in range(6, -1, -1):
         d = (today - datetime.timedelta(days=i)).isoformat()
         ent = days.get(d) if isinstance(days.get(d), dict) else {}
         recent.append({"date": d, "minutes": mins(ent),
                        "pages": pages_of(ent)})
-    return {"today": {"minutes": mins(t), "pages": pages_of(t)},
-            "total": {"minutes": round(total_sec / 60.0, 1),
-                      "pages": total_pages},
-            "streak": streak,
-            "days_read": sum(1 for d in days if active(d)),
-            "recent": recent}
+    return {
+        "today": {"minutes": mins(t), "pages": pages_of(t),
+                  "words": int(num(t, "words"))},
+        "total": {"minutes": round(total_sec / 60.0, 1),
+                  "pages": total_pages, "words": total_words},
+        "streak": streak,
+        "longest_streak": longest,
+        "days_read": len(active_days),
+        "avg_daily_minutes": avg_daily,
+        "avg30_minutes": avg30,
+        "wpm": wpm,
+        "recent": recent,
+        "heatmap": {"start": start.isoformat(), "today": today.isoformat(),
+                    "weeks": 26, "minutes": hm_minutes},
+        "books": books,
+    }
 
 
 def reading_record() -> dict:
-    """Pages read, minutes read and the current daily streak."""
+    """Reading time, pages, words, streaks, calendar and per-book time."""
     return _record_summary(_load_record())
 
 
-def add_reading(seconds, pages) -> dict:
+def add_reading(seconds, pages, key=None, title=None, words=0) -> dict:
     """Add a reading session to today's record and return the new summary."""
     try:
         sec = max(0.0, min(3600.0, float(seconds or 0)))
@@ -1571,6 +1653,12 @@ def add_reading(seconds, pages) -> dict:
         pg = max(0, min(500, int(pages or 0)))
     except (TypeError, ValueError):
         pg = 0
+    try:
+        wd = max(0, min(50000, int(words or 0)))
+    except (TypeError, ValueError):
+        wd = 0
+    key = str(key or "").strip()[:200]
+    title = str(title or "").strip()[:300]
     with _RECORD_LOCK:
         data = _load_record()
         day = datetime.date.today().isoformat()
@@ -1579,11 +1667,79 @@ def add_reading(seconds, pages) -> dict:
             ent = {"seconds": 0.0, "pages": 0}
         ent["seconds"] = round(float(ent.get("seconds") or 0) + sec, 2)
         ent["pages"] = int(ent.get("pages") or 0) + pg
+        ent["words"] = int(float(ent.get("words") or 0)) + wd
+        if key:
+            bs = ent.get("books") if isinstance(ent.get("books"), dict) else {}
+            b = bs.get(key) if isinstance(bs.get(key), dict) else {"seconds": 0.0, "words": 0}
+            b["seconds"] = round(float(b.get("seconds") or 0) + sec, 2)
+            b["words"] = int(float(b.get("words") or 0)) + wd
+            bs[key] = b
+            ent["books"] = bs
+            if title:
+                titles = data.get("titles") if isinstance(data.get("titles"), dict) else {}
+                titles[key] = title
+                data["titles"] = titles
         data["days"][day] = ent
-        READING_RECORD_PATH.parent.mkdir(parents=True, exist_ok=True)
-        tmp = READING_RECORD_PATH.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        os.replace(tmp, READING_RECORD_PATH)
+        _save_record(data)
+    return _record_summary(data)
+
+
+def edit_record_books(op: str, key: str, target: str = "") -> dict:
+    """Merge one book's time into another, or delete a book's time."""
+    op = str(op or "").strip().lower()
+    key = str(key or "").strip()
+    target = str(target or "").strip()
+    if not key:
+        raise ValueError("missing book")
+    if op not in ("merge", "delete"):
+        raise ValueError("unknown operation")
+    if op == "merge" and (not target or target == key):
+        raise ValueError("choose a different book to merge into")
+    with _RECORD_LOCK:
+        data = _load_record()
+        days = data["days"]
+        titles = data.get("titles") if isinstance(data.get("titles"), dict) else {}
+        found = False
+        drop = []
+        for day, ent in days.items():
+            if not isinstance(ent, dict):
+                continue
+            bs = ent.get("books")
+            if not isinstance(bs, dict) or key not in bs:
+                continue
+            src = bs.pop(key)
+            if not isinstance(src, dict):
+                src = {"seconds": float(src or 0), "words": 0}
+            found = True
+            s_sec = float(src.get("seconds") or 0)
+            s_words = int(float(src.get("words") or 0))
+            if op == "merge":
+                dst = (bs.get(target) if isinstance(bs.get(target), dict)
+                       else {"seconds": 0.0, "words": 0})
+                dst["seconds"] = round(float(dst.get("seconds") or 0) + s_sec, 2)
+                dst["words"] = int(float(dst.get("words") or 0)) + s_words
+                bs[target] = dst
+            else:
+                ent["seconds"] = round(max(0.0, float(ent.get("seconds") or 0) - s_sec), 2)
+                ent["words"] = max(0, int(float(ent.get("words") or 0)) - s_words)
+                if not bs:
+                    ent.pop("books", None)
+                if (float(ent.get("seconds") or 0) <= 0
+                        and int(ent.get("pages") or 0) <= 0
+                        and not ent.get("books")):
+                    drop.append(day)
+        if not found:
+            raise ValueError("book not found in the reading record")
+        for day in drop:
+            days.pop(day, None)
+        if op == "merge":
+            titles[target] = titles.get(target) or titles.get(key) or target
+        titles.pop(key, None)
+        if titles:
+            data["titles"] = titles
+        else:
+            data.pop("titles", None)
+        _save_record(data)
     return _record_summary(data)
 
 

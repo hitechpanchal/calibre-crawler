@@ -258,8 +258,15 @@ goals here are:
   saved searches, unread marks and theme images. **Import .zip…** restores it
   and first copies the replaced files to `backups/user-import-<stamp>/`.
 - **Reading record.** The 📊 button in the header shows minutes read and pages
-  turned today, the all-time totals, the current daily streak and the last
-  seven days (kept in `user/reading-record.json`).
+  turned today, the all-time totals, the current and longest daily streaks,
+  the average daily time (on days you read, and over the last 30 days),
+  reading speed in words per minute, a day-by-day calendar heatmap for the last
+  26 weeks, the last seven days and the time per book with **Merge** and
+  **Delete** (kept in `user/reading-record.json`). The reader sends pages,
+  words on each page turned, the book key and the book title with each
+  session (`add_reading()` in `reader.py`). `POST /api/reading-record/books`
+  with `{op: "merge", key, to}` or `{op: "delete", key}` edits one book's time
+  in `edit_record_books()`.
 - **Offline app shell and update prompt.** Installable PWA with a service
   worker and an offline fallback page; the library and reader load without
   a network. A new service worker waits instead of taking over at once.
@@ -595,8 +602,8 @@ EPUB passes its format).
                        root reader-state.json is copied in and kept as backup
     user/theme-images/ copies of custom theme background images
     user/https/       self-made certificate and key for the --https mode
-    user/reading-record.json  daily minutes read and pages turned (for the
-                       reading record and streak)
+    user/reading-record.json  daily minutes, pages and words read, per-book
+                       time and titles (for the reading record and streaks)
     .reader-cache/     copies of externally opened files (uploads/)
     vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
     config.json        roots, libraries, active library, external viewers, port

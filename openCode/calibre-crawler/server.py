@@ -2987,6 +2987,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._set_ui(payload)
         if path == "/api/reading-record":
             return self._add_reading_record(payload)
+        if path == "/api/reading-record/books":
+            return self._edit_reading_books(payload)
         if path == "/api/reader/annotation":
             return self._reader_annotation(payload)
         if path == "/api/reader/card":
@@ -3237,10 +3239,22 @@ class Handler(BaseHTTPRequestHandler):
         try:
             sec = float(payload.get("seconds") or 0)
             pg = int(payload.get("pages") or 0)
+            wd = int(payload.get("words") or 0)
         except (TypeError, ValueError):
             return self._error(400, "bad record values")
         try:
-            return self._json({"ok": True, **book_reader.add_reading(sec, pg)})
+            return self._json({"ok": True, **book_reader.add_reading(
+                sec, pg, key=payload.get("key"), title=payload.get("title"),
+                words=wd)})
+        except OSError as exc:
+            return self._error(500, f"could not save: {exc}")
+
+    def _edit_reading_books(self, payload):
+        try:
+            return self._json({"ok": True, **book_reader.edit_record_books(
+                payload.get("op"), payload.get("key"), payload.get("to"))})
+        except ValueError as exc:
+            return self._error(400, str(exc))
         except OSError as exc:
             return self._error(500, f"could not save: {exc}")
 
@@ -4571,15 +4585,31 @@ def _valid_user_json(name: str, parsed) -> bool:
         days = parsed.get("days") if isinstance(parsed, dict) else None
         if not isinstance(days, dict):
             return False
+        def good_num(val) -> bool:
+            if isinstance(val, bool) or not isinstance(val, (int, float)):
+                return False
+            return not (val != val or val in (float("inf"), float("-inf")) or val < 0)
         for day, ent in days.items():
             if not isinstance(day, str) or not isinstance(ent, dict):
                 return False
-            for key in ("seconds", "pages"):
-                val = ent.get(key, 0)
-                if isinstance(val, bool) or not isinstance(val, (int, float)):
+            for key in ("seconds", "pages", "words"):
+                if not good_num(ent.get(key, 0)):
                     return False
-                if val != val or val in (float("inf"), float("-inf")) or val < 0:
+            bs = ent.get("books")
+            if bs is not None:
+                if not isinstance(bs, dict):
                     return False
+                for bkey, bval in bs.items():
+                    if not isinstance(bkey, str) or not isinstance(bval, dict):
+                        return False
+                    if not good_num(bval.get("seconds", 0)) or not good_num(bval.get("words", 0)):
+                        return False
+        titles = parsed.get("titles")
+        if titles is not None:
+            if not isinstance(titles, dict):
+                return False
+            if not all(isinstance(k, str) and isinstance(v, str) for k, v in titles.items()):
+                return False
         return True
     if name == "shelves.json":
         if not isinstance(parsed, dict):

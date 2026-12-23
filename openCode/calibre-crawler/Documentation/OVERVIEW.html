@@ -509,8 +509,17 @@ and first copies the replaced files to
 <code>backups/user-import-&lt;stamp&gt;/</code>.</p></li>
 <li><p><strong>Reading record.</strong> The 📊 button in the header
 shows minutes read and pages turned today, the all-time totals, the
-current daily streak and the last seven days (kept in
-<code>user/reading-record.json</code>).</p></li>
+current and longest daily streaks, the average daily time (on days you
+read, and over the last 30 days), reading speed in words per minute, a
+day-by-day calendar heatmap for the last 26 weeks, the last seven days
+and the time per book with <strong>Merge</strong> and
+<strong>Delete</strong> (kept in <code>user/reading-record.json</code>).
+The reader sends pages, words on each page turned, the book key and the
+book title with each session (<code>add_reading()</code> in
+<code>reader.py</code>). <code>POST /api/reading-record/books</code>
+with <code>{op: "merge", key, to}</code> or
+<code>{op: "delete", key}</code> edits one book’s time in
+<code>edit_record_books()</code>.</p></li>
 <li><p><strong>Offline app shell and update prompt.</strong> Installable
 PWA with a service worker and an offline fallback page; the library and
 reader load without a network. A new service worker waits instead of
@@ -877,8 +886,8 @@ user/reader-state.json  per-book annotations, notes, cards, vocabulary,
                    root reader-state.json is copied in and kept as backup
 user/theme-images/ copies of custom theme background images
 user/https/       self-made certificate and key for the --https mode
-user/reading-record.json  daily minutes read and pages turned (for the
-                   reading record and streak)
+user/reading-record.json  daily minutes, pages and words read, per-book
+                   time and titles (for the reading record and streaks)
 .reader-cache/     copies of externally opened files (uploads/)
 vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
 config.json        roots, libraries, active library, external viewers, port

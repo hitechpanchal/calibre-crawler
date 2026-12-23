@@ -811,6 +811,22 @@
     border:1px solid var(--line);outline:none;color:var(--text);font-size:13px;width:100%}
   .setrow select:focus,.setrow input:focus{border-color:var(--accent)}
   .setnote{font-size:11.5px;color:var(--muted);padding:6px 8px 9px;line-height:1.5}
+  .recstats{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;margin-bottom:6px}
+  .recstat b{display:block;font-size:15px;color:var(--text);line-height:1.15}
+  .recstat span{font-size:11px;color:var(--muted)}
+  .rechead{border-top:1px solid var(--line);margin:7px 0 4px;padding-top:5px;font-weight:600;color:var(--text)}
+  .hom{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,9px);gap:2px;margin:2px 0 4px}
+  .hom i{display:block;width:9px;height:9px;border-radius:2px;background:var(--line)}
+  .hom i.a{background:var(--accent)}
+  .hom i.a1{opacity:.32} .hom i.a2{opacity:.52} .hom i.a3{opacity:.74} .hom i.a4{opacity:1}
+  .hom i.off{background:transparent}
+  .recbook{display:flex;align-items:center;gap:5px;padding:3px 0;border-top:1px solid var(--row-line)}
+  .recbook .rb-t{flex:1;min-width:0;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .recbook .rb-m{white-space:nowrap;color:var(--muted)}
+  .recbook select{font:inherit;font-size:11px;max-width:92px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:2px 3px}
+  .recbook button{font:inherit;font-size:11px;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:6px;padding:2px 6px;cursor:pointer}
+  .recbook button:hover{background:var(--hover)}
+  .recbook button[data-rec-act="delete"]{color:var(--err-text)}
   .openmenu{position:fixed;top:0;left:0;z-index:60;min-width:238px;max-width:300px;padding:6px}
   .openmenu .mi-name{display:flex;justify-content:space-between;gap:12px}
   .openmenu .mi:disabled{opacity:.42;cursor:default}
@@ -1139,7 +1155,7 @@
     </div>
     <div class="setnote" id="setnote"></div>
   </div>
-  <div class="menu" id="recordMenu" hidden style="position:fixed;top:54px;right:100px;width:260px;z-index:55">
+  <div class="menu" id="recordMenu" hidden style="position:fixed;top:54px;right:100px;width:390px;max-height:82vh;overflow:auto;z-index:55">
     <div class="menu-title">Reading record</div>
     <div id="recordBody" class="setnote">Loading…</div>
   </div>
@@ -3221,6 +3237,36 @@ const APP_THEMES = {
       $("recordBody").innerHTML = esc(err.message);
     }
   });
+  function hmClass(min) {
+    if (!(min > 0)) return "";
+    if (min <= 10) return "a a1";
+    if (min <= 25) return "a a2";
+    if (min <= 50) return "a a3";
+    return "a a4";
+  }
+  // Day-by-day calendar for the last 26 weeks: one column per week, Monday
+  // at the top. Darker squares are longer days.
+  function heatmapHTML(hm) {
+    if (!hm || !hm.start) return "";
+    const mins = hm.minutes || {};
+    const start = new Date(hm.start + "T00:00:00");
+    const today = new Date(hm.today + "T00:00:00");
+    const weeks = hm.weeks || 26;
+    const cells = [];
+    for (let i = 0; i < weeks * 7; i++) {
+      const d = new Date(start.getTime());
+      d.setDate(d.getDate() + i);
+      if (d > today) { cells.push('<i class="off"></i>'); continue; }
+      const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
+        + "-" + String(d.getDate()).padStart(2, "0");
+      const m = Number(mins[iso] || 0);
+      const tip = iso + " · " + (m > 0 ? m + " min" : "no reading");
+      cells.push(`<i class="${hmClass(m)}" title="${tip}"></i>`);
+    }
+    return `<div class="hom" role="img" aria-label="Reading calendar, last ${weeks} weeks">${cells.join("")}</div>`
+      + `<div style="display:flex;justify-content:space-between;font-size:10px;color:var(--dim);margin-bottom:6px">`
+      + `<span>${esc(hm.start)} → ${esc(hm.today)}</span><span>less → more</span></div>`;
+  }
   function renderRecord(d) {
     const t = d.today || {}, tot = d.total || {};
     const rows = (d.recent || []).map((r) =>
@@ -3228,16 +3274,66 @@ const APP_THEMES = {
          <span>${esc(String(r.date).slice(5))}</span>
          <span>${r.minutes ? r.minutes + " min" : "—"} · ${r.pages || 0} p</span>
        </div>`).join("");
+    const books = d.books || [];
+    const bookRows = books.map((b) => {
+      const others = books.filter((x) => x.key !== b.key)
+        .map((x) => `<option value="${esc(x.key)}">${esc(x.title)}</option>`).join("");
+      return `<div class="recbook" data-rec-row="${esc(b.key)}" title="${esc(b.title)}">
+          <span class="rb-t">${esc(b.title)}</span>
+          <span class="rb-m">${b.minutes || 0} min</span>
+          <select class="recmerge" aria-label="Merge ${esc(b.title)} into another book">
+            <option value="">Merge into…</option>${others}
+          </select>
+          <button type="button" data-rec-act="merge" data-key="${esc(b.key)}">Merge</button>
+          <button type="button" data-rec-act="delete" data-key="${esc(b.key)}">Delete</button>
+        </div>`;
+    }).join("");
+    const booksHTML = books.length
+      ? bookRows
+      : `<div>No book time yet. The reader sends the book name with each session.</div>`;
     $("recordBody").innerHTML =
-      `<div style="display:flex;gap:14px;margin-bottom:6px">
-         <div><b style="font-size:16px;color:var(--text)">${t.minutes || 0}</b> min today</div>
-         <div><b style="font-size:16px;color:var(--text)">${t.pages || 0}</b> pages today</div>
+      `<div class="recstats">
+         <div class="recstat"><b>${t.minutes || 0} min</b><span>read today</span></div>
+         <div class="recstat"><b>${t.pages || 0} pages</b><span>turned today</span></div>
+         <div class="recstat"><b>${d.streak || 0} day${d.streak === 1 ? "" : "s"}</b><span>current streak</span></div>
+         <div class="recstat"><b>${d.longest_streak || 0} day${d.longest_streak === 1 ? "" : "s"}</b><span>longest streak</span></div>
+         <div class="recstat"><b>${d.avg_daily_minutes || 0} min</b><span>average on a day you read</span></div>
+         <div class="recstat"><b>${d.avg30_minutes || 0} min</b><span>average per day, last 30 days</span></div>
+         <div class="recstat"><b>${d.wpm ? d.wpm + " wpm" : "—"}</b><span>reading speed (words per minute)</span></div>
+         <div class="recstat"><b>${tot.minutes || 0} min</b><span>all time · ${tot.pages || 0} pages</span></div>
        </div>
-       <div style="margin-bottom:6px">Streak: <b style="color:var(--text)">${d.streak || 0}</b> day${d.streak === 1 ? "" : "s"}</div>
-       <div style="margin-bottom:6px">All time: ${tot.minutes || 0} min · ${tot.pages || 0} pages</div>
-       <div style="border-top:1px solid var(--line);margin:6px 0;padding-top:5px;font-weight:600;color:var(--text)">Last 7 days</div>
-       ${rows}`;
+       <div class="rechead">Calendar · last 26 weeks</div>
+       ${heatmapHTML(d.heatmap)}
+       <div class="rechead">Last 7 days</div>
+       ${rows}
+       <div class="rechead">Time per book</div>
+       ${booksHTML}`;
   }
+  $("recordBody").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-rec-act]");
+    if (!btn) return;
+    const key = btn.dataset.key;
+    const act = btn.dataset.recAct;
+    const row = btn.closest("[data-rec-row]");
+    let body = null;
+    if (act === "merge") {
+      const sel = row && row.querySelector("select.recmerge");
+      if (!sel || !sel.value) { if (sel) sel.focus(); return; }
+      const name = sel.options[sel.selectedIndex].textContent;
+      if (!confirm(`Merge this book's time into “${name}”? The two entries become one.`)) return;
+      body = { op: "merge", key, to: sel.value };
+    } else if (act === "delete") {
+      if (!confirm("Delete this book's reading time? It is also removed from the daily totals.")) return;
+      body = { op: "delete", key };
+    }
+    if (!body) return;
+    try {
+      renderRecord(await post("/api/reading-record/books", body));
+    } catch (err) {
+      $("recordBody").insertAdjacentHTML("afterbegin",
+        `<div style="color:var(--err-text);margin-bottom:4px">${esc(err.message)}</div>`);
+    }
+  });
 
   $("helpBtn").addEventListener("click", (e) => {
     e.stopPropagation();

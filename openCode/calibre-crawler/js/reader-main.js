@@ -3657,7 +3657,7 @@
     turn(dir, left, ttsQuietTurn);
     // Count only a real forward move: a jump on the same page or a step
     // clamped at the chapter end is not a page turn.
-    if (left > before + 2) recPage();
+    if (left > before + 2) recPage(recPageWords());
     // A turn from the keys or the band is a new page for the translation too.
     if (pageTransOn) ptFollow();
     savePosition();
@@ -8138,18 +8138,40 @@
   // Reading record: active minutes and pages turned, sent in small batches.
   let recSeconds = 0;
   let recPages = 0;
+  let recWords = 0;
   let recTick = 0;
   let recTimer = 0;
+  // Words on the page that was just read: the sheet's text split over the
+  // number of screens the chapter holds. Used for words-per-minute.
+  function recPageWords() {
+    try {
+      if (!page || !scroller) return 0;
+      const cw = Math.max(1, scroller.clientWidth || 1);
+      const screens = Math.max(1, Math.round((scroller.scrollWidth || cw) / cw));
+      const txt = (page.textContent || "").replace(/\s+/g, " ").trim();
+      if (!txt) return 0;
+      return Math.round(txt.split(" ").length / screens);
+    } catch (e) { return 0; }
+  }
+  function recTitle() {
+    try {
+      if (typeof M !== "undefined" && M && M.title) return String(M.title);
+      const bt = $("btitle");
+      if (bt && bt.textContent && bt.textContent !== "Untitled") return bt.textContent.trim();
+    } catch (e) {}
+    return String(document.title || "").replace(/ · Calibre Crawler$/, "");
+  }
   function recFlush(keepalive) {
     if (!KEY || (recSeconds < 5 && recPages <= 0)) return;
     const seconds = Math.round(recSeconds);
     const pages = recPages;
-    recSeconds = 0; recPages = 0;
+    const words = Math.round(recWords);
+    recSeconds = 0; recPages = 0; recWords = 0;
     try {
       fetch("/api/reading-record", {
         method: "POST", keepalive: !!keepalive,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ seconds, pages }),
+        body: JSON.stringify({ seconds, pages, words, key: KEY, title: recTitle() }),
       }).catch(() => {});
     } catch (e) {}
   }
@@ -8164,8 +8186,9 @@
       if (recSeconds >= 60 || recPages >= 5) recFlush(false);
     }, 15000);
   }
-  function recPage() {
+  function recPage(words) {
     recPages += 1;
+    if (words > 0) recWords += words;
     if (recPages >= 5) recFlush(false);
   }
   document.addEventListener("visibilitychange", () => {

@@ -131,6 +131,10 @@ or WebP.
   bilingual mode, with a transliteration line.
 - **Command palette.** `Ctrl+Shift+P` opens a search box over actions and
   settings.
+- **Reading record.** The 📊 button shows today and all-time totals, current
+  and longest streaks, average daily time, reading speed in words per minute,
+  a day-by-day calendar for the last 26 weeks, and time per book with merge
+  and delete.
 
 ### Study and sharing tools
 

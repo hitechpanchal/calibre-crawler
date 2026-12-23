@@ -1880,3 +1880,16 @@ Last checked: 2026-12-01.
 | README and docs | done | Covers view and Statistics sections added; "Refresh the README screenshots" lists seven PNGs; `BUILD_LOG.md` Phase 217, `CHECKLIST.md`, both `done by Beam.md` |
 | Backup before changes | done | `backups/pre-shotscript2-20261223-160640/` |
 | Checks | passed | `node --check`, script run to completion (no warnings), `ui-state.json` `booksView` still `list`, viewed `library.png`, `covers.png`, `stats.png`, all 1440 x 900 |
+
+## Batch 204 - Reading statistics upgrade (item 62, Phase 218)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Calendar heatmap | done | `heatmap` in `_record_summary()` (26 weeks, Monday first); `.hom` grid in `renderRecord()` |
+| Average daily time | done | average on a day you read and average per day over the last 30 days |
+| Reading speed (WPM) | done | reader sends words on each page turned (`recPageWords()`); `wpm` uses only time with a word count |
+| Longest streak | done | `longest_streak` from all active days |
+| Per-book time, merge and delete | done | reader sends book key and title; `POST /api/reading-record/books` merge / delete; per-book rows with select and buttons |
+| Backup first | done | `backups/pre-stats62-20261223-162302/` (code, docs and `user/reading-record.json`) |
+| Docs and cache | done | `BUILD_LOG.md` Phase 218, `PENDING_FEATURES.md` row 62 + cache note, `USER_GUIDE.md/.html`, `OVERVIEW.md/.html`, `README.md` + root README, both `done by Beam.md`; `sw.js` `cc-shell-v295`; backup restore check accepts the new fields |
+| Checks | passed | py_compile, `node --check`, `check_help.py` (81 keys), `check_contrast.py`, temp-file unit test, HTTP checks (bad op 400, merge, delete), headless 1440 x 900 view of the open menu; real `reading-record.json` restored; reader word count not run live |

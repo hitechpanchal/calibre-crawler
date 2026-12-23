@@ -108,8 +108,13 @@ an **Update ready — Reload** prompt.
   It uses the internet only when you press it and never changes files.
 - **Theme**: picks the app colours for the library and the reader chrome.
 - **Shelves**: group books into named shelves.
-- **Reading record**: shows pages read, minutes read, the current streak and
-  the last seven days (the chart button on the shelf).
+- **Reading record**: the chart button on the shelf. It shows minutes and
+  pages read today, the current and longest streak, the average time on a day
+  you read, the average per day over the last 30 days, reading speed in words
+  per minute (WPM), a day-by-day calendar for the last 26 weeks, the last seven
+  days, and the time spent in each book. Use **Merge** (pick another book in
+  the list next to it) to join two entries for the same book, or **Delete** to
+  remove a book's time from the record and from the daily totals.
 
 ### Keyboard on the library page
 
