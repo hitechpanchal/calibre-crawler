@@ -1,6 +1,6 @@
 # Calibre Crawler — Application Overview
 
-> Last updated: 2026-12-19
+> Last updated: 2026-12-22
 
 ## What Calibre Crawler is
 
@@ -33,8 +33,12 @@ libraries.
   them, with position, marks and study material kept with the book.
 - **Make it yours.** Page layout, fonts, reading themes, page textures,
   page turns, eye protection, focus mode and profiles fit the reader.
-- **Study while you read.** Highlights, notes, flashcards, vocabulary,
-  summaries, translation, dictionary lookup and export are built in.
+- **Study while you read.** Highlights, notes, flashcards with review
+  boxes, vocabulary and a master vocabulary list, a quotes collection,
+  a summary notebook, translation, dictionary lookup and export in many
+  formats are built in.
+- **Move between devices.** Moon+ Reader highlights, bookmarks and the
+  saved place come in, and the reading place and folds go back to Moon+.
 - **Offline and durable.** The app installs as a PWA, works without a
   network, keeps state in plain JSON and asks before an update reloads
   the page.
@@ -81,14 +85,43 @@ goals here are:
   formatting — paragraphs, separator rules, lists, emphasis and links open in
   their own tab — with scripts, inline styling and images stripped out first.
   The panel is resizable.
+- **Book views (List, Covers, Mosaic).** A switch in the filter bar changes
+  how books are drawn: **List** (rows with details), **Covers** (a grid of
+  covers with title, author and reading progress) and **Mosaic** (a dense
+  wall of covers only). Search, filters, sorting, shelf views and paging
+  work in every view. Click a tile to select the book, double-click it to
+  open it. The chosen view comes back on the next visit (`crawlerBooksView`
+  and `booksView` in the library UI state).
 - **Reading list.** A “Reading” view collects books in progress with
   their percentage — the same number the reader prints, saved when the page
   moves — and resumes them.
 - **Open a book from disk.** EPUB/MOBI/AZW3/PDF files outside the
   library can be opened directly; a copy is kept in the reader cache and
   given an `ext:` key so marks and progress still work.
-- **More menu.** Library management, review and statistics views;
-  rescan; settings for which external viewer/editor opens each format.
+- **More menu.** Library management, the **Review** and **Statistics**
+  views, rescan, mark-all-unread, Settings for which external viewer or
+  editor opens each format, and the app theme gallery. **Check for
+  updates** compares this copy with the newest build on GitHub and shows
+  up to date, an update available, a local copy ahead, or a message when
+  offline. It uses the internet only when pressed and never downloads or
+  changes files.
+- **Review view.** Lists metadata gaps (no tags, undated, no cover, no
+  author), possible duplicate groups by title or file, and — after
+  **Check files** — the format files Calibre lists but cannot find on
+  disk. Nothing is copied or cached.
+- **Statistics view.** Totals for books, authors, series, tags,
+  publishers and languages; rated, in-progress, finished, undated, no
+  cover and no tag counts; formats, ratings, published-by-decade and a
+  per-library count.
+- **Read and unread marks.** A book can be marked unread from its row,
+  its details or the whole list. An unread book leaves the Continue
+  reading strip and the Reading view, but stays in the library. Marks
+  live in `unread.json`, not in Calibre's database.
+- **Book details panel.** The sections fold from their caret, so a short
+  screen shows the record, description, formats and actions you need.
+  From here a book opens in the reader, in its external viewer or editor,
+  shows its folder, joins Favorites or To be read, gets a Summary
+  notebook, or is marked unread.
 - **Sorting and persistence.** Sort by title, author, published, added,
   series, rating, last read or size. Each sort opens in its own direction —
   date added, published, size, last read and rating newest/largest first (↓),
@@ -234,8 +267,9 @@ library books, `ext:<encoded path>` for external files).
 - **EPUB** — unpacked from the zip, OPF spine parsed into chapters, the
   book’s own navigation document (EPUB 3 nav, then NCX) becomes the
   Contents panel.
-- **MOBI / AZW3** — unpacked with a stdlib reimplementation of Calibre’s
-  `mobimeta` extraction, then split into chapters.
+- **MOBI / AZW3** — converted with Calibre’s own `ebook-convert` first (it is
+  already there when Calibre is installed), then split into chapters; a plain
+  MOBI7 is also unpacked in-process when Calibre is missing.
 - **PDF** — two modes:
   - **Page view (default).** PDF.js renders real pages with an
     Acrobat-style bar: previous/next, page number, Fit page / Fit width
@@ -287,7 +321,24 @@ EPUB passes its format).
 - **Image fitting:** large book images and cover pages scale down or up to
   fit the reading column and available height without distortion.
 - **Eye protection:** adjustable blue-light filter with an optional
-  follow-time-of-day mode.
+  follow-time-of-day mode. Screen brightness is in the same Sun panel.
+- **Auto-scroll:** the circle-with-arrow button or `A` starts scrolling
+  and shows a cassette bar: slower, pause/continue, faster, the step
+  mode (Line, Page or Pixels) and exit. Speed runs 1–30 and the wheel
+  step can be a line, a page or pixels. `Space` pauses or continues,
+  `↑`/`↓` change the speed and `Esc` exits. Auto-scroll stops while read
+  aloud is on.
+- **Auto page turn and reading session:** a page can turn by itself after
+  a set idle time (10–120 s, off by default; off in focus mode,
+  auto-scroll, read aloud and dialogs). A reading session timer (5–120
+  min) shows a countdown chip in the status bar, sounds a three-tone
+  beep and shows a toast at zero.
+- **Perception expander:** two vertical guide lines frame the text column
+  from the Text settings panel.
+- **Status bar:** chapter and book progress, page or percentage (or
+  both), time left in the chapter or the book, the auto-read speed, the
+  fold count, a session timer chip and small progress dots that mark
+  where folds and highlights sit. Clicking a dot jumps there.
 - **Focus mode:** hides the chrome and dims everything except the
   passage in the middle of the screen. The unit can be a paragraph,
   sentence, line or word. When the unit is “word”, the highlighted chunk
@@ -320,6 +371,14 @@ EPUB passes its format).
   left or right (with the tab rail and panel text mirrored on the right),
   and edge-hover reopening can be turned off so a hidden panel stays hidden.
   The bookmark fold stays on the page's own corner in front of the panel.
+- **Offline reading:** the chapters you open, the book's manifest and its
+  stylesheet are kept in the browser (IndexedDB database `crawler-offline`).
+  When the server or the network is gone, the reader opens the saved copy of
+  the book and says so with a small note. Up to 600 chapters are kept and
+  the oldest go first; pictures are not saved.
+- **Reading speed calibration:** the ⏱ button in the top bar reads a short
+  sample passage and finds your words per minute for focus mode and
+  auto-read.
 - **Profiles:** the profile button in the reader header saves the current
   reader settings as a named bundle. Apply a saved profile to change the
   look at once, or delete a profile you no longer need. Profiles are kept
@@ -333,25 +392,54 @@ EPUB passes its format).
   colour overlay, warmth, folds and focus-reading settings, along with its
   last position, highlights, notes, vocabulary, cards and progress. A new
   book starts from the browser-wide look.
-- **Read aloud:** the speaker button opens a menu with the engine, voice and
-  speed, and a cassette bar appears while reading. Engines: Edge TTS (online,
+- **Moon+ Reader sync:** `Moon-Sync.bat` (run by `CC.bat`, or by hand)
+  reads Moon+ Reader Pro marks from `%USERPROFILE%\Dropbox\Apps\Books\.Moon+`.
+  Highlights and notes come in through a Moon+ export file, Moon+
+  bookmarks become folds with a word anchor and preview, and the Moon+
+  saved place opens at the same spot. The reader writes its own saved
+  place and folds back to Moon+ when a book closes, and a short note says
+  what came in. `dropbox-force.txt` makes the sync restart Dropbox and wait
+  for the Moon+ folder first. A book started on Moon+ joins Continue
+  reading. Everything is optional and does nothing when that folder is
+  not there.
+- **Read aloud:** the speaker button opens a menu with the engine, voice,
+  speed and three pause sliders (sentence end, dash, paragraph break, 0–2000
+  ms), and a cassette bar appears while reading. Engines: Edge TTS (online,
   free), Kokoro (local, free), Azure TTS (needs a key), Piper (local, fast,
   free) and the browser voice. Each engine loads its voice list live (Kokoro
   54 voices, Edge 310, Piper 159, Azure when a key is set, or the browser
-  voices). Speed runs from 0.5× to 2×. Reading starts at the first word in
-  view; click a word to start there or to jump while reading. The spoken word
-  is highlighted and follows the page (a page turn in paged layout, a scroll
-  in continuous layout). Space pauses from the bar. The speed can change while
-  reading: server audio changes its playback rate at once, and the browser
-  voice starts again from the current word. `[` and `]` change the speed by
-  0.05×. The browser voice needs nothing extra; the server engines need the
-  optional packages from `install-tts.bat`. Plus an RSVP speed-reader overlay.
+  voices). Speed runs from 0.5× to 2×. Reading starts at the first word of
+  the first full line in view; the page does not move when reading starts,
+  and auto-scroll stops while read aloud is on. Click a word to start there
+  or to jump while reading. The spoken word is highlighted and the page
+  follows it: the page turns as the last word on it is spoken in paged
+  layout, and scrolls when a word leaves the view in continuous layout. Space
+  pauses or continues. Speed can change while reading: server audio changes
+  its playback rate at once, and the browser voice starts again from the
+  current word. `[` and `]` change the speed by 0.05×. A Sleep timer in the
+  Read aloud menu stops reading after 5, 10, 15, 30 or 60 minutes or at the
+  end of the chapter, with the time left in the read-aloud bar. Pause each
+  sentence stops after every sentence until Play. `Ctrl+]` and `Ctrl+[` go
+  to the next or previous sentence while reading, and with Shift they go by
+  paragraph. Titles and short forms
+  such as Dr., Mr., Mrs. and etc. are spoken in full, and drawn-out sounds
+  such as Oh-h-h and Hmnn are read as sounds, not letter by letter. The
+  browser voice needs nothing extra; the server engines need the optional
+  packages from `install-tts.bat`. Plus an RSVP speed-reader overlay.
 
 **Study and sharing tools**
 
-- Highlights in four colours with notes; a marks list that jumps back
-  and exports to Markdown, HTML or text. A search box over the Marks panel
-  filters highlights and book notes as you type.
+- Highlights in four colours (plus a custom colour) and three styles -
+  highlight, underline and squiggly (wavy) - with notes; the selection bar
+  has style buttons before the colour dots and the highlight popover can
+  change the style of a saved mark; a marks
+  list that jumps back and exports to Markdown, HTML, Text, Obsidian,
+  Joplin or Notion. A search box over the Marks panel filters highlights
+  and book notes as you type. Clicking a highlight blinks its words in its
+  own colour.
+- **Undo for a delete.** A deleted highlight, note, flashcard or word
+  shows **Undo** in the toast for ten seconds and comes back with the same
+  id. The record waits in memory only, so a reload forgets it.
 - Book notes.
 - A summary notebook per book: paste one summary per chapter from another
   AI chat, keep a short whole-book summary, and download all of it as one
@@ -376,16 +464,51 @@ EPUB passes its format).
   A highlight blinks its words, in its own colour, when the reader opens
   it from the Highlights panel or clicks the words. The band has no extra Google button. Google Translate does the work,
   and only the text on screen is sent.
-- Flashcards with a study mode and Anki / CSV / JSON export. A card made
+- Bilingual sentence-by-sentence mode: inside the same Translate band, the
+  `Page` / `Bilingual` switch splits the page in view into sentences and puts
+  each translation right under its original sentence in a smaller italic
+  ink. Under a translation in a non-Latin script, a quieter line shows its
+  transliteration in Latin letters (for example Hindi in Roman letters) when
+  Google gives one. A sentence keeps its bold, italic and links, and the original
+  paragraph indent stays on the first sentence. Translations show by default
+  and one eye button hides or shows all of them. The whole page is done at
+  once (EPUB first), the mode is saved with the reading settings, and read
+  aloud stays on the original text only.
+- Flashcards with a study mode and Anki / CSV / JSON export. The
+  flashcard and vocabulary review cards move with on-screen Previous and
+  Next buttons (SVG icons in the theme colour) as well as the arrow keys.
+  A card made
   from a selection starts with the selection as the answer, and two buttons
   in the dialog put it on the front instead. Each card has a checkbox, with
   **Select all** and **Delete selected** above the list, so several cards
-  can be removed at once.
+  can be removed at once. Flashcards also have spaced-review boxes
+  (Again / Hard / Good, with due dates and 1/2/3 keys), like vocabulary.
+  Each answer in the flashcard, vocabulary and master vocabulary lists
+  folds from a small caret on its card and starts hidden, and the
+  heading has an eye button to show or hide all answers in the list.
 - Word lookup and translation with a separate vocabulary builder and a
   master vocabulary view. Its panel buttons and export links share one
   height, and the long master heading keeps its two buttons on a second
   row. The vocabulary list has the same checkboxes, **Select all** and
-  **Delete selected** bulk actions as the flashcards.
+  **Delete selected** bulk actions as the flashcards, and a collapse arrow
+  in its heading hides or shows the book's words, bulk bar and export row.
+  The Vocabulary heading shows the number of words saved for this book,
+  and the master heading shows the total across all books. The book's words
+  and the master vocabulary drawer both start
+  folded.
+  Saving a word that is already in Vocabulary updates its meaning instead
+  of adding a second card. **+ Master** shows only when the word is not
+  yet in the master list; it comes back if the word is deleted from the
+  master list. Vocabulary exports as Anki, CSV or JSON for this book, and
+  the master list as Anki, CSV, JSON or Markdown.
+- Quotes ("best things said in the book"): select text and press the quote
+  button in the selection bar. The quote dialog takes the words, an optional
+  **who said it** speaker line and an optional note. The **Quotes** tab lists
+  them with **Edit** and **Delete**, and a **master quote list** copies
+  quotes from every book like the master vocabulary (`+ Master`, `+ All`).
+  Export this book's quotes or the master list as **Markdown**, **HTML** or
+  **EPUB**; the speaker line appears only when it is filled in. **+ Master**
+  and **+ All** copy quotes that are not in the master list yet.
 - Keyboard actions for a selection: `H` highlights it, `Shift+N` highlights
   and notes it, `C` makes a card, `D` looks the word up — the same buttons as
   the selection bar, so there is one implementation of each.
@@ -396,11 +519,33 @@ EPUB passes its format).
   a word met for the first time in a chapter is held longer than one the text
   repeats. A bundled English word-frequency list gives common words less
   time and rare words more. The speed reader also resumes at the saved word
-  index in each chapter, and **Restart** clears that place.
-- Quote maker for turning a selection into a shareable image.
+  index in each chapter, and **Restart** clears that place. A button in
+  the top bar (⏱) calibrates your words-per-minute pace from a sample
+  passage.
+- **Quote maker** (quote mark in the top bar) turns a selection into a
+  shareable quote card image.
 - PDF snapshots: a dragged region, the current page or the selected
   passage is composited to a PNG on the clipboard.
-- Per-book export of every mark and card.
+- **Custom CSS per book:** the Text settings panel has a Custom CSS box
+  with Apply CSS and Clear CSS. The text is saved with the book's reading
+  settings and is added after the book's own styles, so `#page` rules
+  change the book view; the translation band follows the same rules.
+- **Reading ruler:** a clear band follows the pointer and dims the rest of
+  the reading pane. The Text settings has a switch, the band thickness
+  (24-140 px) and its colour.
+- **Dialogue highlighting:** quoted speech (curly, straight or guillemet
+  quotes) and italic text in the page get a background, a text colour or
+  bold, picked in the Text settings.
+- **Footnote popup:** a footnote link opens its note in a small popup at
+  the link, so the page stays; a note in another chapter is fetched and
+  only the note is shown. `Esc`, the × button or a click outside closes it.
+  A link that is not a footnote still opens the chapter sheet.
+- **Translation cache:** each translated block is kept per book, chapter
+  and language in `localStorage`, so page turns and layout changes redraw
+  at once and work with no network. Footnote links open in the reading
+  page and web links open in a new tab.
+- **Per-book export** of every mark, note, card and word, with the extra
+  formats listed above.
 
 ## Architecture
 
@@ -419,6 +564,7 @@ EPUB passes its format).
                        position, progress and reader preferences; an older
                        root reader-state.json is copied in and kept as backup
     user/theme-images/ copies of custom theme background images
+    user/https/       self-made certificate and key for the --https mode
     user/reading-record.json  daily minutes read and pages turned (for the
                        reading record and streak)
     .reader-cache/     copies of externally opened files (uploads/)
@@ -480,6 +626,19 @@ Windows, run `install-tts.bat` once (installs `edge-tts` and `piper-tts`); on
 Linux run `pip install edge-tts piper-tts`. The browser voice needs no
 package. Kokoro needs `kokoro-onnx` and its model files in `user/kokoro/`;
 Azure needs your key and region in `config.json`.
+
+### Secure mode (HTTPS)
+
+Start with `python server.py --https` (or `CC.bat --https` on Windows,
+`./run.sh --https` on Linux), or set `"https": true` in `config.json`.
+On the first run the server makes a self-signed certificate for `localhost`
+and `127.0.0.1` in `user/https/cert.pem` and `user/https/key.pem`, with
+OpenSSL when it is installed and with a built-in maker otherwise. The
+browser shows a warning the first time: trust the certificate to continue.
+A new certificate is made when the old one is about to expire. To remove it,
+stop the app, delete the `user/https/` folder and start without `--https`
+(or set `"https": false`). `--no-https` uses plain HTTP even when the
+config asks for HTTPS. Plain HTTP stays the default and binds loopback only.
 
 ## Keyboard quick reference
 
@@ -570,7 +729,15 @@ Page Up/Down, Home and End are fixed.
 - Comic archives and other formats not listed above open in the external
   viewer configured in settings.
 - There is no account system or cloud sync. Everything is local;
-  MoonReader progress and notes can be imported/exported as files.
+  Moon+ Reader highlights, bookmarks and the saved place can be imported
+  and written back through the Moon+ Dropbox folder (Windows and the
+  optional `Moon-Sync.bat`); an exported `.mrexpt` file can also be
+  imported. Other devices are not synced.
+- Offline reading keeps opened chapters, the manifest and the stylesheet,
+  not pictures, and at most 600 chapters per book, oldest dropped first.
+- Auto page turn, the session timer, focus mode, auto-scroll and read aloud
+  stop each other where they would fight (for example, auto page turn is
+  off while focus mode or read aloud runs).
 - Scanned PDF pages have no text to highlight; they can still be viewed,
   paged and captured.
 - Reader state is not encrypted; it is ordinary JSON on the local disk.

@@ -1,5 +1,5 @@
 /* Calibre Crawler service worker — offline app shell. */
-const CACHE = "cc-shell-v266";
+const CACHE = "cc-shell-v289";
 const SHELL = [
   "/",
   "/index.html",
@@ -62,7 +62,14 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       }).catch(() => {
-        if (req.mode === "navigate") return caches.match("/offline.html");
+        // A page with a query string (the reader at ?key=...) is not in the
+        // cache by its full URL. Fall back to the cached page for its path,
+        // so the reader shell still opens offline; the chapter itself comes
+        // from the browser's offline chapter store.
+        if (req.mode === "navigate") {
+          return caches.match(url.pathname).then((shell) =>
+            shell || caches.match("/offline.html"));
+        }
       });
     })
   );

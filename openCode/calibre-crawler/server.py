@@ -28,9 +28,11 @@ import json
 import base64
 import os
 import re
+import secrets
 import shutil
 import socket
 import sqlite3
+import ssl
 import subprocess
 import sys
 import threading
@@ -52,6 +54,7 @@ import tts_reader
 HERE = Path(__file__).resolve().parent
 USER_DIR = HERE / "user"
 THEME_IMAGE_DIR = USER_DIR / "theme-images"
+HTTPS_DIR = USER_DIR / "https"
 CONFIG_PATH = HERE / "config.json"
 SEARCHES_PATH = HERE / "searches.json"
 UNREAD_PATH = HERE / "unread.json"
@@ -2688,8 +2691,14 @@ class Handler(BaseHTTPRequestHandler):
             return self._send_download(body, "application/zip", name)
         if path == "/api/reader/master-vocab":
             return self._json({"vocab": book_reader.master_vocab()})
+        if path == "/api/reader/master-quotes":
+            return self._json({"quotes": book_reader.master_quotes()})
         if path == "/api/reader/export-master":
             fmt = (qs.get("fmt") or ["anki"])[0]
+            if fmt in ("quotes-md", "quotes-html", "quotes-epub"):
+                body, ctype, name = book_reader.export_master_quotes(fmt)
+                raw = body if isinstance(body, bytes) else body.encode("utf-8")
+                return self._send_download(raw, ctype, name)
             body, ctype, name = book_reader.export_master_vocab(fmt)
             return self._send_download(body.encode("utf-8"), ctype, name)
         if path == "/api/reader/imports":
@@ -2805,6 +2814,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_vocab(payload)
         if path == "/api/reader/master-vocab":
             return self._reader_master_vocab(payload)
+        if path == "/api/reader/quote":
+            return self._reader_quote(payload)
+        if path == "/api/reader/master-quote":
+            return self._reader_master_quote(payload)
         if path == "/api/reader/note":
             return self._reader_note(payload)
         if path == "/api/reader/summary":
@@ -3122,6 +3135,10 @@ class Handler(BaseHTTPRequestHandler):
                                "chapters": chapters, "summary": summary})
         if what == "export":
             fmt = (qs.get("fmt") or ["md"])[0]
+            if fmt in ("quotes-md", "quotes-html", "quotes-epub"):
+                body, ctype, name = book_reader.export_quotes(key, target, fmt)
+                raw = body if isinstance(body, bytes) else body.encode("utf-8")
+                return self._send_download(raw, ctype, name)
             if fmt == "summary-epub":
                 # An EPUB is a zip: bytes, not text.
                 return self._send_download(
@@ -3376,6 +3393,51 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(400, str(exc))
         return self._json({"ok": True, "card": card, "copied": copied,
                            "vocab": book_reader.master_vocab()})
+
+    def _reader_quote(self, payload):
+        """The book's kept quotes: best things said, with an optional speaker."""
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        op = str(payload.get("op") or "add")
+        quote = None
+        try:
+            if op == "add":
+                quote = book_reader.add_quote(key, payload.get("quote") or {})
+            elif op == "update":
+                quote = book_reader.update_quote(
+                    key, str(payload.get("id", "")), payload.get("quote") or {})
+                if not quote:
+                    return self._error(404, "no such quote")
+            elif op == "delete":
+                book_reader.delete_quote(key, str(payload.get("id", "")))
+            else:
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "quote": quote,
+                           "state": book_reader.book_state(key)})
+
+    def _reader_master_quote(self, payload):
+        """The master quote list across all books."""
+        op = str(payload.get("op") or "list")
+        copied = None
+        try:
+            if op == "from-book":
+                key = str(payload.get("key", ""))
+                if not valid_key(key):
+                    return self._error(404, "unknown book")
+                copied = book_reader.add_master_from_quotes(
+                    key, str(payload.get("id") or ""),
+                    str(payload.get("book") or ""))
+            elif op == "delete":
+                book_reader.delete_master_quote(str(payload.get("id", "")))
+            elif op != "list":
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "copied": copied,
+                           "quotes": book_reader.master_quotes()})
 
     def _reader_note(self, payload):
         key = str(payload.get("key", ""))
@@ -4623,6 +4685,198 @@ def check_for_update() -> dict:
     return result
 
 
+# --------------------------------------------------------------------------
+# optional HTTPS with a self-made certificate (user/https/)
+# --------------------------------------------------------------------------
+
+def _der_len(n: int) -> bytes:
+    if n < 0x80:
+        return bytes([n])
+    raw = n.to_bytes((n.bit_length() + 7) // 8, "big")
+    return bytes([0x80 | len(raw)]) + raw
+
+
+def _der(tag: int, body: bytes) -> bytes:
+    return bytes([tag]) + _der_len(len(body)) + body
+
+
+def _der_int(value: int) -> bytes:
+    raw = value.to_bytes(max(1, (value.bit_length() + 8) // 8), "big")
+    if raw[0] & 0x80:
+        raw = b"\x00" + raw
+    return _der(0x02, raw)
+
+
+def _der_seq(*items: bytes) -> bytes:
+    return _der(0x30, b"".join(items))
+
+
+def _der_oid(dotted: str) -> bytes:
+    parts = [int(x) for x in dotted.split(".")]
+    out = bytearray([40 * parts[0] + parts[1]])
+    for part in parts[2:]:
+        chunk = [part & 0x7F]
+        part >>= 7
+        while part:
+            chunk.append(0x80 | (part & 0x7F))
+            part >>= 7
+        out.extend(reversed(chunk))
+    return _der(0x06, bytes(out))
+
+
+def _pem(label: str, der: bytes) -> str:
+    body = base64.b64encode(der).decode("ascii")
+    lines = [body[i:i + 64] for i in range(0, len(body), 64)]
+    return (f"-----BEGIN {label}-----\n" + "\n".join(lines)
+            + f"\n-----END {label}-----\n")
+
+
+_SMALL_PRIMES = (3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47)
+
+
+def _is_prime(n: int) -> bool:
+    for p in _SMALL_PRIMES:
+        if n % p == 0:
+            return n == p
+    d, s = n - 1, 0
+    while d % 2 == 0:
+        d //= 2
+        s += 1
+    for _ in range(24):
+        a = 2 + secrets.randbelow(n - 3)
+        x = pow(a, d, n)
+        if x in (1, n - 1):
+            continue
+        for _ in range(s - 1):
+            x = pow(x, 2, n)
+            if x == n - 1:
+                break
+        else:
+            return False
+    return True
+
+
+def _random_prime(bits: int) -> int:
+    while True:
+        cand = secrets.randbits(bits) | (1 << (bits - 1)) | 1
+        if any(cand % p == 0 for p in _SMALL_PRIMES):
+            continue
+        if _is_prime(cand):
+            return cand
+
+
+def _self_signed_python(cert_path: Path, key_path: Path) -> None:
+    """Make a 2048-bit RSA key and a self-signed certificate, stdlib only."""
+    e = 65537
+    while True:
+        p = _random_prime(1024)
+        q = _random_prime(1024)
+        if p == q:
+            continue
+        phi = (p - 1) * (q - 1)
+        if phi % e:
+            break
+    n = p * q
+    d = pow(e, -1, phi)
+    now = dt.datetime.now(dt.timezone.utc)
+    times = _der_seq(
+        _der(0x17, (now - dt.timedelta(days=1)).strftime("%y%m%d%H%M%SZ").encode()),
+        _der(0x17, (now + dt.timedelta(days=825)).strftime("%y%m%d%H%M%SZ").encode()),
+    )
+    name = _der_seq(
+        _der(0x31, _der_seq(_der_oid("2.5.4.10"), _der(0x0C, b"Calibre Crawler"))),
+        _der(0x31, _der_seq(_der_oid("2.5.4.3"), _der(0x0C, b"localhost"))),
+    )
+    spki = _der_seq(
+        _der_seq(_der_oid("1.2.840.113549.1.1.1"), b"\x05\x00"),
+        _der(0x03, b"\x00" + _der_seq(_der_int(n), _der_int(e))),
+    )
+    san = _der_seq(_der(0x82, b"localhost"),
+                   _der(0x87, socket.inet_aton("127.0.0.1")))
+    exts = (
+        _der_seq(_der_oid("2.5.29.19"), _der(0x01, b"\xff"),
+                 _der(0x04, _der_seq())),
+        _der_seq(_der_oid("2.5.29.15"), _der(0x01, b"\xff"),
+                 _der(0x04, _der(0x03, b"\x05\xa0"))),
+        _der_seq(_der_oid("2.5.29.37"),
+                 _der(0x04, _der_seq(_der_oid("1.3.6.1.5.5.7.3.1")))),
+        _der_seq(_der_oid("2.5.29.17"), _der(0x04, san)),
+    )
+    sig_alg = _der_seq(_der_oid("1.2.840.113549.1.1.11"), b"\x05\x00")
+    tbs = _der_seq(
+        _der(0xA0, _der_int(2)),
+        _der_int(secrets.randbits(63) | 1),
+        sig_alg,
+        name,
+        times,
+        name,
+        spki,
+        _der(0xA3, _der_seq(*exts)),
+    )
+    prefix = bytes.fromhex("3031300d060960864801650304020105000420")
+    digest = hashlib.sha256(tbs).digest()
+    size = (n.bit_length() + 7) // 8
+    block = (b"\x00\x01" + b"\xff" * (size - 3 - len(prefix) - len(digest))
+             + b"\x00" + prefix + digest)
+    sig = pow(int.from_bytes(block, "big"), d, n).to_bytes(size, "big")
+    cert_der = _der_seq(tbs, sig_alg, _der(0x03, b"\x00" + sig))
+    key_der = _der_seq(
+        _der_int(0), _der_int(n), _der_int(e), _der_int(d),
+        _der_int(p), _der_int(q), _der_int(d % (p - 1)),
+        _der_int(d % (q - 1)), _der_int(pow(q, -1, p)),
+    )
+    cert_path.write_text(_pem("CERTIFICATE", cert_der), encoding="ascii")
+    key_path.write_text(_pem("RSA PRIVATE KEY", key_der), encoding="ascii")
+
+
+def _self_signed_openssl(cert_path: Path, key_path: Path) -> bool:
+    """Try OpenSSL first; it is faster than the built-in key maker."""
+    exe = shutil.which("openssl")
+    if not exe:
+        return False
+    cmd = [exe, "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+           "-keyout", str(key_path), "-out", str(cert_path),
+           "-days", "825", "-subj", "/O=Calibre Crawler/CN=localhost",
+           "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1"]
+    try:
+        run = subprocess.run(cmd, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return run.returncode == 0 and cert_path.is_file() and key_path.is_file()
+
+
+def _cert_expired(cert: Path) -> bool:
+    try:
+        info = ssl._ssl._test_decode_cert(str(cert))
+        end = ssl.cert_time_to_seconds(info["notAfter"])
+    except Exception:
+        return False
+    return end < time.time() + 86400
+
+
+def https_files() -> tuple[Path, Path]:
+    """Reuse or make the certificate for the secure mode (user/https/)."""
+    HTTPS_DIR.mkdir(parents=True, exist_ok=True)
+    cert = HTTPS_DIR / "cert.pem"
+    key = HTTPS_DIR / "key.pem"
+    if cert.is_file() and key.is_file() and not _cert_expired(cert):
+        return cert, key
+    for junk in (cert, key):
+        try:
+            junk.unlink()
+        except OSError:
+            pass
+    print("  Making the HTTPS certificate (first run)...", flush=True)
+    if not _self_signed_openssl(cert, key):
+        _self_signed_python(cert, key)
+    try:
+        os.chmod(key, 0o600)
+    except OSError:
+        pass
+    return cert, key
+
+
 def _exclusive_bind(host: str, port: int) -> socket.socket | None:
     """Our own socket on host:port, or None when somebody already holds it."""
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -4660,14 +4914,28 @@ def port_in_use(host: str, port: int) -> bool:
 
 
 def served_state(host: str, port: int, timeout: float = 2.0) -> dict | None:
-    """The /api/state of whatever answers on the port, when it answers as JSON."""
-    try:
-        url = f"http://{host}:{port}/api/state"
-        with urllib.request.urlopen(url, timeout=timeout) as res:
-            data = json.loads(res.read())
-    except Exception:
-        return None
-    return data if isinstance(data, dict) else None
+    """The /api/state of whatever answers on the port, when it answers as JSON.
+
+    Tries plain HTTP first, then HTTPS with any certificate accepted, so a
+    server in secure mode (--https) is still recognised and never started
+    twice on one port.
+    """
+    ctx = ssl._create_unverified_context()
+    for scheme in ("http", "https"):
+        try:
+            url = f"{scheme}://{host}:{port}/api/state"
+            if scheme == "https":
+                with urllib.request.urlopen(url, timeout=timeout,
+                                            context=ctx) as res:
+                    data = json.loads(res.read())
+            else:
+                with urllib.request.urlopen(url, timeout=timeout) as res:
+                    data = json.loads(res.read())
+        except Exception:
+            continue
+        if isinstance(data, dict):
+            return data
+    return None
 
 
 def is_crawler(data: dict | None) -> bool:
@@ -4778,10 +5046,17 @@ def main() -> int:
     ap.add_argument("--port", type=int, default=None,
                     help="port to listen on (default: first free port from 8765)")
     ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--https", action="store_true",
+                    help="serve over HTTPS with a self-made certificate")
+    ap.add_argument("--no-https", action="store_true",
+                    help="use plain HTTP even when config.json sets https")
     ap.add_argument("--viewer", help="path to ebook-viewer(.exe)")
     ap.add_argument("--editor", help="path to ebook-edit(.exe)")
     ap.add_argument("--open", action="store_true", help="open the browser on start")
     args = ap.parse_args()
+
+    use_https = bool(args.https or cfg.get("https")) and not args.no_https
+    scheme = "https" if use_https else "http"
 
     if args.library:
         cfg["libraries"] = [{"path": p} for p in args.library]
@@ -4810,7 +5085,7 @@ def main() -> int:
     if busy:
         print("\n".join(busy))
         if args.open:
-            open_browser(f"http://{args.host}:{args.port}/")
+            open_browser(f"{scheme}://{args.host}:{args.port}/")
         return 1
 
     PORT = args.port
@@ -4822,7 +5097,23 @@ def main() -> int:
                         ["Another process took the port after it was checked; rerun to see it."]))
         return 1
 
+    if use_https:
+        try:
+            cert, key = https_files()
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+            ctx.load_cert_chain(certfile=str(cert), keyfile=str(key))
+            httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+        except Exception as exc:
+            print(f"Could not start HTTPS: {exc}")
+            print("Start without --https, or delete user/https/ to make a new certificate.")
+            httpd.server_close()
+            return 1
+
     startup_banner()
+    if use_https:
+        print("  Secure: HTTPS with a self-made certificate (user/https/cert.pem).")
+        print("          Trust it once per browser; delete user/https/ to renew it.")
     LIBRARIES = resolve_libraries(cfg)
     if LIBRARIES:
         print(f"  Counting books in {len(LIBRARIES)} "
@@ -4851,7 +5142,7 @@ def main() -> int:
         print(f"Viewer  : {TOOLS['viewer'] or '(not found)'}")
         print(f"Editor  : {TOOLS['editor'] or '(not found)'}")
 
-    url = f"http://{args.host}:{PORT}/"
+    url = f"{scheme}://{args.host}:{PORT}/"
     print(f"Open    : {url}")
     print(f"Instance: pid {os.getpid()}  (exclusive bind on port {PORT})")
     if args.open:

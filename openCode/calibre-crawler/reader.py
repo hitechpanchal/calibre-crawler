@@ -76,6 +76,8 @@ SUMMARY_TEXT = 20000
 MAX_CARDS = 2000
 MAX_VOCAB = 2000
 MAX_MASTER_VOCAB = 20000
+MAX_QUOTES = 2000
+MAX_MASTER_QUOTES = 20000
 
 FORMAT_ORDER = ("EPUB", "AZW3", "MOBI", "PDF")
 
@@ -102,7 +104,7 @@ def _state() -> dict:
         stamp = None
     if stamp is not None and _STATE_CACHE.get("stamp") == stamp:
         return _STATE_CACHE["data"]
-    data: dict = {"books": {}, "vocab": []}
+    data: dict = {"books": {}, "vocab": [], "quotes": []}
     try:
         raw = json.loads(STATE_PATH.read_text(encoding="utf-8"))
         if isinstance(raw, dict) and isinstance(raw.get("books"), dict):
@@ -113,6 +115,8 @@ def _state() -> dict:
         data["vocab"] = []
     else:
         data.setdefault("vocab", [])
+    if not isinstance(data.get("quotes"), list):
+        data["quotes"] = []
     _STATE_CACHE["stamp"], _STATE_CACHE["data"] = stamp, data
     return data
 
@@ -126,8 +130,8 @@ def _save(data: dict) -> None:
 
 def _empty_entry() -> dict:
     return {"annotations": [], "notes": [], "cards": [], "vocab": [],
-            "folds": [], "last": {}, "progress": {}, "prefs": {},
-            "moon_pos": {},
+            "quotes": [], "folds": [], "last": {}, "progress": {},
+            "prefs": {}, "moon_pos": {},
             "summary": {"overview": "", "chapters": []}}
 
 
@@ -187,6 +191,7 @@ def book_state(key: str) -> dict:
         "notes": [dict(n) for n in (ent.get("notes") or [])],
         "cards": [_normalize_card(c) for c in (ent.get("cards") or [])],
         "vocab": [_normalize_vocab(v) for v in (ent.get("vocab") or [])],
+        "quotes": [dict(q) for q in (ent.get("quotes") or [])],
         "folds": [dict(f) for f in (ent.get("folds") or [])],
         "last": dict(ent.get("last") or {}),
         "progress": dict(ent.get("progress") or {}),
@@ -247,6 +252,7 @@ def _mutate(key: str, fn):
         ent.setdefault("notes", [])
         ent.setdefault("cards", [])
         ent.setdefault("vocab", [])
+        ent.setdefault("quotes", [])
         ent.setdefault("folds", [])
         ent.setdefault("prefs", {})
         ent.setdefault("summary", {"overview": "", "chapters": []})
@@ -306,10 +312,14 @@ def _clean_ann(ann: dict) -> dict:
     except (TypeError, ValueError):
         page = 0
     color = norm_color(ann.get("color"))
+    style = str(ann.get("style") or "highlight")
+    if style not in ("highlight", "underline", "squiggly"):
+        style = "highlight"
     return {
         "id": str(ann.get("id") or "")[:40],
         "kind": kind,
         "color": color,
+        "style": style,
         "chapter": chapter,
         "chapter_title": str(ann.get("chapter_title") or "")[:200],
         "quote": str(ann.get("quote") or "")[:4000],
@@ -342,6 +352,7 @@ def add_annotation(key: str, raw: dict) -> dict:
         if existing is not None:
             existing["note"] = ann["note"] or existing.get("note", "")
             existing["color"] = ann["color"]
+            existing["style"] = ann["style"]
             existing["chapter_title"] = ann["chapter_title"] or existing.get("chapter_title", "")
             return dict(existing)
         if len(items) >= MAX_ANNOTATIONS:
@@ -364,6 +375,8 @@ def update_annotation(key: str, ann_id: str, patch: dict) -> dict | None:
                     a["note"] = str(patch.get("note") or "")[:4000]
                 if patch.get("color"):
                     a["color"] = norm_color(patch["color"])
+                if patch.get("style") in ("highlight", "underline", "squiggly"):
+                    a["style"] = patch["style"]
                 # A highlight imported from Moon+ arrives with its words but no
                 # place. The reader finds the words on the page and sends the
                 # place here once, so the mark paints now and on every visit.
@@ -836,6 +849,167 @@ def delete_master_vocab(card_id: str) -> bool:
         return len(lst) != before
 
     return bool(_mutate_master(work))
+
+
+# --------------------------------------------------------------------------
+# quotes - "best things said in the book" (one book and the master list)
+# --------------------------------------------------------------------------
+# A quote is a passage the reader wants to keep, with an optional speaker line
+# ("who said it") and an optional note. The master list copies quotes from any
+# book, the same way the master vocabulary list does.
+
+def _clean_quote(raw) -> dict:
+    raw = raw if isinstance(raw, dict) else {}
+    try:
+        chapter = max(1, int(raw.get("chapter") or 1))
+    except (TypeError, ValueError):
+        chapter = 1
+    return {
+        "id": str(raw.get("id") or "")[:40],
+        "text": str(raw.get("text") or "").strip()[:4000],
+        "speaker": " ".join(str(raw.get("speaker") or "").split())[:200],
+        "note": str(raw.get("note") or "").strip()[:4000],
+        "chapter": chapter,
+        "chapter_title": str(raw.get("chapter_title") or "")[:200],
+        "book": str(raw.get("book") or "")[:200],
+        "created": str(raw.get("created") or "")[:40]
+        or time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+
+
+def add_quote(key: str, raw: dict) -> dict:
+    quote = _clean_quote(raw)
+    if not quote["text"]:
+        raise Unsupported("a quote needs some text")
+
+    def work(ent: dict) -> dict:
+        for old in ent["quotes"]:
+            if (str(old.get("text", "")).strip().lower()
+                    == quote["text"].lower()):
+                if quote["speaker"]:
+                    old["speaker"] = quote["speaker"]
+                if quote["note"]:
+                    old["note"] = quote["note"]
+                out = dict(old)
+                out["duplicate"] = True
+                return out
+        if len(ent["quotes"]) >= MAX_QUOTES:
+            raise ValueError("this book already has the maximum number of quotes")
+        quote["id"] = quote["id"] or f"q{int(time.time() * 1000):x}{len(ent['quotes']):x}"
+        ent["quotes"].append(quote)
+        return dict(quote)
+
+    try:
+        return _mutate(key, work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+
+
+def update_quote(key: str, quote_id: str, patch: dict) -> dict | None:
+    def work(ent: dict):
+        for q in ent["quotes"]:
+            if q.get("id") == quote_id:
+                if "text" in patch:
+                    text = str(patch.get("text") or "").strip()[:4000]
+                    if text:
+                        q["text"] = text
+                if "speaker" in patch:
+                    q["speaker"] = " ".join(
+                        str(patch.get("speaker") or "").split())[:200]
+                if "note" in patch:
+                    q["note"] = str(patch.get("note") or "").strip()[:4000]
+                return dict(q)
+        return None
+
+    return _mutate(key, work)
+
+
+def delete_quote(key: str, quote_id: str) -> bool:
+    def work(ent: dict) -> bool:
+        before = len(ent["quotes"])
+        ent["quotes"] = [q for q in ent["quotes"] if q.get("id") != quote_id]
+        return len(ent["quotes"]) != before
+
+    return bool(_mutate(key, work))
+
+
+def _mutate_master_quotes(fn):
+    with _STATE_LOCK:
+        data = _state()
+        lst = data.get("quotes")
+        if not isinstance(lst, list):
+            lst = data["quotes"] = []
+        result = fn(lst)
+        _save(data)
+        return result
+
+
+def master_quotes() -> list[dict]:
+    """Every quote kept across all books, newest last."""
+    return [_clean_quote(q) for q in (_state().get("quotes") or [])]
+
+
+def add_master_quote(raw, source: str = "") -> dict:
+    quote = _clean_quote(raw)
+    if source and not quote.get("book"):
+        quote["book"] = str(source)[:200]
+    if not quote["text"]:
+        raise Unsupported("a quote needs some text")
+
+    def work(lst: list) -> dict:
+        for i, old in enumerate(lst):
+            if (str(old.get("text", "")).strip().lower()
+                    == quote["text"].lower()
+                    and str(old.get("book", "")).strip().lower()
+                    == str(quote.get("book", "")).strip().lower()):
+                if quote["speaker"]:
+                    old["speaker"] = quote["speaker"]
+                if quote["note"]:
+                    old["note"] = quote["note"]
+                lst.pop(i)
+                lst.append(old)
+                out = dict(old)
+                out["duplicate"] = True
+                return out
+        if len(lst) >= MAX_MASTER_QUOTES:
+            raise ValueError("the master quote list is full")
+        quote["id"] = quote["id"] or f"mq{int(time.time() * 1000):x}{len(lst):x}"
+        lst.append(quote)
+        return dict(quote)
+
+    try:
+        return _mutate_master_quotes(work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+
+
+def add_master_from_quotes(key: str, quote_id: str = "",
+                           book_title: str = "") -> dict:
+    """Copy one quote, or every quote in the book, into the master list."""
+    quotes = [q for q in book_state(key)["quotes"] if q.get("text")]
+    if quote_id:
+        quotes = [q for q in quotes if str(q.get("id")) == str(quote_id)]
+        if not quotes:
+            raise Unsupported("that quote is no longer in this book")
+    added = 0
+    for q in quotes:
+        quote = {k: q.get(k) for k in ("text", "speaker", "note", "chapter",
+                                       "chapter_title", "book")}
+        if book_title:
+            quote["book"] = book_title
+        saved = add_master_quote(quote, source=book_title or key)
+        if not saved.get("duplicate"):
+            added += 1
+    return {"added": added, "total": len(quotes)}
+
+
+def delete_master_quote(quote_id: str) -> bool:
+    def work(lst: list) -> bool:
+        before = len(lst)
+        lst[:] = [q for q in lst if q.get("id") != quote_id]
+        return len(lst) != before
+
+    return bool(_mutate_master_quotes(work))
 
 
 def progress_of(key: str) -> tuple[float, float]:
@@ -1439,9 +1613,12 @@ def translate(text: str, target: str = "hi") -> dict:
         hit = _TRANSLATE_CACHE.get(cache_key)
     if hit:
         return hit
+    # dt=t is the translation; dt=rm adds the transliteration of the
+    # translated words (Latin letters for Hindi, Japanese and so on).
     url = ("https://translate.googleapis.com/translate_a/single?"
-           + urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": target,
-                                     "dt": "t", "q": text}))
+           + urllib.parse.urlencode([("client", "gtx"), ("sl", "auto"),
+                                     ("tl", target), ("dt", "t"), ("dt", "rm"),
+                                     ("q", text)]))
     req = urllib.request.Request(url, headers={
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
         "Accept": "application/json",
@@ -1456,7 +1633,13 @@ def translate(text: str, target: str = "hi") -> dict:
     out = "".join(p[0] for p in pieces if isinstance(p, list) and p and p[0])
     if not out:
         raise Unsupported("Google Translate returned nothing for that text")
-    result = {"text": out, "target": target,
+    # The transliteration sits in its own piece: no first cell, the Latin
+    # letters in the third. A Latin-script target has no such piece.
+    translit = "".join(
+        p[2] for p in pieces
+        if isinstance(p, list) and len(p) > 2 and not p[0] and isinstance(p[2], str)
+    ).strip()
+    result = {"text": out, "translit": translit, "target": target,
               "detected": data[2] if len(data) > 2 and isinstance(data[2], str) else ""}
     # Google sometimes hands the text back unchanged, for a glitch or because
     # it thinks the text is already in that language. Do not keep that answer.
@@ -1813,6 +1996,9 @@ blockquote { margin: 1em 0; padding-left: .8em; border-left: 3px solid #ddd2bd;
 code { font-family: Consolas, monospace; font-size: .92em; }
 hr { border: 0; border-top: 1px solid #ddd2bd; margin: 1.2em 0; }
 .empty { color: #7a6f5c; font-style: italic; }
+.who { font-weight: bold; margin: .4em 0 0; }
+.where { font-size: .85em; color: #6a6050; margin: .2em 0 0; }
+.note { font-size: .9em; color: #5f5545; margin: .4em 0 0; }
 """
 
 EPUB_CONTAINER = """<?xml version="1.0" encoding="utf-8"?>
@@ -1837,40 +2023,16 @@ def _xhtml_page(title: str, body: str) -> str:
             f"<body>{frag}</body></html>\n")
 
 
-def summary_epub_name(meta: dict) -> str:
-    title = re.sub(r"[^A-Za-z0-9 ._-]+", " ", meta.get("title") or "book")
-    title = re.sub(r"\s+", " ", title).strip()
-    return (title[:60].strip() or "book") + " - summary.epub"
+def _epub_bytes(title: str, authors: list[str], seed: str,
+                docs: list[tuple[str, str, str, str]]) -> bytes:
+    """One small EPUB 3 file from (id, file name, page title, body) pages.
 
-
-def export_summary_epub(key: str, meta: dict) -> bytes:
-    """The whole notebook as one small EPUB, for a phone or an e-reader.
-
-    The text is the same as the Markdown and HTML exports: the whole-book
-    summary, then one page per chapter summary. `mimetype` comes first and
-    uncompressed, as the format asks, or some readers refuse the file.
+    `mimetype` comes first and uncompressed, as the format asks, or some
+    readers refuse the file. Shared by the summary notebook and the quotes
+    exports.
     """
-    sm = book_state(key)["summary"]
-    title = meta.get("title") or "Untitled"
-    authors = [str(a) for a in (meta.get("authors") or []) if str(a).strip()]
-    chapters = sorted(sm["chapters"], key=lambda c: (c["chapter"], c["created"]))
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    book_id = "urn:uuid:" + hashlib.md5(
-        (key + title).encode("utf-8")).hexdigest()
-
-    # (manifest id, file name, page title, body)
-    docs: list[tuple[str, str, str, str]] = []
-    head = f"<h1>{html.escape(title)}</h1>"
-    if authors:
-        head += f'<p class="by">{html.escape(", ".join(authors))}</p>'
-    overview = md_to_html(sm["overview"]) or \
-        '<p class="empty">No whole-book summary yet.</p>'
-    docs.append(("overview", "overview.xhtml", "Whole book", head + overview))
-    for i, c in enumerate(chapters, 1):
-        name = c["chapter_title"] or f"Chapter {c['chapter']}"
-        docs.append((f"ch{i}", f"ch{i}.xhtml", name,
-                     f"<h1>{html.escape(name)}</h1>" + md_to_html(c["text"])))
-
+    book_id = "urn:uuid:" + hashlib.md5(seed.encode("utf-8")).hexdigest()
     nav = ['<?xml version="1.0" encoding="utf-8"?>', "<!DOCTYPE html>",
            '<html xmlns="http://www.w3.org/1999/xhtml" '
            'xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="en" lang="en">',
@@ -1900,7 +2062,6 @@ def export_summary_epub(key: str, meta: dict) -> bytes:
            f'<meta property="dcterms:modified">{stamp}</meta>\n'
            "</metadata>\n<manifest>\n" + "\n".join(manifest) +
            "\n</manifest>\n<spine>\n" + "\n".join(spine) + "\n</spine>\n</package>\n")
-
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
         info = zipfile.ZipInfo("mimetype")
@@ -1914,6 +2075,37 @@ def export_summary_epub(key: str, meta: dict) -> bytes:
         for _, href, name, body in docs:
             zf.writestr(f"OEBPS/{href}", _xhtml_page(name, body), zipfile.ZIP_DEFLATED)
     return buf.getvalue()
+
+
+def summary_epub_name(meta: dict) -> str:
+    title = re.sub(r"[^A-Za-z0-9 ._-]+", " ", meta.get("title") or "book")
+    title = re.sub(r"\s+", " ", title).strip()
+    return (title[:60].strip() or "book") + " - summary.epub"
+
+
+def export_summary_epub(key: str, meta: dict) -> bytes:
+    """The whole notebook as one small EPUB, for a phone or an e-reader.
+
+    The text is the same as the Markdown and HTML exports: the whole-book
+    summary, then one page per chapter summary.
+    """
+    sm = book_state(key)["summary"]
+    title = meta.get("title") or "Untitled"
+    authors = [str(a) for a in (meta.get("authors") or []) if str(a).strip()]
+    chapters = sorted(sm["chapters"], key=lambda c: (c["chapter"], c["created"]))
+    # (manifest id, file name, page title, body)
+    docs: list[tuple[str, str, str, str]] = []
+    head = f"<h1>{html.escape(title)}</h1>"
+    if authors:
+        head += f'<p class="by">{html.escape(", ".join(authors))}</p>'
+    overview = md_to_html(sm["overview"]) or \
+        '<p class="empty">No whole-book summary yet.</p>'
+    docs.append(("overview", "overview.xhtml", "Whole book", head + overview))
+    for i, c in enumerate(chapters, 1):
+        name = c["chapter_title"] or f"Chapter {c['chapter']}"
+        docs.append((f"ch{i}", f"ch{i}.xhtml", name,
+                     f"<h1>{html.escape(name)}</h1>" + md_to_html(c["text"])))
+    return _epub_bytes(title, authors, key + title, docs)
 
 
 def export_text(key: str, meta: dict) -> str:
@@ -2128,6 +2320,146 @@ def export_master_vocab(fmt: str) -> tuple[str, str, str]:
     return ("\n".join(lines) + ("\n" if lines else ""),
             "text/tab-separated-values; charset=utf-8",
             "Vocabulary - master.txt")
+
+
+def _quotes_slug(text: str) -> str:
+    slug = re.sub(r"[^A-Za-z0-9 ._-]+", "", text or "book").strip()[:60].strip()
+    return slug or "book"
+
+
+def _quotes_md(title: str, authors: list[str], quotes: list[dict],
+               master: bool) -> str:
+    head = "Best things said" if master else "Best things said in " + title
+    out = [f"# {head}", ""]
+    if authors:
+        out += ["*" + ", ".join(authors) + "*", ""]
+    count = len(quotes)
+    out += [f"*{count} quote{'s' if count != 1 else ''} · "
+            f"exported {time.strftime('%d %b %Y %H:%M')}*", ""]
+    if not quotes:
+        out.append("_No quotes yet._")
+        return "\n".join(out).rstrip() + "\n"
+    for q in quotes:
+        lines = str(q["text"]).splitlines() or [""]
+        out += ["> " + ln for ln in lines] + [""]
+        place = []
+        if master and q.get("book"):
+            place.append(q["book"])
+        if q.get("chapter_title"):
+            place.append(q["chapter_title"])
+        tail = "— " + q["speaker"] if q.get("speaker") else ""
+        if place:
+            where = "*" + ", ".join(place) + "*"
+            tail = (tail + " · " + where) if tail else where
+        if tail:
+            out.append(tail)
+        if q.get("note"):
+            out.append("Note: " + str(q["note"]))
+        out.append("")
+    return "\n".join(out).rstrip() + "\n"
+
+
+def _quotes_html(title: str, authors: list[str], quotes: list[dict],
+                 master: bool) -> str:
+    head = "Best things said" if master else "Best things said in " + title
+    esc = html.escape
+    count = len(quotes)
+    parts = ["<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
+             f"<title>{esc(head)}</title>", "<style>",
+             "body{max-width:720px;margin:40px auto;padding:0 20px;"
+             "font:17px/1.65 Georgia,serif;color:#0F1111;background:#fff}",
+             "h1{font-size:26px;margin:0 0 4px}",
+             ".by{color:#565959;margin:0 0 6px}",
+             ".meta{color:#565959;font-size:13px}",
+             "blockquote{margin:20px 0;padding:10px 16px;border-left:3px solid #FF9900;"
+             "background:#FFF8E5}",
+             ".who{margin:8px 0 0;font-weight:600}",
+             ".where{color:#565959;font-size:13px;margin:2px 0 0}",
+             ".note{color:#565959;font-size:14px;margin:6px 0 0}",
+             ".empty{color:#767676;font-style:italic}",
+             "</style></head><body>", f"<h1>{esc(head)}</h1>"]
+    if authors:
+        parts.append(f'<p class="by">{esc(", ".join(authors))}</p>')
+    parts.append(f'<p class="meta">{count} quote{"s" if count != 1 else ""} · '
+                 f'exported {time.strftime("%d %b %Y %H:%M")}</p>')
+    if not quotes:
+        parts.append('<p class="empty">No quotes yet.</p>')
+    for q in quotes:
+        parts.append("<blockquote>")
+        parts.append(f"<p>{esc(q['text']).replace(chr(10), '<br/>')}</p>")
+        if q.get("speaker"):
+            parts.append(f'<p class="who">— {esc(q["speaker"])}</p>')
+        place = []
+        if master and q.get("book"):
+            place.append(q["book"])
+        if q.get("chapter_title"):
+            place.append(q["chapter_title"])
+        if place:
+            parts.append(f'<p class="where">{esc(" · ".join(place))}</p>')
+        if q.get("note"):
+            parts.append(f'<p class="note">Note: {esc(q["note"])}</p>')
+        parts.append("</blockquote>")
+    parts.append("</body></html>")
+    return "\n".join(parts)
+
+
+def _quotes_epub(title: str, authors: list[str], seed: str,
+                 quotes: list[dict], master: bool) -> bytes:
+    head = "Best things said" if master else "Best things said in " + title
+    body = [f"<h1>{html.escape(head)}</h1>"]
+    if authors:
+        body.append(f'<p class="by">{html.escape(", ".join(authors))}</p>')
+    if not quotes:
+        body.append('<p class="empty">No quotes yet.</p>')
+    for q in quotes:
+        bits = ["<blockquote><p>",
+                html.escape(q["text"]).replace("\n", "<br/>"), "</p>"]
+        if q.get("speaker"):
+            bits.append(f'<p class="who">— {html.escape(q["speaker"])}</p>')
+        place = []
+        if master and q.get("book"):
+            place.append(q["book"])
+        if q.get("chapter_title"):
+            place.append(q["chapter_title"])
+        if place:
+            bits.append(f'<p class="where">{html.escape(" · ".join(place))}</p>')
+        if q.get("note"):
+            bits.append(f'<p class="note">Note: {html.escape(q["note"])}</p>')
+        bits.append("</blockquote>")
+        body.append("".join(bits))
+    docs = [("quotes", "quotes.xhtml", "Quotes", "\n".join(body))]
+    return _epub_bytes(head, authors, seed, docs)
+
+
+def export_quotes(key: str, meta: dict, fmt: str):
+    """(body or bytes, content-type, filename) for the book's kept quotes."""
+    fmt = (fmt or "quotes-md").lower()
+    title = meta.get("title") or "Untitled"
+    authors = [str(a) for a in (meta.get("authors") or []) if str(a).strip()]
+    quotes = [q for q in book_state(key)["quotes"] if q.get("text")]
+    slug = _quotes_slug(title)
+    if fmt == "quotes-epub":
+        return (_quotes_epub(title, authors, key + "|quotes", quotes, False),
+                "application/epub+zip", f"{slug} - quotes.epub")
+    if fmt == "quotes-html":
+        return (_quotes_html(title, authors, quotes, False),
+                "text/html; charset=utf-8", f"{slug} - quotes.html")
+    return (_quotes_md(title, authors, quotes, False),
+            "text/markdown; charset=utf-8", f"{slug} - quotes.md")
+
+
+def export_master_quotes(fmt: str):
+    """(body or bytes, content-type, filename) for the master quote list."""
+    fmt = (fmt or "quotes-md").lower()
+    quotes = [q for q in master_quotes() if q.get("text")]
+    if fmt == "quotes-epub":
+        return (_quotes_epub("Best things said", [], "master|quotes", quotes, True),
+                "application/epub+zip", "Best things said - all books.epub")
+    if fmt == "quotes-html":
+        return (_quotes_html("Best things said", [], quotes, True),
+                "text/html; charset=utf-8", "Best things said - all books.html")
+    return (_quotes_md("Best things said", [], quotes, True),
+            "text/markdown; charset=utf-8", "Best things said - all books.md")
 
 
 def export(key: str, meta: dict, fmt: str) -> tuple[str, str, str]:
@@ -2432,6 +2764,11 @@ class _Clean(HTMLParser):
         href = (a.get("href") or "").strip()
         if not href:
             return
+        # Keep the EPUB footnote mark so the reader can open the note in a
+        # small popup instead of a full chapter sheet.
+        kind = (a.get("epub:type") or a.get("role") or "").lower()
+        if "noteref" in kind:
+            parts.append('data-noteref="1"')
         if href.startswith("#"):
             parts.append(f'href="{html.escape(href)}"')
             return

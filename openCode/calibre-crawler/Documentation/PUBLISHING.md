@@ -1,6 +1,6 @@
 # Publishing Calibre Crawler — baby steps
 
-> Last updated: 2026-12-17
+> Last updated: 2026-12-22
 
 Two posts (MobileRead and Reddit) and one download. That is the whole job.
 Nothing here changes the app; it is all text, a zip and a few screenshots.
@@ -97,24 +97,65 @@ LIBRARY
 - Faceted search across one library or all of them: author, series, tag,
   publisher, language, format, dates, plus a query syntax (title:, author:,
   tag:, pub:1960-1980, + / - and OR).
-- Saved searches, a book grid with covers, and a detail panel with the full
-  metadata record.
-- Continue-reading, Favorites and "To be read" shelves above the grid.
-- 67 app themes, every one checked for WCAG 4.5:1 text contrast.
+- Saved searches and recent queries; List, Covers and Mosaic book views; a
+  detail panel with the full metadata record, a formatted description and
+  actions (open, external viewer/editor, folder, Summary notebook, Favorites,
+  To be read, mark unread).
+- Continue-reading, Favorites and "To be read" shelves above the grid, with
+  card/list views, folding, Freeze and a "See all" shelf view.
+- Review view (metadata gaps, missing files, possible duplicates) and a
+  Statistics view (totals, formats, ratings, decades, per library).
+- A reading record of minutes read, pages turned, daily streak and the last
+  seven days; read and unread marks.
+- 67 app themes, every one checked for WCAG 4.5:1 text contrast; a theme
+  maker grouped by app area; a backup of all your data as one zip file;
+  "Check for updates" only when pressed.
+- Optional HTTPS with a self-made certificate (--https).
 
 READER
-- Opens EPUB, MOBI, AZW3 and PDF from the same place you found them.
+- Opens EPUB, MOBI, AZW3 and PDF from the same place you found them. PDF has
+  a real page view: zoom, fit page/width, single/facing/continuous, rotate,
+  text selection, snapshots, password-protected PDFs, and a reflow mode.
 - Paged or continuous layouts, 1–3 columns, typography controls, page-turn
-  animations, light/sepia/dark page themes, paper and texture backgrounds,
-  blue-light filter.
+  animations, reader feels (Classic, Play Books, iBooks, Paper, E-ink),
+  light/sepia/dark page themes, custom page and text colours, paper and custom
+  texture backgrounds, image fitting, blue-light filter, brightness and a
+  perception expander (guide lines).
 - Focus mode: dims everything but the passage you are on, paragraph / sentence /
-  line / word, with auto-read at your own WPM.
-- Search inside the book (contains, whole words, regex, nearby words), highlights
-  in four colours, notes, flashcards with Anki/CSV export, word lookup with a
-  vocabulary builder, read-aloud (browser voice, or Edge / Kokoro / Azure /
-  Piper voices with speed control up to 2×), and a PDF page view with real
-  pages, zoom and text selection.
-- Everything is kept per book: position, marks, cards, fonts, theme.
+  line / word, with auto-read at your own WPM; a speed reader (Spritz/Swift)
+  with word-frequency timing, per-book WPM, resume and a WPM calibration tool.
+- Auto-scroll with a cassette bar (line/page/pixels, speed 1–30); auto page
+  turn (10–120 s); a reading session timer with alarm.
+- Search inside the book (contains, whole words, regex, nearby words).
+- Highlights in four colours plus a custom colour, notes, and rabbit-ear folds
+  (bookmarks) with text anchors, colours and Go-to blink; Undo for deletes.
+- Flashcards with study mode, spaced-review boxes (Again/Hard/Good) and
+  Anki/CSV/JSON export; bulk actions (Select all, Delete selected).
+- Word lookup (cached for offline use) with a vocabulary builder and a master
+  vocabulary list, spaced review, bulk actions, collapse arrow, and "already in
+  Vocabulary" meaning updates; + Master only when the word is not in the master
+  list; Anki/CSV/JSON (and Markdown for the master list) export.
+- Quotes collection ("best things said"): select text, keep it with an optional
+  speaker line and note, Quotes tab with Edit/Delete, master quote list across
+  books, and Markdown/HTML/EPUB export.
+- Summary notebook per book (Markdown/HTML/EPUB export, search).
+- Read aloud: browser voice, or Edge / Kokoro / Azure / Piper voices with full
+  voice lists, 0.5×–2× speed (live and with [ / ]), pause sliders for sentence,
+  dash and paragraph, word highlight, page follow and start from the view or a
+  clicked word.
+- Translate the page in view (Google Translate), translate a selection, quote
+  card image maker, notes search and Marks/Notes export to Markdown, HTML, Text,
+  Obsidian, Joplin and Notion.
+- Profiles (named setting bundles), per-book settings, side panel on the left
+  or right, 67 app themes and custom reader themes (export as Moon+ .mrthemes),
+  rebindable keyboard shortcuts and a section-wise Help overlay.
+- Moon+ Reader sync: highlights, bookmarks (as folds) and the saved place come
+  in from the Moon+ Dropbox folder; the reading place and folds go back.
+- Offline reading: opened chapters, the manifest and the stylesheet are kept
+  in the browser (IndexedDB), so the saved copy of a book opens with no server
+  or network.
+- Everything is kept per book: position, marks, cards, words, quotes,
+  summaries, fonts, theme and settings.
 
 REQUIREMENTS
 - Windows 10 or 11, and Python 3.8 or newer.
@@ -168,8 +209,9 @@ library are all welcome in this thread.
 ```
 [One or two sentences on why you made it.]
 
-What it does: [3–5 bullets — search, shelves, themes, reader, focus mode,
-flashcards.]
+What it does: [3–5 bullets — faceted search and shelves, 67 themes, reader
+for EPUB/MOBI/AZW3/PDF, focus mode and read aloud, flashcards / vocabulary /
+quotes, Moon+ sync and offline reading.]
 
 What it is not: no account, no cloud, no sync, no telemetry. One Python process
 on your machine, Python 3 only (browser read-aloud built in), libraries opened

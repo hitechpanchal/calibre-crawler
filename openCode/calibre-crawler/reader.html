@@ -14,6 +14,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1f2937">
+<meta name="description" content="Calibre Crawler reader: read EPUB, MOBI, AZW3 and PDF with themes, focus mode, read aloud, highlights, notes, flashcards, vocabulary, quotes and offline reading.">
 <style>
   :root{
     --ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
@@ -188,7 +189,7 @@
   /* The app theme paints the chrome only. The reading pane (main, #scroller,
      #page, body) keeps the reading theme's own colours. */
   html[data-apptheme] :is(header, #pdfbar, #side, #status, #selbar, #annpop,
-    #linkpop, #dict, #modal, .overlay, #toast, #calibmodal) {
+    #fnpop, #linkpop, #dict, #modal, .overlay, #toast, #calibmodal) {
     --bg:var(--app-bg); --panel:var(--app-panel); --panel2:var(--app-panel2); --line:var(--app-line); --text:var(--app-text); --muted:var(--app-muted); --dim:var(--app-dim); --accent:var(--app-accent); --accent-soft:var(--app-accent-soft); --accent-line:var(--app-accent-line); --accent-ink:var(--app-accent-ink); --press-bg:var(--app-press-bg); --press-text:var(--app-press-text); --btn-bg:var(--app-btn-bg); --btn-ink:var(--app-btn-ink); --btn-hover:var(--app-btn-hover); --btn-line:var(--app-btn-line); --link:var(--app-link); --hover:var(--app-hover); --sel:var(--app-sel); --sel-line:var(--app-sel-line); --thumb:var(--app-thumb); --shadow:var(--app-shadow); --head-bg:var(--app-head-bg); --head-text:var(--app-head-text); --head-dim:var(--app-head-dim); --head-item:var(--app-head-item); --head-item-line:var(--app-head-item-line); --search-bg:var(--app-search-bg); --search-text:var(--app-search-text); --tag-bg:var(--app-tag-bg); --tag-text:var(--app-tag-text); --tag-line:var(--app-tag-line); --chip-bg:var(--app-chip-bg); --chip-text:var(--app-chip-text); --chip-line:var(--app-chip-line); --badge-bg:var(--app-badge-bg); --badge-text:var(--app-badge-text); --badge-line:var(--app-badge-line); --overlay:var(--app-overlay); --scroll:var(--app-scroll); --scroll-hover:var(--app-scroll-hover); --err-text:var(--app-err-text); --row-line:var(--app-row-line); --ui:var(--app-ui, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   }
 
@@ -493,6 +494,23 @@
     border-left:2px solid var(--accent-line);border-right:2px solid var(--accent-line);
     opacity:.55;display:block}
   #guides[hidden]{display:none}
+  /* Reading ruler: one clear band follows the pointer and the rest of the
+     reading pane is dimmed. placeRuler() keeps the box on the pane. */
+  #rulerbox{position:fixed;pointer-events:none;z-index:24;overflow:hidden;display:none}
+  #rulerbox.on{display:block}
+  #rulerband{position:absolute;left:0;right:0;box-sizing:border-box;
+    border-top:2px solid var(--rulerc,var(--accent));
+    border-bottom:2px solid var(--rulerc,var(--accent));
+    background:color-mix(in srgb,var(--rulerc,var(--accent)) 10%,transparent);
+    box-shadow:0 0 0 100vmax rgba(0,0,0,.55)}
+  /* Dialogue highlight: quoted speech and italic text get a background, a
+     text colour or a heavier weight, picked in the Text settings. */
+  html[data-dlg="bg"] :is(#page,#ptbody) :is(q,blockquote,em,i,cite,.cc-dlg){
+    background:color-mix(in srgb,var(--accent) 20%,transparent);border-radius:2px}
+  html[data-dlg="color"] :is(#page,#ptbody) :is(q,blockquote,em,i,cite,.cc-dlg){
+    color:var(--link)}
+  html[data-dlg="bold"] :is(#page,#ptbody) :is(q,blockquote,em,i,cite,.cc-dlg){
+    font-weight:600}
 
   /* ---- shell ---- */
   .shell{flex:1;display:flex;min-height:0;background:var(--paper);position:relative}
@@ -667,6 +685,14 @@
     transition:background .2s ease,transform .2s ease;
   }
   .sidehead button:hover{background:var(--btn-hover);transform:translateY(-1px)}
+  /* Icon-only heading buttons (eye, word, review): compact so the row of
+     buttons fits the side panel and nothing is cut off. The icon draws
+     in the button ink, which follows the app theme. */
+  .sidehead button.iconbtn{width:28px;padding:0;flex:0 0 auto}
+  .sidehead button.iconbtn svg{width:15px;height:15px;display:block;
+    fill:currentColor;pointer-events:none}
+  .sidehead button.iconbtn:hover svg,
+  .sidehead button.iconbtn:focus-visible svg{fill:currentColor}
   .tocitem{
     display:flex;gap:8px;width:100%;text-align:left;padding:8px 9px;border-radius:8px;
     font-size:13px;line-height:1.35;color:var(--text);align-items:baseline;
@@ -720,6 +746,23 @@
   .markcard .q{color:var(--text);line-height:1.4;display:-webkit-box;-webkit-line-clamp:4;
     -webkit-box-orient:vertical;overflow:hidden}
   .markcard .n{color:var(--muted);margin-top:5px;font-size:12px;white-space:pre-wrap}
+  .markcard .n[hidden]{display:none}
+  /* Each answer in the study lists folds from its small caret, so a long
+     list can show questions only. */
+  .markcard .qrow{display:flex;align-items:flex-start;gap:5px}
+  .markcard .qrow .q{flex:1;min-width:0}
+  .markcard .ansbtn{flex:0 0 auto;display:inline-flex;align-items:center;
+    justify-content:center;width:20px;height:20px;padding:0;margin:0;
+    background:none;border:0;border-radius:5px;color:var(--muted);cursor:pointer}
+  .markcard .ansbtn:hover,.markcard .ansbtn:focus-visible{background:var(--hover);
+    color:var(--text)}
+  .markcard .ansbtn svg{width:11px;height:11px;stroke:currentColor;fill:none;
+    stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round;display:block;
+    transition:transform .15s}
+  .markcard .ansbtn[aria-expanded="true"] svg{transform:rotate(90deg)}
+  .markcard .who{color:var(--text);font-size:12px;font-weight:600;margin-top:5px}
+  .markcard.quote-card .q{display:block;-webkit-line-clamp:unset;color:var(--text);
+    line-height:1.5;font-family:var(--serif);white-space:pre-wrap}
   .markcard .foldpreview{color:var(--muted);font-size:12px;margin:4px 0 2px;
     font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .markcard .foot{display:flex;align-items:center;justify-content:space-between;gap:6px;
@@ -851,6 +894,34 @@
   #pagetrans .pt-body table { max-width:100%; height:auto; }
   #pagetrans .pt-body:focus{outline:none}
   #pagetrans .pt-msg{color:#8a7f6a;font-style:italic}
+  /* Bilingual sentences: each original sentence keeps the book's shape and
+     its translation sits under it in the page's own ink. */
+  #pagetrans .pt-mode{display:flex}
+  #pagetrans .pt-mode button{border-radius:0}
+  #pagetrans .pt-mode button + button{margin-left:-1px}
+  #pagetrans .pt-mode button:first-child{border-radius:6px 0 0 6px}
+  #pagetrans .pt-mode button:last-child{border-radius:0 6px 6px 0}
+  #pagetrans .pt-mode button[aria-pressed="true"]{
+    background:var(--accent-soft);border-color:var(--accent);color:var(--ink);
+    font-weight:600}
+  #pagetrans #pteye{display:inline-flex;align-items:center;
+    justify-content:center;width:30px;height:28px;padding:0}
+  #pagetrans #pteye svg{width:17px;height:17px}
+  #pagetrans #pteye[aria-pressed="true"]{
+    background:var(--accent-soft);border-color:var(--accent)}
+  #pagetrans .bs-pair{display:block;text-indent:0;margin:0 0 .55em;padding:0}
+  #pagetrans .bs-pair:first-child{text-indent:inherit}
+  #pagetrans .bs-src{display:inline}
+  #pagetrans .bs-tr{display:block;font-size:.84em;font-style:italic;
+    line-height:1.45;opacity:.8;margin:.08em 0 0}
+  #pagetrans .bs-tr.bs-err{font-style:normal;opacity:.55}
+  /* Transliteration: the translation in Latin letters, a quieter line. */
+  #pagetrans .bs-rm{display:block;font-size:.78em;font-style:normal;
+    line-height:1.4;opacity:.62;margin:.05em 0 0}
+  #pagetrans .bs-rm:empty{display:none}
+  #pagetrans .pt-hide-tr .bs-tr,
+  #pagetrans .pt-hide-tr .bs-rm{display:none}
+  #pagetrans .pt-hide-tr .bs-pair{display:inline}
 
   /* Focus mode (iA Writer style): dim everything but the passage in view */
   html.focusmode header, html.focusmode .shell > aside, html.focusmode #status,
@@ -1000,6 +1071,26 @@
   #linkpop .lfoot button{padding:6px 13px;border-radius:8px;border:1px solid var(--line);
     background:var(--panel2);font-size:12.5px}
 
+  /* ---- footnote popup: the note opens at the link, the page stays ---- */
+  #fnpop{position:fixed;z-index:85;display:none;flex-direction:column;
+    width:min(360px,calc(100vw - 24px));max-height:min(55vh,420px);
+    background:var(--panel);color:var(--text);border:1px solid var(--line);
+    border-radius:12px;box-shadow:var(--shadow);overflow:hidden;
+    font-family:var(--ui)}
+  #fnpop.on{display:flex}
+  #fnpop .fnhead{display:flex;align-items:center;gap:8px;padding:8px 12px;
+    border-bottom:1px solid var(--line);font-size:11px;font-weight:600;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  #fnpop .fnhead span{flex:1}
+  #fnpop .fnhead button{font-size:18px;line-height:1;color:var(--muted);padding:0 4px}
+  #fnbody{padding:10px 14px 14px;overflow:auto;
+    font-size:calc(var(--fs) - 4px);line-height:1.6}
+  #fnbody p{margin:0 0 .6em}
+  #fnbody p:last-child{margin-bottom:0}
+  #fnbody .msg{color:var(--muted);font-style:italic}
+  #fnbody a{color:var(--link)}
+  #fnbody img{max-width:100%;height:auto}
+
   /* ---- overlays: format picker and flashcards ---- */
   .overlay{position:fixed;inset:0;background:rgba(15,17,17,.55);z-index:78;display:none;
     align-items:center;justify-content:center;padding:24px;overflow:auto}
@@ -1136,6 +1227,26 @@
   #linkpop .lfoot button{padding:6px 13px;border-radius:8px;border:1px solid var(--line);
     background:var(--panel2);font-size:12.5px}
 
+  /* ---- footnote popup: the note opens at the link, the page stays ---- */
+  #fnpop{position:fixed;z-index:85;display:none;flex-direction:column;
+    width:min(360px,calc(100vw - 24px));max-height:min(55vh,420px);
+    background:var(--panel);color:var(--text);border:1px solid var(--line);
+    border-radius:12px;box-shadow:var(--shadow);overflow:hidden;
+    font-family:var(--ui)}
+  #fnpop.on{display:flex}
+  #fnpop .fnhead{display:flex;align-items:center;gap:8px;padding:8px 12px;
+    border-bottom:1px solid var(--line);font-size:11px;font-weight:600;
+    letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  #fnpop .fnhead span{flex:1}
+  #fnpop .fnhead button{font-size:18px;line-height:1;color:var(--muted);padding:0 4px}
+  #fnbody{padding:10px 14px 14px;overflow:auto;
+    font-size:calc(var(--fs) - 4px);line-height:1.6}
+  #fnbody p{margin:0 0 .6em}
+  #fnbody p:last-child{margin-bottom:0}
+  #fnbody .msg{color:var(--muted);font-style:italic}
+  #fnbody a{color:var(--link)}
+  #fnbody img{max-width:100%;height:auto}
+
   /* ---- overlays: format picker and flashcards ---- */
   .overlay{position:fixed;inset:0;background:rgba(15,17,17,.55);z-index:78;display:none;
     align-items:center;justify-content:center;padding:24px;overflow:auto}
@@ -1253,6 +1364,17 @@
     width:36px;padding:7px 0;color:var(--text)}
   #vstudy .lfoot #vlisten svg{width:18px;height:18px;display:block;fill:currentColor}
   #vstudy .lfoot #vlisten:hover,#vstudy .lfoot #vlisten:focus-visible{color:var(--accent)}
+  /* Next / Previous on the study cards: SVG Repo icons (next 469372, previous
+     468665) drawn in currentColor, so each follows the card theme. */
+  #study .lfoot button.navbtn,#vstudy .lfoot button.navbtn{display:inline-flex;
+    align-items:center;justify-content:center;width:36px;padding:7px 0;
+    color:var(--text)}
+  #study .lfoot button.navbtn svg,#vstudy .lfoot button.navbtn svg{width:16px;
+    height:16px;display:block;fill:none;stroke:currentColor;stroke-width:2;
+    stroke-linecap:round;stroke-linejoin:round}
+  #study .lfoot button.navbtn:hover,#vstudy .lfoot button.navbtn:hover,
+  #study .lfoot button.navbtn:focus-visible,#vstudy .lfoot button.navbtn:focus-visible{
+    color:var(--accent)}
   #study .cnt,#vstudy .cnt{color:var(--muted);font-size:12px;margin-left:auto;margin-right:auto}
   #study .hint,#vstudy .hint{color:var(--dim);font-size:11.5px;text-align:center;margin:10px 0 0}
 
@@ -1291,6 +1413,8 @@
     border:1px solid var(--line);white-space:nowrap;
   }
   #selbar .abtn:hover,#annpop .abtn:hover{background:var(--hover)}
+  #selbar .abtn[aria-pressed="true"],#annpop .abtn[aria-pressed="true"]{
+    background:var(--accent-soft);border-color:var(--accent-line);font-weight:600}
   #selbar .abtn.primary,#annpop .abtn.primary{background:var(--btn-bg);color:var(--btn-ink);
     border-color:var(--btn-line);font-weight:600}
   /* The selection bar is icons only: six labels would crowd the passage they
@@ -1304,6 +1428,11 @@
   #annpop .n{font-size:13px;white-space:pre-wrap;margin-top:6px}
   #annpop .row{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
 
+  /* Custom CSS box in the Text settings panel. */
+  .customcssrow{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+  #customcss{width:100%;box-sizing:border-box;min-height:76px;padding:6px 8px;
+    border:1px solid var(--line);border-radius:8px;background:var(--panel2);
+    color:var(--text);font:12px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
   /* ---- dictionary ---- */
   #dict{
     position:fixed;right:16px;top:70px;bottom:16px;width:360px;max-width:calc(100vw - 32px);
@@ -1326,11 +1455,16 @@
   #dbody .word{font:600 14px var(--ui);margin-bottom:6px}
 
   /* ---- modal ---- */
-  #modal{
+  #modal, #quotedlg{
     position:fixed;inset:0;background:rgba(15,17,17,.5);z-index:80;display:none;
     align-items:center;justify-content:center;padding:20px;
   }
-  #modal.on{display:flex}
+  #modal.on, #quotedlg.on{display:flex}
+  #quotedlg .qlabel{display:block;margin:10px 0 4px;font:600 12px var(--ui);color:var(--muted)}
+  #quotedlg .qinput{width:100%;padding:9px 10px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font:14px var(--ui);outline:none}
+  #quotedlg .qinput:focus{border-color:var(--accent-line);box-shadow:0 0 0 3px var(--accent-soft)}
+  #quotedlg textarea.qshort{min-height:64px}
   .sheet{
     background:var(--panel);color:var(--text);border-radius:14px;box-shadow:var(--shadow);
     width:520px;max-width:100%;padding:16px;
@@ -1458,6 +1592,15 @@
   ::highlight(crawler-green){background-color:rgba(143,221,143,.5);color:inherit}
   ::highlight(crawler-blue){background-color:rgba(143,192,245,.5);color:inherit}
   ::highlight(crawler-pink){background-color:rgba(245,166,200,.55);color:inherit}
+  /* Underline and squiggly styles: no fill, a line in the colour. */
+  ::highlight(crawler-yellow-u){background-color:transparent;text-decoration-line:underline;text-decoration-style:solid;text-decoration-color:#D9A400;text-decoration-thickness:2px}
+  ::highlight(crawler-green-u){background-color:transparent;text-decoration-line:underline;text-decoration-style:solid;text-decoration-color:#3C9A3C;text-decoration-thickness:2px}
+  ::highlight(crawler-blue-u){background-color:transparent;text-decoration-line:underline;text-decoration-style:solid;text-decoration-color:#2F6FB5;text-decoration-thickness:2px}
+  ::highlight(crawler-pink-u){background-color:transparent;text-decoration-line:underline;text-decoration-style:solid;text-decoration-color:#C0508E;text-decoration-thickness:2px}
+  ::highlight(crawler-yellow-s){background-color:transparent;text-decoration-line:underline;text-decoration-style:wavy;text-decoration-color:#D9A400;text-decoration-thickness:2px}
+  ::highlight(crawler-green-s){background-color:transparent;text-decoration-line:underline;text-decoration-style:wavy;text-decoration-color:#3C9A3C;text-decoration-thickness:2px}
+  ::highlight(crawler-blue-s){background-color:transparent;text-decoration-line:underline;text-decoration-style:wavy;text-decoration-color:#2F6FB5;text-decoration-thickness:2px}
+  ::highlight(crawler-pink-s){background-color:transparent;text-decoration-line:underline;text-decoration-style:wavy;text-decoration-color:#C0508E;text-decoration-thickness:2px}
   ::highlight(crawler-speaking){background-color:rgba(255,204,0,.5);color:inherit}
   html[data-theme="dark"] ::highlight(crawler-yellow){background-color:rgba(255,216,77,.32)}
   html[data-theme="dark"] ::highlight(crawler-speaking){background-color:rgba(255,204,0,.35)}
@@ -2121,6 +2264,13 @@
 </style>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true">
+<symbol id="ic-eye" viewBox="0 0 24 24" fill="currentColor"><path d="M11.9995 9.99998C10.8952 9.99998 10 10.8948 10 12.0005C10 13.105 10.895 14 11.9995 14C13.1045 14 14 13.1046 14 12.0005C14 10.8952 13.1043 9.99998 11.9995 9.99998Z" fill="currentColor"/>
+<path fill-rule="evenodd" clip-rule="evenodd" d="M7.76104 5.00141C10.4295 3.66717 13.5704 3.66717 16.2389 5.00141C17.8512 5.80758 19.2002 7.05682 20.1277 8.60259L21.3449 10.6313C21.8504 11.4737 21.8504 12.5262 21.3449 13.3687L20.1277 15.3974C19.2003 16.9431 17.8512 18.1924 16.2389 18.9986C13.5704 20.3328 10.4295 20.3328 7.76104 18.9986C6.14869 18.1924 4.79966 16.9431 3.8722 15.3974L2.65499 13.3687C2.14951 12.5262 2.14951 11.4737 2.65499 10.6313L3.8722 8.60259C4.79966 7.05682 6.14869 5.80758 7.76104 5.00141ZM8 12.0005C8 9.79062 9.79023 7.99998 11.9995 7.99998C14.2084 7.99998 16 9.79021 16 12.0005C16 14.21 14.2082 16 11.9995 16C9.79043 16 8 14.2095 8 12.0005Z" fill="currentColor"/></symbol>
+<symbol id="ic-review" viewBox="0 0 1024 1024" fill="currentColor"><path d="M679.964 943.91H8.106c-4.422 0-8-3.578-8-7.998v-67.206c0-49.458 25.386-68.33 72.228-85.858 8.998-3.374 20.814-6.716 34.492-10.592 46.686-13.214 117.234-33.18 117.234-71.484a7.992 7.992 0 0 1 7.998-7.998 7.994 7.994 0 0 1 7.998 7.998c0 50.394-74.484 71.484-128.872 86.888-13.334 3.764-24.856 7.03-33.236 10.17-41.904 15.684-61.846 30.274-61.846 70.876v59.208h655.864v-59.208c0-40.602-19.95-55.192-61.846-70.86-8.404-3.156-19.918-6.422-33.26-10.202-54.378-15.404-128.848-36.494-128.848-86.874a7.992 7.992 0 0 1 7.998-7.998 7.994 7.994 0 0 1 7.998 7.998c0 38.29 70.534 58.27 117.21 71.484 13.684 3.876 25.494 7.218 34.508 10.608 46.85 17.512 72.234 36.382 72.234 85.842v67.206a7.99 7.99 0 0 1-7.996 8z" /><path d="M344.036 735.954c-75.062 0-184.792-112.024-198.466-231.03a8.004 8.004 0 0 1 7.03-8.858 7.964 7.964 0 0 1 8.858 7.046c9.624 83.654 97.082 216.846 182.58 216.846 85.506 0 172.956-133.208 182.564-216.862 0.508-4.39 4.74-7.436 8.85-7.046a8.014 8.014 0 0 1 7.044 8.858c-13.672 119.006-123.39 231.046-198.46 231.046z" /><path d="M232.058 708.772a7.992 7.992 0 0 1-7.998-7.998v-35.898c0-4.422 3.576-8 7.998-8a7.994 7.994 0 0 1 7.998 8v35.898a7.994 7.994 0 0 1-7.998 7.998zM456.012 708.772a7.992 7.992 0 0 1-7.998-7.998v-35.898c0-4.422 3.576-8 7.998-8a7.994 7.994 0 0 1 7.998 8v35.898a7.994 7.994 0 0 1-7.998 7.998zM679.964 416.02c-1.466 0-2.92-0.406-4.202-1.188a8.028 8.028 0 0 1-3.796-6.81v-23.996h-39.992a7.994 7.994 0 0 1-7.998-8V88.088a7.994 7.994 0 0 1 7.998-7.998h383.922a7.994 7.994 0 0 1 7.998 7.998v287.94c0 4.422-3.578 8-7.998 8H745.842l-62.298 31.15c-1.126 0.56-2.36 0.842-3.58 0.842z m-39.99-47.99h39.99a7.994 7.994 0 0 1 7.998 7.998v19.058l52.412-26.212a8.148 8.148 0 0 1 3.576-0.844h263.946V96.086H639.974v271.944z" /><path d="M747.716 272.018a7.916 7.916 0 0 1-3.734-0.92l-16.028-8.436-16.028 8.436a7.968 7.968 0 0 1-8.436-0.61 7.992 7.992 0 0 1-3.188-7.812l3.062-17.886-12.982-12.654a8.002 8.002 0 0 1 4.436-13.654l17.934-2.594 8.03-16.262c2.688-5.436 11.654-5.436 14.342 0l8.028 16.262 17.936 2.594a8 8 0 1 1 4.434 13.654l-12.98 12.654 3.06 17.886a7.996 7.996 0 0 1-3.186 7.812 7.964 7.964 0 0 1-4.7 1.53z m-19.76-26.4c1.282 0 2.562 0.312 3.734 0.922l5.42 2.86-1.046-6.062a8.022 8.022 0 0 1 2.312-7.078l4.376-4.264-6.046-0.874a8.014 8.014 0 0 1-6.03-4.376l-2.718-5.514-2.718 5.514c-1.17 2.36-3.42 4-6.03 4.376l-6.044 0.874 4.374 4.264a8.014 8.014 0 0 1 2.312 7.078l-1.046 6.062 5.422-2.86a8.04 8.04 0 0 1 3.728-0.922zM843.698 272.018a7.916 7.916 0 0 1-3.734-0.92l-16.028-8.436-16.028 8.436a7.968 7.968 0 0 1-8.436-0.61 7.992 7.992 0 0 1-3.188-7.812l3.062-17.886-12.982-12.654a8.002 8.002 0 0 1 4.436-13.654l17.934-2.594 8.03-16.262c2.686-5.436 11.654-5.436 14.34 0l8.03 16.262 17.934 2.594a8 8 0 1 1 4.436 13.654l-12.98 12.654 3.06 17.886a7.996 7.996 0 0 1-3.186 7.812 7.972 7.972 0 0 1-4.7 1.53z m-19.762-26.4c1.282 0 2.562 0.312 3.734 0.922l5.42 2.86-1.046-6.062a8.016 8.016 0 0 1 2.312-7.078l4.374-4.264-6.044-0.874a8.014 8.014 0 0 1-6.03-4.376l-2.718-5.514-2.718 5.514c-1.172 2.36-3.42 4-6.03 4.376l-6.044 0.874 4.374 4.264a8.014 8.014 0 0 1 2.312 7.078l-1.046 6.062 5.42-2.86a8.06 8.06 0 0 1 3.73-0.922zM939.678 272.018a7.916 7.916 0 0 1-3.734-0.92l-16.028-8.436-16.028 8.436a7.972 7.972 0 0 1-8.438-0.61 7.996 7.996 0 0 1-3.186-7.812l3.06-17.886-12.98-12.654a8.002 8.002 0 0 1 4.434-13.654l17.936-2.594 8.028-16.262c2.688-5.436 11.656-5.436 14.342 0l8.03 16.262 17.934 2.594a8 8 0 1 1 4.436 13.654l-12.982 12.654 3.062 17.886a7.992 7.992 0 0 1-3.188 7.812 7.962 7.962 0 0 1-4.698 1.53z m-19.762-26.4c1.282 0 2.562 0.312 3.734 0.922l5.42 2.86-1.046-6.062a8.016 8.016 0 0 1 2.312-7.078l4.374-4.264-6.044-0.874a8.01 8.01 0 0 1-6.03-4.376l-2.718-5.514-2.718 5.514a8.014 8.014 0 0 1-6.03 4.376l-6.044 0.874 4.374 4.264a8.014 8.014 0 0 1 2.312 7.078l-1.046 6.062 5.42-2.86a8.06 8.06 0 0 1 3.73-0.922zM567.988 464.01a7.994 7.994 0 0 1-7.998-7.998c0-119.084-96.878-215.956-215.956-215.956-119.078 0-215.956 96.87-215.956 215.956a7.994 7.994 0 0 1-7.998 7.998c-4.422 0-8-3.578-8-7.998 0-127.896 104.056-231.952 231.954-231.952 127.894 0 231.952 104.056 231.952 231.952a7.994 7.994 0 0 1-7.998 7.998z" /><path d="M120.082 751.95c-4.422 0-8-3.576-8-7.998v-287.94a7.994 7.994 0 0 1 8-7.998 7.994 7.994 0 0 1 7.998 7.998v287.94a7.994 7.994 0 0 1-7.998 7.998zM567.988 751.95a7.994 7.994 0 0 1-7.998-7.998v-287.94a7.994 7.994 0 0 1 7.998-7.998 7.992 7.992 0 0 1 7.998 7.998v287.94a7.992 7.992 0 0 1-7.998 7.998z" /><path d="M120.082 496.002a8.01 8.01 0 0 1-7.648-5.656 8.008 8.008 0 0 1 5.304-9.998c280.192-85.904 362.924-199.334 363.728-200.474a8 8 0 0 1 11.138-1.92 7.988 7.988 0 0 1 1.954 11.122c-3.376 4.812-85.858 118.804-372.134 206.584a8.146 8.146 0 0 1-2.342 0.342z" /><path d="M567.988 496.002a7.78 7.78 0 0 1-2.888-0.546c-124.272-48.288-177.378-121.084-179.582-124.162a7.996 7.996 0 0 1 1.852-11.154 7.968 7.968 0 0 1 11.154 1.844c0.516 0.704 52.856 72.11 172.356 118.568a7.976 7.976 0 0 1 4.56 10.342 7.992 7.992 0 0 1-7.452 5.108zM344.036 815.938c-115.578 0-149.922-65.598-151.328-68.392a7.988 7.988 0 0 1 3.554-10.732 7.986 7.986 0 0 1 10.722 3.516c1.282 2.5 31.97 59.612 137.05 59.612 105.12 0 135.588-57.158 136.83-59.596a8.04 8.04 0 0 1 10.74-3.516 7.986 7.986 0 0 1 3.554 10.702c-1.396 2.792-35.53 68.406-151.122 68.406z" /></symbol>
+<symbol id="ic-word" viewBox="0 0 48 48" fill="currentColor"><rect x="6" y="6" width="36" height="36" rx="3" fill="none" stroke="currentColor" stroke-width="4"/>
+<path d="M14 16L18 32L24 19L30 32L34 16" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
 <a class="skiplink" href="#page">Skip to reading</a>
 <header>
   <a class="back" href="/" title="Back to the library">← Library</a>
@@ -2237,7 +2387,19 @@
                    min="0" max="2000" step="50" value="650" title="Pause between paragraphs">
             <b id="ttsgap-paragraph-val" class="ttsgapval">650 ms</b>
           </span></label>
-        <div class="ttsmhint">Click a word on the page to start there. Click again to jump. Space pauses or continues. Press [ or ] to change the speed while reading.</div>
+        <label class="setrow"><span>Sleep timer</span>
+          <select id="ttssleep" title="Stop read aloud after a time or at the chapter end">
+            <option value="off">Off</option>
+            <option value="5">5 minutes</option>
+            <option value="10">10 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="30">30 minutes</option>
+            <option value="60">60 minutes</option>
+            <option value="chapter">End of chapter</option>
+          </select></label>
+        <label class="setrow"><span>Pause each sentence</span>
+          <input id="ttspauseevery" type="checkbox" title="Stop after each sentence while reading aloud"></label>
+        <div class="ttsmhint">Click a word on the page to start there. Click again to jump. Space pauses or continues. Press [ or ] to change the speed while reading. Ctrl+] and Ctrl+[ go to the next or previous sentence; add Shift for a paragraph.</div>
       </div>
     </div>
     <button id="autobtn" title="Auto-scroll this page (A)" aria-label="Auto-scroll"
@@ -2507,6 +2669,13 @@
         </svg>
         <span id="sumcount"></span>
       </button>
+      <button data-tab="quotes" data-label="Quotes" title="Best things said (quotes)" aria-label="Quotes">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M9 7H5a2 2 0 00-2 2v4a2 2 0 002 2h2v1a2 2 0 01-2 2"/>
+          <path d="M19 7h-4a2 2 0 00-2 2v4a2 2 0 002 2h2v1a2 2 0 01-2 2"/>
+        </svg>
+        <span id="quotecount"></span>
+      </button>
     </div>
     <div class="sidecol">
     <div class="sidebody">
@@ -2520,7 +2689,9 @@
         <div class="sidehead"><span>Flashcards</span>
           <button id="newcard" title="Make a card from the selection">+ Card</button>
           <button id="studybtn" title="Study these cards">Study</button>
-          <button id="cardreviewbtn" title="Review due cards (spaced repetition)">Review</button></div>
+          <button id="cardreviewbtn" class="iconbtn" type="button" title="Review due cards (spaced repetition)" aria-label="Review due cards"><svg aria-hidden="true"><use href="#ic-review"/></svg></button>
+          <button id="cardansbtn" class="iconbtn" type="button" data-ansall="card" aria-pressed="false"
+                  title="Show all answers in this list" aria-label="Show all answers in this list"><svg aria-hidden="true"><use href="#ic-eye"/></svg></button></div>
         <div class="bulkbar" id="cardBulk" hidden>
           <label><input type="checkbox" id="cardSelAll"> Select all</label>
           <button id="cardDelSel" class="bulkdel" disabled>Delete selected</button>
@@ -2535,9 +2706,18 @@
         </div>
       </div>
       <div class="pane" id="vocabpane" hidden>
-        <div class="sidehead"><span>Vocabulary</span>
-          <button id="newvocab" title="Add a word and its meaning">+ Word</button>
-          <button id="vstudybtn" title="Review these words">Review</button></div>
+        <div class="sidehead"><span>Vocabulary <span id="vocabheadcount"></span></span>
+          <div class="sideacts">
+            <button id="vocabtoggle" class="accbtn" aria-expanded="false"
+                    aria-controls="vocabwrap" title="Show this book's vocabulary">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6l6 6-6 6"/></svg></button>
+            <button id="vocabansbtn" class="iconbtn" type="button" data-ansall="vocab" aria-pressed="false"
+                    title="Show all answers in this list" aria-label="Show all answers in this list"><svg aria-hidden="true"><use href="#ic-eye"/></svg></button>
+            <button id="newvocab" class="iconbtn" type="button" title="Add a word and its meaning" aria-label="Add a word and its meaning"><svg aria-hidden="true"><use href="#ic-word"/></svg></button>
+            <button id="vstudybtn" class="iconbtn" type="button" title="Review these words" aria-label="Review these words"><svg aria-hidden="true"><use href="#ic-review"/></svg></button>
+          </div></div>
+        <div id="vocabwrap" hidden>
         <div class="bulkbar" id="vocabBulk" hidden>
           <label><input type="checkbox" id="vocabSelAll"> Select all</label>
           <button id="vocabDelSel" class="bulkdel" disabled>Delete selected</button>
@@ -2550,6 +2730,7 @@
           <a data-vocab="vocab-csv" download title="CSV for a spreadsheet">CSV</a>
           <a data-vocab="vocab-json" download title="JSON for other tools">JSON</a>
         </div>
+        </div>
         <div class="sidehead sidestack"><span>Master vocabulary (all books)
             <span id="mastervocabcount"></span></span>
           <div class="sideacts">
@@ -2557,8 +2738,10 @@
                     aria-controls="masterwrap" title="Show the master list">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M9 6l6 6-6 6"/></svg></button>
+            <button id="masteransbtn" class="iconbtn" type="button" data-ansall="master" aria-pressed="false"
+                    title="Show all answers in this list" aria-label="Show all answers in this list"><svg aria-hidden="true"><use href="#ic-eye"/></svg></button>
             <button id="addallmaster" title="Copy every word in this book into the master list">+ All</button>
-            <button id="mvstudybtn" title="Review every saved word, from every book">Review</button>
+            <button id="mvstudybtn" class="iconbtn" type="button" title="Review every saved word, from every book" aria-label="Review every saved word"><svg aria-hidden="true"><use href="#ic-review"/></svg></button>
           </div></div>
         <div id="masterwrap" hidden>
         <div id="mastervocablist"></div>
@@ -2585,6 +2768,35 @@
           <a data-sum="summary-epub" download title="The whole notebook as an EPUB, for a phone or an e-reader">EPUB</a>
           <a id="sumview" target="_blank" rel="noopener"
              title="Open the whole notebook as a web page in a new tab">View</a>
+        </div>
+      </div>
+      <div class="pane" id="quotespane" hidden>
+        <div class="sidehead"><span>Best things said</span>
+          <button id="newquote" title="Keep a quote from this book">+ Quote</button></div>
+        <div id="quotelist"></div>
+        <div class="sidehead"><span>Export quotes</span></div>
+        <div class="exportrow">
+          <a data-quotes="quotes-md" download title="The quotes as one Markdown file">Markdown</a>
+          <a data-quotes="quotes-html" download title="The quotes as one HTML page">HTML</a>
+          <a data-quotes="quotes-epub" download title="The quotes as an EPUB, for a phone or an e-reader">EPUB</a>
+        </div>
+        <div class="sidehead sidestack"><span>Master quotes (all books)
+            <span id="masterquotecount"></span></span>
+          <div class="sideacts">
+            <button id="masterquotetoggle" class="accbtn" aria-expanded="false"
+                    aria-controls="masterquotewrap" title="Show the master list">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M9 6l6 6-6 6"/></svg></button>
+            <button id="addallmasterquote" title="Copy every quote in this book into the master list">+ All</button>
+          </div></div>
+        <div id="masterquotewrap" hidden>
+          <div id="masterquotelist"></div>
+          <div class="sidehead"><span>Export master quotes</span></div>
+          <div class="exportrow">
+            <a data-masterquote="quotes-md" download title="The master quotes as one Markdown file">Markdown</a>
+            <a data-masterquote="quotes-html" download title="The master quotes as one HTML page">HTML</a>
+            <a data-masterquote="quotes-epub" download title="The master quotes as an EPUB">EPUB</a>
+          </div>
         </div>
       </div>
       <div class="pane" id="markspane" hidden>
@@ -2625,8 +2837,16 @@
   </main>
   <div id="pagetrans" hidden role="dialog" aria-label="Page translation">
     <div class="pt-head">
-      <b>Page translation</b>
+      <b id="pttitle">Page translation</b>
+      <div class="pt-mode" role="group" aria-label="Translation mode">
+        <button id="ptmodepage" type="button" aria-pressed="true"
+                title="Translate the whole page in place">Page</button>
+        <button id="ptmodesent" type="button" aria-pressed="false"
+                title="Show each sentence with its translation below it">Bilingual</button>
+      </div>
       <select id="ptlang" title="Translate into"></select>
+      <button id="pteye" type="button" aria-pressed="true" hidden
+              title="Hide all translations" aria-label="Hide all translations"><svg aria-hidden="true"><use href="#ic-eye"/></svg></button>
       <button id="ptclose" title="Show the original (Esc)">Show original</button>
     </div>
     <div class="pt-body" id="ptbody" tabindex="-1"></div>
@@ -2661,9 +2881,15 @@
 <div id="textint"></div>
 <div id="dimtint"></div>
 <div id="guides" aria-hidden="true" hidden></div>
+<div id="rulerbox" aria-hidden="true"><div id="rulerband"></div></div>
 
 <div id="selbar"></div>
 <div id="annpop"></div>
+<div id="fnpop" role="dialog" aria-label="Footnote">
+  <div class="fnhead"><span id="fntitle">Note</span>
+    <button id="fnclose" title="Close (Esc)" aria-label="Close note">×</button></div>
+  <div id="fnbody"></div>
+</div>
 <div id="linkpop">
   <div class="sheet">
     <div class="lhead">
@@ -2698,10 +2924,14 @@
     </div>
     <p class="hint">Space or click the card to flip · ← → to move · Esc to close</p>
     <div class="lfoot">
-      <button id="sprev" title="Previous card (←)">← Previous</button>
+      <button id="sprev" class="navbtn" type="button" title="Previous card (←)" aria-label="Previous card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3V21L5 12Z"/></svg>
+      </button>
       <span class="cnt" id="scount"></span>
       <button id="sshuffle" title="Shuffle the deck">Shuffle</button>
-      <button id="snext" title="Next card (→)">Next →</button>
+      <button id="snext" class="navbtn" type="button" title="Next card (→)" aria-label="Next card">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12L5 21V3Z"/></svg>
+      </button>
     </div>
     <div class="lfoot" id="scardgrade" style="display:none">
       <button id="scagain" title="Again (1)">Again</button>
@@ -2722,6 +2952,9 @@
     </div>
     <p class="hint">The word on the front, its meaning on the back · Space to flip · 1/A Again · 2/H Hard · 3/G Good</p>
     <div class="lfoot">
+      <button id="vprev" class="navbtn" type="button" title="Previous word (←)" aria-label="Previous word">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 3V21L5 12Z"/></svg>
+      </button>
       <button id="vlisten" type="button" title="Hear the current word" aria-label="Listen to the current word">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <rect x="2.2" y="9" width="1.6" height="6" rx=".8"/>
@@ -2737,6 +2970,9 @@
       <button id="vhard" title="Remembered with effort">Hard</button>
       <button id="vgood" title="Remembered easily">Good</button>
       <span class="cnt" id="vcount"></span>
+      <button id="vnext" class="navbtn" type="button" title="Next word (→)" aria-label="Next word">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 12L5 21V3Z"/></svg>
+      </button>
     </div>
   </div>
 </div>
@@ -2763,6 +2999,22 @@
     <div class="acts">
       <button id="mcancel">Cancel</button>
       <button id="msave" class="primary">Save</button>
+    </div>
+  </div>
+</div>
+<div id="quotedlg" role="dialog" aria-modal="true" aria-labelledby="qtitle">
+  <div class="sheet">
+    <h3 id="qtitle">Keep a quote</h3>
+    <div class="sub" id="qsub"></div>
+    <label class="qlabel" for="qtext">Quote</label>
+    <textarea id="qtext" placeholder="The words from the book"></textarea>
+    <label class="qlabel" for="qspeaker">Who said it (optional)</label>
+    <input id="qspeaker" class="qinput" placeholder="A name from the book" autocomplete="off">
+    <label class="qlabel" for="qnote">Your note (optional)</label>
+    <textarea id="qnote" class="qshort" placeholder="Why keep it"></textarea>
+    <div class="acts">
+      <button id="qcancel">Cancel</button>
+      <button id="qsave" class="primary">Save quote</button>
     </div>
   </div>
 </div>
@@ -2816,6 +3068,7 @@
         <div class="grp">Study</div>
         <a href="#help-cards">Flashcards</a>
         <a href="#help-vocab">Vocabulary</a>
+        <a href="#help-quotes">Quotes</a>
         <a href="#help-summary">Summary notebook</a>
         <a href="#help-export">Export</a>
         <div class="grp">More</div>
@@ -2897,6 +3150,14 @@
               <b>Both</b>. Chapter progress stays visible in the status bar.</li>
             <li>The status bar also shows the time left in the chapter or
               book, and the speed of auto-read.</li>
+            <li><b>Offline:</b> the chapters you open, the book's manifest and
+              its stylesheet are kept in the browser. If the server or the
+              network is gone, the reader opens the saved copy of the book and
+              says so with a small note.</li>
+            <li><b>Footnote links:</b> a footnote link opens its note in a
+              small popup at the link, so the page stays. Press <kbd>Esc</kbd>,
+              click outside the popup or the <b>×</b> to close it. Links to
+              another chapter still open the chapter sheet.</li>
           </ul>
           <h4>Reading</h4>
           <table class="help-keys">
@@ -2919,9 +3180,10 @@
         <section id="help-selection">
           <h3>Selection and lookup</h3>
           <p>Select text on the page. The selection bar opens above it. It has
-            four highlight colours and a custom colour picker, then buttons for
-            <b>Note</b>, <b>Card</b>, <b>Look up</b>, <b>Listen</b>,
-            <b>Translate</b> and <b>Copy</b>.</p>
+            three style buttons (Highlight, Underline, Squiggly), four
+            highlight colours and a custom colour picker, then buttons for
+            <b>Note</b>, <b>Quote</b>, <b>Card</b>, <b>Look up</b>,
+            <b>Listen</b>, <b>Translate</b> and <b>Copy</b>.</p>
           <ul>
             <li><b>Look up</b> shows the word, its phonetics and its senses.
               The dictionary is cached on this machine, so a second lookup
@@ -2994,6 +3256,17 @@
               alignment and progress display.</li>
             <li><b>Perception expander</b> in Text settings draws two quiet
               vertical guide lines over the text column.</li>
+            <li><b>Reading ruler</b> in Text settings: a switch, the band
+              thickness (24–140 px) and its colour. Turn it on and move the
+              mouse over the reading pane; a clear band follows the pointer
+              and the rest is dimmed.</li>
+            <li><b>Dialogue highlight</b> in Text settings: quoted speech and
+              italic text get a background, a text colour or bold. Pick the
+              style in the same section.</li>
+            <li><b>Custom CSS</b> in Text settings: write CSS for this book
+              and press <b>Apply CSS</b>; <b>Clear CSS</b> removes it. Use
+              <code>#page</code> to target the book page; the translation band
+              follows the same rules.</li>
             <li><b>Auto page turn</b> and a <b>reading session</b> timer (with
               an alarm) sit in ☰ → Speed reading and Reading session.</li>
             <li>☰ → <b>Motion &amp; scrolling</b> sets the page turn (Slide,
@@ -3064,12 +3337,28 @@
               voice. Then pick a <b>Voice</b> and a <b>Speed</b> from 0.5× to
               2×.</li>
             <li>Press <b>Read aloud</b> in the menu, or <kbd>L</kbd>. Reading
-              starts at the first word in view.</li>
+              starts at the first word of the first full line in view. The
+              page does not jump when reading starts, and auto-scroll stops
+              while read aloud is on.</li>
             <li>Click any word to start there. Click another word to jump to
               it while reading.</li>
-            <li>The spoken word is highlighted and the page follows it. The
-              cassette bar at the bottom has <b>⏸ / ▶</b> and <b>✕</b> stop.
-              <kbd>Space</kbd> pauses or continues. <kbd>Esc</kbd> stops.</li>
+            <li>The spoken word is highlighted and the page follows it. In
+              page layout the page turns as the last word on it is spoken. In
+              continuous layout the page scrolls when a word leaves the view.
+              The cassette bar at the bottom has <b>⏸ / ▶</b> and <b>✕</b>
+              stop. <kbd>Space</kbd> pauses or continues. <kbd>Esc</kbd>
+              stops.</li>
+            <li>Three pause sliders in the menu set the wait at a sentence
+              end, at a dash and at a paragraph break (0 to 2000 ms).</li>
+            <li><b>Sleep timer:</b> pick 5, 10, 15, 30 or 60 minutes, or end
+              of chapter. The time left shows in the read-aloud bar.
+              <b>Pause each sentence</b> waits after every sentence.</li>
+            <li><b>Jump keys:</b> <kbd>Ctrl + ]</kbd> next sentence and
+              <kbd>Ctrl + [</kbd> previous sentence; add <kbd>Shift</kbd> to
+              jump a whole paragraph.</li>
+            <li>Titles and short forms such as Dr., Mr. and etc. are spoken
+              in full. Drawn-out sounds such as Oh-h-h and Hmnn are read as
+              sounds, not letter by letter.</li>
             <li><kbd>[</kbd> and <kbd>]</kbd> lower or raise the speed by
               0.05× while reading.</li>
             <li>Edge, Kokoro, Piper and Azure need the optional TTS packages
@@ -3254,6 +3543,28 @@
           </table>
         </section>
 
+        <section id="help-quotes">
+          <h3>Quotes (best things said)</h3>
+          <ul>
+            <li>Select text in the book and press the <b>quote</b> button
+              (quotation marks) in the selection bar. The quote dialog opens
+              with the selected words. Press <b>Save quote</b> to keep them.</li>
+            <li><b>Who said it</b> is an optional line: type a name from the
+              book, or leave it empty. A <b>note</b> for yourself is optional
+              too.</li>
+            <li>Open the <b>Quotes</b> tab in the side panel. Press <b>+ Quote</b>
+              to add one by hand, <b>Edit</b> to change the words, the speaker
+              or the note, or <b>Delete</b> to remove it.</li>
+            <li><b>Master quotes (all books)</b> sits below the tab list, like
+              the master vocabulary. Open the caret to see quotes from every
+              book. <b>+ All</b> copies every quote in this book into the master
+              list, and each quote has its own <b>+ Master</b> button.</li>
+            <li>Export this book's quotes or the master list as <b>Markdown</b>,
+              <b>HTML</b> or <b>EPUB</b>. The speaker line appears in the export
+              only when it is filled in.</li>
+          </ul>
+        </section>
+
         <section id="help-summary">
           <h3>Summary notebook</h3>
           <p>Open the <b>Summary notebook</b> tab in the side panel, press
@@ -3281,6 +3592,8 @@
             <li><b>Flashcards</b> tab: Anki, CSV, JSON. <b>Vocabulary</b>
               tab: Anki, CSV, JSON for this book. Master list: Anki, CSV,
               JSON, Markdown.</li>
+            <li><b>Quotes</b> tab: Markdown, HTML, EPUB. Master quotes:
+              Markdown, HTML, EPUB.</li>
             <li><b>Summary notebook</b>: Markdown, HTML, EPUB, View.</li>
             <li><b>Quote card</b> (quote mark in the top bar): turns the
               selected passage into a picture you can share.</li>

@@ -1221,6 +1221,74 @@
     paintOverlayTint(p);
   }
 
+  // The reader's own CSS for this book, added after the book's styles so it
+  // can change the page view. It is saved per book with the other settings.
+  let customCssEl = null;
+  function applyCustomCss() {
+    if (!customCssEl) {
+      customCssEl = document.createElement("style");
+      customCssEl.id = "customcssel";
+      document.head.appendChild(customCssEl);
+    }
+    customCssEl.textContent = String(prefs().customCss || "");
+  }
+
+  // Dialogue highlight (item 52): quoted speech in the page text is wrapped
+  // in a span.cc-dlg once per chapter, and the style sheet paints quotes and
+  // italics from html[data-dlg]. The words do not change, so selection,
+  // lookup and read aloud keep working.
+  const DLG_RE = /“[^”\n]{2,600}”|«[^»\n]{2,600}»|"[^"\n]{2,600}"/g;
+  function wrapDialogue(on) {
+    if (!page) return;
+    page.querySelectorAll("span.cc-dlg").forEach((sp) => {
+      const par = sp.parentNode;
+      if (!par) return;
+      par.replaceChild(document.createTextNode(sp.textContent), sp);
+    });
+    page.normalize();
+    if (on) {
+      const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, null);
+      const nodes = [];
+      while (walker.nextNode()) nodes.push(walker.currentNode);
+      nodes.forEach((t) => {
+        const text = t.nodeValue || "";
+        if (text.indexOf("“") < 0 && text.indexOf("«") < 0 &&
+            text.indexOf('"') < 0) return;
+        const parent = t.parentElement;
+        if (parent && parent.closest("script,style,svg,textarea,code,pre,.cc-dlg"))
+          return;
+        DLG_RE.lastIndex = 0;
+        let m, last = 0, frag = null;
+        while ((m = DLG_RE.exec(text))) {
+          if (!frag) frag = document.createDocumentFragment();
+          if (m.index > last) frag.append(text.slice(last, m.index));
+          const sp = document.createElement("span");
+          sp.className = "cc-dlg";
+          sp.textContent = m[0];
+          frag.append(sp);
+          last = m.index + m[0].length;
+        }
+        if (!frag) return;
+        if (last < text.length) frag.append(text.slice(last));
+        if (t.parentNode) t.parentNode.replaceChild(frag, t);
+      });
+    }
+    page.dataset.dlgWrapped = on ? "1" : "";
+  }
+  function applyDialogue(p) {
+    const on = p.dialogue === true;
+    const style = ["bg", "color", "bold"].includes(p.dialogueStyle)
+      ? p.dialogueStyle : "bg";
+    document.documentElement.dataset.dlg = on ? style : "";
+    if (!page || page.classList.contains("empty")) return;
+    const want = on ? "1" : "";
+    if ((page.dataset.dlgWrapped || "") === want) return;
+    try {
+      wrapDialogue(on);
+      if (st && st.annotations && st.annotations.length) applyHighlights();
+    } catch (e) {}
+  }
+
   function applyPrefs() {
     const p = prefs();
     // Curl is written as an explicit choice, so "has the reader picked a turn
@@ -1275,6 +1343,8 @@
     applyLook(p);
     applyThemeBackground(p);
     applyWidth();
+    applyCustomCss();
+    applyDialogue(p);
     applySpritzStyle();
     syncSetPanel(p);
     if (window.__applyHeaderPin) window.__applyHeaderPin();
@@ -1399,7 +1469,41 @@
       el.style.height = Math.max(0, r.height) + "px";
     });
     placeGuides();
+    placeRuler();
   }
+
+  // Reading ruler (item 51): a clear band over the reading pane with the rest
+  // dimmed. The band follows the pointer; height and colour come from prefs.
+  let rulerY = null;
+  function placeRuler() {
+    const box = $("rulerbox"), band = $("rulerband"), sc = $("scroller");
+    if (!box || !band || !sc) return;
+    const p = prefs();
+    const on = p.ruler === true;
+    box.classList.toggle("on", on);
+    if (!on) return;
+    const r = sc.getBoundingClientRect();
+    box.style.left = r.left + "px";
+    box.style.top = r.top + "px";
+    box.style.width = Math.max(0, r.width) + "px";
+    box.style.height = Math.max(0, r.height) + "px";
+    const h = Math.min(140, Math.max(24, Math.round(Number(p.rulerThickness) || 44)));
+    const color = isHex(p.rulerColor) ? p.rulerColor : "#FF9900";
+    band.style.height = h + "px";
+    band.style.setProperty("--rulerc", color);
+    const y = rulerY === null ? Math.round(r.height / 2 - h / 2)
+      : Math.round(rulerY - h / 2);
+    band.style.top = Math.max(0, Math.min(Math.max(0, r.height - h), y)) + "px";
+  }
+  document.addEventListener("mousemove", (e) => {
+    const box = $("rulerbox"), sc = $("scroller");
+    if (!box || !sc || !box.classList.contains("on")) return;
+    const r = sc.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right ||
+        e.clientY < r.top || e.clientY > r.bottom) return;
+    rulerY = e.clientY - r.top;
+    placeRuler();
+  }, { passive: true });
 
   // The perception expander frames the text column with two vertical lines,
   // inset from the page edge so the eye keeps to a comfortable width.
@@ -1626,6 +1730,17 @@
     chk("antialias", p.antialias);
     chk("glyphs", p.glyphs);
     chk("guideLines", p.guideLines);
+    chk("ruler", p.ruler === true);
+    const rth = Math.min(140, Math.max(24,
+      Math.round(Number(p.rulerThickness) || 44)));
+    set("rulerthickness", String(rth));
+    txt("rulerthicknessval", rth + "px");
+    if ($("rulercolor") && document.activeElement !== $("rulercolor")) {
+      $("rulercolor").value = isHex(p.rulerColor) ? p.rulerColor : "#FF9900";
+    }
+    chk("dialogue", p.dialogue === true);
+    set("dialoguestyle", ["bg", "color", "bold"].includes(p.dialogueStyle)
+      ? p.dialogueStyle : "bg");
     set("width", p.width === "fill" ? "fill" : p.width === "comfort"
       ? "comfort" : "a4");
     // Untouched sliders show the padding this layout uses, not a bare 0:
@@ -1916,6 +2031,56 @@
       addText(checkRow("Ligatures & glyphs", "glyphs", "Join letters like fi, fl and use fancy glyphs"));
       addText(checkRow("Perception expander (guide lines)", "guideLines",
         "Two vertical guide lines frame the text column"));
+      addText(heading("Reading ruler"));
+      addText(checkRow("Reading ruler", "ruler",
+        "A clear band follows the pointer; the other lines are dimmed"));
+      addText(rangeRow("Ruler thickness", "rulerthickness", 24, 140, 4,
+        "Height of the clear band"));
+      const rcolrow = mk("label", { className: "setrow",
+        title: "Colour of the ruler edges" });
+      rcolrow.append(mk("span", { textContent: "Ruler colour" }),
+        mk("input", { type: "color", id: "rulercolor", value: "#FF9900",
+                      title: "Ruler colour" }));
+      addText(rcolrow);
+      addText(heading("Dialogue highlight"));
+      addText(checkRow("Highlight quoted speech", "dialogue",
+        "Quoted speech and italic text get a background, a colour or bold"));
+      addText(pickRow("Dialogue style", "dialoguestyle",
+        [["bg", "Background"], ["color", "Text colour"], ["bold", "Bold"]],
+        "How quoted speech is marked"));
+      addText(heading("Custom CSS"));
+      const cssWrap = mk("div", { className: "customcssrow" });
+      const cssTa = mk("textarea", {
+        id: "customcss", rows: 4, spellcheck: false,
+        placeholder: "Your CSS for the page, e.g. p { text-indent: 1.5em; }",
+        title: "Custom CSS for this book; use #page to target the book page",
+      });
+      cssTa.value = String(prefs().customCss || "");
+      const cssBtns = mk("div", { className: "sizerow" });
+      const cssApply = mk("button", { type: "button", className: "keybtn",
+        textContent: "Apply CSS", title: "Apply this CSS to the book page" });
+      const cssClear = mk("button", { type: "button", className: "keybtn",
+        textContent: "Clear CSS", title: "Remove the custom CSS" });
+      // The keyboard customizer repaints every .keybtn without data-reset as
+      // a shortcut button; these two are plain actions.
+      cssApply.dataset.reset = "1";
+      cssClear.dataset.reset = "1";
+      cssApply.addEventListener("click", () => {
+        const q = prefs(); q.customCss = cssTa.value; savePrefs(q);
+        applyCustomCss();
+        if (window.__ptRefresh) window.__ptRefresh();
+        toast("Custom CSS applied.");
+      });
+      cssClear.addEventListener("click", () => {
+        cssTa.value = "";
+        const q = prefs(); q.customCss = ""; savePrefs(q);
+        applyCustomCss();
+        if (window.__ptRefresh) window.__ptRefresh();
+        toast("Custom CSS cleared.");
+      });
+      cssBtns.append(cssApply, cssClear);
+      cssWrap.append(cssTa, cssBtns);
+      addText(cssWrap);
       const rr = document.createElement("div");
       rr.className = "setrow"; rr.style.justifyContent = "flex-end";
       const rb = document.createElement("button");
@@ -2304,6 +2469,16 @@
     flag("antialias", "antialias");
     flag("glyphs", "glyphs");
     flag("guideLines", "guideLines");
+    flag("ruler", "ruler");
+    flag("dialogue", "dialogue");
+    live("rulerthickness", "rulerThickness", Number);
+    const rcol = $("rulercolor");
+    if (rcol) rcol.addEventListener("input", () => {
+      const q = prefs();
+      q.rulerColor = rcol.value;
+      savePrefs(q);
+      applyPrefs();
+    });
     const pick = (id, key) => {
       const node = $(id);
       if (!node) return;
@@ -2332,6 +2507,7 @@
     };
     pick("anim", "anim");
     pick("fw", "fw");
+    pick("dialoguestyle", "dialogueStyle");
     pick("fadedir", "fadedir");
     pick("turnspeed", "turnspeed");
     pick("wstep", "wstep");
@@ -3236,12 +3412,10 @@
     // The book's own entries, in its own order and nesting. Entries with no
     // spine file of their own (a Part heading, a link into another file) are
     // printed as headings rather than turned into jumps that cannot land.
-    const covered = new Set();
     const holds = (items) => items.some((it) => it.n === cur || holds(it.children || []));
     const walk = (items, depth, prefix) => items.map((it, i) => {
       const path = prefix ? prefix + "." + i : String(i);
       const kids = it.children || [];
-      if (it.n) covered.add(it.n);
       const row = it.n
         ? tocRow(it.n, it.label || ("Chapter " + it.n), depth, path, kids.length, it.frag,
             path === tocActivePath)
@@ -3256,16 +3430,11 @@
         `${mine ? ' data-holds="1"' : ""}>` + row +
         `<div class="tocchildren">${walk(kids, depth + 1, path)}</div></div>`;
     }).join("");
-    // Walk first: it is what fills `covered`, so the leftovers can only be
-    // known once the tree has been read.
+    // The book's own entries only. Chapters the contents skip are not listed
+    // here (the reader asked to hide that section); the page turns and the
+    // progress bar still reach them.
     const tree = walk(toc, 0, "");
-    // Whatever the book's contents skip stays reachable behind one heading.
-    const rest = M.chapters.filter((c) => !covered.has(c.n));
-    box.innerHTML = tocTools() + tree + (rest.length
-      ? `<div class="tocmore">Not in the contents</div>` +
-        rest.map((c) => tocRow(c.n, c.title, 0, null, 0, null,
-          tocActiveN === c.n && tocActivePath === null)).join("")
-      : "");
+    box.innerHTML = tocTools() + tree;
     tocFinish(box);
   }
 
@@ -3274,6 +3443,7 @@
     renderProgressMarks();
     renderCards();
     renderVocab();
+    renderQuotes();
     renderSummary();
     const allAnns = st.annotations;
     const allNotes = st.notes;
@@ -3689,18 +3859,26 @@
 
   async function loadBookCss() {
     if (!M || !M.style_url) return;
+    let text = "";
     try {
       const res = await fetch(M.style_url +
         (BFMT ? "&bfmt=" + encodeURIComponent(BFMT) : ""));
-      bookCss = await res.text();
-      if (!bookCss.trim()) return;
-      if (!bookCssEl) {
-        bookCssEl = document.createElement("style");
-        bookCssEl.id = "bookcss";
-        document.head.insertBefore(bookCssEl, document.head.firstChild);
-      }
-      bookCssEl.textContent = bookCss;
-    } catch (e) {}
+      text = await res.text();
+      if (res.ok && text) offlinePut(OFFLINE_MANIFEST, "css|" + manifestCacheKey(),
+        { css: text, savedAt: Date.now() });
+    } catch (e) {
+      // Offline: use the stylesheet saved with the book, when there is one.
+      const row = await offlineGet(OFFLINE_MANIFEST, "css|" + manifestCacheKey());
+      text = (row && row.css) || "";
+    }
+    bookCss = text;
+    if (!bookCss.trim()) return;
+    if (!bookCssEl) {
+      bookCssEl = document.createElement("style");
+      bookCssEl.id = "bookcss";
+      document.head.insertBefore(bookCssEl, document.head.firstChild);
+    }
+    bookCssEl.textContent = bookCss;
   }
 
   let chapCssText = "";
@@ -3712,6 +3890,127 @@
       document.head.insertBefore(chapCssEl, document.head.firstChild);
     }
     chapCssEl.textContent = chapCssText;
+  }
+
+  /* ------------------------------ offline chapters ------------------- */
+  // The chapter you are reading is kept in the browser (IndexedDB), so the
+  // reader can show it when the server or the network is gone. The book's
+  // manifest and stylesheet are saved there too, so the page can start.
+  const OFFLINE_DB = "crawler-offline";
+  const OFFLINE_STORE = "chapters";
+  const OFFLINE_MANIFEST = "manifests";
+  const OFFLINE_MAX = 600;
+  let offlineDbPromise = null;
+  let offlineNoticeShown = false;
+
+  function offlineDb() {
+    if (offlineDbPromise) return offlineDbPromise;
+    offlineDbPromise = new Promise((resolve, reject) => {
+      if (!window.indexedDB) { reject(new Error("no indexedDB")); return; }
+      const req = indexedDB.open(OFFLINE_DB, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(OFFLINE_STORE)) db.createObjectStore(OFFLINE_STORE);
+        if (!db.objectStoreNames.contains(OFFLINE_MANIFEST)) db.createObjectStore(OFFLINE_MANIFEST);
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error || new Error("indexedDB failed"));
+    }).catch((err) => { offlineDbPromise = null; throw err; });
+    return offlineDbPromise;
+  }
+
+  function offlineGet(store, key) {
+    return offlineDb().then((db) => new Promise((resolve) => {
+      const tx = db.transaction(store, "readonly");
+      const req = tx.objectStore(store).get(key);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    })).catch(() => null);
+  }
+
+  function offlinePut(store, key, value) {
+    return offlineDb().then((db) => new Promise((resolve) => {
+      const tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).put(value, key);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    })).catch(() => false);
+  }
+
+  // Keep the chapter store small: drop the oldest saved chapters first.
+  function offlinePrune() {
+    return offlineDb().then((db) => new Promise((resolve) => {
+      const tx = db.transaction(OFFLINE_STORE, "readwrite");
+      const store = tx.objectStore(OFFLINE_STORE);
+      const keysReq = store.getAllKeys();
+      const valsReq = store.getAll();
+      let keys = null, vals = null;
+      const prune = () => {
+        if (!keys || !vals) return;
+        if (keys.length <= OFFLINE_MAX) return;
+        const rows = keys.map((k, i) => ({ k: k, t: (vals[i] && vals[i].savedAt) || 0 }));
+        rows.sort((a, b) => a.t - b.t);
+        rows.slice(0, rows.length - OFFLINE_MAX).forEach((r) => store.delete(r.k));
+      };
+      keysReq.onsuccess = () => { keys = keysReq.result || []; prune(); };
+      valsReq.onsuccess = () => { vals = valsReq.result || []; prune(); };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+      tx.onabort = () => resolve();
+    })).catch(() => {});
+  }
+
+  function manifestCacheKey() { return KEY + "|" + (BFMT || ""); }
+  function chapterCacheKey(n) { return KEY + "|" + (BFMT || "") + "|" + n; }
+
+  function cacheManifest(data) {
+    offlinePut(OFFLINE_MANIFEST, manifestCacheKey(),
+      { data: data, state: st || null, savedAt: Date.now() });
+  }
+
+  async function savedManifest() {
+    const row = await offlineGet(OFFLINE_MANIFEST, manifestCacheKey());
+    return row && row.data ? row : null;
+  }
+
+  function cacheChapter(n, data) {
+    const row = { title: data.title || "", html: data.html || "",
+      css: data.css || "", body_class: data.body_class || "",
+      savedAt: Date.now() };
+    offlinePut(OFFLINE_STORE, chapterCacheKey(n), row).then((ok) => {
+      if (ok) offlinePrune();
+    });
+  }
+
+  async function savedChapter(n) {
+    const row = await offlineGet(OFFLINE_STORE, chapterCacheKey(n));
+    return row && row.html != null ? row : null;
+  }
+
+  function noteOffline() {
+    if (offlineNoticeShown) return;
+    offlineNoticeShown = true;
+    toast("Offline: reading the saved copy of this book.");
+  }
+
+  // Fetch a chapter from the server and keep it; when the server cannot be
+  // reached (or the network is gone), use the saved copy instead.
+  async function fetchChapter(n) {
+    try {
+      const res = await fetch("/api/reader/chapter?key=" + FQ + "&n=" + n);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const saved = await savedChapter(n);
+        if (saved) { noteOffline(); return { data: saved, offline: true }; }
+        return { error: data.error || "Could not load that chapter." };
+      }
+      if (data && data.html != null) cacheChapter(n, data);
+      return { data: data, offline: false };
+    } catch (e) {
+      const saved = await savedChapter(n);
+      if (saved) { noteOffline(); return { data: saved, offline: true }; }
+      return { error: "Could not reach Calibre Crawler, and this chapter is not saved." };
+    }
   }
 
   /* ------------------------------ chapters --------------------------- */
@@ -3757,9 +4056,14 @@
     const toEnd = !!(opts && typeof opts === "object" && opts.atEnd);
     n = Math.max(1, Math.min(M.chapters.length, n));
     closeBars();
-    const res = await fetch("/api/reader/chapter?key=" + FQ + "&n=" + n);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok) { toast(data.error || "Could not load that chapter."); return; }
+    closeFootnote();
+    const got = await fetchChapter(n);
+    if (!got.data) {
+      loadingChapter = false;
+      toast(got.error || "Could not load that chapter.");
+      return;
+    }
+    const data = got.data;
     const from = cur;
     cur = n;
     const savedLast = restore && st.last && Number(st.last.chapter) === n &&
@@ -3775,6 +4079,7 @@
         data.body_class.split(" ").filter(Boolean).forEach((c) => page.classList.add(c));
       }
       page.innerHTML = data.html;
+      page.dataset.dlgWrapped = "";
       page.classList.toggle("coverpage", /(^|\b)cover(\b|$)/i.test(String(data.title || "").trim()));
       applyChapterCss(data.css);
       page.querySelectorAll("img[data-epub]").forEach((img) => {
@@ -3786,7 +4091,8 @@
       page.querySelectorAll("a[href^='#c']").forEach((a) => {
         a.dataset.jumpChapter = a.getAttribute("href").slice(2);
       });
-            applyHighlights();
+            applyDialogue(prefs());
+      applyHighlights();
       anchorLooseHighlights();
       anchorLooseFolds();
       try { if (window.__applyFocusBookmark) window.__applyFocusBookmark(); } catch (e) {}
@@ -3891,10 +4197,8 @@
   function loadChapterHtml(n) {
     const ck = KEY + "|" + (BFMT || "") + "|" + n;
     if (!annChapterFetch.has(ck)) {
-      annChapterFetch.set(ck, fetch("/api/reader/chapter?key=" + FQ + "&n=" + n)
-        .then((res) => res.ok ? res.json() : null)
-        .then((data) => (data && data.html) || null)
-        .catch(() => null));
+      annChapterFetch.set(ck, fetchChapter(n)
+        .then((got) => (got.data && got.data.html) || null));
     }
     return annChapterFetch.get(ck);
   }
@@ -4286,7 +4590,7 @@
                                  total: M.chapters.length, anchor: anchor,
                                  percent: bookPct() / 100 }),
           keepalive: true,
-        });
+        }).catch(() => {});
       } catch (e) {}
     };
     if (now) send(); else saveTimer = setTimeout(send, 900);
@@ -4306,9 +4610,9 @@
     body.innerHTML = '<p class="msg">Loading…</p>';
     pop.classList.add("on");
     try {
-      const res = await fetch("/api/reader/chapter?key=" + FQ + "&n=" + n);
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not open that link.");
+      const got = await fetchChapter(n);
+      if (!got.data) throw new Error(got.error || "Could not open that link.");
+      const data = got.data;
       $("ltitle").textContent = data.title || ("Chapter " + n);
       body.innerHTML = data.html;
       body.querySelectorAll("img[data-epub]").forEach((img) => {
@@ -4336,6 +4640,126 @@
     } catch (e) {
       body.innerHTML = '<p class="msg">' + esc(e.message) + "</p>";
     }
+  }
+
+  /* ------------------------------ footnotes -------------------------- */
+  // A footnote link opens its note in a small popup at the link, so the page
+  // and the reading place stay. A note in another chapter is fetched and only
+  // the target element is shown; a link that is not a footnote keeps the big
+  // chapter sheet (openLink).
+  let fnSeq = 0;
+  let fnLink = null;
+  function closeFootnote() {
+    const pop = $("fnpop");
+    if (pop) pop.classList.remove("on");
+    fnLink = null;
+    fnSeq++;
+  }
+  function fnPlace(anchor) {
+    const pop = $("fnpop");
+    if (!pop || !pop.classList.contains("on")) return;
+    const pr = pop.getBoundingClientRect();
+    const r = anchor && anchor.getBoundingClientRect ? anchor.getBoundingClientRect() : null;
+    const vw = window.innerWidth, vh = window.innerHeight, m = 12, gap = 8;
+    let left = r ? r.left : (vw - pr.width) / 2;
+    let top = r ? r.bottom + gap : 80;
+    left = Math.max(m, Math.min(vw - pr.width - m, left));
+    if (r && top + pr.height > vh - m) {
+      const up = r.top - pr.height - gap;
+      top = up >= m ? up : Math.max(m, vh - pr.height - m);
+    } else {
+      top = Math.max(m, Math.min(vh - pr.height - m, top));
+    }
+    pop.style.left = Math.round(left) + "px";
+    pop.style.top = Math.round(top) + "px";
+  }
+  function isFootnoteLink(a) {
+    if (!a) return false;
+    if (a.dataset.noteref) return true;
+    const href = a.getAttribute("href") || "";
+    const frag = (a.dataset.frag || (href.charAt(0) === "#" ? href.slice(1) : ""))
+      .replace(/^#/, "");
+    const text = (a.textContent || "").replace(/\s+/g, " ").trim();
+    const marks = (a.className || "") + " " + (a.getAttribute("role") || "");
+    if (/noteref|footnote|endnote|fnref/i.test(marks)) return true;
+    if (!frag) return false;
+    if (a.closest("sup") && text.length <= 12) return true;
+    if (/^(fn|note|endnote|footnote|nt|en|noteref|fnref|ref)[-_]?[0-9a-z]*$/i.test(frag) &&
+        text.length <= 16) return true;
+    if (text.length <= 8 &&
+        /^[\[\(]?\s*[\d*†‡§¶]+(\s*[-–,]\s*\d+)*\s*[\]\)]?$/.test(text)) return true;
+    return false;
+  }
+  // The element that holds the note words for a fragment. An empty anchor
+  // that only marks the spot hands back the block around it or its next
+  // sibling, where the text really is.
+  function fnNodeFrom(root, frag) {
+    if (!root || !frag) return null;
+    let el = null;
+    try {
+      el = root.querySelector('[id="' + CSS.escape(frag) + '"], [name="' + CSS.escape(frag) + '"]');
+    } catch (e) { el = null; }
+    if (!el) return null;
+    let node = el;
+    const words = (el.textContent || "").replace(/[\s\u2190-\u2193\u21a9\u21d0\uFE0E]/g, "");
+    if (!words) {
+      const blocks = ["LI", "P", "ASIDE", "DIV", "SECTION", "DD", "TD",
+                      "BLOCKQUOTE", "FIGCAPTION"];
+      let par = el.parentElement;
+      while (par && par !== root && !blocks.includes(par.tagName)) {
+        par = par.parentElement;
+      }
+      if (par && par !== root && (par.textContent || "").trim()) node = par;
+      else if (el.nextElementSibling && (el.nextElementSibling.textContent || "").trim()) {
+        node = el.nextElementSibling;
+      }
+    }
+    const copy = node.cloneNode(true);
+    // A second copy of the id would clash with the one on the page.
+    copy.removeAttribute("id");
+    copy.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id"));
+    return copy;
+  }
+  async function showFootnote(n, frag, anchor) {
+    const pop = $("fnpop"), body = $("fnbody");
+    if (!pop || !body || !frag) return;
+    closeBars();
+    fnLink = anchor;
+    const mine = ++fnSeq;
+    $("fntitle").textContent = "Note";
+    body.innerHTML = '<p class="msg">Loading note…</p>';
+    pop.classList.add("on");
+    fnPlace(anchor);
+    let root = null;
+    if (Number(n) === Number(cur)) {
+      root = page;
+    } else {
+      try {
+        const got = await fetchChapter(Number(n));
+        if (mine !== fnSeq) return;
+        if (!got.data) throw new Error(got.error || "Could not open that note.");
+        const tmp = document.createElement("div");
+        tmp.innerHTML = got.data.html || "";
+        tmp.querySelectorAll("img[data-epub]").forEach((img) => img.remove());
+        root = tmp;
+      } catch (err) {
+        if (mine !== fnSeq) return;
+        body.innerHTML = '<p class="msg">' + esc(err.message || "Could not open that note.") + "</p>";
+        fnPlace(anchor);
+        return;
+      }
+    }
+    const note = fnNodeFrom(root, frag);
+    if (!note) {
+      // No such note here: the full chapter sheet can still show the place.
+      if (Number(n) !== Number(cur)) { closeFootnote(); openLink(Number(n), frag); return; }
+      body.innerHTML = '<p class="msg">This link has no note text here.</p>';
+      fnPlace(anchor);
+      return;
+    }
+    body.innerHTML = "";
+    body.append(note);
+    fnPlace(anchor);
   }
 
   /* ------------------------------ translation ------------------------ */
@@ -4397,6 +4821,8 @@
   // never touches the toolbar, the side panel or the rest of the chapter.
   let pageTransText = "";
   let pageTransOn = false;
+  let ptMode = "page";      // "page" = full page, "sent" = bilingual sentences
+  let ptHide = false;       // translations hidden by the eye button
   let ptTimer = 0;
   let ptToken = 0;
   let ptFrag = null;      // the page in view, cloned, pictures and all
@@ -4755,7 +5181,9 @@
   // so the same rules are repeated for #ptbody: pictures, tables, rules and
   // spacing then keep the shape they have in the book.
   function ptApplyCss() {
-    const css = ((bookCss || "") + "\n" + (chapCssText || ""))
+    const custom = String(prefs().customCss || "")
+      .replace(/#page(?![A-Za-z0-9_-])/g, "#ptbody");
+    const css = (((bookCss || "") + "\n" + (chapCssText || "") + "\n" + custom))
       .replace(/#page(?![A-Za-z0-9_-])/g, "#ptbody");
     if (!ptCssEl) {
       ptCssEl = document.createElement("style");
@@ -4912,6 +5340,259 @@
     body.scrollTop = 0;
   }
 
+  /* ------------------- bilingual sentence-by-sentence mode ------------- */
+  // The same page, but each sentence carries its translation right under it.
+  // The band already holds a copy of the page, so its shape, page turns and
+  // cache stay the same; only the wording splits by sentence here.
+  const BS_ABBR = /^(?:dr|mr|mrs|ms|jr|sr|st|prof|vs|etc|no|fig|ch|vol|pp|p|a\.m|p\.m|u\.s|u\.k|inc|ltd|co|rev|gen|col|lt|sgt|capt|ed|eds|approx|dept|est|tel|ext|cf|al|resp)$/i;
+
+  // Sentence ends in the raw text of a block: . ! ? … and dots that go with
+  // them, with closing quotes kept with the sentence. A short form (Dr.,
+  // Mr., p.), an initial (J.) and a decimal (3.14) do not end a sentence, and
+  // an ellipsis in mid-sentence only ends it when a capital, digit or quote
+  // follows.
+  function bsRanges(raw) {
+    const s = String(raw || "");
+    const out = [];
+    const closes = "\"'”’»)]}";
+    let start = 0;
+    let i = 0;
+    const push = (a, b) => {
+      while (a < b && /\s/.test(s[a])) a++;
+      while (b > a && /\s/.test(s[b - 1])) b--;
+      if (b > a) out.push({ a: a, b: b });
+    };
+    while (i < s.length) {
+      const c = s[i];
+      if (c !== "." && c !== "!" && c !== "?" && c !== "…") { i++; continue; }
+      let j = i + 1;
+      while (j < s.length && /[.!?…]/.test(s[j])) j++;
+      while (j < s.length && (closes.includes(s[j]) || s[j] === "…")) j++;
+      if (j < s.length && !/\s/.test(s[j])) { i = j; continue; }
+      if (c === ".") {
+        const head = s.slice(0, i).match(/[A-Za-z.]+$/);
+        const tok = head ? head[0] : "";
+        if (tok && BS_ABBR.test(tok)) { i = j; continue; }
+        if (/^[A-Za-z]\.(?:\s|$)/.test(s.slice(j))) { i = j; continue; }
+        if (/^[A-Z]$/.test(tok) && /^\s*["“'‘(\[]?[A-Z]/.test(s.slice(j))) {
+          i = j;
+          continue;
+        }
+        if (i > 0 && /\d/.test(s[i - 1]) && /\d/.test(s[i + 1] || "")) {
+          i = j;
+          continue;
+        }
+      }
+      let k = j;
+      while (k < s.length && /\s/.test(s[k])) k++;
+      if (k >= s.length) { i = j; continue; }
+      const run = s.slice(i, j).replace(/["'”’»)\]}]+$/, "");
+      const next = s[k];
+      if ((run.includes("…") || run === "..." || run === "..") &&
+          !/[A-Z0-9"“'‘(\[]/.test(next)) { i = j; continue; }
+      push(start, j);
+      start = k;
+      i = k;
+    }
+    push(start, s.length);
+    return out;
+  }
+
+  // A character offset of the block's raw text, as a node and an offset.
+  function bsPoint(list, off, end) {
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (end ? (off > t.s && off <= t.e) : (off >= t.s && off < t.e)) {
+        return [t.n, off - t.s];
+      }
+    }
+    return null;
+  }
+
+  // Split one block into sentence pairs inside the cloned page. Each original
+  // sentence is cut out with its own bold, italic or link, so the book's marks
+  // stay on the words they belong to; the translation goes in a span right
+  // under the sentence.
+  function bsPairs(el, raw, made) {
+    const ranges = bsRanges(raw);
+    if (!ranges.length) return;
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const list = [];
+    let acc = 0;
+    let nd;
+    while ((nd = walk.nextNode())) {
+      const len = nd.nodeValue.length;
+      if (len) list.push({ n: nd, s: acc, e: acc + len });
+      acc += len;
+    }
+    if (!list.length) return;
+    const sents = [];
+    ranges.forEach((r) => {
+      const a = bsPoint(list, r.a, false);
+      const b = bsPoint(list, r.b, true);
+      if (!a || !b) return;
+      const rg = document.createRange();
+      try { rg.setStart(a[0], a[1]); rg.setEnd(b[0], b[1]); }
+      catch (e) { return; }
+      const src = rg.toString().replace(/\s+/g, " ").trim();
+      if (!src) return;
+      sents.push({ frag: rg.cloneContents(), src: src });
+    });
+    if (!sents.length) return;
+    el.textContent = "";
+    sents.forEach((snt) => {
+      const pair = document.createElement("span");
+      pair.className = "bs-pair";
+      const src = document.createElement("span");
+      src.className = "bs-src";
+      src.appendChild(snt.frag);
+      const tr = document.createElement("span");
+      tr.className = "bs-tr";
+      tr.textContent = "Translating…";
+      const rm = document.createElement("span");
+      rm.className = "bs-rm";
+      pair.appendChild(src);
+      pair.appendChild(tr);
+      pair.appendChild(rm);
+      el.appendChild(pair);
+      el.appendChild(document.createTextNode(" "));
+      made.push({ src: snt.src, tr: tr, rm: rm });
+    });
+  }
+
+  // Only the innermost blocks hold sentences: a quote or a list item with a
+  // paragraph inside is a box around that paragraph, not a block of its own.
+  function bsBlocks(frag) {
+    const list = [];
+    for (const el of frag.querySelectorAll(PT_BLOCK)) {
+      if (el.querySelector(PT_BLOCK)) continue;
+      const tag = el.tagName.toLowerCase();
+      if (tag === "pre") continue;
+      const raw = el.textContent || "";
+      if (!raw.trim()) continue;
+      list.push({ el: el, tag: tag, raw: raw });
+    }
+    return list;
+  }
+
+  // Transliteration comes back with the translation in the same request, so
+  // there is no second call. A Latin-script target has none, and the line is
+  // left out then.
+  const ptTrCache = new Map();
+
+  async function ptOneTr(text, lang) {
+    if (text.length > 3800) {
+      return { x: await ptOne(text, lang), r: "" };
+    }
+    const key = lang + "\u0000" + text;
+    if (ptTrCache.has(key)) return ptTrCache.get(key);
+    const store = ptLoad();
+    const saved = ptStoreKey(lang, text);
+    const ent = store[saved];
+    if (ent && typeof ent.x === "string" && typeof ent.r === "string") {
+      const val = { x: ent.x, r: ent.r };
+      if (ptTrCache.size > 600) ptTrCache.clear();
+      ptTrCache.set(key, val);
+      return val;
+    }
+    const res = await fetch("/api/reader/translate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: text, lang: lang }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Google Translate did not answer.");
+    const val = { x: String(data.text || text), r: String(data.translit || "") };
+    if (ptTrCache.size > 600) ptTrCache.clear();
+    ptTrCache.set(key, val);
+    store[saved] = { x: val.x, r: val.r, t: Date.now() };
+    ptSaveStore();
+    return val;
+  }
+
+  // One request per sentence, four at a time, the same cache as the page mode.
+  // A sentence that fails keeps its mark and retries on the next view.
+  function bsFill(made, lang, token) {
+    let i = 0;
+    const work = async () => {
+      while (i < made.length) {
+        const k = i++;
+        const item = made[k];
+        try {
+          const out = await ptOneTr(item.src, lang);
+          if (token !== ptToken) return;
+          item.tr.textContent = out.x;
+          const rm = out.r.trim();
+          item.rm.textContent = rm && rm.toLowerCase() !== out.x.trim().toLowerCase()
+            ? rm : "";
+        } catch (e) {
+          if (token !== ptToken) return;
+          item.tr.textContent = "Translation failed";
+          item.tr.classList.add("bs-err");
+          item.tr.title = e.message || "Translation failed.";
+        }
+      }
+    };
+    Promise.all([work(), work(), work(), work()]).catch(() => {});
+  }
+
+  function drawBilingual(lang, token) {
+    const body = $("ptbody");
+    if (!body) return;
+    const frag = ptFrag;
+    ptFrag = null;
+    body.textContent = "";
+    body.classList.toggle("pt-hide-tr", ptHide);
+    // The blocks are found before the copy moves into the band: appending a
+    // fragment empties it, and then there would be nothing left to split.
+    const list = frag ? bsBlocks(frag) : [];
+    if (frag) body.appendChild(frag);
+    const made = [];
+    list.forEach((b) => { bsPairs(b.el, b.raw, made); });
+    if (!made.length) {
+      body.innerHTML = '<p class="pt-msg">No text to show.</p>';
+    }
+    body.scrollTop = 0;
+    if (made.length) bsFill(made, lang, token);
+  }
+
+  // The band's own controls: the mode buttons, the title and the eye button
+  // that hides or shows every translation in the bilingual view.
+  function setPtChrome() {
+    const title = $("pttitle");
+    if (title) title.textContent = ptMode === "sent" ? "Bilingual sentences" : "Page translation";
+    const pageBtn = $("ptmodepage");
+    const sentBtn = $("ptmodesent");
+    if (pageBtn) pageBtn.setAttribute("aria-pressed", ptMode === "page" ? "true" : "false");
+    if (sentBtn) sentBtn.setAttribute("aria-pressed", ptMode === "sent" ? "true" : "false");
+    const eye = $("pteye");
+    if (eye) {
+      const shown = ptMode === "sent" && !ptHide;
+      eye.hidden = ptMode !== "sent";
+      eye.setAttribute("aria-pressed", shown ? "true" : "false");
+      const label = shown ? "Hide all translations" : "Show all translations";
+      eye.title = label;
+      eye.setAttribute("aria-label", label);
+    }
+    const body = $("ptbody");
+    if (body) body.classList.toggle("pt-hide-tr", ptMode === "sent" && ptHide);
+  }
+
+  function ptReturnFocus() {
+    const band = $("ptbody");
+    if (!band) return;
+    try { band.focus({ preventScroll: true }); } catch (e) { band.focus(); }
+  }
+
+  function setPtMode(mode) {
+    ptMode = mode === "sent" ? "sent" : "page";
+    const p = prefs();
+    p.ptmode = ptMode;
+    savePrefs(p);
+    setPtChrome();
+    drawPageTrans();
+  }
+
   async function drawPageTrans() {
     const ov = $("pagetrans");
     const body = $("ptbody");
@@ -4950,6 +5631,7 @@
       const cc = parseInt(pc.getPropertyValue("column-count"), 10);
       body.style.maxWidth = cc > 1 ? "none" : "";
     }
+    if (ptMode === "sent") { drawBilingual(lang, token); return; }
     body.innerHTML = '<p class="pt-msg">Translating…</p>';
     const got = await translateBlocks(blocks, lang);
     if (token !== ptToken) return;   // a newer page has the floor
@@ -5011,6 +5693,8 @@
     if (!pageBlocks().length) { toast("No text in view to translate."); return; }
     pageTransOn = true;
     const p = prefs();
+    ptMode = p.ptmode === "sent" ? "sent" : "page";
+    ptHide = false;
     const lang = LANGS.some((l) => l[0] === p.lang) ? p.lang : "hi";
     $("ptlang").innerHTML = LANGS.map(([v, label]) =>
       '<option value="' + v + '"' + (v === lang ? " selected" : "") + ">" +
@@ -5018,6 +5702,7 @@
     placePageTrans();
     ov.hidden = false;
     ov.classList.add("on");
+    setPtChrome();
     // The band takes the keyboard. Without this the button that opened it
     // keeps focus, so Space pressed that button again and the page did not
     // turn. The translation is not a control: it only needs the keys.
@@ -5040,6 +5725,25 @@
     e.target.blur();
     const band = $("ptbody");
     if (band) band.focus({ preventScroll: true });
+  };
+  const ptEye = $("pteye");
+  if (ptEye) ptEye.onclick = () => {
+    ptHide = !ptHide;
+    setPtChrome();
+    ptEye.blur();
+    ptReturnFocus();
+  };
+  const ptModePage = $("ptmodepage");
+  if (ptModePage) ptModePage.onclick = () => {
+    setPtMode("page");
+    ptModePage.blur();
+    ptReturnFocus();
+  };
+  const ptModeSent = $("ptmodesent");
+  if (ptModeSent) ptModeSent.onclick = () => {
+    setPtMode("sent");
+    ptModeSent.blur();
+    ptReturnFocus();
   };
   const ptClose = $("ptclose");
   if (ptClose) ptClose.onclick = closePageTrans;
@@ -5213,9 +5917,18 @@
   // A highlight's colour is one of the four presets or any #rrggbb the reader
   // picked. The presets are stylesheet rules; a colour of their own gets a rule
   // written here, because ::highlight() names cannot be made up on the fly.
-  function hlName(color) {
-    if (HL.includes(color)) return "crawler-" + color;
-    return isHex(color) ? "crawler-hl-" + color.slice(1).toLowerCase() : null;
+  function hlStyleOf(a) {
+    return a && a.style === "underline" ? "underline"
+      : a && a.style === "squiggly" ? "squiggly" : "highlight";
+  }
+  function hlName(color, style) {
+    let base;
+    if (HL.includes(color)) base = "crawler-" + color;
+    else if (isHex(color)) base = "crawler-hl-" + color.slice(1).toLowerCase();
+    else return null;
+    if (style === "underline") return base + "-u";
+    if (style === "squiggly") return base + "-s";
+    return base;
   }
   function hexToRgba(hex, a) {
     const n = parseInt(hex.slice(1), 16);
@@ -5235,16 +5948,20 @@
       live.push({ ann: a, range: range });
     });
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
-    HL.forEach((c) => CSS.highlights.delete("crawler-" + c));
+    HL.forEach((c) => {
+      CSS.highlights.delete("crawler-" + c);
+      CSS.highlights.delete("crawler-" + c + "-u");
+      CSS.highlights.delete("crawler-" + c + "-s");
+    });
     hlCustomUsed.forEach((n) => CSS.highlights.delete(n));
     hlCustomUsed = [];
     const groups = {};
     live.forEach(({ ann: a, range: range }) => {
-      const name = hlName(a.color);
+      const name = hlName(a.color, hlStyleOf(a));
       if (!name) return;
       (groups[name] || (groups[name] = [])).push(range);
     });
-    const presetNames = HL.map((c) => "crawler-" + c);
+    const presetNames = HL.flatMap((c) => ["crawler-" + c, "crawler-" + c + "-u", "crawler-" + c + "-s"]);
     const custom = Object.keys(groups).filter((n) => !presetNames.includes(n));
     let sheet = document.getElementById("hlcustomcss");
     if (custom.length) {
@@ -5254,8 +5971,17 @@
         document.head.appendChild(sheet);
       }
       sheet.textContent = custom.map((n) => {
-        const hex = "#" + n.slice("crawler-hl-".length);
-        return `::highlight(${n}){background-color:${hexToRgba(hex, 0.5)};color:inherit}`;
+        let base = n; let style = "highlight";
+        if (base.endsWith("-u")) { base = base.slice(0, -2); style = "underline"; }
+        else if (base.endsWith("-s")) { base = base.slice(0, -2); style = "squiggly"; }
+        const hex = "#" + base.slice("crawler-hl-".length);
+        if (style === "highlight") {
+          return `::highlight(${n}){background-color:${hexToRgba(hex, 0.5)};color:inherit}`;
+        }
+        const kind = style === "underline" ? "solid" : "wavy";
+        return `::highlight(${n}){background-color:transparent;text-decoration-line:underline;` +
+          `text-decoration-style:${kind};text-decoration-color:${hexToRgba(hex, 0.95)};` +
+          `text-decoration-thickness:2px}`;
       }).join("\n");
     } else if (sheet) {
       sheet.textContent = "";
@@ -5809,7 +6535,9 @@
     } catch (e) { return null; }
   }
 
-  async function addHighlight(color, note) {
+  let hlStyle = "highlight";   // the style the colour dots apply: highlight, underline, squiggly
+
+  async function addHighlight(color, note, style) {
     if (pendingPdf) return pdfAddHighlight(color, note);
     if (!pending) return;
     // The bar in the band is the same bar. Here the selection is turned into
@@ -5823,7 +6551,9 @@
     const quote = pending.toString().replace(/\s+/g, " ").trim();
     if (!quote) { toast("Select some text first."); return; }
     const ann = {
-      kind: "highlight", color: color, chapter: cur, chapter_title: currentTitle(),
+      kind: "highlight", color: color,
+      style: (style === "underline" || style === "squiggly") ? style : "highlight",
+      chapter: cur, chapter_title: currentTitle(),
       quote: quote.slice(0, 2000), note: note || "",
       start: posOf(pending.startContainer, pending.startOffset),
       end: posOf(pending.endContainer, pending.endOffset),
@@ -5926,16 +6656,35 @@
     pendingBand = !!band;
     const rect = range.getBoundingClientRect();
     const bar = $("selbar");
-    bar.innerHTML = HL.map((c) => `<button class="dot" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
+    const styleBtn = (id, title, svg) =>
+      `<button class="abtn" data-hls="${id}" aria-pressed="${hlStyle === id}" ` +
+      `title="${title}" aria-label="${title} style">${svg}</button>`;
+    bar.innerHTML =
+      styleBtn("highlight", "Highlight",
+        '<svg viewBox="0 0 24 24"><path d="M5 19h14"/><path d="M8 15l7-7 3 3-7 7H8z"/></svg>') +
+      styleBtn("underline", "Underline",
+        '<svg viewBox="0 0 24 24"><path d="M7 4v7a5 5 0 0010 0V4"/><path d="M5 20h14"/></svg>') +
+      styleBtn("squiggly", "Squiggly",
+        '<svg viewBox="0 0 24 24"><path d="M4 16c2-3 4 3 6 0s4 3 6 0 3 2 4 0"/><path d="M6 6h12"/></svg>') +
+      HL.map((c) => `<button class="dot" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
       '<label class="dot custom" title="Highlight in any colour">' +
         '<input type="color" id="hlcustom" value="#FFD84D" ' +
           'aria-label="Pick a highlight colour"></label>' +
       '<button class="abtn" data-do="note" title="Highlight and write a note" aria-label="Note">' +
         '<svg viewBox="0 0 24 24"><path d="M12 20h8"/>' +
         '<path d="M16.8 3.7a2 2 0 012.8 2.8L7.5 18.6 3 20l1.4-4.5L16.8 3.7z"/></svg></button>' +
+      '<button class="abtn" data-do="quote" title="Keep this passage as a quote" aria-label="Quote">' +
+        '<svg viewBox="0 0 24 24"><path d="M9 7H5a2 2 0 00-2 2v4a2 2 0 002 2h2v1a2 2 0 01-2 2"/>' +
+        '<path d="M19 7h-4a2 2 0 00-2 2v4a2 2 0 002 2h2v1a2 2 0 01-2 2"/></svg></button>' +
       '<button class="abtn" data-do="card" title="Make a flashcard from this passage" aria-label="Card">' +
-        '<svg viewBox="0 0 24 24"><rect x="3" y="8" width="13" height="12" rx="2"/>' +
-        '<path d="M7 5h11a2 2 0 012 2v10"/></svg></button>' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+        '<g transform="rotate(10 14.5 12)">' +
+          '<rect x="8" y="4" width="12" height="16" rx="2"/>' +
+        '</g>' +
+        '<g transform="rotate(-10 10 12)">' +
+          '<rect x="4" y="4" width="12" height="16" rx="2"/>' +
+          '<path d="M10.5 7.5L7.8 12h3.1l-1.2 4 4.5-5h-3.1z"/>' +
+        '</g></svg></button>' +
       '<button class="abtn" data-do="define" title="Look this word up" aria-label="Define">' +
         '<svg viewBox="0 0 24 24"><path d="M12 6.5C10.4 5 8.3 4.4 6 4.4v14.2c2.3 0 4.4.6 6 2.1 1.6-1.5 3.7-2.1 6-2.1V4.4c-2.3 0-4.4.6-6 2.1z"/>' +
         '<path d="M12 6.5v14.2"/></svg></button>' +
@@ -5954,7 +6703,11 @@
     place(bar, rect.left + rect.width / 2, rect.top, true);
     // The picker reports the colour when it closes; that is the highlight.
     const hp = $("hlcustom");
-    if (hp) hp.addEventListener("change", () => addHighlight(hp.value, ""));
+    if (hp) hp.addEventListener("change", () => {
+      // The bar stays open while the style buttons are used; the picker only
+      // reports a colour when it closes.
+      addHighlight(hp.value, "", hlStyle);
+    });
   }
 
   function showAnnPop(item, x, y) {
@@ -5965,6 +6718,12 @@
     pop.innerHTML = `
       <div class="q">${esc(item.ann.quote || "")}</div>
       ${item.ann.note ? `<div class="n">${esc(item.ann.note)}</div>` : ""}
+      <div class="row">
+        ${["highlight", "underline", "squiggly"].map((s) =>
+          `<button class="abtn" data-astyle="${s}" aria-pressed="${hlStyleOf(item.ann) === s}" ` +
+          `title="${s === "highlight" ? "Highlight" : s === "underline" ? "Underline" : "Squiggly"} style">` +
+          `${s === "highlight" ? "Highlight" : s === "underline" ? "Underline" : "Squiggly"}</button>`).join("")}
+      </div>
       <div class="row">
         <button class="abtn primary" data-ado="note">${item.ann.note ? "Edit note" : "Add note"}</button>
         <button class="abtn" data-ado="define" title="Look this word up">
@@ -6377,8 +7136,15 @@
   }
 
   $("selbar").addEventListener("click", async (e) => {
+    const hls = e.target.closest("[data-hls]");
+    if (hls) {
+      hlStyle = hls.dataset.hls;
+      $("selbar").querySelectorAll("[data-hls]").forEach((b) =>
+        b.setAttribute("aria-pressed", String(b.dataset.hls === hlStyle)));
+      return;
+    }
     const dot = e.target.closest("[data-c]");
-    if (dot) { await addHighlight(dot.dataset.c, ""); return; }
+    if (dot) { await addHighlight(dot.dataset.c, "", hlStyle); return; }
     const btn = e.target.closest("[data-do]");
     if (!btn) return;
     const what = btn.dataset.do;
@@ -6405,10 +7171,16 @@
       showTranslate(text);
       return;
     }
+    if (what === "quote") {
+      const text = pending ? pending.toString().replace(/\s+/g, " ").trim() : "";
+      closeBars();
+      openQuoteDialog({ text: text });
+      return;
+    }
     if (what === "note") {
       const quote = pending ? pending.toString().replace(/\s+/g, " ").trim() : "";
       const note = await askNote("Highlight note", "", quote, "What do you want to remember?");
-      if (note && note.trim()) await addHighlight("yellow", note.trim());
+      if (note && note.trim()) await addHighlight("yellow", note.trim(), hlStyle);
       return;
     }
     if (what === "card") {
@@ -6419,6 +7191,14 @@
   });
 
   $("annpop").addEventListener("click", async (e) => {
+    const sbtn = e.target.closest("[data-astyle]");
+    if (sbtn && annPopup) {
+      const ann0 = st.annotations.find((a) => a.id === annPopup);
+      if (!ann0) { closeBars(); return; }
+      await updateAnn(ann0.id, { style: sbtn.dataset.astyle });
+      toast("Highlight style changed.");
+      return;
+    }
     const btn = e.target.closest("[data-ado]");
     if (!btn || !annPopup) return;
     const ann = st.annotations.find((a) => a.id === annPopup);
@@ -6486,6 +7266,10 @@
       setTimeout(() => jumpToAnn(ann), 150);
       return;
     }
+    const ansAllBtn = e.target.closest("[data-ansall]");
+    if (ansAllBtn) { toggleAllAnswers(ansAllBtn.dataset.ansall); return; }
+    const ansBtn = e.target.closest("[data-anstoggle]");
+    if (ansBtn) { toggleAnswer(ansBtn); return; }
     const editCardQ = e.target.closest("[data-cardq]");
     if (editCardQ) { editCardFront(editCardQ.dataset.cardq); return; }
     const editCardBtn = e.target.closest("[data-card]");
@@ -6496,6 +7280,16 @@
     if (rmVocabBtn) { removeVocab(rmVocabBtn.dataset.rmvocab); return; }
     const toMasterBtn = e.target.closest("[data-tomaster]");
     if (toMasterBtn) { copyToMaster(toMasterBtn.dataset.tomaster); return; }
+    const toMasterQuote = e.target.closest("[data-tomasterquote]");
+    if (toMasterQuote) { copyQuoteToMaster(toMasterQuote.dataset.tomasterquote); return; }
+    const editQuote = e.target.closest("[data-editquote]");
+    if (editQuote) {
+      const q = quotesList().find((it) => it.id === editQuote.dataset.editquote);
+      if (q) openQuoteDialog(q);
+      return;
+    }
+    const rmQuote = e.target.closest("[data-rmquote]");
+    if (rmQuote) { removeQuote(rmQuote.dataset.rmquote); return; }
     const rmNote = e.target.closest("[data-rmnote]");
     if (rmNote) { removeNote(rmNote.dataset.rmnote); return; }
 
@@ -6512,6 +7306,7 @@
       $("cardspane").hidden = tab.dataset.tab !== "cards";
       $("vocabpane").hidden = tab.dataset.tab !== "vocab";
       $("summarypane").hidden = tab.dataset.tab !== "summary";
+      $("quotespane").hidden = tab.dataset.tab !== "quotes";
       placeTabMark();
       return;
     }
@@ -6609,6 +7404,29 @@
       return;
     }
     if (e.target.closest("#dclose")) { hideDict(); return; }
+
+    // Footnote links open the note in a small popup at the link, so the
+    // reader keeps the page, the reading place and the translation band.
+    const fnA = e.target.closest(
+      "#page a[href], #linkpage a[href], #ptbody a[href]");
+    if (fnA && isFootnoteLink(fnA)) {
+      const href = fnA.getAttribute("href") || "";
+      if (href.charAt(0) === "#" && !/^#c\d+$/.test(href)) {
+        e.preventDefault();
+        showFootnote(cur, href.slice(1), fnA);
+        return;
+      }
+      if (/^#c\d+$/.test(href) && fnA.dataset.frag) {
+        e.preventDefault();
+        const n = Number(fnA.dataset.jumpChapter || href.slice(2));
+        if (n) showFootnote(n, fnA.dataset.frag, fnA);
+        return;
+      }
+    } else if ($("fnpop").classList.contains("on") &&
+               !e.target.closest("#fnpop")) {
+      closeFootnote();
+    }
+    if (fnA && isFootnoteLink(fnA)) return;
 
     // A web link is outside the book: it opens in a new tab, so the reader
     // keeps the page, the reading place and the translation band.
@@ -6843,6 +7661,7 @@
   $("linkpop").addEventListener("mousedown", (e) => {
     if (e.target === $("linkpop")) closeLink();
   });
+  $("fnclose").onclick = closeFootnote;
 
   scroller.addEventListener("scroll", () => {
     if (M && M.chapters.length) updatePos();
@@ -6947,6 +7766,7 @@
       closeBars();
       hideDict();
       closeLink();
+      closeFootnote();
       closeFoldMenu();
       if ($("expmenu")) $("expmenu").hidden = true;
       $("study").classList.remove("on");
@@ -8545,7 +9365,58 @@
   let ttsPaused = false, ttsWaiters = [];
   let ttsClickNode = null, ttsLastAdvance = -1;
   let ttsCurIndex = null, ttsCurChar = 0;
+  let ttsSleepTimer = 0, ttsSleepAt = 0, ttsSleepChapter = 0;
   const speakCtrls = new Set();
+
+  // Sleep timer and pause-per-sentence settings for read aloud.
+  function ttsSleepMode() {
+    const v = String(prefs().ttssleep || "off");
+    return ["off", "5", "10", "15", "30", "60", "chapter"].includes(v) ? v : "off";
+  }
+  function ttsPauseEvery() { return prefs().ttspauseevery === true; }
+  function syncTtsSleepUI() {
+    const sel = $("ttssleep");
+    if (sel) sel.value = ttsSleepMode();
+    const cb = $("ttspauseevery");
+    if (cb) cb.checked = ttsPauseEvery();
+  }
+  function clearTtsSleep() {
+    clearInterval(ttsSleepTimer);
+    ttsSleepTimer = 0;
+    ttsSleepAt = 0;
+    ttsSleepChapter = 0;
+  }
+  function startTtsSleep() {
+    clearTtsSleep();
+    const mode = ttsSleepMode();
+    if (mode === "off") return;
+    if (mode === "chapter") {
+      ttsSleepChapter = cur;
+    } else {
+      ttsSleepAt = Date.now() + Number(mode) * 60000;
+    }
+    ttsSleepTimer = setInterval(ttsSleepTick, 500);
+  }
+  function ttsSleepTick() {
+    if (!speaking) { clearTtsSleep(); syncTtsBar(); return; }
+    if (ttsSleepChapter) {
+      if (cur !== ttsSleepChapter) {
+        clearTtsSleep();
+        stopSpeak();
+        toast("Sleep timer: read aloud stopped at the chapter end.");
+        return;
+      }
+    } else if (ttsSleepAt && Date.now() >= ttsSleepAt) {
+      clearTtsSleep();
+      stopSpeak();
+      toast("Sleep timer: read aloud stopped.");
+      return;
+    }
+    syncTtsBar();
+  }
+  function ttsSleepRemain() {
+    return (speaking && ttsSleepAt) ? Math.max(0, ttsSleepAt - Date.now()) : 0;
+  }
 
   function ttsEngine() {
     const e = prefs().ttsengine;
@@ -8607,6 +9478,7 @@
       syncTtsVoiceOptions();
       syncTtsSpeedUI();
       syncTtsGapUI();
+      syncTtsSleepUI();
       ensureTtsVoices(ttsEngine());
       syncTtsBar();
     }
@@ -8624,7 +9496,15 @@
       const meta = $("ttsmeta");
       if (meta) meta.textContent = ttsEngineLabel();
       const state = $("ttsstate");
-      if (state) state.textContent = ttsPaused ? "Paused" : "Read aloud";
+      if (state) {
+        let label = ttsPaused ? "Paused" : "Read aloud";
+        const rem = ttsSleepRemain();
+        if (rem > 0) {
+          const sec = Math.ceil(rem / 1000);
+          label += " · " + Math.floor(sec / 60) + ":" + String(sec % 60).padStart(2, "0");
+        }
+        state.textContent = label;
+      }
       const play = $("ttplay");
       if (play) {
         play.textContent = ttsPaused ? "▶" : "⏸";
@@ -8686,6 +9566,7 @@
   function stopSpeak() {
     speakSeq++;
     speaking = 0;
+    clearTtsSleep();
     ttsCurIndex = null;
     clearSpoken();
     cancelSpeech();
@@ -9191,10 +10072,10 @@
   // chunk keeps its range in the page text and the pause to wait after it.
   function speechChunks(text, origin, base, gaps) {
     const units = [];
-    const add = (a, b, gap) => {
+    const add = (a, b, gap, stop) => {
       while (a < b && /\s/.test(text.charAt(a))) a++;
       while (b > a && /\s/.test(text.charAt(b - 1))) b--;
-      if (b > a) units.push({ a: a, b: b, gap: gap });
+      if (b > a) units.push({ a: a, b: b, gap: gap, stop: !!stop });
     };
     const re = /([.!?]+["'”’)\]]*)\s+|\s*(?:—|–|--)\s*|\s+-\s+/g;
     let pos = 0, m;
@@ -9203,9 +10084,9 @@
         // "A. Smith" and "J. K. Rowling" are names, not sentence ends.
         const before = text.slice(0, m.index);
         if (m[1] === "." && /(?:^|[\s"'(\[])[A-Z]$/.test(before) && !/[A-Z]\s+[A-Z]$/.test(before)) continue;
-        add(pos, m.index + m[1].length, gaps.sentence);
+        add(pos, m.index + m[1].length, gaps.sentence, true);
       } else {
-        add(pos, m.index, gaps.dash);
+        add(pos, m.index, gaps.dash, false);
       }
       pos = m.index + m[0].length;
     }
@@ -9213,16 +10094,17 @@
     const chunks = [];
     for (const u of units) {
       let a = u.a, b = u.b, gap = u.gap;
+      const stop = !!u.stop;
       while (b - a > 320) {
         let cut = text.lastIndexOf(" ", a + 300);
         if (cut <= a + 100) cut = text.indexOf(" ", a + 300);
         if (cut <= a) cut = a + 300;
         if (cut >= b) break;
-        chunks.push({ a: a, b: cut, gap: 0 });
+        chunks.push({ a: a, b: cut, gap: 0, stop: false });
         a = cut;
         while (a < b && /\s/.test(text.charAt(a))) a++;
       }
-      if (b > a) chunks.push({ a: a, b: b, gap: gap });
+      if (b > a) chunks.push({ a: a, b: b, gap: gap, stop: stop });
     }
     return chunks.map((c) => {
       const map = [];
@@ -9232,6 +10114,7 @@
         end: map[map.length - 1] + 1,
         text: text.slice(c.a, c.b),
         gap: c.gap,
+        stop: !!c.stop,
         map: map,
       };
     });
@@ -9253,6 +10136,7 @@
       const part = speechChunks(rw.text, rw.origin, cuts[i], gaps);
       if (!part.length) continue;
       part[part.length - 1].gap = gaps.paragraph;
+      part[part.length - 1].stop = true;
       out.push(...part);
     }
     return out;
@@ -9275,9 +10159,12 @@
     setTimeout(() => {
       if (seq !== speakSeq) return;
       let at = 0;
-      parts.forEach((part, i) => {
+      const next = (i) => {
+        if (seq !== speakSeq) return;
+        if (i >= parts.length) { finish(); return; }
+        const part = parts[i];
         const phrase = part.trim();
-        if (!phrase) return;
+        if (!phrase) { next(i + 1); return; }
         const from = clean.indexOf(phrase, at);
         if (from >= 0) at = from + phrase.length;
         const last = i === parts.length - 1;
@@ -9287,7 +10174,22 @@
         u.rate = ttsSpeed();
         let ticks = [];
         const clear = () => { ticks.forEach(clearTimeout); ticks = []; };
-        u.onend = () => { clear(); if (last) finish(); };
+        u.onend = () => {
+          clear();
+          if (seq !== speakSeq) return;
+          if (!last && ttsPauseEvery()) {
+            ttsPaused = true;
+            syncTtsBar();
+            waitTtsResume().then(() => {
+              if (seq !== speakSeq) return;
+              ttsPaused = false;
+              syncTtsBar();
+              next(i + 1);
+            });
+          } else {
+            next(i + 1);
+          }
+        };
         if (last) u.onerror = u.onend;
         if (typeof spoken === "function" && from >= 0) {
           // Word boundaries are not dependable in every engine, so the sentence
@@ -9313,7 +10215,8 @@
           };
         }
         speechSynthesis.speak(u);
-      });
+      };
+      next(0);
       try { speechSynthesis.resume(); } catch (e) {}
     }, 80);
   }
@@ -9496,6 +10399,16 @@
         if (next) next.catch(() => {});
         await playChunk(got.blob, chunks[i], got.timing, got.speed);
         if (seq !== speakSeq) return;
+        // Pause after each sentence when the reader asked for it; the bar's
+        // play button continues with the next sentence.
+        if (chunks[i].stop && i + 1 < chunks.length && ttsPauseEvery()) {
+          ttsPaused = true;
+          syncTtsBar();
+          await waitTtsResume();
+          if (seq !== speakSeq) return;
+          ttsPaused = false;
+          syncTtsBar();
+        }
         const gap = chunks[i].gap || 0;
         if (gap > 0 && i + 1 < chunks.length) await waitTtsGap(gap, seq);
       }
@@ -9543,6 +10456,46 @@
     }, relBreaks);
   }
 
+  // Jump to the start of the next or previous sentence or paragraph while
+  // reading aloud. The page text is searched, so it works with every engine.
+  function ttsBounds(index, unit) {
+    const t = index.text || "";
+    const out = [0];
+    if (unit === "paragraph") {
+      (index.breaks || []).forEach((b) => {
+        const n = Number(b);
+        if (n > 0 && n < t.length) out.push(n);
+      });
+    } else {
+      const re = /[.!?…]+["'”’)\]]*\s+/g;
+      let m;
+      while ((m = re.exec(t))) {
+        const at = m.index + m[0].length;
+        if (at > 0 && at < t.length) out.push(at);
+      }
+    }
+    out.push(t.length);
+    return out;
+  }
+  function ttsJump(dir, unit) {
+    if (!speaking || !ttsCurIndex) return false;
+    const index = ttsCurIndex;
+    const bounds = ttsBounds(index, unit);
+    const at = Math.max(0, Math.min(index.text.length, ttsCurChar || 0));
+    let target = -1;
+    if (dir > 0) {
+      for (const b of bounds) { if (b > at + 1) { target = b; break; } }
+    } else {
+      for (let i = bounds.length - 1; i >= 0; i--) {
+        if (bounds[i] < at - 5) { target = bounds[i]; break; }
+      }
+      if (target < 0) target = 0;
+    }
+    if (target < 0 || target >= index.text.length) return false;
+    startReadAloud(index, wordStartAt(index, target), true);
+    return true;
+  }
+
   function toggleListen() {
     if (speaking) { stopSpeak(); return; }
     if (!M || M.native) { toast("Open a book first."); return; }
@@ -9565,6 +10518,7 @@
     if (from < 0) from = firstVisibleChar(index);
     from = wordStartAt(index, from);
     startReadAloud(index, from);
+    startTtsSleep();
   }
 
   // Click a word: before reading it sets the start point; while reading it
@@ -9648,6 +10602,36 @@
       if (lab) lab.textContent = Math.round(Number(el.value) || 0) + " ms";
     });
     el.addEventListener("change", () => setTtsGap(kind, el.value));
+  });
+  const ttsSleepSel = $("ttssleep");
+  if (ttsSleepSel) ttsSleepSel.addEventListener("change", () => {
+    const p = prefs();
+    p.ttssleep = ttsSleepSel.value;
+    savePrefs(p);
+    if (speaking) startTtsSleep(); else clearTtsSleep();
+    syncTtsBar();
+    const label = ttsSleepSel.options[ttsSleepSel.selectedIndex]
+      ? ttsSleepSel.options[ttsSleepSel.selectedIndex].textContent : "";
+    toast(ttsSleepSel.value === "off" ? "Sleep timer off" : "Sleep timer: " + label);
+  });
+  const ttsPauseEveryEl = $("ttspauseevery");
+  if (ttsPauseEveryEl) ttsPauseEveryEl.addEventListener("change", () => {
+    const p = prefs();
+    p.ttspauseevery = ttsPauseEveryEl.checked;
+    savePrefs(p);
+    toast(ttsPauseEveryEl.checked
+      ? "Read aloud pauses after each sentence." : "Read aloud reads on.");
+  });
+  syncTtsSleepUI();
+  // Ctrl+] and Ctrl+[ jump to the next or previous sentence while reading;
+  // with Shift they jump by paragraph.
+  document.addEventListener("keydown", (e) => {
+    if (!speaking || !e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.code !== "BracketLeft" && e.code !== "BracketRight") return;
+    const tgt = e.target;
+    if (tgt && tgt.closest && tgt.closest("input,textarea,select,[contenteditable]")) return;
+    const unit = e.shiftKey ? "paragraph" : "sentence";
+    if (ttsJump(e.code === "BracketRight" ? 1 : -1, unit)) e.preventDefault();
   });
   document.addEventListener("mousedown", (e) => {
     const wrap = $("ttswrap");
@@ -9902,6 +10886,73 @@
     paintBulk(kind);
   }
 
+  // Answers in the side panel lists (flashcards, vocabulary, master list)
+  // can be folded per card, or all at once from the heading button. The
+  // state lives in memory for this page, keyed by kind and card id; a new
+  // card starts with its answer hidden.
+  const ansOpen = { card: {}, vocab: {}, master: {} };
+
+  function ansShown(kind, id) { return ansOpen[kind][id] === true; }
+
+  function ansCaret(kind, id) {
+    const on = ansShown(kind, id);
+    const label = on ? "Hide answer" : "Show answer";
+    return `<button class="ansbtn" type="button" data-anstoggle="${kind}:${esc(id)}"` +
+      ` aria-expanded="${on}" title="${label}" aria-label="${label}">` +
+      `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button>`;
+  }
+
+  function ansHiddenAttr(kind, id) { return ansShown(kind, id) ? "" : " hidden"; }
+
+  function setAnsBtn(btn, on) {
+    const label = on ? "Hide answer" : "Show answer";
+    btn.setAttribute("aria-expanded", String(on));
+    btn.title = label;
+    btn.setAttribute("aria-label", label);
+    const card = btn.closest(".markcard");
+    const body = card && card.querySelector(".n");
+    if (body) body.hidden = !on;
+  }
+
+  function setAnsAllLabel(kind) {
+    const btns = [...document.querySelectorAll(`[data-anstoggle^="${kind}:"]`)];
+    const all = btns.length > 0 && btns.every((b) => b.getAttribute("aria-expanded") === "true");
+    const g = document.querySelector(`[data-ansall="${kind}"]`);
+    if (!g) return;
+    const tip = all ? "Hide all answers in this list" : "Show all answers in this list";
+    g.title = tip;
+    g.setAttribute("aria-label", tip);
+    g.setAttribute("aria-pressed", String(all));
+  }
+
+  function toggleAnswer(btn) {
+    const raw = btn.dataset.anstoggle || "";
+    const i = raw.indexOf(":");
+    if (i < 0) return;
+    const kind = raw.slice(0, i), id = raw.slice(i + 1);
+    const on = btn.getAttribute("aria-expanded") !== "true";
+    if (!ansOpen[kind]) ansOpen[kind] = {};
+    ansOpen[kind][id] = on;
+    setAnsBtn(btn, on);
+    setAnsAllLabel(kind);
+  }
+
+  function toggleAllAnswers(kind) {
+    const btns = [...document.querySelectorAll(`[data-anstoggle^="${kind}:"]`)];
+    if (!btns.length) return;
+    const all = btns.every((b) => b.getAttribute("aria-expanded") === "true");
+    const on = !all;
+    if (!ansOpen[kind]) ansOpen[kind] = {};
+    btns.forEach((b) => {
+      const raw = b.dataset.anstoggle || "";
+      const i = raw.indexOf(":");
+      if (i < 0) return;
+      ansOpen[kind][raw.slice(i + 1)] = on;
+      setAnsBtn(b, on);
+    });
+    setAnsAllLabel(kind);
+  }
+
   function renderCards() {
     const list = cards();
     $("cardcount").textContent = list.length ? "(" + list.length + ")" : "";
@@ -9909,8 +10960,8 @@
     $("cardlist").innerHTML = list.length
       ? list.map((c) => `<div class="markcard">
           <input type="checkbox" class="bulkchk" data-bulksel="card" data-id="${esc(c.id)}"${selCards.has(c.id) ? " checked" : ""} aria-label="Select this card">
-          <div class="q">${esc(c.front)}</div>
-          <div class="n">${c.back ? esc(c.back) : "<em>No answer yet</em>"}</div>
+          <div class="qrow">${ansCaret("card", c.id)}<div class="q">${esc(c.front)}</div></div>
+          <div class="n"${ansHiddenAttr("card", c.id)}>${c.back ? esc(c.back) : "<em>No answer yet</em>"}</div>
           <div class="foot">
             <button data-cardq="${esc(c.id)}" title="Change the question">Question</button>
             <button data-card="${esc(c.id)}" title="Edit the answer">Answer</button>
@@ -9919,6 +10970,7 @@
         </div>`).join("")
       : '<div class="noteempty">Select a passage, press Card, then write the question for the front.</div>';
     paintBulk("card");
+    setAnsAllLabel("card");
   }
 
   // A card made from a selection asks which side the words take. The
@@ -10214,6 +11266,21 @@
 
   function vocab() { return st.vocab || []; }
 
+  // The master list is fetched once on open so the book's list knows which
+  // words it already holds. null means "not loaded yet" (or offline): then
+  // every word keeps its + Master button.
+  let masterKeys = null;
+
+  function vocabKey(v) {
+    return String(v.word || "").toLowerCase() + "|" +
+      (v.kind || "definition") + "|" + (v.lang || "");
+  }
+
+  function setMasterKeys(list) {
+    masterKeys = new Set((Array.isArray(list) ? list : [])
+      .filter((v) => v && v.word).map(vocabKey));
+  }
+
   function langName(code) {
     const hit = LANGS.find((l) => l[0] === code);
     return hit ? hit[1] : (code || "");
@@ -10222,19 +11289,22 @@
   function renderVocab() {
     const list = vocab();
     $("vocabcount").textContent = list.length ? "(" + list.length + ")" : "";
+    // The pane heading shows this book's count, like the master heading does.
+    const headCount = $("vocabheadcount");
+    if (headCount) headCount.textContent = list.length ? "(" + list.length + ")" : "";
     $("vstudybtn").disabled = !list.length;
     // Newest first: the word just saved is the one at the top.
     $("vocablist").innerHTML = list.length
       ? list.slice().reverse().map((v) => `<div class="markcard">
           <input type="checkbox" class="bulkchk" data-bulksel="vocab" data-id="${esc(v.id)}"${selVocab.has(v.id) ? " checked" : ""} aria-label="Select this word">
-          <div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div>
-          <div class="n">${esc(v.meaning)}</div>
+          <div class="qrow">${ansCaret("vocab", v.id)}<div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div></div>
+          <div class="n"${ansHiddenAttr("vocab", v.id)}>${esc(v.meaning)}</div>
           <div class="foot">
             <span class="kind">${v.kind === "translation"
               ? "translation" + (v.lang ? " · " + esc(langName(v.lang)) : "")
               : "definition"}</span>
             <span class="acts">
-              <button class="add" data-tomaster="${esc(v.id)}" title="Copy this word into the master list">+ Master</button>
+              ${masterKeys && masterKeys.has(vocabKey(v)) ? "" : `<button class="add" data-tomaster="${esc(v.id)}" title="Copy this word into the master list">+ Master</button>`}
               <button class="rm" data-rmvocab="${esc(v.id)}" title="Delete this word">Delete</button>
             </span>
           </div>
@@ -10247,10 +11317,13 @@
       a.href = "/api/reader/export-master?fmt=" + a.dataset.mastervocab;
     });
     paintBulk("vocab");
+    setAnsAllLabel("vocab");
   }
 
   function renderMasterVocab(list) {
     const arr = Array.isArray(list) ? list : [];
+    setMasterKeys(arr);
+    renderVocab();
     const el = $("mastervocabcount");
     if (el) el.textContent = arr.length ? "(" + arr.length + ")" : "";
     const mbtn = $("mvstudybtn");
@@ -10259,8 +11332,8 @@
     if (!box) return;
     box.innerHTML = arr.length
       ? arr.slice().reverse().map((v) => `<div class="markcard">
-          <div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div>
-          <div class="n">${esc(v.meaning)}</div>
+          <div class="qrow">${ansCaret("master", v.id)}<div class="q">${esc(v.word)}${v.pos ? " · " + esc(v.pos) : ""}</div></div>
+          <div class="n"${ansHiddenAttr("master", v.id)}>${esc(v.meaning)}</div>
           <div class="foot">
             <span class="kind">${v.kind === "translation"
               ? "translation" + (v.lang ? " · " + esc(langName(v.lang)) : "")
@@ -10272,6 +11345,19 @@
     box.querySelectorAll("[data-rmmastervocab]").forEach((b) => {
       b.onclick = () => removeMasterVocab(b.dataset.rmmastervocab);
     });
+    setAnsAllLabel("master");
+  }
+
+  let vocabOpen = false;
+
+  // The book's own words start folded, like the master drawer; the caret
+  // opens them when the reader asks.
+  function toggleVocab() {
+    vocabOpen = !vocabOpen;
+    $("vocabwrap").hidden = !vocabOpen;
+    const btn = $("vocabtoggle");
+    btn.setAttribute("aria-expanded", String(vocabOpen));
+    btn.title = vocabOpen ? "Hide this book's vocabulary" : "Show this book's vocabulary";
   }
 
   let masterLoaded = false, masterOpen = false;
@@ -10464,6 +11550,177 @@
     }
     if (vidx >= vdeck.length) vidx = 0;
     showVocabCard();
+  }
+
+  /* ------------------------------ quotes ----------------------------- */
+  // "Best things said in the book": passages worth keeping, with an optional
+  // speaker line. The master list copies quotes from any book, like the
+  // master vocabulary list.
+  let quoteEditing = null;
+  let masterQuotesLoaded = false, masterQuotesOpen = false;
+
+  function quotesList() { return (st && st.quotes) || []; }
+
+  function openQuoteDialog(q) {
+    const dlg = $("quotedlg");
+    if (!dlg) return;
+    quoteEditing = q && q.id ? q.id : null;
+    $("qtitle").textContent = quoteEditing ? "Edit quote" : "Keep a quote";
+    $("qsub").textContent = currentTitle() || "";
+    $("qtext").value = (q && q.text) || "";
+    $("qspeaker").value = (q && q.speaker) || "";
+    $("qnote").value = (q && q.note) || "";
+    dlg.classList.add("on");
+    setTimeout(() => $("qtext").focus(), 30);
+  }
+
+  function closeQuoteDialog() {
+    const dlg = $("quotedlg");
+    if (dlg) dlg.classList.remove("on");
+    quoteEditing = null;
+  }
+
+  async function saveQuoteDialog() {
+    const text = $("qtext").value.replace(/[ \t]+/g, " ").trim();
+    if (!text) { toast("Write or select some words first."); return; }
+    const editing = quoteEditing;
+    const body = {
+      key: KEY, op: editing ? "update" : "add", id: editing || undefined,
+      quote: {
+        id: editing || "", text: text,
+        speaker: $("qspeaker").value.trim(),
+        note: $("qnote").value.trim(),
+        chapter: cur, chapter_title: currentTitle(),
+        book: (typeof M !== "undefined" && M && M.title) ? M.title : "",
+      },
+    };
+    try {
+      const data = await api("/api/reader/quote", body);
+      st = data.state; renderProgressMarks();
+      closeQuoteDialog();
+      renderMarks();
+      document.querySelector('[data-tab="quotes"]').click();
+      toast(editing ? "Quote updated."
+        : (data.quote && data.quote.duplicate ? "Already kept - quote updated." : "Quote kept."));
+    } catch (err) { toast(err.message); }
+  }
+
+  function renderQuotes() {
+    const list = $("quotelist");
+    if (!list) return;
+    const rows = quotesList();
+    const count = $("quotecount");
+    if (count) count.textContent = rows.length ? "(" + rows.length + ")" : "";
+    list.innerHTML = rows.length
+      ? rows.slice().reverse().map((q) => `<div class="markcard quote-card">
+          <div class="q">${esc(q.text)}</div>
+          ${q.speaker ? `<div class="who">— ${esc(q.speaker)}</div>` : ""}
+          ${q.note ? `<div class="n">${esc(q.note)}</div>` : ""}
+          <div class="foot">
+            <span class="kind">${esc(q.chapter_title || ("Chapter " + q.chapter))}</span>
+            <span class="acts">
+              <button class="add" data-tomasterquote="${esc(q.id)}" title="Copy this quote into the master list">+ Master</button>
+              <button class="rm" data-editquote="${esc(q.id)}" title="Edit this quote">Edit</button>
+              <button class="rm" data-rmquote="${esc(q.id)}" title="Delete this quote">Delete</button>
+            </span>
+          </div>
+        </div>`).join("")
+      : '<div class="noteempty">Select text in the book and press the quote button in the selection bar to keep the best lines here.</div>';
+    document.querySelectorAll("[data-quotes]").forEach((a) => {
+      a.href = "/api/reader/export?key=" + ENC + "&fmt=" + a.dataset.quotes;
+    });
+    document.querySelectorAll("[data-masterquote]").forEach((a) => {
+      a.href = "/api/reader/export-master?fmt=" + a.dataset.masterquote;
+    });
+  }
+
+  function renderMasterQuotes(list) {
+    const arr = Array.isArray(list) ? list : [];
+    const el = $("masterquotecount");
+    if (el) el.textContent = arr.length ? "(" + arr.length + ")" : "";
+    const box = $("masterquotelist");
+    if (!box) return;
+    box.innerHTML = arr.length
+      ? arr.slice().reverse().map((q) => {
+          const place = [q.book || "", q.chapter_title || ("Chapter " + q.chapter)]
+            .filter(Boolean).join(" · ");
+          return `<div class="markcard quote-card">
+          <div class="q">${esc(q.text)}</div>
+          ${q.speaker ? `<div class="who">— ${esc(q.speaker)}</div>` : ""}
+          ${q.note ? `<div class="n">${esc(q.note)}</div>` : ""}
+          <div class="foot">
+            <span class="kind">${esc(place)}</span>
+            <button class="rm" data-rmmasterquote="${esc(q.id)}" title="Delete this quote">Delete</button>
+          </div>
+        </div>`;
+        }).join("")
+      : '<div class="noteempty">Quotes copied from any book collect here.</div>';
+    box.querySelectorAll("[data-rmmasterquote]").forEach((b) => {
+      b.onclick = () => removeMasterQuote(b.dataset.rmmasterquote);
+    });
+  }
+
+  function toggleMasterQuotes() {
+    masterQuotesOpen = !masterQuotesOpen;
+    $("masterquotewrap").hidden = !masterQuotesOpen;
+    $("masterquotetoggle").setAttribute("aria-expanded", String(masterQuotesOpen));
+    if (masterQuotesOpen && !masterQuotesLoaded) {
+      masterQuotesLoaded = true;
+      loadMasterQuotes();
+    }
+  }
+
+  async function loadMasterQuotes() {
+    try {
+      const data = await fetch("/api/reader/master-quotes").then((r) => r.json());
+      renderMasterQuotes(data.quotes || []);
+    } catch (e) {}
+  }
+
+  async function copyQuoteToMaster(id) {
+    try {
+      const data = await api("/api/reader/master-quote", { op: "from-book",
+        key: KEY, id: id,
+        book: (typeof M !== "undefined" && M && M.title) ? M.title : "" });
+      masterQuotesLoaded = true;
+      renderMasterQuotes(data.quotes || []);
+      const copied = data.copied || {};
+      toast(copied.added ? "Copied to the master list."
+        : "Already in the master list.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function copyAllQuotesToMaster() {
+    if (!quotesList().length) { toast("This book has no quotes yet."); return; }
+    try {
+      const data = await api("/api/reader/master-quote", { op: "from-book",
+        key: KEY,
+        book: (typeof M !== "undefined" && M && M.title) ? M.title : "" });
+      masterQuotesLoaded = true;
+      renderMasterQuotes(data.quotes || []);
+      const copied = data.copied || {};
+      toast(copied.added
+        ? copied.added + " quote" + (copied.added === 1 ? "" : "s") +
+          " copied to the master list."
+        : "Every quote is already in the master list.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function removeQuote(id) {
+    try {
+      const data = await api("/api/reader/quote", { key: KEY, op: "delete", id: id });
+      st = data.state; renderProgressMarks();
+      renderMarks();
+      toast("Quote removed.");
+    } catch (err) { toast(err.message); }
+  }
+
+  async function removeMasterQuote(id) {
+    try {
+      const data = await api("/api/reader/master-quote", { op: "delete", id: id });
+      renderMasterQuotes(data.quotes || []);
+      toast("Quote removed from master list.");
+    } catch (err) { toast(err.message); }
   }
 
   /* ------------------------------ start ------------------------------ */
@@ -11838,17 +13095,29 @@
     loadSavedAppTheme();
     renderMarks();
     if (!KEY) { showShelf(); return; }
-    let data;
+    loadMasterVocab();
+    let data = null;
+    let offlineBook = null;
     try {
       const res = await fetch("/api/reader/manifest?key=" + ENC +
         (BFMT ? "&bfmt=" + encodeURIComponent(BFMT) : ""));
       data = await res.json().catch(() => ({}));
       if (!res.ok) { fail(data.error || "This book could not be opened."); return; }
     } catch (e) {
-      fail("Could not reach Calibre Crawler.");
-      return;
+      offlineBook = await savedManifest();
+      if (!offlineBook) { fail("Could not reach Calibre Crawler."); return; }
     }
     M = data;
+    if (offlineBook) {
+      // Server or network is gone: use the manifest and state saved on this
+      // device, and say so once.
+      data = offlineBook.data;
+      M = data;
+      if (offlineBook.state) st = offlineBook.state;
+      noteOffline();
+    } else {
+      cacheManifest(data);
+    }
     st = data.state || st; renderProgressMarks();
     // Folds come back with the book, so another browser sees the same corners.
     adoptServerFolds(st && st.folds);
@@ -12663,8 +13932,23 @@
   }
   if ($("vstudybtn")) $("vstudybtn").onclick = openVocabStudy;
   if ($("mvstudybtn")) $("mvstudybtn").onclick = openMasterVocabStudy;
+  if ($("vocabtoggle")) $("vocabtoggle").onclick = toggleVocab;
   if ($("mastertoggle")) $("mastertoggle").onclick = toggleMaster;
   if ($("addallmaster")) $("addallmaster").onclick = copyAllToMaster;
+  if ($("newquote")) $("newquote").onclick = () => openQuoteDialog(null);
+  if ($("masterquotetoggle")) $("masterquotetoggle").onclick = toggleMasterQuotes;
+  if ($("addallmasterquote")) $("addallmasterquote").onclick = copyAllQuotesToMaster;
+  (function wireQuoteDialog() {
+    const dlg = $("quotedlg");
+    if (!dlg) return;
+    $("qsave").onclick = saveQuoteDialog;
+    $("qcancel").onclick = closeQuoteDialog;
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) closeQuoteDialog(); });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); closeQuoteDialog(); }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveQuoteDialog(); }
+    });
+  })();
   if ($("listen")) $("listen").onclick = () => toggleTtsMenu();
   if ($("autobtn")) $("autobtn").onclick = () => setAuto(!autoOn);
   if ($("newvocab")) $("newvocab").onclick = newVocab;

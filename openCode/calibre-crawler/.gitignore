@@ -2,3 +2,21 @@
 browser.txt
 browser-flags.txt
 profile/
+
+# Local reader state, backups and working folders.
+backups/
+user/
+userSettingBak/
+myResources/
+debug.log
+*.lnk
+reader-state.json
+reader-state.json.bak-*
+searches.json
+shelves.json
+unread.json
+config.json
+run.log
+.reader-cache/
+__pycache__/
+*.pyc

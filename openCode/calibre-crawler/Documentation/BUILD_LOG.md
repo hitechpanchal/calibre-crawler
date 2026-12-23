@@ -3250,3 +3250,171 @@ combination nor a fixed key`; restoring it passes.
 - The dialog shows the result, a GitHub link and update steps (`install.bat` again or `./run.sh`; settings stay). The network is used only when the button or **Check again** is pressed.
 - `Documentation/PENDING_FEATURES.md` item 35 marked done; recorded the limits for items 38 (optional only), 41 (on hold) and 22/23/43 (need API key).
 - `sw.js` bumped `cc-shell-v265` -> `cc-shell-v266`.
+
+## Phase 192 - Documentation and help file update (2026-12-22)
+- Backed up changed files to `backups/pre-docs-help-https-20261222-112135/`.
+- Library Help menu (`#helpMenu` in `index.html`) gains a **Book views (List, Covers, Mosaic)** block: what each view shows, that search, filters, sorting and paging work in all views, click selects and double-click opens, and the view is remembered. The starting note now mentions `--https`.
+- Reader Help (`#helpmodal` in `reader.html`), Read aloud section, rewritten for the latest fixes: reading starts at the first word of the first full line, no jump on start, auto-scroll stops, page turns as the last word is spoken (continuous layout scrolls), three pause sliders, titles and short forms spoken in full, drawn-out sounds read as sounds.
+- `Documentation/OVERVIEW.md` and `OVERVIEW.html` updated: date, Book views bullet, Check for updates in the More menu bullet, expanded Read aloud bullet, `user/https/` in the file list, and a new Secure mode (HTTPS) section.
+- `sw.js` bumped `cc-shell-v266` -> `cc-shell-v267`.
+
+## Phase 193 - HTTPS with a self-made certificate (2026-12-22)
+- Backed up changed files to `backups/pre-docs-help-https-20261222-112135/`.
+- Library pending need 39: optional secure mode. Start with `--https` (or `"https": true` in `config.json`); `--no-https` keeps plain HTTP even when the config asks for HTTPS.
+- `https_files()` in `server.py` makes `user/https/cert.pem` and `user/https/key.pem` on first run, valid 825 days for `localhost` and `127.0.0.1`. It uses OpenSSL through `shutil.which("openssl")` when present; otherwise a built-in standard-library RSA key and X.509 certificate maker (`_self_signed_python()`) writes the same files. An old certificate is replaced when it is about to expire.
+- `main()` wraps the listening socket with `ssl.SSLContext(PROTOCOL_TLS_SERVER)`, TLS 1.2 or newer. The printed and opened address uses `https://`; the banner and the `Open` line show the secure address.
+- `served_state()` now tries HTTP and then HTTPS (unverified context), so a second start on a busy secure port still detects the running app and refuses.
+- No new dependency: Python standard library only. `user/https/` holds the private key (chmod 600 where the system allows it). Remove the folder and stop using `--https` to delete the certificate.
+- Checks passed: `py_compile server.py`, inline script syntax of both HTML files, `tools/check_help.py`, `tools/check_contrast.py`, `tools/test_sort_paging.js`, and a temporary HTTPS test: built-in certificate loads and has the right name and addresses, `https_files()` reuses files, a real server on a spare port answers `/api/state` and `/` over HTTPS, plain HTTP does not, and a second start is refused. The UI was not viewed.
+- No shell change in this phase; cache stays `cc-shell-v267`.
+
+## Phase 194 - Read a chapter offline (2026-12-22)
+- Backed up changed files to `backups/pre-offline-quotes-20261222-115343/`.
+- Library pending need 40: `js/reader-main.js` keeps the chapters you open in IndexedDB (database `crawler-offline`, store `chapters`), so a chapter you have opened can still be read when the server or the network is gone.
+- The book's manifest (with the last saved reader state) and its stylesheet are kept too (store `manifests`), so the reader page can start offline and open the saved copy.
+- New helpers: `offlineDb()`, `offlineGet()`, `offlinePut()`, `offlinePrune()`, `cacheManifest()`, `savedManifest()`, `cacheChapter()`, `savedChapter()` and `fetchChapter()`. `fetchChapter()` fetches from the server, saves the chapter, and on a network error or failed response returns the saved copy.
+- `openChapter()`, `openLink()`, `loadChapterHtml()` and `loadBookCss()` use the saved copy when the network is gone. A toast says "Offline: reading the saved copy of this book." once per visit.
+- `openChapter()` now also clears `loadingChapter` when a chapter fails to load, so the reader does not stop on chapter changes after an error.
+- The store keeps at most 600 chapters; the oldest saved chapters are dropped first. Pictures are not saved.
+- Reader Help (`#help-reading`) has an Offline note; `OVERVIEW.md` / `OVERVIEW.html` describe offline reading.
+- No new dependency. `sw.js` bumped `cc-shell-v267` -> `cc-shell-v268` with the UI changes below.
+
+## Phase 195 - Quotes collection (2026-12-22)
+- Backed up changed files to `backups/pre-offline-quotes-20261222-115343/`.
+- Library pending need 48 (user idea): "Best things said in the book". Select text in the reader and press the new **quote** button (quotation marks) in the selection bar. The quote dialog takes the words, an optional **Who said it** speaker line and an optional note; `Ctrl+Enter` saves and `Esc` closes.
+- `reader.py`: `quotes` list per book and a top-level master `quotes` list; `_clean_quote()`, `add_quote()`, `update_quote()`, `delete_quote()`, `master_quotes()`, `add_master_quote()`, `add_master_from_quotes()`, `delete_master_quote()`. Limits: 2000 per book, 20000 master, 4000 characters for the words and the note, 200 for the speaker.
+- `server.py`: `POST /api/reader/quote` (add/update/delete), `POST /api/reader/master-quote` (from-book/delete/list), `GET /api/reader/master-quotes`; export formats `quotes-md`, `quotes-html`, `quotes-epub` on `/api/reader/export` for one book and on `/api/reader/export-master` for the master list.
+- Exports: Markdown (blockquotes, `— Speaker` and chapter/book line only when filled in, notes), HTML page and EPUB. The EPUB builder of the summary notebook was moved into `_epub_bytes()` and is shared by the summary and quotes exports; `EPUB_CSS` gains `.who`, `.where` and `.note` rules.
+- `reader.html`: new **Quotes** tab with count, `+ Quote`, quote cards (words, speaker, note, chapter) with **Edit**, **Delete** and **+ Master**, export row (Markdown / HTML / EPUB), and a **Master quotes (all books)** drawer with `+ All`, Delete and its own export row. New `#quotedlg` dialog; Help gains a Quotes section and an export line; Export help updated.
+- `js/reader-main.js`: quote dialog, `renderQuotes()`, `renderMasterQuotes()`, `toggleMasterQuotes()`, `loadMasterQuotes()`, `copyQuoteToMaster()`, `copyAllQuotesToMaster()`, `removeQuote()`, `removeMasterQuote()`, tab pane hiding and button wiring.
+- Checks passed: `py_compile server.py reader.py`, `node --check js/reader-main.js`, inline script syntax, `tools/check_help.py`, `tools/check_contrast.py`, `tools/test_sort_paging.js`, a temporary unit check of quote add/update/delete, duplicate handling, master copy and all three export formats (EPUB zip checked), and a temporary server route check of the master-quotes, export and error paths. The UI was not viewed in a browser.
+- `sw.js` is at `cc-shell-v268`.
+
+## Phase 196 - Browser check of items 40 and 48, offline fixes (2026-12-22)
+- Checked in a live browser at `http://127.0.0.1:8765` on "The Aesop for Children" (key `af5f69:1422`). Quotes tab, `+ Quote`, the quote dialog (words, optional speaker, optional note, `Esc` / Cancel), the selection-bar quote button, `+ Master`, master drawer, Delete and the MD / EPUB export links all worked; the master EPUB export answered `application/epub+zip`. Test quote and master copy were deleted again.
+- Offline check 1: a page reload while the server was down showed `offline.html` instead of the reader, because the service worker looked up the full reader URL with its query string. Fixed in `sw.js`: a navigation request that cannot be fetched falls back to the cached page for its path (e.g. `/reader`), then `offline.html`.
+- Offline check 2: the reader shell opened and said "Offline: reading the saved copy of this book.", then `start()` stopped because `data` stayed `null` in the offline branch. Fixed in `js/reader-main.js`: `data = offlineBook.data; M = data;` before the state line.
+- Offline check 3: `savePosition()` left an unhandled `Failed to fetch` promise rejection with no network. Fixed: `fetch(...).catch(() => {})`.
+- After the fixes the full offline run passed: server stopped, reader reload opened the saved book (152 chapters), the toast showed, and the saved chapter 11 ("Belling the Cat") rendered from IndexedDB with no script errors.
+- `sw.js` is at `cc-shell-v270`. `py_compile` and `node --check` passed.
+
+## Phase 197 - Collapse arrow for the book's vocabulary (2026-12-22)
+- Backed up changed files to `backups/pre-vocab-collapse-20261222-125500/`.
+- User asked for a collapse arrow on the current book's Vocabulary list, like the Master vocabulary drawer.
+- `reader.html`: the Vocabulary heading on the Vocab tab now has a caret button (`#vocabtoggle`, class `accbtn`, `aria-expanded="true"`) before `+ Word` and `Review`; the book's bulk bar, word list and Export vocabulary row sit in `#vocabwrap`.
+- `js/reader-main.js`: `vocabOpen` and `toggleVocab()` hide or show `#vocabwrap`, set `aria-expanded`, and change the button title between "Hide this book's vocabulary" and "Show this book's vocabulary". The list starts open.
+- `sw.js` bumped `cc-shell-v270` -> `cc-shell-v271`.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `tools/check_help.py`, `tools/check_contrast.py`. Browser check: the Vocab tab shows the arrow; it hides the list and export row and shows them again, `aria-expanded` changes true -> false -> true, no script errors.
+
+## Phase 198 - Hide + Master for words already in the master list (2026-12-22)
+- Backed up changed files to `backups/pre-vocab-master-hide-20261222-134702/`.
+- User asked: is there a check that a word is already in the Vocabulary list? Yes: `add_vocab` in `reader.py` matches word (case-insensitive), kind and language, updates the meaning and returns `duplicate: true`; the reader shows "Already in Vocabulary - meaning updated."
+- User also asked: show **+ Master** only when the word is not already in the master list. `js/reader-main.js` now loads the master list on reader open (`loadMasterVocab()` in `start()`) and keeps a `masterKeys` set (word lower-case, kind, language - the same key as `add_master_vocab`). `renderVocab()` leaves out the **+ Master** button for words in that set. `renderMasterVocab()` refreshes the set and re-renders the book list after copy, delete and review. When the master list cannot be loaded (offline), the button stays visible.
+- `sw.js` bumped `cc-shell-v271` -> `cc-shell-v272`.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `py_compile server.py reader.py`, `tools/check_help.py`, `tools/check_contrast.py`.
+
+## Phase 199 - All documentation lists the full feature set (2026-12-22)
+- Backed up changed files to `backups/pre-docs-full-features-20261222-135302/`.
+- `Documentation/OVERVIEW.md`: added the missing features to the overview - Review view (metadata gaps, missing files, duplicates), Statistics view, read/unread marks, collapsible book details, auto-scroll with cassette bar, auto page turn, reading session timer, perception expander guide lines, status bar details (time left, progress dots, session chip), reading speed calibration, Moon+ Reader sync (highlights, folds, saved place, write-back), Undo for deletes, flashcard review boxes, bulk actions, vocabulary collapse arrow, "already in Vocabulary" meaning update, + Master only when not in master, quote master copy notes, translation cache, full export formats, reading record, and corrected the MOBI/AZW3 note (uses Calibre `ebook-convert`, plain MOBI7 in-process fallback). Added limits for Moon+ and offline reading.
+- `Documentation/OVERVIEW.html` regenerated from the Markdown with pandoc 3.12.1.
+- App description: `manifest.webmanifest` description, new meta description on `index.html` and `reader.html`, and Open Graph title/description/type on `index.html`.
+- `Documentation/PUBLISHING.md`: updated the announcement body (library and reader lists) with every feature, plus the short-post hint; date bumped.
+- `pack_ship.py`: `SHIP-README.txt` gains a "What it does" section for the library and the reader.
+- `Documentation/MASTER_PROMPT.md`: dated feature-pass amendment with pointers to `OVERVIEW.md`.
+- `sw.js` bumped `cc-shell-v272` -> `cc-shell-v273` (meta tags changed in both HTML pages).
+- Checks passed: `node --check sw.js`, `py_compile pack_ship.py server.py reader.py`, `tools/check_help.py`, `tools/check_contrast.py`, pandoc rebuild, `pack_ship.py` dry check (no zip made).
+
+## Phase 200 - Collapse or expand answers in the study lists (2026-12-22)
+- Backed up changed files to `backups/pre-answer-collapse-20261222-140848/`.
+- User asked for an option to collapse and expand the answers in the side panel lists for flashcards and vocabulary.
+- `js/reader-main.js`: `ansOpen` keeps the open state per list kind (`card`, `vocab`, `master`) and card id (a new item starts open). `ansCaret(kind, id)` draws a small caret button before the question or word; `renderCards()`, `renderVocab()` and `renderMasterVocab()` use `.qrow` and hide the `.n` answer row when closed. `toggleAnswer(btn)` flips one card; `toggleAllAnswers(kind)` flips the whole list; `setAnsAllLabel(kind)` updates the heading button text between "Hide answers" and "Show answers" and keeps `aria-expanded` / `aria-pressed` true to the state. Clicks go through the existing side panel click handler (`data-anstoggle`, `data-ansall`).
+- `reader.html`: CSS for `.qrow`, `.ansbtn` (theme colours, caret rotates when open) and `.n[hidden]`; new heading buttons `#cardansbtn`, `#vocabansbtn` and `#masteransbtn`.
+- `sw.js` bumped `cc-shell-v273` -> `cc-shell-v274`.
+- `OVERVIEW.md` / `OVERVIEW.html` mention the per-card caret and the Hide/Show answers button.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `tools/check_help.py`, `tools/check_contrast.py`. UI not viewed in the browser.
+
+## Phase 201 - Previous / Next buttons with icons on the review cards (2026-12-22)
+- Backed up changed files to `backups/pre-review-nav-icons-20261222-141700/`.
+- User asked for mouse control of Next / Prev on the flashcard and vocabulary review cards, with the SVG Repo icons `next` (469372) and `previous` (468665), coloured by the theme.
+- `reader.html`: the flashcard study overlay (`#study`) now shows `#sprev` and `#snext` as icon-only buttons with the two SVG Repo paths (previous `M17 3V21L5 12Z`, next `M17 12L5 21V3Z`), keeping their titles and `aria-label`s. The vocabulary review overlay (`#vstudy`) gains `#vprev` and `#vnext` icon buttons in its footer; their click handlers already existed in `js/reader-main.js` (`vocabStep(-1)` / `vocabStep(1)`). New `.navbtn` CSS draws the icons with `stroke:currentColor`, so they follow the card theme and turn to `--accent` on hover/focus.
+- `sw.js` bumped `cc-shell-v274` -> `cc-shell-v275`.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `tools/check_help.py`, `tools/check_contrast.py`. UI not viewed in the browser.
+
+## Phase 202 - Icon buttons in the study side panel headings (2026-12-22)
+- Backed up changed files to `backups/pre-vocab-icon-buttons-20261222-142236/`.
+- User reported that the Vocabulary heading buttons were cut off, and asked for SVG Repo icons: eye-view-reveal-show (408454) for Show/Hide answers, review-customer (494557) for Review, and word (388986) for Add word, coloured by the app theme.
+- `reader.html`: added three shared SVG symbols (`#ic-eye`, `#ic-review`, `#ic-word`) with the SVG Repo paths drawn in `currentColor`; the word icon strokes and the eye and review icons fill in `currentColor`. The Vocabulary heading buttons `#vocabansbtn`, `#newvocab`, `#vstudybtn` are now icon-only (`.iconbtn`, 28 px wide) with the same tooltips and `aria-label`s. The same icons are used for `#cardansbtn`, `#cardreviewbtn`, `#masteransbtn` and `#mvstudybtn`, so no heading row overflows. All icons inherit the button ink (`var(--btn-ink)`), so they follow the app theme.
+- `js/reader-main.js`: `setAnsAllLabel(kind)` no longer replaces the button text; it updates `title` and `aria-label` only, so the eye icon stays.
+- `sw.js` bumped `cc-shell-v275` -> `cc-shell-v276`.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `tools/check_help.py`, `tools/check_contrast.py`. UI not viewed in the browser.
+
+## Phase 203 - Answers hidden and Vocabulary panels folded by default (2026-12-22)
+- Backed up changed files to `backups/pre-answers-collapsed-20261222-142725/`.
+- User asked that all answers start hidden and all Vocabulary panels start collapsed.
+- `js/reader-main.js`: `ansShown(kind, id)` now returns true only when the card was opened (`ansOpen[kind][id] === true`), so every new answer in the flashcard, vocabulary and master vocabulary lists starts hidden and its caret starts closed. `vocabOpen` now starts `false`, so the book's vocabulary list starts folded; the master vocabulary drawer already started folded (`masterOpen = false`).
+- `reader.html`: `#vocabtoggle` starts with `aria-expanded="false"` and the title "Show this book's vocabulary"; `#vocabwrap` has `hidden`. The three eye buttons start with `aria-pressed="false"` and the title "Show all answers in this list".
+- `sw.js` bumped `cc-shell-v276` -> `cc-shell-v277`.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `tools/check_help.py`, `tools/check_contrast.py`. UI not viewed in the browser.
+
+## Phase 204 - Bilingual sentence-by-sentence reading mode (2026-12-23)
+- Backed up changed files to `backups/pre-bilingual-sentences-20261223-114036/`.
+- User asked for a bilingual sentence-by-sentence reading mode: in-place sentence pairs, translation visible by default with one eye button to hide or show all, whole page at once, EPUB first, audio on the original only.
+- `reader.html`: the page-translation band head has a mode switch `Page` / `Bilingual` (`#ptmodepage`, `#ptmodesent`, pressed state in the theme accent colours), the title `#pttitle` changes with the mode, and an eye icon button `#pteye` (the shared `#ic-eye` symbol) hides or shows every translation. CSS for `.bs-pair`, `.bs-src` and `.bs-tr`: each pair is a block that keeps the book's shape, the translation sits under its sentence in smaller italic ink (`opacity:.8`), and `.pt-hide-tr` hides the translations and lets the original sentences flow as a paragraph again.
+- `js/reader-main.js`: `bsRanges()` splits a block's text into sentences at `. ! ? …` with closing quotes kept; short forms (Dr., Mr., p.), initials (J.) and decimals (3.14) do not split, and a mid-sentence ellipsis splits only before a capital, digit or quote. `bsPairs()` cuts each sentence out of the cloned block with `Range.cloneContents()`, so bold, italic and links stay on their words, then puts the original in `.bs-src` and a `.bs-tr` span under it. `bsBlocks()` uses only the innermost blocks (a quote or list item with a paragraph inside is handled by that paragraph) and skips `pre`. `bsFill()` translates one sentence per request, four at a time, through the existing `ptOne()` cache; a failed sentence shows "Translation failed" and retries on the next view. `drawBilingual()` finds the leaf blocks before the page copy moves into the band (an appended fragment is empty), then draws the whole page at once; `drawPageTrans()` branches to it when `ptMode` is `sent`. `setPtChrome()` updates the title, mode buttons and eye button. The mode is saved in prefs as `ptmode`; the eye starts showing translations on each open. Read aloud still reads the live page, so audio stays on the original text.
+- `sw.js` bumped `cc-shell-v277` -> `cc-shell-v279`.
+- `OVERVIEW.md` / `OVERVIEW.html` describe the bilingual mode; `PENDING_FEATURES.md` adds item 49 as done.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile`, a Node test of the sentence splitter (7 cases passed, including abbreviations, decimals, initials, quotes and ellipsis), `tools/check_help.py`, `tools/check_contrast.py`, pandoc rebuild. UI not viewed in the browser.
+
+## Phase 205 - Transliteration line in bilingual mode (2026-12-23)
+- Backed up changed files to `backups/pre-transliteration-20261223-121201/`.
+- User asked for a transliteration line along with the translation, for language learning.
+- `reader.py`: `translate()` sends `dt=t` and `dt=rm` to Google, so the same request returns the translation and the target-language transliteration. The transliteration piece (no first cell, Latin letters in the third) is joined into `translit` and added to the result; a Latin-script target has no such piece, so the value is empty. The server cache keeps both.
+- `js/reader-main.js`: `ptOneTr()` asks the same endpoint and returns `{x, r}` (translation and transliteration). It keeps its own memory cache and stores both in the existing per-book `crawler.pt.*` disk cache (old entries without `r` are fetched again). `bsPairs()` adds a `.bs-rm` span under each `.bs-tr`; `bsFill()` fills the translation and the transliteration, and leaves the transliteration line empty when there is none or when it matches the translation. Failure handling is unchanged.
+- `reader.html`: `.bs-rm` CSS: a smaller, normal-style, quieter line under the translation; `:empty` hides it; the eye button hides both lines; `.bs-pair` carries the bottom gap so a missing transliteration line leaves no hole.
+- `sw.js` bumped `cc-shell-v279` -> `cc-shell-v280`.
+- `OVERVIEW.md` / `OVERVIEW.html`, `CHECKLIST.md` and `PENDING_FEATURES.md` (item 49) mention the transliteration line.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, a direct `reader.translate()` test (Hindi returns `translit`, Spanish returns empty), restart of the app server, and a browser check: 9 pairs with Hindi translation and Latin transliteration, no failed lines, eye button hides and shows both lines. Spanish/no-transliteration line not viewed in the browser.
+
+## Phase 206 - Vocabulary count in the book heading (2026-12-23)
+- Backed up changed files to `backups/pre-vocab-count-20261223-122550/`.
+- User asked to show the count of the current book's vocabulary in the Vocabulary pane, like the master vocabulary shows its count.
+- `reader.html`: the Vocabulary pane heading now carries `<span id="vocabheadcount"></span>` after the word "Vocabulary", the same way the master heading carries `#mastervocabcount`. The count on the Vocabulary tab icon (`#vocabcount`) stays.
+- `js/reader-main.js`: `renderVocab()` writes `(N)` into `#vocabheadcount` when the book has words, and leaves it empty at zero, like the master count.
+- `sw.js` bumped `cc-shell-v280` -> `cc-shell-v281`.
+- `OVERVIEW.md` / `OVERVIEW.html` mention the heading count.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `tools/check_help.py`, `tools/check_contrast.py`, pandoc rebuild, and a browser check of the heading count.
+
+## Phase 207 - Readest feature batch 1: highlight styles, read-aloud extras, custom CSS (2026-12-23)
+- Backed up changed files to `backups/pre-readest-features-20261223-123142/`.
+- User asked for the Readest feature list in `PENDING_FEATURES.md` as a table sorted by cost, then to start building it. Items 50-72 were added to `PENDING_FEATURES.md` with a "Readest features to add" table (small, medium, large) and a note of items not planned.
+- **Item 50 - Underline and squiggly styles.** `reader.py`: `_clean_ann()` keeps `style` (`highlight`, `underline`, `squiggly`); `add_annotation()` and `update_annotation()` save it. `reader.html`: CSS rules for the four preset colors in underline (`-u`) and wavy (`-s`) styles, plus a pressed look for style buttons. `applyHighlights()` removes the -u and -s preset highlights on every pass, so an old style key does not stay after a style change. `reader-main.js`: `hlName(color, style)` and `hlStyleOf(ann)`; custom colors get a dynamic rule per style; the selection bar has three style buttons before the color dots (`hlStyle` decides what a dot applies); the highlight popover has style buttons that call `updateAnn()`; new annotations carry `style`.
+- **Items 53 and 54 - Read aloud sleep timer, pause each sentence, jumps.** `reader.html`: a Sleep timer select (`#ttssleep`: off, 5/10/15/30/60 minutes, end of chapter) and a Pause each sentence checkbox (`#ttspauseevery`) in the Read aloud menu, and the hint now names the jump keys. `reader-main.js`: `startTtsSleep()`, `ttsSleepTick()`, `clearTtsSleep()`, `ttsSleepRemain()`; the read-aloud bar shows the time left; a chapter-end timer stops when the chapter changes. Speech chunks carry a `stop` flag for sentence ends; `speakServer()` waits in the paused state after each sentence when the option is on; `speakBrowser()` now speaks one sentence at a time so it can pause too. `ttsJump()` with `ttsBounds()` moves to the next or previous sentence (`Ctrl+]` / `Ctrl+[`) or paragraph (with Shift) and restarts reading at that word.
+- **Item 56 - Custom CSS per book.** `reader.html`: `.customcssrow` and `#customcss` styles. `reader-main.js`: a Custom CSS textarea with Apply CSS and Clear CSS buttons in the Text settings, saved as `prefs.customCss`; `applyCustomCss()` writes `#customcssel`; `ptApplyCss()` includes it in the translation band with `#page` mapped to `#ptbody`.
+- `sw.js` bumped `cc-shell-v281` -> `cc-shell-v284` (the first browser check showed the Apply/Clear buttons were painted as shortcut keys by `paintKeys()`; `dataset.reset = "1"` on both fixes that. The second check showed stale `crawler-<color>-u` keys in `CSS.highlights` after a style change; `applyHighlights()` now deletes the -u and -s keys too. The old server on port 8765 (PID 8032) was replaced with a new one so the `style` field is saved). `PENDING_FEATURES.md` rows 50, 53, 54 and 56 marked done; `OVERVIEW.md` / `OVERVIEW.html` updated.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, a direct `_clean_ann()` test of the style field, and a browser check of the highlight styles, custom CSS and read-aloud controls.
+
+## Phase 208 - Hide "Not in the contents" from Contents (2026-12-23)
+- The reader asked to hide the "Not in the contents" section in the Contents panel. It listed spine chapters that the book's own nav/NCX does not name (cover, copyright, a part divider, and the like) so they could be jumped to. The reader finds it confusing.
+- `js/reader-main.js` `renderToc()`: the `rest` list, the `tocmore` heading and the `covered` set are removed. Contents now shows only `M.toc` entries. The existing fallback still lists all spine files when a book has no nav and no NCX. The skipped units stay reachable by page turns, the progress bar and read-aloud.
+- `sw.js` bumped `cc-shell-v284` -> `cc-shell-v285`. Backup: `backups/pre-hide-notoc-20261223-130329/`. `MASTER_PROMPT.md` and `CHECKLIST.md` updated to match.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, and a browser check of the Contents panel.
+
+## Phase 209 - Readest batch 2: reading ruler and dialogue highlighting (2026-12-23)
+- Backed up changed files to `backups/pre-readest-51-52-20261223-132818/`.
+- **Item 51 - Reading ruler.** `reader.html`: `#rulerbox` and `#rulerband` overlay after `#guides` (the box was first named `#ruler`, which clashed with the settings checkbox id; the browser check caught it); the band has 2 px top and bottom edges in `--rulerc` and a `100vmax` box-shadow that dims the rest, clipped to the reading pane. `js/reader-main.js`: `placeRuler()` runs from `placeTints()` and keeps the box on `#scroller`; a passive `mousemove` listener moves the band with the pointer; Text settings has a Reading ruler heading with a switch (`prefs.ruler`), thickness slider (24-140 px, `prefs.rulerThickness`) and colour picker (`prefs.rulerColor`).
+- **Item 52 - Dialogue highlighting.** `js/reader-main.js`: `wrapDialogue()` wraps quoted speech (“…”, «…», "…") in `span.cc-dlg` at chapter load (`paint()`) and unwraps with `page.normalize()` when turned off; `applyDialogue()` sets `html[data-dlg]` to `bg`, `color` or `bold` from `prefs.dialogue` / `prefs.dialogueStyle` and re-wraps on a toggle. `reader.html`: rules paint `q`, `blockquote`, `em`, `i`, `cite` and `.cc-dlg` in `#page` and `#ptbody` with an accent background, the link colour or weight 600. Text settings has a Dialogue highlight heading with the switch and style pick.
+- `sw.js` bumped `cc-shell-v285` -> `cc-shell-v286` (the overlay id was renamed `#rulerbox` after the browser check showed the duplicate id with the settings checkbox `#ruler`; cache went on to `cc-shell-v287`). `PENDING_FEATURES.md` rows 51 and 52 marked done; `OVERVIEW.md` / `OVERVIEW.html` updated.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py`, `python tools/check_contrast.py`, pandoc rebuild, and a browser check of both features.
+
+## Phase 210 - Flashcard icon in the selection bar (2026-12-23)
+- The reader asked that the make-flashcard icon look like the Flashcards icon in the side icon rail.
+- `js/reader-main.js` `showSelBar()`: the `data-do="card"` button now uses the same two rotated cards with a lightning bolt as the `data-tab="cards"` button in `reader.html`, so the selection bar and the rail show one icon. The bar's stroke rules (`#selbar .abtn svg`) already match the rail's (`fill:none;stroke:currentColor`).
+- `sw.js` bumped `cc-shell-v287` -> `cc-shell-v288`. Backup: `backups/pre-cardicon-20261223-134252/`.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, and a browser check of the selection bar icon.
+
+## Phase 211 - Readest batch 3: footnote popup (2026-12-23)
+- Backed up changed files to `backups/pre-footnote-20261223-135653/`.
+- **Item 55 - Footnote popup.** `reader.py` `_Clean._link()` keeps the EPUB footnote mark as `data-noteref="1"` when the link has `epub:type` or `role` with `noteref` / `doc-noteref`. `reader.html`: `#fnpop` small popup (header, `#fnbody`, `#fnclose`) with theme colours, added to the app-theme selector; CSS. `js/reader-main.js`: `isFootnoteLink()` (noteref mark, note-like fragment or class, link inside `sup`, short numeric mark), `fnNodeFrom()` (clone the target element, or the block around an empty anchor, without copying ids), `showFootnote()` (same chapter from `#page`; other chapter fetched with `fetchChapter()` and only the target element shown; falls back to `openLink()` when nothing is found) and `fnPlace()` (popup opens beside the link and stays on screen). The click handler intercepts footnote links in `#page`, `#linkpage` and `#ptbody` before the chapter-link handler; `Esc`, the × button, a click outside, a chapter change and another selection close it.
+- `sw.js` bumped `cc-shell-v288` -> `cc-shell-v289`. The server was restarted to load `reader.py` (old PID 20376, new PID 8820).
+- Docs: `PENDING_FEATURES.md` row 55 marked done; in-app Help updated for footnote popup, reading ruler, dialogue highlight, custom CSS, highlight styles, sleep timer and jump keys; new `Documentation/USER_GUIDE.md` + `USER_GUIDE.html` (full user manual); new `README.md` and `CONTRIBUTING.md`; `OVERVIEW.md` / `OVERVIEW.html` updated.
+- Checks passed: `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, a direct `_Clean` test of `data-noteref`, pandoc rebuild, and a browser check of the same-chapter and cross-chapter footnote popups.

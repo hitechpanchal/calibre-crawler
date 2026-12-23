@@ -8,6 +8,10 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#1f2937">
+<meta name="description" content="Calibre Crawler: search your Calibre libraries and read books with highlights, notes, flashcards, vocabulary, quotes, focus mode, read aloud, PDF page view and offline reading. Local and private.">
+<meta property="og:title" content="Calibre Crawler">
+<meta property="og:description" content="A local search and study reader for Calibre libraries: EPUB, MOBI, AZW3 and PDF; highlights, notes, flashcards, vocabulary, quotes; focus mode, read aloud, offline reading.">
+<meta property="og:type" content="website">
 <script>
   try {
     const t = (localStorage.getItem("crawlerTheme") || "")
@@ -1020,6 +1024,14 @@
         the top while the books scroll underneath.</div>
       <div class="cheat-note">Your query, the facets, the dates, the sort and the
         chosen library come back on a reload; a link with its own search wins.</div>
+      <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Book views (List, Covers, Mosaic)</div>
+      <div class="cheat-note">The view switch in the filter bar changes how
+        books are drawn. <b>List</b> shows rows with details. <b>Covers</b> shows
+        a grid of covers with title, author and reading progress.
+        <b>Mosaic</b> shows a dense wall of covers only. Search, filters,
+        sorting and paging work in all three views. Click a cover to select
+        it, double-click it to open the book. The chosen view is kept for the
+        next visit.</div>
       <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Shelves (Favorites, To be read, Continue reading)</div>
             <div class="cheat-note">Each shelf folds with the caret. The count now reads as
         <b>Favorites (12)</b> so the number is never on its own. <b>☰ List</b>
@@ -1063,7 +1075,11 @@
         it never downloads or changes files.</div>
       <div class="cheat-note">Starting it: on Linux <code>./run.sh</code> (and
         <code>./run.sh --install-menu</code> puts it in the application menu);
-        on Windows <code>CC.bat</code> or the desktop shortcut.</div>
+        on Windows <code>CC.bat</code> or the desktop shortcut. Add
+        <code>--https</code> to use a secure address with a self-made
+        certificate. The browser shows a warning the first time; trust the
+        certificate, or delete the <code>user/https</code> folder to make a
+        new one.</div>
     </div>
   </div>
   <div class="counts" id="counts"></div>

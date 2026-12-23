@@ -1,7 +1,7 @@
 {
   "name": "Calibre Crawler",
   "short_name": "Calibre Crawler",
-  "description": "Faceted search and browser reader for Calibre libraries.",
+  "description": "Search one or more Calibre libraries and read EPUB, MOBI, AZW3 and PDF with highlights, notes, flashcards, vocabulary, quotes, focus mode, read aloud and offline reading. Local, private and free.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

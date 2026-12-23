@@ -137,6 +137,52 @@ knows about appears on its own. A library Calibre has never been told about
 can be added in the app, or by putting its folder in config.json under
 "roots".
 
+What it does
+------------
+Library page:
+- Search one or all your Calibre libraries at once: title, author, series,
+  tag, publisher, language, format, dates, saved searches and recent queries.
+- List, Covers and Mosaic book views; a book details panel with full
+  metadata, a formatted description, formats and actions.
+- Continue reading, Favorites and To be read shelves; read and unread marks.
+- Review view (metadata gaps, missing files, possible duplicates) and a
+  Statistics view (totals, formats, ratings, decades, per library).
+- 67 app themes checked for readable contrast, a theme maker, and a reading
+  record of minutes read and pages turned.
+- "Check for updates" compares this copy with GitHub only when pressed.
+- Settings menu: export or import all your data as one zip file.
+
+Reader page:
+- Open EPUB, MOBI, AZW3 and PDF; PDF page view has real pages, zoom,
+  rotate, text selection, snapshots and password support.
+- Paged or continuous layouts, 1-3 columns, fonts, spacing, indent,
+  hyphenation, page turns, reader feels, light/sepia/dark themes, custom
+  page and text colours, paper and custom textures, image fitting.
+- Eye protection (blue light), brightness, perception expander guide lines.
+- Focus mode (paragraph, sentence, line or word) with auto-read and
+  words-per-minute setting; speed reader with word timing and resume.
+- Auto-scroll with a cassette bar (line, page or pixels), auto page turn and
+  a reading session timer.
+- Read aloud with browser, Edge, Kokoro, Azure and Piper voices, voice
+  lists, 0.5x-2x speed, pause sliders, word highlight and page follow.
+- Search inside the book (contains, whole words, regex, nearby words).
+- Highlights in four colours plus custom, notes, folds (bookmarks), Undo
+  for deletes, and export to Markdown, HTML, Text, Obsidian, Joplin, Notion.
+- Flashcards with study mode, review boxes and Anki/CSV/JSON export.
+- Vocabulary and master vocabulary with spaced review, bulk actions and
+  Anki/CSV/JSON (and Markdown for the master list) export.
+- Quotes collection ("best things said") with optional speaker line, master
+  quote list, and Markdown/HTML/EPUB export.
+- Summary notebook per book with Markdown/HTML/EPUB export.
+- Translate the page in view; dictionary lookup cached for offline use;
+  translate a selection; quote card image maker.
+- Profiles, per-book settings, side panel on left or right, themes and
+  custom reader themes, Moon+ Reader sync, keyboard shortcuts and Help.
+- Offline reading: opened chapters, the manifest and the stylesheet are
+  kept in the browser, so the saved book opens without the server.
+- Optional HTTPS with a self-made certificate (--https).
+- Installable PWA with an update prompt and a protected data backup.
+
 Read aloud (optional extras)
 ----------------------------
 Read aloud works at once with the browser voice. For the other engines, run

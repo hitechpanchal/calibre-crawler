@@ -117,9 +117,16 @@ large = more than three days. Completed items are marked ✅ **done**.
     checkbox per item, Select all and Delete selected
 38. Start with the machine and keep running (auto-start server) - open -
     optional only (user choice, off unless asked) - next ideas #10
-39. HTTPS with a self-made certificate - open - next ideas #11
-40. Read a chapter offline (IndexedDB cache of chapter HTML) - open - next
-    ideas #12
+39. HTTPS with a self-made certificate - ✅ **done** - 2026-12-22 - next
+    ideas #11; `--https` flag or `"https": true` in `config.json`; certificate
+    made on first run in `user/https/` (OpenSSL if present, else built-in RSA
+    maker), self-signed for `localhost` / `127.0.0.1`; `--no-https` forces plain
+    HTTP
+40. Read a chapter offline (IndexedDB cache of chapter HTML) - ✅ **done** -
+    2026-12-22 - next ideas #12; `js/reader-main.js` keeps opened chapters,
+    the manifest and the book stylesheet in IndexedDB (`crawler-offline`,
+    stores `chapters` and `manifests`), uses the saved copy when the server
+    or network is gone, and keeps up to 600 chapters (oldest dropped first)
 41. Serve the app to the local network (access code, Origin check) - open -
     kept on hold by user - next ideas #13
 42. Loading screen inside the app (server before count, background thread) -
@@ -127,6 +134,22 @@ large = more than three days. Completed items are marked ✅ **done**.
 43. "Ask this book" Q&A (chat panel grounded in book text) - planned -
     roadmap (AI)
 44. Performance: virtualized list (only if measured) - open - backlog #9
+48. Quotes collection ("Best things said in this book") - ✅ **done** -
+    2026-12-22 - user idea; quote button in the selection bar and a quote
+    dialog (words, optional "who said it" speaker line, optional note);
+    Quotes tab with Edit/Delete, master quote list across books (+ Master,
+    + All), exports as Markdown, HTML and EPUB (shared EPUB builder with the
+    summary notebook); endpoints `/api/reader/quote`, `/api/reader/master-quote`,
+    `/api/reader/master-quotes` and export formats `quotes-md`, `quotes-html`,
+    `quotes-epub`
+49. Bilingual sentence-by-sentence reading mode (original sentence with its
+    translation under it) - ✅ **done** - 2026-12-23 - user idea; Translate
+    band `Page` / `Bilingual` switch, sentence split with abbreviation,
+    initial and decimal rules, inline bold/italic/links kept, translation in
+    smaller italic ink, one eye button hides or shows all translations, whole
+    page at once, EPUB first, read aloud stays on the original, mode saved in
+    prefs (`ptmode`); a transliteration line in Latin letters sits under each
+    translation when Google gives one (Phase 205)
 
 ## Large (more than three days)
 
@@ -135,6 +158,39 @@ large = more than three days. Completed items are marked ✅ **done**.
 46. Sync between devices (newest change wins, short history on clash) - open -
     next ideas #17
 47. Wrapper window with WebView2 (Windows only) - open - next ideas #15
+
+## Readest features to add (2026-12-23)
+
+Source: the Readest docs at readest.com/docs, compared with this reader.
+Sorted by cost, cheapest first. Features we already have are not listed.
+
+| # | Feature | Cost | What Readest does | Status |
+|---|---------|------|-------------------|--------|
+| 50 | Underline and squiggly annotation styles | small | Highlights have three styles: highlight, underline and squiggly, with the same colors | ✅ done (Phase 207) - style buttons in the selection bar and the highlight popover; `style` field on annotations; underline and wavy rules in theme colors |
+| 51 | Reading ruler | small | A movable band or line marks the line being read and dims the rest; color and thickness settings | ✅ done (Phase 209) - `#rulerbox` / `#rulerband` overlay on the reading pane; a clear band follows the pointer and the rest is dimmed; Text settings has on/off, thickness (24-140 px) and colour (`prefs.ruler`, `rulerThickness`, `rulerColor`) |
+| 52 | Dialogue highlighting | small | Quoted speech (and italic text) gets a background, text color or heavier weight | ✅ done (Phase 209) - quoted speech in the page text is wrapped in `span.cc-dlg` at chapter load; `q`, `blockquote`, `em`, `i`, `cite` and `.cc-dlg` in `#page` and `#ptbody` get a background, text colour or bold from `html[data-dlg]`; Text settings has the switch and style pick (`prefs.dialogue`, `dialogueStyle`) |
+| 53 | Read aloud sleep timer and pause after each sentence | small | Stops at the chapter end or after a set time; a button pauses after every sentence | ✅ done (Phase 207) - `#ttssleep` in the Read aloud menu (5/10/15/30/60 min or chapter end, countdown in the read-aloud bar) and `#ttspauseevery` pauses after every sentence on every engine |
+| 54 | Read aloud sentence and paragraph jumps | small | Keys to skip to the next or previous sentence or paragraph while reading aloud | ✅ done (Phase 207) - `Ctrl+]` / `Ctrl+[` next or previous sentence, add Shift for a paragraph; `ttsJump()` and `ttsBounds()` in `reader-main.js` |
+| 55 | Footnote popup | small | A footnote link opens its note in a popup without leaving the page | ✅ done (Phase 211) - footnote links (`epub:type="noteref"`, short numeric marks, note-like classes or fragments) open `#fnpop` at the link with the note text; a note in another chapter is fetched and only the target element is shown; `Esc`, outside click or × closes it; `reader.py` keeps `data-noteref` |
+| 56 | Custom CSS per book | small | The reader can add their own CSS to change the book view | ✅ done (Phase 207) - Custom CSS box with Apply / Clear in the Text settings (`prefs.customCss`), `#customcssel` style, also applied to the translation band with `#page` mapped to `#ptbody` |
+| 57 | Auto-save looked-up words with the sentence | small | Each dictionary lookup goes to Vocabulary with the sentence where it was found; a switch turns it off | open |
+| 58 | Wikipedia and Wiktionary cards, web lookups | small | A definition popup shows cards from Wiktionary, Wikipedia and added web searches (`%WORD%` URL) | open |
+| 59 | E-ink mode switch | small | One switch turns off animations and uses high-contrast ink and paper colors | open |
+| 60 | Quote share as QR code and card shapes | small | Quote cards get a QR link and shapes (fit, 4:5, 1:1, 16:9) | open |
+| 61 | Reading status | small | Mark a book Reading, Complete or Abandoned (we have read / unread marks) | open |
+| 62 | Reading statistics upgrade | medium | Day-by-day calendar heatmap, average daily time, reading speed in words per minute, longest streak, per-book time with merge and delete | open |
+| 63 | Proofread replacement rules | medium | Find and replace for OCR errors and TTS-only fixes; book or library scope, regex and case options | open |
+| 64 | Command palette | medium | `Ctrl+Shift+P` opens a search box for every action and setting | open |
+| 65 | Library fuzzy search | medium | Find a book even when the query has a small typo | open |
+| 66 | FB2, TXT and CBZ support | medium | Open FB2, plain text and comic archive books (we support EPUB, PDF, MOBI and AZW3) | open |
+| 67 | Vertical text for CJK | medium | Vertical text layout for Chinese and Japanese books | open |
+| 68 | Offline audio for read aloud | medium | Save the TTS audio of a chapter so it plays with no network later | open |
+| 69 | Multi-field sort and custom book order | medium | Sort the library by several fields in priority order and drag books into your own order | open |
+| 70 | Yomitan dictionary import | medium | Import a Yomitan dictionary bundle (`.zip` / `.rdict`) and show its entries in the lookup popup | open |
+| 71 | Parallel Read | large | Two books side by side in one window with linked page turns and an optional chapter offset | open |
+| 72 | Draw on the page | large | Freehand ink pinned to the words, so a drawing stays with the text when font or size changes | open |
+
+Readest items not planned: AI features (X-Ray, Context Dictionary, AI translator, Ask AI) need an API key and match items 22, 23 and 43; Readest Cloud, subscriptions, Readest Voice, cloud storage sync and KOReader / CrossPoint / Grimmory sync need an account or paid service; OPDS and Calibre-Web connection duplicate what this app already does with a local Calibre library.
 
 ## Dropped
 
@@ -152,9 +208,24 @@ large = more than three days. Completed items are marked ✅ **done**.
   user asks.
 - Item 38 (auto-start) must stay optional (user choice, off unless asked).
 - Item 41 (local network server) is on hold at the user's request.
-- Next session: update the documentation and the help file for the latest
-  work (read aloud pause and sound fixes, cover browser item 25, update check
-  item 35), then continue with items 39, 40, 42 and 44.
-- Stopped for the day on 2026-12-20 after the update check (Phase 191).
-  Cache is `cc-shell-v266`. Work is saved in a local commit; nothing is
-  pushed.
+- 2026-12-22: docs and help updated (Phase 192), item 39 HTTPS done (Phase
+  193), item 40 offline chapter cache done (Phase 194), item 48 Quotes
+  collection done (Phase 195). Browser check and offline fixes done (Phase
+  196). Book vocabulary collapse arrow added (Phase 197). + Master hidden for words already in
+  the master list (Phase 198). Bilingual sentence-by-sentence reading mode
+  added (Phase 204): `Page` / `Bilingual` switch in the Translate band,
+  translation under each sentence, eye button hides or shows all. A
+  transliteration line under each translation added (Phase 205). Vocabulary
+  pane heading shows the book's word count (Phase 206). Readest feature list
+  added as items 50-72, sorted by cost. First Readest batch (Phase 207):
+  items 50 (underline and squiggly), 53 (sleep timer, pause each sentence),
+  54 (sentence and paragraph jumps) and 56 (custom CSS) are done. Second
+  Readest batch (Phase 209): items 51 (reading ruler) and 52 (dialogue
+  highlighting) are done. Cache is `cc-shell-v287`. Phase 210: the selection bar
+  make-flashcard button uses the side rail Flashcards icon. Third Readest
+  batch (Phase 211): item 55 (footnote popup) is done. Cache is
+  `cc-shell-v289`. Answer collapse/expand in the flashcard and vocabulary lists added (Phase 200, Batch 186). Previous/Next icon buttons on the review cards added (Phase 201, Batch 187). Icon buttons for answers, word and review in the study headings Answers start hidden and Vocabulary panels start collapsed (Phase 203, Batch 189). added (Phase 202, Batch 188). All documentation lists the full feature set (Phase 199, Batch 185): overview, descriptions, publishing guide and ship readme.
+- Next eligible needs: 42 (loading screen), 44 (virtualized list), 45 (small
+  screens), 46 (sync), 47 (WebView2).
+- Item 48 note: the "who said it" speaker line is optional per quote and is
+  left out of an export when it is empty.

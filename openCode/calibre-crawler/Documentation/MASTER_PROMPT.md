@@ -93,8 +93,10 @@ Per book key (`libid:bookid` or `ext:<path>`):
     only when the book has neither a nav nor an NCX is the whole list made up.
   - `book.toc` is that contents as nested `[{label, n, children}]`, sent to the
     reader in the manifest. The Contents panel renders it in the book's order
-    and nesting, jumps to `n` (the spine index), and lists any reading unit the
-    contents skip under "Not in the contents" so nothing becomes unreachable.
+    and nesting, jumps to `n` (the spine index), and lists only the entries
+    the book's contents name. The "Not in the contents" section for skipped
+    reading units was removed at the reader's request (Phase 208); the page
+    turns and the progress bar still reach those units.
     Entries with children fold by a caret (a Part heading row folds whole); the
     folded paths live in `crawler.toc.<key>` in localStorage, and a part opens
     itself when the chapter being read is inside it.
@@ -347,3 +349,5 @@ Every feature batch must update the documents in the same pass:
   reader enhancement batch (settings panel, blue-light, status bar, fold, curl,
   click zones, cover, spacing/indent/hyphenation, size slider + shortcuts, wheel
   step, library icon dropdown).
+
+- 2026-12-22: full feature pass. The app now covers: library search with saved searches and recent queries, List/Covers/Mosaic views, detail panel with collapsible sections, Continue reading / Favorites / To be read shelves, read and unread marks, Review and Statistics views, 67 contrast-checked app themes and theme makers (library and reader, export as Moon+ .mrthemes), user data export/import zip, reading record, in-app update check, installable PWA with update prompt and offline shell, optional HTTPS with a self-made certificate; reader for EPUB, MOBI, AZW3 and PDF (PDF page view with zoom, rotate, snapshots, password support and reflow), layouts and typography, page turns and feels, page/text colours, textures, image fitting, eye protection, perception expander, focus mode, speed reader with word frequency and resume, calibration, auto-scroll, auto page turn, session timer, in-book search, highlights/notes/folds with Undo and exports (Markdown, HTML, Text, Obsidian, Joplin, Notion), flashcards with review boxes and bulk actions, vocabulary and master vocabulary with spaced review, bulk actions, collapse arrow, duplicate meaning update and "+ Master only when not in master", quotes collection with optional speaker, master quotes and MD/HTML/EPUB export, summary notebook, page/section translation with cache, dictionary cache, quote card maker, profiles, per-book memory, read aloud (browser/Edge/Kokoro/Azure/Piper with voice lists, 0.5-2x speed, pause sliders, highlight and page follow), Moon+ Reader sync (highlights, folds, place in and out), offline chapter cache (IndexedDB, up to 600 chapters), rebindable shortcuts, accessibility pass. Full inventory lives in Documentation/OVERVIEW.md; see also Documentation/CHECKLIST.md and BUILD_LOG.md.
