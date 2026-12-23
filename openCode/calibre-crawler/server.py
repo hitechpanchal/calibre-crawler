@@ -2874,6 +2874,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"vocab": book_reader.master_vocab()})
         if path == "/api/reader/master-quotes":
             return self._json({"quotes": book_reader.master_quotes()})
+        if path == "/api/reader/zettels":
+            return self._json({"zettels": book_reader.zettels()})
+        if path == "/api/reader/export-zettels":
+            fmt = (qs.get("fmt") or ["md"])[0]
+            body, ctype, name = book_reader.export_zettels(fmt)
+            raw = body if isinstance(body, bytes) else body.encode("utf-8")
+            return self._send_download(raw, ctype, name)
         if path == "/api/reader/export-master":
             fmt = (qs.get("fmt") or ["anki"])[0]
             if fmt in ("quotes-md", "quotes-html", "quotes-epub"):
@@ -3001,6 +3008,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_quote(payload)
         if path == "/api/reader/master-quote":
             return self._reader_master_quote(payload)
+        if path == "/api/reader/zettel":
+            return self._reader_zettel(payload)
         if path == "/api/reader/note":
             return self._reader_note(payload)
         if path == "/api/reader/summary":
@@ -3642,6 +3651,50 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(400, str(exc))
         return self._json({"ok": True, "copied": copied,
                            "quotes": book_reader.master_quotes()})
+
+    def _reader_zettel(self, payload):
+        """Zettelkasten notes kept across all books."""
+        op = str(payload.get("op") or "add")
+        try:
+            if op == "add":
+                z = book_reader.add_zettel(payload.get("zettel") or {})
+                return self._json({"ok": True, "zettel": z,
+                                   "zettels": book_reader.zettels()})
+            if op == "update":
+                z = book_reader.update_zettel(str(payload.get("id") or ""),
+                                              payload.get("patch") or {})
+                return self._json({"ok": True, "zettel": z,
+                                   "zettels": book_reader.zettels()})
+            if op == "delete":
+                book_reader.delete_zettel(str(payload.get("id") or ""))
+                return self._json({"ok": True, "zettels": book_reader.zettels()})
+            if op == "link":
+                a = str(payload.get("from") or "")
+                b = str(payload.get("to") or "")
+                if not a or not b or a == b:
+                    return self._error(400, "bad link")
+                # Store the link on the 'from' zettel.
+                z = book_reader.update_zettel(a, {"links":
+                    (next((x for x in book_reader.zettels()
+                           if x.get("id") == a), {}) or {}).get("links", []) + [b]})
+                # dedupe
+                if z:
+                    z["links"] = list(dict.fromkeys(z.get("links") or []))
+                    book_reader.update_zettel(a, {"links": z["links"]})
+                return self._json({"ok": True, "zettels": book_reader.zettels()})
+            if op == "unlink":
+                a = str(payload.get("from") or "")
+                b = str(payload.get("to") or "")
+                z = next((x for x in book_reader.zettels() if x.get("id") == a), None)
+                if z:
+                    nl = [x for x in (z.get("links") or []) if x != b]
+                    book_reader.update_zettel(a, {"links": nl})
+                return self._json({"ok": True, "zettels": book_reader.zettels()})
+            if op != "list":
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "zettels": book_reader.zettels()})
 
     def _reader_note(self, payload):
         key = str(payload.get("key", ""))

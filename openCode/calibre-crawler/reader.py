@@ -78,6 +78,7 @@ MAX_VOCAB = 2000
 MAX_MASTER_VOCAB = 20000
 MAX_QUOTES = 2000
 MAX_MASTER_QUOTES = 20000
+MAX_ZETTELS = 5000
 
 FORMAT_ORDER = ("EPUB", "AZW3", "MOBI", "PDF")
 
@@ -104,7 +105,7 @@ def _state() -> dict:
         stamp = None
     if stamp is not None and _STATE_CACHE.get("stamp") == stamp:
         return _STATE_CACHE["data"]
-    data: dict = {"books": {}, "vocab": [], "quotes": []}
+    data: dict = {"books": {}, "vocab": [], "quotes": [], "zettels": []}
     try:
         raw = json.loads(STATE_PATH.read_text(encoding="utf-8"))
         if isinstance(raw, dict) and isinstance(raw.get("books"), dict):
@@ -117,6 +118,8 @@ def _state() -> dict:
         data.setdefault("vocab", [])
     if not isinstance(data.get("quotes"), list):
         data["quotes"] = []
+    if not isinstance(data.get("zettels"), list):
+        data["zettels"] = []
     _STATE_CACHE["stamp"], _STATE_CACHE["data"] = stamp, data
     return data
 
@@ -1015,6 +1018,202 @@ def delete_master_quote(quote_id: str) -> bool:
         return len(lst) != before
 
     return bool(_mutate_master_quotes(work))
+
+
+# --------------------------------------------------------------------------
+# Zettelkasten - atomic notes kept across all books
+# --------------------------------------------------------------------------
+# A zettel is one idea, kept short, with its own id, tags and links to other
+# zettels. It can point back to the book, chapter and quote it came from.
+# Links are stored on the note that makes them; backlinks are computed by
+# scanning every zettel, so a deleted note leaves no dangling reference.
+
+def _mutate_zettels(fn):
+    with _STATE_LOCK:
+        data = _state()
+        lst = data.get("zettels")
+        if not isinstance(lst, list):
+            lst = data["zettels"] = []
+        result = fn(lst)
+        _save(data)
+        return result
+
+
+def _clean_zettel(raw) -> dict:
+    raw = raw if isinstance(raw, dict) else {}
+    try:
+        created = str(raw.get("created") or "").strip()[:40]
+    except Exception:
+        created = ""
+    if not created:
+        created = time.strftime("%Y-%m-%dT%H:%M:%S")
+    tags = raw.get("tags")
+    if not isinstance(tags, list):
+        tags = [t for t in str(tags or "").split() if t]
+    tags = [str(t).strip().lstrip("#").lower()[:40] for t in tags if str(t).strip()][:20]
+    links = raw.get("links")
+    if not isinstance(links, list):
+        links = []
+    links = [str(x).strip()[:40] for x in links if str(x).strip()][:50]
+    src = raw.get("source")
+    if not isinstance(src, dict):
+        src = {}
+    source = {
+        "key": str(src.get("key") or "")[:200],
+        "book": str(src.get("book") or "")[:200],
+        "chapter": 0,
+        "chapter_title": str(src.get("chapter_title") or "")[:200],
+        "quote": str(src.get("quote") or "")[:4000],
+    }
+    try:
+        source["chapter"] = max(1, int(src.get("chapter") or 1))
+    except (TypeError, ValueError):
+        source["chapter"] = 1
+    if not (source["key"] or source["book"] or source["quote"]):
+        source = {}
+    return {
+        "id": str(raw.get("id") or "")[:40],
+        "title": str(raw.get("title") or "").strip()[:200],
+        "body": str(raw.get("body") or raw.get("text") or "").strip()[:8000],
+        "tags": tags,
+        "links": links,
+        "source": source,
+        "created": created,
+        "updated": str(raw.get("updated") or "").strip()[:40]
+        or time.strftime("%Y-%m-%dT%H:%M:%S"),
+    }
+
+
+def zettels() -> list[dict]:
+    """Every zettel kept across all books, newest last."""
+    out = [_clean_zettel(z) for z in (_state().get("zettels") or [])]
+    # Drop links that point at missing zettels.
+    ids = {z["id"] for z in out}
+    for z in out:
+        z["links"] = [x for x in z["links"] if x in ids and x != z["id"]]
+    return out
+
+
+def add_zettel(raw: dict) -> dict:
+    z = _clean_zettel(raw)
+    if not z["body"] and not z["title"]:
+        raise Unsupported("a zettel needs a title or some text")
+
+    def work(lst: list) -> dict:
+        if len(lst) >= MAX_ZETTELS:
+            raise ValueError("the zettel box is full")
+        z["id"] = z["id"] or f"z{int(time.time() * 1000):x}{len(lst):x}"
+        # Avoid id clash.
+        existing = {x.get("id") for x in lst}
+        while z["id"] in existing:
+            z["id"] = f"z{int(time.time() * 1000):x}{len(lst) + 1:x}"
+        lst.append(z)
+        return dict(z)
+
+    try:
+        return _mutate_zettels(work)
+    except ValueError as exc:
+        raise Unsupported(str(exc))
+
+
+def update_zettel(zid: str, patch: dict) -> dict | None:
+    patch = patch if isinstance(patch, dict) else {}
+
+    def work(lst: list):
+        for z in lst:
+            if z.get("id") != zid:
+                continue
+            if "title" in patch:
+                z["title"] = str(patch.get("title") or "").strip()[:200]
+            if "body" in patch or "text" in patch:
+                v = patch.get("body")
+                if v is None:
+                    v = patch.get("text")
+                z["body"] = str(v or "").strip()[:8000]
+            if "tags" in patch:
+                tags = patch.get("tags")
+                if not isinstance(tags, list):
+                    tags = [t for t in str(tags or "").split() if t]
+                z["tags"] = [str(t).strip().lstrip("#").lower()[:40]
+                             for t in tags if str(t).strip()][:20]
+            if "links" in patch:
+                links = patch.get("links")
+                if not isinstance(links, list):
+                    links = []
+                z["links"] = [str(x).strip()[:40] for x in links if str(x).strip()][:50]
+            if "source" in patch and isinstance(patch.get("source"), dict):
+                z["source"] = _clean_zettel({"source": patch.get("source")}).get("source", {})
+            z["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S")
+            return _clean_zettel(z)
+        return None
+
+    return _mutate_zettels(work)
+
+
+def delete_zettel(zid: str) -> bool:
+    def work(lst: list) -> bool:
+        before = len(lst)
+        lst[:] = [z for z in lst if z.get("id") != zid]
+        # Remove dangling links.
+        for z in lst:
+            z["links"] = [x for x in (z.get("links") or []) if x != zid]
+        return len(lst) != before
+
+    return bool(_mutate_zettels(work))
+
+
+def zettel_backlinks(zid: str) -> list[str]:
+    out = []
+    for z in zettels():
+        if zid in (z.get("links") or []):
+            out.append(z["id"])
+    return out
+
+
+def export_zettels(fmt: str) -> tuple:
+    fmt = (fmt or "md").lower()
+    zs = zettels()
+    if fmt in ("md", "markdown"):
+        lines = ["# Zettelkasten", ""]
+        for z in zs:
+            title = z.get("title") or z["id"]
+            lines.append(f"## {title}  <!-- {z['id']} -->")
+            if z.get("tags"):
+                lines.append("Tags: " + ", ".join("#" + t for t in z["tags"]))
+            if z.get("source"):
+                s = z["source"]
+                place = " · ".join(x for x in [s.get("book"), s.get("chapter_title")
+                                                or ("Chapter " + str(s.get("chapter")))
+                                                if s.get("chapter") else ""] if x)
+                if place or s.get("quote"):
+                    lines.append(f"Source: {place}")
+                    if s.get("quote"):
+                        lines.append("> " + s["quote"].replace("\n", "\n> "))
+            if z.get("links"):
+                lines.append("Links: " + ", ".join("[[" + x + "]]" for x in z["links"]))
+            if z.get("body"):
+                lines.append("")
+                lines.append(z["body"])
+            lines.append("")
+        body = "\n".join(lines)
+        return body, "text/markdown; charset=utf-8", "zettels.md"
+    if fmt in ("json",):
+        body = json.dumps({"zettels": zs}, indent=2, ensure_ascii=False)
+        return body, "application/json; charset=utf-8", "zettels.json"
+    if fmt in ("csv",):
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        w.writerow(["id", "title", "body", "tags", "links", "source_book",
+                    "source_chapter", "created", "updated"])
+        for z in zs:
+            s = z.get("source") or {}
+            w.writerow([z["id"], z.get("title", ""), z.get("body", ""),
+                        ";".join(z.get("tags") or []),
+                        ";".join(z.get("links") or []),
+                        s.get("book", ""), s.get("chapter_title", ""),
+                        z.get("created", ""), z.get("updated", "")])
+        return buf.getvalue(), "text/csv; charset=utf-8", "zettels.csv"
+    raise Unsupported("unknown export format")
 
 
 def progress_of(key: str) -> tuple[float, float]:

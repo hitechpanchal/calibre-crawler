@@ -3493,3 +3493,18 @@ combination nor a fixed key`; restoring it passes.
 - `sw.js`: cache `cc-shell-v296` -> `cc-shell-v297`.
 - Docs: `CHECKLIST.md`, both `done by Beam.md`.
 - Checks: visual change only; no code syntax to check.
+
+## Phase 221 - Zettelkasten notes (2026-12-23)
+
+- Added a Zettelkasten note box: atomic notes kept across all books.
+- Each zettel has an id, title, body, tags, links to other zettels, and an
+  optional source (book, chapter, quote). Backlinks are computed.
+- Storage: new top-level `zettels` list in `reader-state.json`.
+- Backend: `reader.py` functions (zettels, add_zettel, update_zettel,
+  delete_zettel, zettel_backlinks, export_zettels) and server routes
+  `/api/reader/zettels`, `/api/reader/zettel`, `/api/reader/export-zettels`.
+- Frontend: new "Zettelkasten" tab in the reader side panel, a list of cards
+  with tags, links and backlinks, an add/edit dialog, delete, and export to
+  Markdown, JSON and CSV.
+- `sw.js`: cache `cc-shell-v297` -> `cc-shell-v298`.
+- Backed up to `backups/pre-zettel-20261223-190049/`.

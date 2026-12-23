@@ -372,6 +372,16 @@ ten seconds.
   shapes include **Wide 16:9** (1600 × 900), **Square 1:1**, **Portrait 4:5**,
   **Landscape** and **Story**.
 
+### Zettelkasten
+
+- Open the **Zettelkasten** tab in the reader side panel.
+- Press **+ Zettel** to add one idea: a title, body, tags (space separated)
+  and links to other zettel ids (space separated).
+- Each zettel gets its own id and shows its backlinks. It can point back to
+  the source book, chapter and quote.
+- Edit or delete a zettel from its card. Export the whole box as Markdown,
+  JSON or CSV.
+
 ### Summary notebook
 
 - The **Summary notebook** tab keeps one summary per chapter and a whole-book

@@ -2702,6 +2702,13 @@
         </svg>
         <span id="quotecount"></span>
       </button>
+      <button data-tab="zettel" data-label="Zettelkasten" title="Zettelkasten notes" aria-label="Zettelkasten">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="4" y="4" width="16" height="16" rx="2"/>
+          <path d="M8 9h8M8 12h8M8 15h5"/>
+        </svg>
+        <span id="zettelcount"></span>
+      </button>
     </div>
     <div class="sidecol">
     <div class="sidebody">
@@ -2823,6 +2830,17 @@
             <a data-masterquote="quotes-html" download title="The master quotes as one HTML page">HTML</a>
             <a data-masterquote="quotes-epub" download title="The master quotes as an EPUB">EPUB</a>
           </div>
+        </div>
+      </div>
+      <div class="pane" id="zettelspane" hidden>
+        <div class="sidehead"><span>Zettelkasten</span>
+          <button id="newzettel" title="Add a zettel">+ Zettel</button></div>
+        <div id="zettellist"></div>
+        <div class="sidehead"><span>Export zettels</span></div>
+        <div class="exportrow">
+          <a data-zettels="md" download title="Zettels as Markdown">Markdown</a>
+          <a data-zettels="json" download title="Zettels as JSON">JSON</a>
+          <a data-zettels="csv" download title="Zettels as CSV">CSV</a>
         </div>
       </div>
       <div class="pane" id="markspane" hidden>
@@ -3041,6 +3059,24 @@
     <div class="acts">
       <button id="qcancel">Cancel</button>
       <button id="qsave" class="primary">Save quote</button>
+    </div>
+  </div>
+</div>
+<div id="zetteldlg" role="dialog" aria-modal="true" aria-labelledby="ztitle">
+  <div class="sheet">
+    <h3 id="ztitle">New zettel</h3>
+    <div class="sub" id="zsub"></div>
+    <label class="qlabel" for="ztitlein">Title</label>
+    <input id="ztitlein" class="qinput" placeholder="One idea, short" autocomplete="off">
+    <label class="qlabel" for="zbody">Text</label>
+    <textarea id="zbody" placeholder="The note itself"></textarea>
+    <label class="qlabel" for="ztags">Tags (space separated)</label>
+    <input id="ztags" class="qinput" placeholder="tag1 tag2" autocomplete="off">
+    <label class="qlabel" for="zlinks">Links to other zettel ids (space separated)</label>
+    <input id="zlinks" class="qinput" placeholder="z... z..." autocomplete="off">
+    <div class="acts">
+      <button id="zcancel">Cancel</button>
+      <button id="zsave" class="primary">Save zettel</button>
     </div>
   </div>
 </div>

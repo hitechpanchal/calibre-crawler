@@ -7455,6 +7455,14 @@
     if (rmQuote) { removeQuote(rmQuote.dataset.rmquote); return; }
     const rmNote = e.target.closest("[data-rmnote]");
     if (rmNote) { removeNote(rmNote.dataset.rmnote); return; }
+    const editZettel = e.target.closest("[data-editzettel]");
+    if (editZettel) {
+      const z = zettelsCache.find((it) => it.id === editZettel.dataset.editzettel);
+      if (z) openZettelDialog(z);
+      return;
+    }
+    const rmZettel = e.target.closest("[data-rmzettel]");
+    if (rmZettel) { removeZettel(rmZettel.dataset.rmzettel); return; }
 
     const tab = e.target.closest("[data-tab]");
     if (tab) {
@@ -7470,6 +7478,8 @@
       $("vocabpane").hidden = tab.dataset.tab !== "vocab";
       $("summarypane").hidden = tab.dataset.tab !== "summary";
       $("quotespane").hidden = tab.dataset.tab !== "quotes";
+      $("zettelspane").hidden = tab.dataset.tab !== "zettel";
+      if (tab.dataset.tab === "zettel") refreshZettels();
       placeTabMark();
       return;
     }
@@ -11910,6 +11920,123 @@
     } catch (err) { toast(err.message); }
   }
 
+  /* ------------------------------ zettels --------------------------- */
+  // Zettelkasten: atomic notes kept across all books. Each has an id, a
+  // title, a body, tags and links to other zettels; backlinks are computed.
+  let zettelEditing = null;
+
+  function zettelsList() { return []; }
+
+  async function loadZettels() {
+    try {
+      const data = await fetch("/api/reader/zettels").then((r) => r.json());
+      return data.zettels || [];
+    } catch (e) { return []; }
+  }
+
+  let zettelsCache = [];
+  async function refreshZettels() {
+    zettelsCache = await loadZettels();
+    renderZettels();
+  }
+
+  function renderZettels() {
+    const list = $("zettellist");
+    if (!list) return;
+    const rows = zettelsCache.slice().reverse();
+    const count = $("zettelcount");
+    if (count) count.textContent = rows.length ? "(" + rows.length + ")" : "";
+    list.innerHTML = rows.length
+      ? rows.map((z) => {
+          const tags = (z.tags || []).map((t) => "#" + esc(t)).join(" ");
+          const links = (z.links || []).map((l) => "[[" + esc(l) + "]]").join(" ");
+          // backlinks
+          const back = zettelsCache.filter((x) => (x.links || []).includes(z.id))
+            .map((x) => x.id);
+          const place = (z.source && (z.source.book || z.source.chapter_title))
+            ? esc((z.source.book || "") + (z.source.chapter_title ? " · " + z.source.chapter_title : ""))
+            : "";
+          return `<div class="markcard" data-zettel="${esc(z.id)}">
+            <div class="q"><b>${esc(z.title || z.id)}</b></div>
+            ${z.body ? `<div class="n">${esc(z.body)}</div>` : ""}
+            ${tags ? `<div class="n" style="font-size:12px;opacity:.8">${tags}</div>` : ""}
+            ${links ? `<div class="n" style="font-size:12px;opacity:.8">links: ${links}</div>` : ""}
+            ${back.length ? `<div class="n" style="font-size:12px;opacity:.8">backlinks: ${back.map((b) => "[[" + esc(b) + "]]").join(" ")}</div>` : ""}
+            ${place ? `<div class="foot"><span class="kind">${place}</span></div>` : ""}
+            <div class="foot">
+              <span class="kind">${esc(z.id)}</span>
+              <span class="acts">
+                <button class="rm" data-editzettel="${esc(z.id)}" title="Edit">Edit</button>
+                <button class="rm" data-rmzettel="${esc(z.id)}" title="Delete">Delete</button>
+              </span>
+            </div>
+          </div>`;
+        }).join("")
+      : '<div class="noteempty">No zettels yet. Add one idea per note.</div>';
+    document.querySelectorAll("[data-zettels]").forEach((a) => {
+      a.href = "/api/reader/export-zettels?fmt=" + a.dataset.zettels;
+    });
+  }
+
+  function openZettelDialog(z) {
+    const dlg = $("zetteldlg");
+    if (!dlg) return;
+    zettelEditing = z && z.id ? z.id : null;
+    $("ztitle").textContent = zettelEditing ? "Edit zettel" : "New zettel";
+    $("ztitlein").value = (z && z.title) || "";
+    $("zbody").value = (z && (z.body || z.text)) || "";
+    $("ztags").value = (z && (z.tags || []).join(" ")) || "";
+    $("zlinks").value = (z && (z.links || []).join(" ")) || "";
+    const src = (z && z.source) || {};
+    $("zsub").textContent = src.book ? (src.book + (src.chapter_title ? " · " + src.chapter_title : "")) : "";
+    dlg.classList.add("on");
+    setTimeout(() => $("ztitlein").focus(), 30);
+  }
+
+  function closeZettelDialog() {
+    const dlg = $("zetteldlg");
+    if (dlg) dlg.classList.remove("on");
+    zettelEditing = null;
+  }
+
+  async function saveZettelDialog() {
+    const title = $("ztitlein").value.trim();
+    const body = $("zbody").value.trim();
+    if (!title && !body) { toast("Write a title or some text first."); return; }
+    const tags = $("ztags").value.trim().split(/\s+/).filter(Boolean);
+    const links = $("zlinks").value.trim().split(/\s+/).filter(Boolean);
+    const editing = zettelEditing;
+    try {
+      if (editing) {
+        await api("/api/reader/zettel", { op: "update", id: editing,
+          patch: { title: title, body: body, tags: tags, links: links } });
+      } else {
+        await api("/api/reader/zettel", { op: "add",
+          zettel: { title: title, body: body, tags: tags, links: links,
+            source: currentZettelSource() } });
+      }
+      await refreshZettels();
+      closeZettelDialog();
+      toast(editing ? "Zettel updated." : "Zettel saved.");
+    } catch (err) { toast(err.message); }
+  }
+
+  function currentZettelSource() {
+    try {
+      return { key: KEY, book: (typeof M !== "undefined" && M && M.title) ? M.title : "",
+        chapter: cur, chapter_title: currentTitle() };
+    } catch (e) { return {}; }
+  }
+
+  async function removeZettel(id) {
+    if (!confirm("Delete this zettel?")) return;
+    try {
+      await api("/api/reader/zettel", { op: "delete", id: id });
+      await refreshZettels();
+      toast("Zettel deleted.");
+    } catch (err) { toast(err.message); }
+  }
+
   /* ------------------------------ start ------------------------------ */
   function fmtNote(f) {
     return {
@@ -14292,6 +14419,19 @@
   if ($("mastertoggle")) $("mastertoggle").onclick = toggleMaster;
   if ($("addallmaster")) $("addallmaster").onclick = copyAllToMaster;
   if ($("newquote")) $("newquote").onclick = () => openQuoteDialog(null);
+  if ($("newzettel")) $("newzettel").onclick = () => openZettelDialog(null);
+  refreshZettels();
+  (function wireZettelDialog() {
+    const dlg = $("zetteldlg");
+    if (!dlg) return;
+    $("zsave").onclick = saveZettelDialog;
+    $("zcancel").onclick = closeZettelDialog;
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) closeZettelDialog(); });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); closeZettelDialog(); }
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); saveZettelDialog(); }
+    });
+  })();
   if ($("masterquotetoggle")) $("masterquotetoggle").onclick = toggleMasterQuotes;
   if ($("addallmasterquote")) $("addallmasterquote").onclick = copyAllQuotesToMaster;
   (function wireQuoteDialog() {

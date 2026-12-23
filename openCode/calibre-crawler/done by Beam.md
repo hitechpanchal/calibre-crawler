@@ -136,3 +136,5 @@
 2026-12-23 16:40 - Item 62 reading statistics upgrade (Phase 218): calendar heatmap (26 weeks), average daily time, reading speed in words per minute, longest streak, and time per book with merge and delete. Cache is cc-shell-v295.
 2026-12-23 17:35 - Editable word in the lookup popup (Phase 219): the word at the top of #dict is now an input; change it and press Enter or the arrow button to look it up again. Escape closes the popup. Cache is cc-shell-v296. Backed up to backups/pre-editword-20261223-173500/.
 2026-12-23 17:45 - Top-toolbar icons follow the theme (Phase 220): quote-card and speed-read fills changed from #FFD700 / #B40101 to currentColor, so all top-toolbar icons use --head-text. Cache is cc-shell-v297. Backed up to backups/pre-iconcolor-20261223-174500/.
+
+- 2026-12-23: Phase 221 - Zettelkasten notes. Added atomic notes across books (id, title, body, tags, links, backlinks, source), side-panel tab, add/edit/delete, export to Markdown/JSON/CSV. Cache at cc-shell-v298. Backed up to backups/pre-zettel-20261223-190049/.

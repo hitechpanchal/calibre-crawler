@@ -546,6 +546,10 @@ EPUB passes its format).
   Export this book's quotes or the master list as **Markdown**, **HTML** or
   **EPUB**; the speaker line appears only when it is filled in. **+ Master**
   and **+ All** copy quotes that are not in the master list yet.
+- Zettelkasten: atomic notes kept across all books. Open the **Zettelkasten**
+  tab to add an idea with a title, body, tags and links to other zettels.
+  Backlinks are computed, and each zettel can point back to its source book,
+  chapter and quote. Export the whole box as **Markdown**, **JSON** or **CSV**.
 - Keyboard actions for a selection: `H` highlights it, `Shift+N` highlights
   and notes it, `C` makes a card, `D` looks the word up — the same buttons as
   the selection bar, so there is one implementation of each.

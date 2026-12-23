@@ -235,3 +235,7 @@ Readest items not planned: AI features (X-Ray, Context Dictionary, AI translator
   screens), 46 (sync), 47 (WebView2).
 - Item 48 note: the "who said it" speaker line is optional per quote and is
   left out of an export when it is empty.
+
+## Zettelkasten (Phase 221) - IMPLEMENTED
+
+Atomic notes across books with ids, tags, links, backlinks and export. See BUILD_LOG.md Phase 221.

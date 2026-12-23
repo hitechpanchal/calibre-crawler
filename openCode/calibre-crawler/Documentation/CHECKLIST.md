@@ -1893,3 +1893,11 @@ Last checked: 2026-12-01.
 | Backup first | done | `backups/pre-stats62-20261223-162302/` (code, docs and `user/reading-record.json`) |
 | Docs and cache | done | `BUILD_LOG.md` Phase 218, `PENDING_FEATURES.md` row 62 + cache note, `USER_GUIDE.md/.html`, `OVERVIEW.md/.html`, `README.md` + root README, both `done by Beam.md`; `sw.js` `cc-shell-v295`; backup restore check accepts the new fields |
 | Checks | passed | py_compile, `node --check`, `check_help.py` (81 keys), `check_contrast.py`, temp-file unit test, HTTP checks (bad op 400, merge, delete), headless 1440 x 900 view of the open menu; real `reading-record.json` restored; reader word count not run live |
+
+## Zettelkasten (Phase 221)
+
+| Feature | Status | Notes |
+|---|---|---|
+| Atomic notes across books | done | id, title, body, tags, links, backlinks, source |
+| Add / edit / delete | done | reader side panel tab |
+| Export | done | Markdown, JSON, CSV |
