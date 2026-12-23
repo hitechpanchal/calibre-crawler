@@ -126,3 +126,5 @@
 2026-12-23 15:15 - Command palette added (item 64, Phase 213): Ctrl+Shift+P opens a search box for 25 actions and settings - panel tabs, settings panels, tools and toggles (page theme, E-ink mode, dialogue, ruler, auto-save, text size); arrows move, Enter runs, Esc closes. Cache at cc-shell-v293.
 
 2026-12-23 15:25 - Library fuzzy search added (item 65, Phase 214): a query with a small typo (one or two letters, or a swapped pair) finds books by retrying with the nearest title or author word, and the count line says what was shown. Cache at cc-shell-v294.
+
+2026-12-23 15:45 - GitHub README rewritten (Phase 215): shows the full library, reader, study, read-aloud and offline feature set, with five new screenshots in Documentation/screenshots/git (library, reader, dictionary cards, command palette, quote card maker), project structure and contributing steps. No cache change.

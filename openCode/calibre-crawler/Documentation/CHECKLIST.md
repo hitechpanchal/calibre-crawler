@@ -1850,3 +1850,12 @@ Last checked: 2026-12-01.
 | Cache bump | done | `sw.js` at `cc-shell-v294`; server restarted for `server.py` |
 | Backup before changes | done | `backups/pre-fuzzy-20261223-151555/` |
 | Checks | passed | `py_compile`, curl checks of typos and exact words, browser check of the count line |
+
+## Batch 201 - GitHub README and screenshots (Phase 215)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Proper README for GitHub that shows the full app | done | `README.md` rewritten: intro, hero image, contents, screenshot sections, grouped features, requirements, quick start, project structure, how it is built, contributing, docs, credits and license |
+| Real screenshots for the repo | done | `Documentation/screenshots/git/` - `library.png`, `reader.png`, `lookup.png`, `palette.png`, `quote-card.png` (1440 x 900, headless Chrome, fresh profile) |
+| Backup before changes | done | `backups/pre-readme-20261223-154044/` |
+| Checks | passed | images reviewed, README image paths checked, git status clean apart from the docs |

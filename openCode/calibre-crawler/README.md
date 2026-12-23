@@ -1,8 +1,154 @@
 # Calibre Crawler
 
-A local, private search and study reader for your Calibre libraries.
-Search your books, then read EPUB, MOBI, AZW3 and PDF in the same place.
-No account, no cloud, no telemetry.
+**A local, private library and reading app for your Calibre books.**
+
+Calibre Crawler began as a quick search front-end for Calibre libraries. It is
+now a complete reading and study app: search every book you own, then read
+EPUB, MOBI, AZW3 and PDF in the same place, with highlights, notes, flashcards,
+vocabulary, quotes, translation, read aloud, a speed reader and a quote-card
+maker.
+
+Everything runs on your own computer. There is no account, no cloud and no
+telemetry. Your Calibre database is only read, never changed.
+
+![Calibre Crawler — library page](Documentation/screenshots/git/library.png)
+
+## Contents
+
+- [Screenshots](#screenshots)
+- [Features](#features)
+- [Requirements](#requirements)
+- [Quick start](#quick-start)
+- [Project structure](#project-structure)
+- [How it is built](#how-it-is-built)
+- [Contributing](#contributing)
+- [Documentation](#documentation)
+- [Credits and license](#credits-and-license)
+
+## Screenshots
+
+### Library — search, filters, reading list and book details
+
+Faceted search across every library at once, saved searches, recent queries,
+Continue reading, unread marks, reading status (Reading / Complete /
+Abandoned), shelves, library review, statistics and typo-tolerant search.
+
+![Library page](Documentation/screenshots/git/library.png)
+
+### Reader — paged EPUB with contents, themes and quick actions
+
+Paged or continuous flow, one to three columns, reader feels and themes,
+eye-protection warmth, focus mode, auto-scroll, auto page turn, footnotes in a
+popup, bilingual sentence-by-sentence translation, a reading ruler, dialogue
+highlighting and custom CSS per book.
+
+![Reader](Documentation/screenshots/git/reader.png)
+
+### Dictionary lookup — senses, Wiktionary and Wikipedia cards
+
+Double-click a word (or select it and press **Look up**) to see phonetics and
+senses, Wiktionary and Wikipedia cards, and your own web searches. Each lookup
+is saved to Vocabulary with the sentence where the word was found.
+
+![Dictionary lookup with Wiktionary and Wikipedia cards](Documentation/screenshots/git/lookup.png)
+
+### Command palette — every action and setting behind `Ctrl+Shift+P`
+
+Type to filter 25 actions and settings: side panel tabs, settings panels,
+Find in book, Read aloud, Auto-scroll, Focus mode, Help, and switches for page
+theme, E-ink mode, dialogue highlighting, reading ruler, auto-save of looked-up
+words and text size.
+
+![Command palette](Documentation/screenshots/git/palette.png)
+
+### Quote card maker — layouts, card shapes and a QR link
+
+Three layouts, several typefaces, colour and border controls, card shapes from
+16:9 to 9:16, a QR link printed on the card, and download or share as JPG, PNG
+or WebP.
+
+![Quote card maker](Documentation/screenshots/git/quote-card.png)
+
+## Features
+
+### Library
+
+- **Every library at once.** Each Calibre `metadata.db` under your roots is
+  found and can be searched alone or all together.
+- **Faceted search.** Title, author, series, tag, publisher, language, format
+  and date filters, field words (`author:`, `tag:`, `pub:1960-1980`, …),
+  `+`/`-`, phrases, `OR`, saved searches and recent queries. A small typo in a
+  word of four or more letters is corrected and the search retried.
+- **Views and lists.** List, Covers and Mosaic views; a Reading view; Favorites
+  and To be read shelves; unread marks; **Reading status** (Reading, Complete,
+  Abandoned); and a Continue reading strip.
+- **Book details.** Cover, metadata, identifiers, description, formats, and
+  actions to read in the browser, edit in Calibre, open the folder, or use an
+  external viewer.
+- **Review and Statistics.** Metadata gaps, possible duplicates, missing files,
+  and totals for the whole library.
+- **Open from disk.** Open an EPUB, MOBI, AZW3 or PDF file that is not in a
+  Calibre library.
+
+### Reader
+
+- **Formats.** EPUB, MOBI, AZW3 and PDF, with a PDF page view (thumbnails,
+  zoom, link layer, snapshot).
+- **Layout.** Page-by-page or continuous flow, one to three pages side by side,
+  page width, padding, alignment, hyphenation, paragraph spacing and indent.
+- **Looks.** Reader feels (Classic, Play Books, iBooks, Paper, E-ink),
+  light/sepia/dark page themes, reader themes with a live contrast report,
+  background textures, page colours and a screen light with blue-light
+  control. **E-ink mode** turns off all motion and shadows and paints black on
+  white.
+- **Moving around.** Contents, keyboard turns, click zones, reading progress,
+  per-book memory of position and settings, and **bookmark folds** anchored to
+  the words on the page.
+- **Reading aids.** Footnote popups (also for notes in other chapters),
+  keyword search inside a book, a reading ruler, dialogue highlighting,
+  custom CSS, and **Focus mode**.
+- **Read aloud.** Edge TTS (online), Kokoro, Piper, Azure TTS and the browser
+  voice; sleep timer, pause after each sentence, sentence and paragraph jump
+  keys, and a spoken-word highlight that follows the page.
+- **Speed reader.** Spritz-style and Swift-style RSVP with per-book speed.
+- **Translate.** A translation band for the page or sentence-by-sentence
+  bilingual mode, with a transliteration line.
+- **Command palette.** `Ctrl+Shift+P` opens a search box over actions and
+  settings.
+
+### Study and sharing tools
+
+- **Highlights and notes** in four colours and three styles (highlight,
+  underline, squiggly), with a marks list, search and export.
+- **Flashcards and vocabulary** with review boxes (Again / Hard / Good),
+  due dates, master lists, bulk actions and a study overlay.
+- **Dictionary lookup** with auto-save to Vocabulary and the sentence where
+  the word was found; Wiktionary and Wikipedia cards; your own `%WORD%` web
+  searches.
+- **Quotes — “Best things said”.** Save quotes from the book, keep a master
+  list across books, generate quote cards with a QR link, and export.
+- **Summary notebook.** One summary per chapter plus a whole-book summary.
+- **Export.** Markdown, HTML, Text, EPUB, Obsidian, Joplin, Notion, CSV and
+  Anki-ready word lists; one-zip backup and restore of your own data.
+
+### Offline, privacy and extras
+
+- **Offline reading** of opened chapters through the service worker and
+  IndexedDB, and an installable PWA with an update prompt.
+- **Moon+ Reader** import of highlights and bookmarks, and optional sync of
+  the reading place and folds.
+- **HTTPS** with a self-made certificate (`--https`).
+- **No database of its own.** State is plain JSON in the `calibre-crawler`
+  folder and in browser storage. Nothing is sent to a third party except the
+  dictionary, Wikipedia/Wiktionary, translation and TTS requests you ask for.
+
+## Requirements
+
+- **Python 3** — the app uses only the Python standard library.
+- A modern Chromium-based browser (Chrome, Edge or Brave).
+- An optional Calibre library. You can also open single book files from disk.
+- Optional for server read aloud: `pip install edge-tts piper-tts` (or run
+  `install-tts.bat` on Windows).
 
 ## Quick start
 
@@ -11,39 +157,95 @@ cd calibre-crawler
 python server.py
 ```
 
-Open the URL the server prints (normally `http://127.0.0.1:8765`). Add your
-Calibre library folders in library settings and press **Rescan**.
+Open `http://127.0.0.1:8765`. Add your Calibre library folders in library
+settings and press **Rescan**.
 
-On Windows, `CC.bat` runs the same server. On Linux, use `./run.sh`.
-Use `--https` for a local self-made certificate.
+- On Windows, `CC.bat` starts the same server. On Linux, use `./run.sh`.
+- Change the port with `--port 8766` or in `config.json`.
+- Use `--https` for a local self-made certificate.
 
-## What it does
+## Project structure
 
-- Faceted search across title, author, series, tags, publisher, language,
-  format and dates, with saved searches and recent queries.
-- Library views (List, Covers, Mosaic), Reading list, unread marks, shelves,
-  library review, statistics and an update check.
-- Reader with page layout, themes, texture backgrounds, eye protection,
-  page turns, focus mode, auto-scroll, auto page turn and a speed reader.
-- Highlights in four colours and three styles (highlight, underline,
-  squiggly), notes, bookmarks (folds), footnote popups, keyword search
-  inside a book, and read aloud with a sleep timer.
-- Study tools: flashcards and vocabulary with review boxes and master
-  lists, quotes collection, summary notebook, dictionary and translation,
-  and export to Markdown, HTML, Text, EPUB, Obsidian, Joplin and Notion.
-- Bilingual sentence-by-sentence translation, reading ruler, dialogue
-  highlighting and custom CSS per book.
-- Offline reading of opened chapters (PWA), Moon+ Reader import and sync,
-  and a one-zip export/import of your data.
+| Path | Role |
+|------|------|
+| `server.py` | HTTP server (standard library), routes, library, reader and study APIs |
+| `reader.py` | EPUB/MOBI/AZW3/PDF extraction, chapter model, reader state, exports, Moon+ sync |
+| `tts_reader.py` | Server read aloud engines (Edge, Piper, Kokoro) |
+| `index.html` | Library page |
+| `reader.html` | Reader shell, styles and the in-app Help overlay |
+| `js/reader-main.js` | Reader logic: layout, marks, study tools, read aloud, translation, footnotes, palette |
+| `js/english-frequency.js` | Word-frequency list for the speed reader |
+| `notebook.html` | Standalone summary notebook view |
+| `sw.js` | Service worker and offline cache (`CACHE` name) |
+| `vendor/` | Bundled libraries: PDF.js, quote-card maker, QR generator, fonts (about 6 MB) |
+| `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js` |
+| `Documentation/` | Overview, user guide, build log, checklist, backlog, screenshots |
+
+## How it is built
+
+- **No build step.** The front end is plain HTML, CSS and JavaScript. The
+  reader logic is one script, `js/reader-main.js`.
+- **Python standard library only** on the server. No pip packages are needed
+  to run the app.
+- **Cache-first PWA.** `sw.js` keeps the app shell and every new asset in the
+  browser cache; the `CACHE` name is bumped on every HTML, JS or CSS change.
+- **Plain JSON files** hold state (`user/reader-state.json`, `unread.json`,
+  `status.json`, `shelves.json`, `searches.json`). Calibre's database is
+  opened read-only.
+- **Small vendored libraries** (MIT or similar): PDF.js, the quote-card maker
+  and qrcode-generator, and the reading fonts.
+
+Code size today: about 5,500 lines in `server.py`, 4,400 in `reader.py`,
+4,500 in `index.html`, 3,800 in `reader.html` and 14,300 in
+`js/reader-main.js`.
+
+## Contributing
+
+Contributions are welcome — small fixes, new study tools, more formats and
+better accessibility.
+
+1. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, coding rules and the
+   checks every change runs.
+2. Look at [Documentation/PENDING_FEATURES.md](Documentation/PENDING_FEATURES.md)
+   for agreed work, sorted by cost. Items 62–72 are good medium and large
+   projects: reading statistics upgrade, proofread replacement rules, FB2/TXT/CBZ
+   support, vertical CJK text, offline TTS audio and more.
+3. Keep changes focused. Back up the files you edit into `backups/`, bump
+   `CACHE` in `sw.js`, and update the docs: `BUILD_LOG.md`, `CHECKLIST.md`,
+   `PENDING_FEATURES.md`, `OVERVIEW.md` and `USER_GUIDE.md` (rebuild the HTML
+   with pandoc).
+4. Run the checks:
+
+   ```bash
+   node --check js/reader-main.js
+   node --check sw.js
+   python -m py_compile reader.py server.py
+   python tools/check_help.py
+   python tools/check_contrast.py
+   ```
+
+5. Open a pull request that says what changed and what you tested. Do not
+   commit local state (`user/`, `backups/`, `reader-state.json`,
+   `unread.json`, `status.json`, `shelves.json`, `searches.json`).
+
+Ideas that need no deep knowledge of the code: new Help text, more contrast
+checks, small missing-feature reports with a screenshot, and tests in
+`tools/`.
 
 ## Documentation
 
-- [User Guide](Documentation/USER_GUIDE.md) — how to use every feature.
-- [Overview](Documentation/OVERVIEW.md) — what the app is and how it works.
-- [Contributing](CONTRIBUTING.md) — how to work on the code.
+- [User Guide](Documentation/USER_GUIDE.md) — how to use every feature
+  ([HTML version](Documentation/USER_GUIDE.html)).
+- [Overview](Documentation/OVERVIEW.md) — what the app is and how it works
+  ([HTML version](Documentation/OVERVIEW.html)).
+- [Contributing](CONTRIBUTING.md) — setup, project map, coding and doc rules.
 - [Pending features](Documentation/PENDING_FEATURES.md) — the backlog.
-- [Build log](Documentation/BUILD_LOG.md) — change history.
+- [Build log](Documentation/BUILD_LOG.md) — change history by phase.
 
-## Credits
+## Credits and license
 
 Built by [@hitechpanchal](https://hitechpanchal.github.io/Profile/).
+
+Released under the [MIT License](LICENSE). Bundled third-party libraries keep
+their own licenses: see `vendor/pdfjs/LICENSE`, `vendor/reader-fonts/NOTICE.txt`
+and the license headers in `vendor/quotecard/` (qrcode-generator is MIT).

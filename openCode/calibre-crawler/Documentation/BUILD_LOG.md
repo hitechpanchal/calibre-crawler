@@ -3445,3 +3445,10 @@ combination nor a fixed key`; restoring it passes.
 - Checks: `/api/search?q=potetr` gave 92 books with `fuzzy: true, corrected: "potter"` (same 92 as the exact `potter` search); `manifstation` -> `manifestation` (36 either way); `programmng` -> `programming`; `zzzzqqqq` stayed at 0 with no correction. Browser check in the library: searching `potetr` showed `92 books · 147.1 ms · no exact match, showing “potter”`; clearing the box returned to 16,928 books.
 - Docs: `PENDING_FEATURES.md` row 65 done; `OVERVIEW.md` / `OVERVIEW.html` and `USER_GUIDE.md` / `USER_GUIDE.html` updated.
 - Checks passed: `python -m py_compile server.py`, pandoc rebuilds.
+
+## Phase 215 - README for GitHub and screenshots (2026-12-23)
+- Backed up `README.md` and the docs to `backups/pre-readme-20261223-154044/`.
+- The reader asked for a proper `README.md` for GitHub (the app is much more than a search front-end now) and real screenshots to attract forks.
+- New `README.md`: headline and intro, hero image, contents list, five screenshot sections with captions (Library, Reader, Dictionary lookup, Command palette, Quote card maker), grouped feature list (Library, Reader, Study and sharing tools, Offline/privacy/extras), requirements, quick start, project structure table, "How it is built" (no build step, Python standard library, cache-first PWA, JSON state, vendored libraries, code size), Contributing steps with good first areas, Documentation links, credits and MIT license with vendor license pointers.
+- New screenshots in `Documentation/screenshots/git/`, all 1440 x 900 PNG from a clean headless Chrome (no panel badge, fresh profile, real app data): `library.png` (list, filters, Continue reading, details with Status), `reader.png` (paged EPUB with Contents), `lookup.png` (dictionary popup with Wiktionary and Wikipedia cards), `palette.png` (command palette), `quote-card.png` (quote card maker, Wide 16:9, QR on the card). The test lookup word was deleted from reader state afterwards.
+- Checks: all five images opened and reviewed; image paths in the README match the files; git status shows only README, the docs and the new screenshot folder.
