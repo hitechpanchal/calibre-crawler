@@ -138,3 +138,5 @@
 2026-12-23 17:45 - Top-toolbar icons follow the theme (Phase 220): quote-card and speed-read fills changed from #FFD700 / #B40101 to currentColor, so all top-toolbar icons use --head-text. Cache is cc-shell-v297. Backed up to backups/pre-iconcolor-20261223-174500/.
 
 - 2026-12-23: Phase 221 - Zettelkasten notes. Added atomic notes across books (id, title, body, tags, links, backlinks, source), side-panel tab, add/edit/delete, export to Markdown/JSON/CSV. Cache at cc-shell-v298. Backed up to backups/pre-zettel-20261223-190049/.
+
+- 2026-12-23: Phase 222 - Zettelkasten as a slide panel. Moved the note box out of the side panel into a right-hand slide-in panel opened by a new top-toolbar icon; it no longer changes the book layout. Close button and Escape close it. Cache at cc-shell-v299. Backed up to backups/pre-zettelslide-20261223-195502/.

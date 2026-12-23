@@ -3508,3 +3508,15 @@ combination nor a fixed key`; restoring it passes.
   Markdown, JSON and CSV.
 - `sw.js`: cache `cc-shell-v297` -> `cc-shell-v298`.
 - Backed up to `backups/pre-zettel-20261223-190049/`.
+
+## Phase 222 - Zettelkasten as slide panel (2026-12-23)
+
+- Moved the Zettelkasten note box out of the reader side panel. It is now a
+  slide-in panel on the right that opens on demand and does not change the
+  book layout.
+- Trigger: a new icon button in the reader top toolbar (Zettelkasten). The
+  panel has a close button, a + Zettel button, the list of zettels, and the
+  export row (Markdown, JSON, CSV). Escape closes it.
+- Removed the old "Zettelkasten" side-panel tab and pane.
+- `sw.js`: cache `cc-shell-v298` -> `cc-shell-v299`.
+- Backed up to `backups/pre-zettelslide-20261223-195502/`.
