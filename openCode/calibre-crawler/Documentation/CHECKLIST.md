@@ -1381,7 +1381,7 @@ Last checked: 2026-12-01.
 
 | Asked for | Status | Where |
 |-----------|--------|-------|
-| Top buttons match menu bar colour | done | `reader.html` `.htools button` |
+| Top buttons match menu bar colour | done | `reader.html` `.htools button`; top-toolbar icons now use `currentColor` so they follow the theme (`#FFD700` and `#B40101` fills replaced) |
 | Stroke in text colour | done | border uses `--head-text` |
 | Cache | done | `sw.js` is at `cc-shell-v244` |
 

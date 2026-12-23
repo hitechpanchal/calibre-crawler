@@ -3486,3 +3486,10 @@ combination nor a fixed key`; restoring it passes.
 - `sw.js`: cache `cc-shell-v295` -> `cc-shell-v296`.
 - Docs: `USER_GUIDE.md` + `.html`, `CHECKLIST.md`, both `done by Beam.md`.
 - Checks: `node --check js/reader-main.js`; `pandoc` rebuild of `USER_GUIDE.html`.
+
+## Phase 220 - Top-toolbar icons follow the theme (2026-12-23)
+- Backed up `reader.html` to `backups/pre-iconcolor-20261223-174500/`.
+- `reader.html`: the quote-card and speed-read icons used fixed fills (`#FFD700`, `#B40101`); both are now `currentColor`, so every icon in the top toolbar follows `--head-text` and stays visible on any theme.
+- `sw.js`: cache `cc-shell-v296` -> `cc-shell-v297`.
+- Docs: `CHECKLIST.md`, both `done by Beam.md`.
+- Checks: visual change only; no code syntax to check.
