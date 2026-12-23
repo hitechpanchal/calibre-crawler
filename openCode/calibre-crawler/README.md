@@ -178,7 +178,7 @@ settings and press **Rescan**.
 | `notebook.html` | Standalone summary notebook view |
 | `sw.js` | Service worker and offline cache (`CACHE` name) |
 | `vendor/` | Bundled libraries: PDF.js, quote-card maker, QR generator, fonts (about 6 MB) |
-| `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js` |
+| `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js`; `shoot_readme.cjs` refreshes the README screenshots |
 | `Documentation/` | Overview, user guide, build log, checklist, backlog, screenshots |
 
 ## How it is built
@@ -227,6 +227,22 @@ better accessibility.
 5. Open a pull request that says what changed and what you tested. Do not
    commit local state (`user/`, `backups/`, `reader-state.json`,
    `unread.json`, `status.json`, `shelves.json`, `searches.json`).
+
+### Refresh the README screenshots
+
+After a UI change, start the app and run:
+
+```bash
+node tools/shoot_readme.cjs
+```
+
+The script starts Chrome, Edge, Brave or Chromium headless with a throwaway
+profile, picks a book from your library and writes the five PNGs into
+`Documentation/screenshots/git/` (`library.png`, `reader.png`, `lookup.png`,
+`palette.png`, `quote-card.png`). It does not change your settings or reader
+state. It needs Node 22 or newer and internet for the Wiktionary/Wikipedia
+cards (or a warm server cache). Options: `--url`, `--chrome <path>`,
+`--out <dir>`.
 
 Ideas that need no deep knowledge of the code: new Help text, more contrast
 checks, small missing-feature reports with a screenshot, and tests in

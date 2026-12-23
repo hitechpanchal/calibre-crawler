@@ -32,7 +32,7 @@ For Read aloud on the server, run `install-tts.bat` (Windows) or
 | `js/english-frequency.js` | Bundled word-frequency list for the speed reader |
 | `notebook.html` | Standalone summary notebook view |
 | `sw.js` | Service worker and offline cache (`CACHE` name) |
-| `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js`, backups |
+| `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js`, backups; `shoot_readme.cjs` refreshes the README screenshots in `Documentation/screenshots/git/` |
 | `Documentation/` | Overview, user guide, build log, checklist, backlog |
 
 ## Before you change code
@@ -77,7 +77,9 @@ pandoc Documentation/OVERVIEW.md -s -o Documentation/OVERVIEW.html
 pandoc Documentation/USER_GUIDE.md -s -o Documentation/USER_GUIDE.html
 ```
 
-After a UI change, update the page in the browser. Reload the service worker
+After a UI change, refresh the README screenshots with `node tools/shoot_readme.cjs`
+(headless Chrome; needs Node 22+ and the server running), then update the page in
+the browser. Reload the service worker
 when needed: run `reg.update()` in the browser console, send
 `{type: "SKIP_WAITING"}` to the waiting worker, then reload the page. Check
 that only the new cache name remains in `caches.keys()`.

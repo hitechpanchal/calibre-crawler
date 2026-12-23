@@ -1859,3 +1859,13 @@ Last checked: 2026-12-01.
 | Real screenshots for the repo | done | `Documentation/screenshots/git/` - `library.png`, `reader.png`, `lookup.png`, `palette.png`, `quote-card.png` (1440 x 900, headless Chrome, fresh profile) |
 | Backup before changes | done | `backups/pre-readme-20261223-154044/` |
 | Checks | passed | images reviewed, README image paths checked, git status clean apart from the docs |
+
+## Batch 202 - Screenshot script for the README (Phase 216)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Small script in `tools/` that regenerates the README screenshots with headless Chrome | done | `tools/shoot_readme.cjs` (Node 22+, no packages; Chrome/Edge/Brave/Chromium headless on a temp profile; writes the five PNGs to `Documentation/screenshots/git/`; options `--url`, `--chrome`, `--out`) |
+| Screenshots refresh after UI changes | done | script ran three times; final run refreshed all five at 1440 x 900, reader shot shows prose with Contents, lookup cards and QR present; reader state unchanged |
+| Docs for the script | done | `README.md` (structure row + "Refresh the README screenshots"), `CONTRIBUTING.md`, `BUILD_LOG.md`, `CHECKLIST.md`, both `done by Beam.md` |
+| Backup before changes | done | `backups/pre-shotscript-20261223-155506/` |
+| Checks | passed | `node --check tools/shoot_readme.cjs`, three script runs, image sizes and two spot-checked views |

@@ -128,3 +128,5 @@
 2026-12-23 15:25 - Library fuzzy search added (item 65, Phase 214): a query with a small typo (one or two letters, or a swapped pair) finds books by retrying with the nearest title or author word, and the count line says what was shown. Cache at cc-shell-v294.
 
 2026-12-23 15:45 - GitHub README rewritten (Phase 215): shows the full library, reader, study, read-aloud and offline feature set, with five new screenshots in Documentation/screenshots/git (library, reader, dictionary cards, command palette, quote card maker), project structure and contributing steps. No cache change.
+
+2026-12-23 15:58 - tools/shoot_readme.cjs added (Phase 216): regenerates the five README screenshots in Documentation/screenshots/git with headless Chrome/Edge on a throwaway profile (Node 22+, no packages; --url, --chrome, --out). README and CONTRIBUTING describe it. Screenshots refreshed. No cache change.
