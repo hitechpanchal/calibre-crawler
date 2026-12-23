@@ -1543,6 +1543,28 @@
     border-color:var(--btn-line);font-weight:600}
   .sheet .acts button.primary:hover{background:var(--btn-hover)}
 
+  /* Zettelkasten dialog: theme colors, elegant smaller type. */
+  #zetteldlg .sheet{width:400px;max-width:92vw;padding:14px 16px;
+    font-family:var(--ui);border:1px solid var(--line);box-shadow:var(--shadow)}
+  #zetteldlg .sheet h3{font:600 14px var(--serif);color:var(--text);margin:0 0 2px}
+  #zetteldlg .sheet .sub{font:400 11px var(--ui);color:var(--muted);margin:0 0 8px;
+    max-height:60px;overflow:auto;border-left:2px solid var(--accent-line);
+    padding-left:8px;font-family:var(--serif)}
+  #zetteldlg .qlabel{display:block;margin:8px 0 3px;font:600 11px var(--ui);
+    color:var(--muted);letter-spacing:.02em}
+  #zetteldlg .qinput,#zetteldlg textarea{width:100%;padding:7px 9px;border-radius:8px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font:12px var(--ui);outline:none;box-sizing:border-box}
+  #zetteldlg .qinput:focus,#zetteldlg textarea:focus{
+    border-color:var(--accent-line);box-shadow:0 0 0 2px var(--accent-soft)}
+  #zetteldlg textarea{min-height:72px;resize:vertical;line-height:1.45}
+  #zetteldlg .sheet .acts{margin-top:10px;gap:6px}
+  #zetteldlg .sheet .acts button{padding:6px 12px;border-radius:8px;
+    font:500 12px var(--ui)}
+
+  /* Rail icon for Zettelkasten: a calm serif Z. */
+  .zrail{font:600 15px var(--serif);color:var(--text);line-height:1}
+
   /* ---- Help overlay ---- */
   #helpmodal .sheet{width:min(920px,95vw);max-height:88vh;overflow:auto;padding:0}
   .help-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;
@@ -2379,16 +2401,6 @@
         <div id="findlist" class="fpresults"></div>
       </div>
     </div>
-    <div id="zettelwrap">
-      <button id="zettelbtn" class="ibtn" title="Zettelkasten notes (atomic notes)"
-              aria-label="Zettelkasten notes" aria-expanded="false">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <rect x="4" y="4" width="16" height="16" rx="2"/>
-          <path d="M8 9h8M8 12h8M8 15h5"/>
-        </svg>
-        <span id="zettelcount"></span>
-      </button>
-    </div>
     <div id="textset">
       <button id="textbtn" class="ibtn" title="Text settings"
               aria-label="Text settings" aria-expanded="false"><span class="ti">T</span></button>
@@ -2735,6 +2747,10 @@
         </svg>
         <span id="quotecount"></span>
       </button>
+      <button data-tab="zettel" data-label="Zettelkasten" title="Zettelkasten notes" aria-label="Zettelkasten">
+        <span class="zrail">Z</span>
+        <span id="zettelcount"></span>
+      </button>
     </div>
     <div class="sidecol">
     <div class="sidebody">
@@ -2856,6 +2872,17 @@
             <a data-masterquote="quotes-html" download title="The master quotes as one HTML page">HTML</a>
             <a data-masterquote="quotes-epub" download title="The master quotes as an EPUB">EPUB</a>
           </div>
+        </div>
+      </div>
+      <div class="pane" id="zettelspane" hidden>
+        <div class="sidehead"><span>Zettelkasten</span>
+          <button id="newzettel" title="Add a zettel">+ Zettel</button></div>
+        <div id="zettellist"></div>
+        <div class="sidehead"><span>Export zettels</span></div>
+        <div class="exportrow">
+          <a data-zettels="md" download title="Zettels as Markdown">Markdown</a>
+          <a data-zettels="json" download title="Zettels as JSON">JSON</a>
+          <a data-zettels="csv" download title="Zettels as CSV">CSV</a>
         </div>
       </div>
       <div class="pane" id="markspane" hidden>
@@ -3093,20 +3120,6 @@
       <button id="zcancel">Cancel</button>
       <button id="zsave" class="primary">Save zettel</button>
     </div>
-  </div>
-</div>
-<div id="zetteldrawer" role="dialog" aria-label="Zettelkasten notes" aria-modal="false">
-  <div class="zdhead">
-    <b>Zettelkasten</b>
-    <button id="newzettel" title="Add a zettel">+ Zettel</button>
-    <button id="zdrawerclose" title="Close">×</button>
-  </div>
-  <div id="zettellist" class="zdbody"></div>
-  <div class="zdfoot">
-    <span>Export:</span>
-    <a data-zettels="md" download title="Zettels as Markdown">Markdown</a>
-    <a data-zettels="json" download title="Zettels as JSON">JSON</a>
-    <a data-zettels="csv" download title="Zettels as CSV">CSV</a>
   </div>
 </div>
 <div id="pdfsnapoverlay" hidden aria-hidden="true">

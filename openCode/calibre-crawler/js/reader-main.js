@@ -7478,6 +7478,8 @@
       $("vocabpane").hidden = tab.dataset.tab !== "vocab";
       $("summarypane").hidden = tab.dataset.tab !== "summary";
       $("quotespane").hidden = tab.dataset.tab !== "quotes";
+      $("zettelspane").hidden = tab.dataset.tab !== "zettel";
+      if (tab.dataset.tab === "zettel") refreshZettels();
       placeTabMark();
       return;
     }
@@ -14428,18 +14430,6 @@
   if ($("addallmaster")) $("addallmaster").onclick = copyAllToMaster;
   if ($("newquote")) $("newquote").onclick = () => openQuoteDialog(null);
   if ($("newzettel")) $("newzettel").onclick = () => openZettelDialog(null);
-  if ($("zettelbtn")) $("zettelbtn").onclick = openZettelDrawer;
-  if ($("zdrawerclose")) $("zdrawerclose").onclick = closeZettelDrawer;
-  const _zd = $("zetteldrawer");
-  if (_zd) _zd.addEventListener("click", (e) => {
-    if (e.target === _zd) closeZettelDrawer();
-  });
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape") {
-      const d = $("zetteldrawer");
-      if (d && d.classList.contains("on")) { e.preventDefault(); closeZettelDrawer(); }
-    }
-  });
   refreshZettels();
   (function wireZettelDialog() {
     const dlg = $("zetteldlg");
