@@ -3698,6 +3698,28 @@
 </div>
 
 <style id="einkcss">
+  /* Command palette (item 64): Ctrl+Shift+P, search every action and setting. */
+  #cmdpal{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.42);
+    display:flex;align-items:flex-start;justify-content:center;padding:12vh 16px 16px}
+  #cmdpal[hidden]{display:none}
+  #cmdpal .cmdbox{width:min(580px,100%);background:var(--panel);color:var(--text);
+    border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);
+    overflow:hidden;display:flex;flex-direction:column}
+  #cmdq{width:100%;box-sizing:border-box;border:0;border-bottom:1px solid var(--line);
+    background:var(--panel);color:var(--text);padding:12px 14px;
+    font:14px var(--ui);outline:none}
+  #cmdlist{max-height:46vh;overflow:auto;padding:6px}
+  .cmditem{display:flex;align-items:baseline;gap:8px;padding:7px 10px;
+    border-radius:8px;cursor:pointer;font-size:13px}
+  .cmditem .cg{font-size:10px;letter-spacing:.05em;text-transform:uppercase;
+    color:var(--muted);flex:none;width:66px}
+  .cmditem .cl{flex:1}
+  .cmditem .ch{font-size:11px;color:var(--muted);flex:none;max-width:45%;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cmditem.sel{background:var(--hover);outline:1px solid var(--accent-line)}
+  .cmdempty{padding:14px;color:var(--muted);font-size:12.5px}
+  .cmdfoot{padding:6px 12px;border-top:1px solid var(--line);
+    font-size:11px;color:var(--muted)}
   /* E-ink mode (item 59): one switch = no motion, no shadows, black on white. */
   html[data-eink="1"]{
     --bg:#FFFFFF!important;--panel:#FFFFFF!important;--panel2:#FFFFFF!important;

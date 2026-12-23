@@ -433,6 +433,16 @@ The profile button in the reader header saves the current settings as a named
 profile. Apply or delete profiles from the same panel. Each book keeps its
 own look; a new book starts from your last look.
 
+### Command palette
+
+Press `Ctrl + Shift + P` (or `Cmd + Shift + P` on a Mac) to open a search box
+over every action and setting. Type to filter: for example `marks`,
+`read aloud`, `theme`, `e-ink` or `bigger`. Use `↑` / `↓` to move, `Enter` to
+run and `Esc` or a click outside to close. The list covers side panel tabs,
+settings panels, Find in book, Read aloud, Auto-scroll, Focus mode, Help, and
+switches for page theme, E-ink mode, dialogue highlighting, reading ruler,
+auto-save of looked-up words and text size.
+
 ### Keyboard settings
 
 Open **☰ → Keyboard** to change a shortcut. Click **+** beside an action and
@@ -477,7 +487,8 @@ reader shows a note when a sync is done.
 | Layout, columns, progress display | Top bar **Page layout** |
 | Font, theme, page colour, background | Top bar theme buttons |
 | Screen brightness and blue light | Top bar **Sun** |
-| Themes, profiles, keyboard | Reader header | 
+| Themes, profiles, keyboard | Reader header |
+| Command palette (every action and setting) | `Ctrl + Shift + P` |
 | Footnote popup | Click a footnote link in the page |
 | Read aloud, sleep timer, jump keys | Top bar **Speaker** |
 | Speed reader | Top bar **▶▶** |
@@ -507,6 +518,7 @@ reader shows a note when a sync is done.
 | `F` | Focus mode |
 | `Esc` | Close panels and popups, stop auto-read or read aloud |
 | `?` | Help overlay |
+| `Ctrl + Shift + P` | Open or close the command palette |
 | `Shift + =` / `Shift + -` | Bigger / smaller text |
 | `Shift + D` | Dark / light reading theme |
 

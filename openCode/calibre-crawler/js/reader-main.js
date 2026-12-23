@@ -13720,6 +13720,175 @@
     paintBorderSet();
   }
 
+  /* ============================== command palette (item 64) ======= */
+  // Ctrl+Shift+P opens a search box over every action and setting the reader
+  // has. Actions reuse the same buttons and functions as the panels, so the
+  // palette can never drift away from what the toolbar does.
+  let cmdPal = null, cmdItems = [], cmdSel = 0;
+  function cmdClick(id) {
+    const el = $(id);
+    if (el) el.click();
+  }
+  function cmdTab(name) {
+    const b = document.querySelector('[data-tab="' + name + '"]');
+    if (typeof setSide === "function") setSide(true);
+    if (b) b.click();
+  }
+  function cmdSet(key, value) {
+    const p = prefs();
+    p[key] = value;
+    savePrefs(p);
+    applyPrefs();
+  }
+  function cmdList() {
+    const p = prefs();
+    const out = [];
+    const add = (group, label, hint, run) => out.push({ group, label, hint, run });
+    add("Panel", "Contents", "Chapters and sections", () => cmdTab("toc"));
+    add("Panel", "Search results", "Find in this book", () => cmdTab("search"));
+    add("Panel", "Marks and notes", "Highlights and notes", () => cmdTab("marks"));
+    add("Panel", "Folds", "Bookmark folds", () => cmdTab("folds"));
+    add("Panel", "Flashcards", "Cards for this book", () => cmdTab("cards"));
+    add("Panel", "Vocabulary", "This book's words", () => cmdTab("vocab"));
+    add("Panel", "Quotes", "Best things said", () => cmdTab("quotes"));
+    add("Panel", "Summary notebook", "Chapter and book summaries", () => cmdTab("summary"));
+    add("Settings", "Text settings", "Font, size, spacing, ruler, dialogue", () => cmdClick("textbtn"));
+    add("Settings", "Page layout settings", "Layout, columns, width, alignment", () => cmdClick("pagebtn"));
+    add("Settings", "Reading settings", "Motion, speed reading, keyboard", () => cmdClick("setbtn"));
+    add("Settings", "Theme", "Feel, page colours, reader themes", () => cmdClick("themebtn"));
+    add("Settings", "Profiles", "Saved bundles of reading settings", () => cmdClick("profilebtn"));
+    add("Tools", "Find in book", "Open the search panel", () => cmdClick("findbtn"));
+    add("Tools", "Read aloud", "Open the read aloud menu", () => cmdClick("listen"));
+    add("Tools", "Auto-scroll", "Start or stop auto-scroll", () => cmdClick("autobtn"));
+    add("Tools", "Focus mode", "Dim everything but the passage", () => cmdClick("focusbtn"));
+    add("Tools", "Help", "Features and keyboard shortcuts", () => cmdClick("helpbtn"));
+    const nextTheme = { light: "sepia", sepia: "dark", dark: "light" }[
+      ["light", "sepia", "dark"].includes(p.theme) ? p.theme : "light"];
+    add("Setting", "Page theme: " + nextTheme, "Switch light, sepia or dark", () => {
+      cmdSet("theme", nextTheme);
+      toast("Page theme: " + nextTheme);
+    });
+    add("Setting", p.eink === true ? "Turn off E-ink mode" : "Turn on E-ink mode",
+      "No motion, black ink on white paper", () => {
+        const on = !(prefs().eink === true);
+        cmdSet("eink", on);
+        toast(on ? "E-ink mode on" : "E-ink mode off");
+      });
+    add("Setting", p.dialogue ? "Turn off dialogue highlighting" : "Turn on dialogue highlighting",
+      "Quoted speech and italics", () => {
+        const on = !prefs().dialogue;
+        cmdSet("dialogue", on);
+        toast(on ? "Dialogue highlighting on" : "Dialogue highlighting off");
+      });
+    add("Setting", p.ruler ? "Turn off reading ruler" : "Turn on reading ruler",
+      "A clear band follows the pointer", () => {
+        const on = !prefs().ruler;
+        cmdSet("ruler", on);
+        toast(on ? "Reading ruler on" : "Reading ruler off");
+      });
+    add("Setting", p.autoSaveVocab === false
+      ? "Turn on auto-save looked-up words" : "Turn off auto-save looked-up words",
+      "Save each lookup to Vocabulary with its sentence", () => {
+        const on = prefs().autoSaveVocab === false;
+        cmdSet("autoSaveVocab", on);
+        toast(on ? "Looked-up words will be saved" : "Looked-up words will not be saved");
+      });
+    const size = Math.min(32, Math.max(14, Number(p.size) || 19));
+    add("Setting", "Bigger text", "Size " + size + " → " + Math.min(32, size + 1),
+      () => { cmdSet("size", Math.min(32, size + 1)); toast("Text size: " + Math.min(32, size + 1)); });
+    add("Setting", "Smaller text", "Size " + size + " → " + Math.max(14, size - 1),
+      () => { cmdSet("size", Math.max(14, size - 1)); toast("Text size: " + Math.max(14, size - 1)); });
+    return out;
+  }
+  function cmdBuild() {
+    if (cmdPal) return;
+    cmdPal = document.createElement("div");
+    cmdPal.id = "cmdpal";
+    cmdPal.hidden = true;
+    cmdPal.innerHTML = '<div class="cmdbox" role="dialog" aria-modal="true" aria-label="Command palette">' +
+      '<input id="cmdq" type="text" placeholder="Type a command or setting…" autocomplete="off" spellcheck="false" aria-label="Search commands">' +
+      '<div id="cmdlist" role="listbox" aria-label="Commands"></div>' +
+      '<div class="cmdfoot">↑ ↓ move · Enter run · Esc close</div></div>';
+    document.body.appendChild(cmdPal);
+    cmdPal.addEventListener("mousedown", (e) => { if (e.target === cmdPal) cmdClose(); });
+    const inp = $("cmdq");
+    inp.addEventListener("input", () => cmdRender(inp.value));
+    inp.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") { e.preventDefault(); cmdMove(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); cmdMove(-1); }
+      else if (e.key === "PageDown") { e.preventDefault(); cmdMove(6); }
+      else if (e.key === "PageUp") { e.preventDefault(); cmdMove(-6); }
+      else if (e.key === "Enter") { e.preventDefault(); cmdRun(cmdSel); }
+      else if (e.key === "Escape") { e.preventDefault(); cmdClose(); }
+    });
+    $("cmdlist").addEventListener("mousedown", (e) => {
+      const it = e.target.closest(".cmditem");
+      if (it) { e.preventDefault(); cmdRun(Number(it.dataset.i)); }
+    });
+  }
+  function cmdRender(q) {
+    const terms = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+    cmdItems = cmdList().filter((c) => terms.every((t) =>
+      (c.group + " " + c.label + " " + c.hint).toLowerCase().includes(t))).slice(0, 40);
+    cmdSel = 0;
+    const list = $("cmdlist");
+    if (!list) return;
+    if (!cmdItems.length) {
+      list.innerHTML = '<div class="cmdempty">No command matches.</div>';
+      return;
+    }
+    list.innerHTML = cmdItems.map((c, i) =>
+      '<div class="cmditem' + (i === cmdSel ? " sel" : "") + '" data-i="' + i +
+      '" role="option" aria-selected="' + (i === cmdSel ? "true" : "false") + '">' +
+      '<span class="cg">' + esc(c.group) + '</span>' +
+      '<span class="cl">' + esc(c.label) + '</span>' +
+      '<span class="ch">' + esc(c.hint || "") + '</span></div>').join("");
+  }
+  function cmdMove(d) {
+    if (!cmdItems.length) return;
+    cmdSel = (cmdSel + d + cmdItems.length) % cmdItems.length;
+    const list = $("cmdlist");
+    if (!list) return;
+    list.querySelectorAll(".cmditem").forEach((el, i) => {
+      el.classList.toggle("sel", i === cmdSel);
+      el.setAttribute("aria-selected", i === cmdSel ? "true" : "false");
+    });
+    const cur = list.querySelector(".cmditem.sel");
+    if (cur) cur.scrollIntoView({ block: "nearest" });
+  }
+  function cmdRun(i) {
+    const c = cmdItems[i];
+    if (!c) return;
+    cmdClose();
+    setTimeout(() => { try { c.run(); } catch (e) { /* a missing control is not fatal */ } }, 0);
+  }
+  function cmdClose() {
+    if (cmdPal) cmdPal.hidden = true;
+    cmdItems = [];
+  }
+  function cmdOpen() {
+    cmdBuild();
+    cmdPal.hidden = false;
+    const inp = $("cmdq");
+    inp.value = "";
+    cmdRender("");
+    inp.focus();
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey) return;
+    const key = String(e.key || "").toLowerCase();
+    if (key === "p" && (e.ctrlKey || e.metaKey) && e.shiftKey) {
+      e.preventDefault();
+      if (cmdPal && !cmdPal.hidden) cmdClose(); else cmdOpen();
+      return;
+    }
+    if (key === "escape" && cmdPal && !cmdPal.hidden) {
+      e.preventDefault();
+      e.stopPropagation();
+      cmdClose();
+    }
+  }, true);
+
   /* ============================== spritz ========================== */
   let spritzWords = [], spritzIdx = 0, spritzTimer = null, spritzPlaying = false;
   let spritzShown = 0;   // index of the word on screen; spritzIdx is the next one

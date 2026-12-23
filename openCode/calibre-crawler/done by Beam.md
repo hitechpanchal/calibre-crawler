@@ -122,3 +122,5 @@
 2026-12-23 14:05 - Footnote popup added (Readest item 55, Phase 211): a footnote link opens its note in a small popup at the link, also for notes in another chapter; Esc, × or a click outside closes it. Docs: new USER_GUIDE.md / .html, README.md and CONTRIBUTING.md. Cache at cc-shell-v289.
 
 2026-12-23 14:50 - Fourth Readest batch (Phase 212): looked-up words are saved to Vocabulary with the sentence where they were found, with an Auto-save switch and a web-searches box in settings (item 57); the lookup popup shows Wiktionary and Wikipedia cards and the added %WORD% web searches (item 58); E-ink mode switch turns off motion and paints black on white (item 59); quote cards get a QR link and a Wide 16:9 shape, with 1:1 and 4:5 labels (item 60); reading status Reading / Complete / Abandoned in the book details, saved in status.json (item 61). Cache at cc-shell-v292.
+
+2026-12-23 15:15 - Command palette added (item 64, Phase 213): Ctrl+Shift+P opens a search box for 25 actions and settings - panel tabs, settings panels, tools and toggles (page theme, E-ink mode, dialogue, ruler, auto-save, text size); arrows move, Enter runs, Esc closes. Cache at cc-shell-v293.

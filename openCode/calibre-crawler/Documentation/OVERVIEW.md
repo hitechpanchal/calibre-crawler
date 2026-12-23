@@ -389,6 +389,12 @@ EPUB passes its format).
   reader settings as a named bundle. Apply a saved profile to change the
   look at once, or delete a profile you no longer need. Profiles are kept
   in `crawlerProfiles` and the reader section of `/api/ui`.
+- **Command palette:** `Ctrl+Shift+P` (or `Cmd+Shift+P`) opens a search box
+  over 25 actions and settings: side panel tabs, the settings panels, Find in
+  book, Read aloud, Auto-scroll, Focus mode, Help, and switches for page theme,
+  E-ink mode, dialogue highlighting, reading ruler, auto-save of looked-up
+  words and text size. Arrows or PageUp/PageDown move, Enter runs, Esc or an
+  outside click closes it.
 - **Accessibility:** both pages have a skip link and a visible focus
   outline, toasts announce their text to screen readers, the reader
   header selects carry labels, and the reader overlays are marked as
@@ -698,6 +704,7 @@ Page Up/Down, Home and End are fixed.
 | `F` | Toggle focus mode (select text first to start from that passage) |
 | `Esc` | Close the open panel or dialog, stop auto-read or listening, or leave focus mode |
 | `?` | Open / close the Help overlay |
+| `Ctrl+Shift+P` (or `Cmd+Shift+P`) | Open / close the command palette |
 | `Shift+=` / `Shift+-` | Larger / smaller text (rebindable) |
 | `Shift+D` | Dark / light reading theme (rebindable) |
 | `Ctrl/Cmd + F` | The browser's own find, for the whole page |

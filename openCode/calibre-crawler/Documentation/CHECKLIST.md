@@ -1832,3 +1832,12 @@ Last checked: 2026-12-01.
 | Cache bump | done | `sw.js` at `cc-shell-v292`; server restarted for `server.py` |
 | Backup before changes | done | `backups/pre-dict-20261223-143108/` |
 | Checks | passed | `node --check` (reader-main, sw, cardmaker, cardengine, qrcode), `py_compile`, `check_help.py`, `check_contrast.py`, pandoc rebuilds, browser checks of all five features |
+
+## Batch 199 - Command palette (item 64, Phase 213)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| 64 Command palette | done | `#cmdpal` styles in `reader.html`; `cmdList()`, `cmdBuild()`, `cmdOpen()`, `cmdRender()`, `cmdMove()`, `cmdRun()`, `cmdClose()` and the `Ctrl/Cmd+Shift+P` listener in `js/reader-main.js`; 25 commands (panel tabs, settings panels, tools, toggles) |
+| Cache bump | done | `sw.js` at `cc-shell-v293` |
+| Backup before changes | done | `backups/pre-palette-20261223-150737/` |
+| Checks | passed | `node --check`, pandoc rebuilds, browser check of opening, filtering, running a tab and a setting toggle, and closing |
