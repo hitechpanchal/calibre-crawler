@@ -330,12 +330,8 @@ or squiggly) and its own labels. Each label has a name and a colour: Yellow,
 Green, Blue, Pink or any custom colour. Click **Save preset**. Custom presets
 are saved in `user/reading-presets.json` and appear in the preset menu in every
 book. Click **Edit** on a custom preset to change it, or **Delete** to remove
-it. You can also click **Edit** on a built-in preset (Study, Fiction, Memoir,
-Technical, Self-Help, Spiritual) to change it in place: add, rename or remove
-its categories and labels. The edit shows as "edited built-in" under **Your
-presets**. Click **Delete** on it to restore the original built-in preset.
-Standard has no categories and has no Edit button. Editing a built-in preset
-changes the label names shown on old marks that use that preset. If you
+it. Built-in presets cannot be changed; use **Copy** to start a custom
+preset from one. Standard has no categories and has no Edit button. If you
 delete a custom preset, its highlights keep their colour and words, but their
 label names disappear.
 

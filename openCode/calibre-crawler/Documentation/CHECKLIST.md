@@ -2017,3 +2017,14 @@ Last checked: 2026-12-01.
 | Browser check of preset editing | passed | edited built-in **Study** in place in `/reader` (label renamed); saved override (`study`, `override: true`) appeared as "edited built-in"; presets file restored afterwards |
 | Checks | passed | inline library script and `sw.js` `node --check`, `check_help.py`, pandoc rebuild of `OVERVIEW.html` and `USER_GUIDE.html` |
 | Browser check of Spines view | passed | 46 spines drawn in two rows on the shelf, clicked a spine selects it and opens details, reload keeps Spines; view set back to the saved Covers view afterwards; seen in a screenshot |
+
+## Batch 214 - Thought category; remove in-place edit of built-in presets (Phase 232)
+
+| Item | Status | Notes |
+|---|---|---|
+| Remove in-place edit of built-ins | done | `reader.py` override logic reverted; built-ins no longer editable; only custom presets editable/deletable |
+| Thought category | done | added to Fiction, Memoir, Self-Help presets with Holistic, Practical, Critical, Analytical, Creative, Convergent |
+| Preset editor UI | done | no Edit button on built-ins; only Copy; no "edited built-in" label; simple delete confirm |
+| Cache bump | done | `cc-shell-v310` -> `cc-shell-v311` |
+| Backup | done | `backups/pre-remove-preset-edit-20261224/` |
+| Checks | passed | `py_compile`, `node --check sw.js`, `node --check js/reader-main.js`, temp Python preset check |

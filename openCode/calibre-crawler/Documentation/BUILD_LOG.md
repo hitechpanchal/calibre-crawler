@@ -3798,3 +3798,9 @@ combination nor a fixed key`; restoring it passes.
   panel opened), reloaded and the Spines view came back; the view was then
   set back to Covers, which was the saved view before the test. Spines
   view seen in a screenshot.
+
+## Phase 232 - Thought category; remove in-place edit of built-in presets (2026-12-24)
+
+- **The change.** `reader.py`: removed the override mechanism for built-in presets (`_clean_custom_presets`, `reading_presets()`, `_preset_for()` back to their pre-Phase-230 form). Built-in presets can no longer be edited in place; only custom presets can be edited or deleted. Added a **Thought** category (labels Holistic, Practical, Critical, Analytical, Creative, Convergent) to the Fiction, Memoir and Self-Help presets. `js/reader-main.js`: preset editor no longer shows an Edit button on built-in presets (only Copy), no "edited built-in" label, and the delete confirm message is the simple one. Subtitle says built-in presets cannot be changed. `sw.js`: `cc-shell-v310` -> `cc-shell-v311`.
+- **Backups.** `backups/pre-remove-preset-edit-20261224/` (reader.py, reader-main.js).
+- **Checks.** `py_compile reader.py server.py`, `node --check sw.js`, `node --check js/reader-main.js`, and a temp Python check of `reading_presets()` (Thought present in Fiction, Memoir, Self-Help with six labels; no override entries).

@@ -13,13 +13,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
   top to bottom and a reading progress bar at the foot. Click selects,
   double-click opens; search, filters, sorting, shelf views and paging work
   as in the other views. The choice is saved with the other views.
-- **Edit built-in reading presets (Phase 230).** Built-in presets (Study,
-  Fiction, Memoir, Technical, Self-Help, Spiritual) now have an **Edit**
-  button in the preset editor. Change their categories, labels, tags, styles
-  and colours in place. The edit is saved as an override in
-  `user/reading-presets.json` and shows as "edited built-in" under **Your
-  presets**. Delete the edit to restore the original built-in preset.
-  Standard stays plain and has no Edit button.
+- **Thought category (Phase 232).** A new **Thought** category (Holistic,
+  Practical, Critical, Analytical, Creative, Convergent) is added to the
+  Fiction, Memoir and Self-Help presets. Built-in presets can no longer be
+  edited in place; only custom presets can be edited or deleted.
 - **Library stays open on launch (Phase 229).** When a book from Moon+ opens
   at start, the book opens in its own window and the main library window
   stays open. If the browser blocks the new window, the library shows a bar

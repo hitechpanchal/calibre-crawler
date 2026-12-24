@@ -131,6 +131,13 @@ READING_PRESETS = [
                                ("odd", "Odd", "yellow"),
                                ("learn", "Learn", "blue"),
                                ("favorite", "Favorite", "green"))},
+            {"id": "thought", "name": "Thought", "style": "highlight", "tag": "T",
+             "labels": _labels(("holistic", "Holistic", "yellow"),
+                               ("practical", "Practical", "green"),
+                               ("critical", "Critical", "blue"),
+                               ("analytical", "Analytical", "pink"),
+                               ("creative", "Creative", "yellow"),
+                               ("convergent", "Convergent", "green"))},
         ],
     },
     {
@@ -157,6 +164,13 @@ READING_PRESETS = [
                                ("belief", "Belief", "yellow"),
                                ("regret", "Regret", "blue"),
                                ("advice", "Advice", "pink"))},
+            {"id": "thought", "name": "Thought", "style": "highlight", "tag": "T",
+             "labels": _labels(("holistic", "Holistic", "yellow"),
+                               ("practical", "Practical", "green"),
+                               ("critical", "Critical", "blue"),
+                               ("analytical", "Analytical", "pink"),
+                               ("creative", "Creative", "yellow"),
+                               ("convergent", "Convergent", "green"))},
         ],
     },
     {
@@ -209,6 +223,13 @@ READING_PRESETS = [
                                ("rule", "Rule", "yellow"),
                                ("story", "Story", "blue"),
                                ("reflection", "Reflection", "pink"))},
+            {"id": "thought", "name": "Thought", "style": "highlight", "tag": "T",
+             "labels": _labels(("holistic", "Holistic", "yellow"),
+                               ("practical", "Practical", "green"),
+                               ("critical", "Critical", "blue"),
+                               ("analytical", "Analytical", "pink"),
+                               ("creative", "Creative", "yellow"),
+                               ("convergent", "Convergent", "green"))},
         ],
     },
     {
@@ -275,7 +296,7 @@ def _clean_label_color(value) -> str:
 def _clean_custom_presets(raw, strict: bool = False) -> list[dict]:
     """Check a list of reader-made presets and give every part a safe id."""
     out: list[dict] = []
-    used_presets: set[str] = set()
+    used_presets = set(_PRESET_IDS)
     if not isinstance(raw, list):
         if strict:
             raise Unsupported("presets must be a list")
@@ -293,7 +314,7 @@ def _clean_custom_presets(raw, strict: bool = False) -> list[dict]:
             base = "custom-" + _preset_slug(name, "preset")
             preset_id = base
             n = 2
-            while preset_id in used_presets or preset_id in _PRESET_IDS:
+            while preset_id in used_presets:
                 preset_id = f"{base}-{n}"
                 n += 1
         used_presets.add(preset_id)
@@ -360,12 +381,8 @@ def _clean_custom_presets(raw, strict: bool = False) -> list[dict]:
                 raise Unsupported(
                     f"preset \"{name}\" needs at least one category with a label")
             continue
-        entry = {"id": preset_id, "name": name, "categories": cats,
-                 "custom": True}
-        if preset_id in _PRESET_IDS:
-            # Same id as a built-in: this is the reader's edit of it.
-            entry["override"] = True
-        out.append(entry)
+        out.append({"id": preset_id, "name": name, "categories": cats,
+                    "custom": True})
     return out
 
 
@@ -421,20 +438,15 @@ def _clean_preset(value) -> str:
 
 
 def reading_presets() -> list[dict]:
-    """The built-in presets (with reader edits in place), then custom ones."""
-    customs = custom_presets()
-    overrides = {p["id"]: p for p in customs if p["id"] in _PRESET_IDS}
-    out = [copy.deepcopy(overrides.get(p["id"], p)) for p in READING_PRESETS]
-    out.extend(p for p in customs if p["id"] not in _PRESET_IDS)
-    return out
+    """The built-in presets, then the reader-made ones."""
+    return copy.deepcopy(READING_PRESETS) + custom_presets()
 
 
 def _preset_for(preset_id) -> dict | None:
     pid = _clean_preset(preset_id) or DEFAULT_PRESET
-    override = next((p for p in custom_presets() if p["id"] == pid), None)
-    if override:
-        return override
-    return _PRESETS_BY_ID.get(pid)
+    if pid in _PRESETS_BY_ID:
+        return _PRESETS_BY_ID[pid]
+    return next((p for p in custom_presets() if p["id"] == pid), None)
 
 
 def _annotation_names(ann: dict, book_preset: str = "") -> tuple[str, str]:

@@ -122,6 +122,6 @@ Custom reading preset editor:
 
 Open the main library window too when the app starts and a book opens automatically. (done - Phase 229)
 
-Edit categories and labels of built-in reading presets in place (saved as override; delete the edit to restore the original). (done - Phase 230)
+Added a Thought category (Holistic, Practical, Critical, Analytical, Creative, Convergent) to the Fiction, Memoir and Self-Help presets. (done - Phase 232)
 
 Optional Spines view in the library: books shown as spines standing on a shelf, with title, author and reading progress. (done - Phase 231)
