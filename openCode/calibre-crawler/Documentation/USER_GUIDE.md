@@ -309,8 +309,9 @@ edit the note, look the word up or remove the highlight.
 
 **Reading presets and labels.** At the top of **Marks and notes**, choose a
 **Reading preset** for this book: **Standard** (no labels), **Study**,
-**Fiction** or **Memoir** (autobiography and life stories). With Study, Fiction
-or Memoir, the selection bar gets a **Label…** menu.
+**Fiction**, **Memoir** (autobiography and life stories), **Technical**,
+**Self-Help** or **Spiritual**. With a labeled preset, the selection bar gets a
+**Label…** menu.
 Pick a label to save the highlight with its category, label and colour. A
 saved highlight shows a label badge in the list; click the highlight to open
 its popup, then pick another label, **No label**, or **Clear label** to remove

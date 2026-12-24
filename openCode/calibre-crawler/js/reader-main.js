@@ -3577,7 +3577,7 @@
     if (hint) {
       hint.textContent = p && (p.categories || []).length
         ? "Labels: " + p.categories.map((c) => c.name).join(", ") + "."
-        : "No labels in this preset. Choose Study, Fiction or Memoir to add labels.";
+        : "No labels in this preset. Choose a labeled preset in Marks and notes to add labels.";
     }
   }
   function setBookPreset(id) {
@@ -6934,7 +6934,7 @@
     const cur = presetById(currentPresetId());
     const has = !!(cur && (cur.categories || []).length);
     const title = has ? "Save this highlight with a category and label"
-      : "Choose Study, Fiction or Memoir in Marks and notes to use labels";
+      : "Choose a labeled preset in Marks and notes to use labels";
     return `<select id="sellabel" class="sellabel" aria-label="Category and label" ` +
       `title="${esc(title)}"${has ? "" : " disabled"}>` +
       `<option value="">Label…</option>` +

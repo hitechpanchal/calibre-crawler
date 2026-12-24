@@ -1943,3 +1943,16 @@ Last checked: 2026-12-01.
 | Cache and backup | done | `cc-shell-v304` -> `cc-shell-v305`; `backups/pre-reading-labels-memoir-20261224-115723/` |
 | Docs | done | README, USER_GUIDE md/html, OVERVIEW md/html, PENDING_FEATURES, BUILD_LOG, CHECKLIST, both done by Beam files |
 | Checks | passed | `py_compile`, `node --check` reader JS and sw.js, `check_help.py` (81 keys), Python preset check, server restarted, live endpoint HTTP 200 with `standard`/`study`/`fiction`/`memoir`, `sw.js` serves `cc-shell-v305` |
+
+## Batch 208 - Reading presets: Technical, Self-Help and Spiritual (Phase 226)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Technical preset | done | `technical` in `READING_PRESETS` in `reader.py`: Concept (`C`), Method (`M`), Problem (`?`), Reference (`R`); 16 labels |
+| Self-Help preset | done | `selfhelp`: Habit (`H`), Mindset (`M`), Action (`!`), Lesson (`L`); 16 labels |
+| Spiritual preset | done | `spiritual`: Teaching (`T`), Practice (`P`), Experience (`E`), Passage (`“`); 16 labels |
+| UI hints and Help | done | hints say "a labeled preset"; Help overlay lists all seven presets |
+| Old highlights | safe | existing saved presets and labels unchanged; new presets are additive |
+| Cache and backup | done | `cc-shell-v305` -> `cc-shell-v306`; `backups/pre-reading-labels-more-presets-20261224-120701/` |
+| Docs | done | README, USER_GUIDE md/html, OVERVIEW md/html, PENDING_FEATURES, BUILD_LOG, CHECKLIST, both done by Beam files |
+| Checks | passed | `py_compile`, `node --check` reader JS and sw.js, `check_help.py` (81 keys), Python preset check, server restarted, live endpoint HTTP 200 with all seven presets, `sw.js` serves `cc-shell-v306`; UI not clicked through |

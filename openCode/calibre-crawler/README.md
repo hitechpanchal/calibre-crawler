@@ -140,8 +140,9 @@ or WebP.
 
 - **Highlights and notes** in four colours and three styles (highlight,
   underline, squiggly), with a marks list, search and export. Reading presets
-  (Standard, Study, Fiction, Memoir) set a label set for each book. With Study,
-  Fiction or Memoir the selection bar has a label picker, saved highlights show a label
+  (Standard, Study, Fiction, Memoir, Technical, Self-Help, Spiritual) set a
+  label set for each book. With a labeled preset the selection bar has a label
+  picker, saved highlights show a label
   badge, and the popup changes or clears the label. The Marks list searches
   labels and filters by label or unlabelled marks.
 - **Flashcards and vocabulary** with review boxes (Again / Hard / Good),

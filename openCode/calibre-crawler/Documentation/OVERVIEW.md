@@ -470,8 +470,9 @@ EPUB passes its format).
   highlight, underline and squiggly (wavy) - with notes; the selection bar
   has style buttons before the colour dots and the highlight popover can
   change the style of a saved mark. Reading presets (Standard, Study,
-  Fiction, Memoir) set a label set for each book: with Study, Fiction or
-  Memoir the selection bar has a label picker, a saved highlight shows a label badge in the Marks
+  Fiction, Memoir, Technical, Self-Help, Spiritual) set a label set for each
+  book: with a labeled preset the selection bar has a label picker, a saved
+  highlight shows a label badge in the Marks
   list, and the popup can change or clear its label. Old highlights keep
   their meaning when the preset changes. The Marks list jumps back, filters
   by label, searches words, categories and labels as you type, and exports

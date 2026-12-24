@@ -3617,3 +3617,29 @@ combination nor a fixed key`; restoring it passes.
   preset check passed (Standard 0 categories, Study 3, Fiction 4, Memoir 4
   with 16 labels). Local server restarted; live `GET /api/reader/presets`
   returned HTTP 200 with all four presets, and `sw.js` serves `cc-shell-v305`.
+
+## Phase 226 - Reading presets: Technical, Self-Help and Spiritual (2026-12-24)
+
+- Backed up `reader.py`, `reader.html`, `sw.js`, `js/reader-main.js` and the
+  docs to `backups/pre-reading-labels-more-presets-20261224-120701/`.
+- `reader.py`: added three built-in presets after Memoir:
+  - `technical` (**Technical**): Concept (`C`), Method (`M`), Problem (`?`),
+    Reference (`R`), 16 labels.
+  - `selfhelp` (**Self-Help**): Habit (`H`), Mindset (`M`), Action (`!`),
+    Lesson (`L`), 16 labels.
+  - `spiritual` (**Spiritual**): Teaching (`T`), Practice (`P`), Experience
+    (`E`), Passage (`“`), 16 labels.
+- `js/reader-main.js`: the Standard hint and disabled Label title now say
+  "a labeled preset" instead of naming a fixed list of presets.
+- `reader.html`: Help overlay lists all seven presets: Standard, Study,
+  Fiction, Memoir, Technical, Self-Help and Spiritual.
+- `sw.js`: cache `cc-shell-v305` -> `cc-shell-v306`.
+- Docs: README, USER_GUIDE (md/html), OVERVIEW (md/html), PENDING_FEATURES,
+  CHECKLIST, BUILD_LOG and both done by Beam files.
+- Checks: `python -m py_compile reader.py server.py`, `node --check` on
+  `reader-main.js` and `sw.js`, `tools/check_help.py` (81 keys) and a Python
+  preset check passed (seven presets; Technical, Self-Help and Spiritual each
+  have 4 categories and 16 labels; all styles, tags and colours valid). Local
+  server restarted; live `GET /api/reader/presets` returned HTTP 200 with all
+  seven presets, and `sw.js` serves `cc-shell-v306`. UI not clicked through in
+  a browser.
