@@ -307,6 +307,17 @@ Open the **Translate** band from the top bar. Pick the target language.
 Click a saved highlight to open its popover. There you can change the style,
 edit the note, look the word up or remove the highlight.
 
+**Reading presets and labels.** At the top of **Marks and notes**, choose a
+**Reading preset** for this book: **Standard** (no labels), **Study** or
+**Fiction**. With Study or Fiction, the selection bar gets a **Label…** menu.
+Pick a label to save the highlight with its category, label and colour. A
+saved highlight shows a label badge in the list; click the highlight to open
+its popup, then pick another label, **No label**, or **Clear label** to remove
+it. Old highlights keep their colour and stay unlabelled. Changing the preset
+does not change old highlights. Use the search box for words, categories or
+labels, and the **All labels** filter below it to show one label or the
+unlabelled marks.
+
 The **Marks and notes** tab lists every highlight and book note. Use the
 search box to filter them. Click an entry to jump to it; its words blink in
 their own colour. **+ Note** adds a note about the whole book. The panel

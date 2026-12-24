@@ -139,7 +139,11 @@ or WebP.
 ### Study and sharing tools
 
 - **Highlights and notes** in four colours and three styles (highlight,
-  underline, squiggly), with a marks list, search and export.
+  underline, squiggly), with a marks list, search and export. Reading presets
+  (Standard, Study, Fiction) set a label set for each book. With Study or
+  Fiction the selection bar has a label picker, saved highlights show a label
+  badge, and the popup changes or clears the label. The Marks list searches
+  labels and filters by label or unlabelled marks.
 - **Flashcards and vocabulary** with review boxes (Again / Hard / Good),
   due dates, master lists, bulk actions and a study overlay.
 - **Dictionary lookup** with auto-save to Vocabulary and the sentence where

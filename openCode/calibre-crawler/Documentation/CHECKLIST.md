@@ -1917,3 +1917,18 @@ Last checked: 2026-12-01.
 | Reader UI | not changed | Phase 2; no asset changes, cache stays `cc-shell-v303` |
 | Backup | done | `backups/pre-reading-labels-p1-20261224-105249/` |
 | Checks | passed | `py_compile`; temp-file tests for presets, validation, add/extend/update/clear, prefs, exports and notes search; live endpoint not checked because the running server was not restarted |
+
+## Batch 206 - Reading presets Phase 2 (reader UI, Phase 224)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Restart server and check live presets endpoint | done | old PID 18400 stopped; new server PID 6288; `GET /api/reader/presets` returned HTTP 200 with `standard`/`study`/`fiction` |
+| Label picker | done | **Label…** menu in `#selbar` when the book preset is Study or Fiction; pick a label to save category, label, colour and style; disabled with hint in Standard |
+| Popup edit and clear | done | label badge and `#annlabel` menu in `#annpop`; **No label** or **Clear label** clears `cat`, `label`, `preset`; older saved presets stay editable |
+| Marks badge | done | coloured `.lblbadge` with category tag, category name and label name on each labelled mark card in `#annlist` |
+| Search and filter | done | Mark search matches quote, note, chapter, category names, label names and ids; `#markfilter` filters one label, other saved presets or **No label** |
+| Per-book preset picker | done | `#presetpick` in `#markspane`; saves `prefs.preset`; old highlights keep their saved labels and colours |
+| PDF marks | done | `pdfAddHighlight` saves category, label, preset, style and colour too |
+| Cache and backup | done | `cc-shell-v303` -> `cc-shell-v304`; `backups/pre-reading-labels-p2-20261224-112547/` |
+| Docs and Help | done | Help overlay `#help-marks`, README, USER_GUIDE md/html, OVERVIEW md/html, PENDING_FEATURES, BUILD_LOG, CHECKLIST, both done by Beam files |
+| Checks | passed | `node --check` on reader JS and sw.js, `py_compile`, `check_help.py` (81 keys), live endpoint HTTP 200; UI not clicked through in a browser |

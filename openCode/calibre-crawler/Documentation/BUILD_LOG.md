@@ -3558,3 +3558,40 @@ combination nor a fixed key`; restoring it passes.
   presets, validation, prefs, add/extend/update/clear, `all_notes`, exports and
   `notes_search` passed. The running server was not restarted, so the new
   endpoint is not live-tested yet.
+
+## Phase 224 - Reading presets Phase 2: reader labels and preset picker (2026-12-24)
+
+- Backed up `reader.html`, `sw.js`, `js/reader-main.js`, `BUILD_LOG.md`,
+  `CHECKLIST.md`, `PENDING_FEATURES.md`, `OVERVIEW.md`/`.html`,
+  `USER_GUIDE.md`/`.html`, `README.md` and both `done by Beam.md` to
+  `backups/pre-reading-labels-p2-20261224-112547/`.
+- `js/reader-main.js`: reads `/api/reader/presets` at start and keeps the last
+  good list in localStorage for offline use. `currentPresetId()` uses the
+  book's saved `preset`, then `prefs.preset`, then `standard`.
+- Marks and notes: a new **Reading preset** menu sets the preset for this book
+  and saves `prefs.preset` through `/api/reader/prefs`. Existing highlights do
+  not change. A short hint lists the categories in the active preset.
+- Selection bar: with Study or Fiction, a **Label…** menu lists the active
+  preset's categories and labels. Pick a label to save the highlight with that
+  category, label, colour and category style. Standard shows a disabled Label
+  menu with a hint. Reflow and PDF highlights both save the fields.
+- Highlight popup: shows the saved label badge and a category/label menu. A
+  new label updates category, label, preset, colour and style; **No label** or
+  **Clear label** clears `cat`, `label` and `preset`. A highlight labelled
+  under an older preset keeps that preset for editing.
+- Marks list: each labelled highlight shows a coloured badge with the category
+  tag, category name and label name. Search matches words, category names and
+  label names as well as old raw ids. A new **All labels** menu filters to one
+  label, labels from other saved presets, or **No label**.
+- `reader.html`: CSS for the new controls in theme colours, the preset row and
+  label filter in `#markspane`, and the Help overlay section on presets and
+  labels.
+- `sw.js`: cache `cc-shell-v303` -> `cc-shell-v304`.
+- Docs: README feature bullet, USER_GUIDE Markdown and HTML, OVERVIEW Markdown
+  and HTML, PENDING_FEATURES, CHECKLIST, BUILD_LOG and both done by Beam files.
+- Checks: `node --check js/reader-main.js`, `node --check sw.js`,
+  `python -m py_compile reader.py server.py` and `tools/check_help.py` (81 keys)
+  passed. The local server was stopped (old PID 18400) and started again from
+  `calibre-crawler`. Live `GET /api/reader/presets` returned HTTP 200 with
+  `standard` (0 categories), `study` (3) and `fiction` (4), and `sw.js` serves
+  `cc-shell-v304`. UI not clicked through in a browser.

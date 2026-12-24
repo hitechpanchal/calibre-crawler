@@ -29,6 +29,104 @@
   let annPopup = null;       // annotation shown in #annpop
   let saveTimer = 0;
 
+  /* ------------------------------ reading presets -------------------- */
+  // Built-in label sets come from /api/reader/presets. The last good copy
+  // is kept in localStorage so labels still resolve offline.
+  let PRESETS = [];
+  let PRESET_DEFAULT_ID = "standard";
+  const PRESETS_KEY = "crawlerReadingPresets";
+  function readCachedPresets() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(PRESETS_KEY) || "null");
+      if (raw && Array.isArray(raw.presets) && raw.presets.length) {
+        PRESETS = raw.presets;
+        PRESET_DEFAULT_ID = raw.default || "standard";
+      }
+    } catch (e) {}
+    if (!PRESETS.length) PRESETS = [{ id: "standard", name: "Standard", categories: [] }];
+  }
+  async function loadPresets() {
+    readCachedPresets();
+    try {
+      const res = await fetch("/api/reader/presets");
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && Array.isArray(data.presets) && data.presets.length) {
+        PRESETS = data.presets;
+        PRESET_DEFAULT_ID = data.default || "standard";
+        try {
+          localStorage.setItem(PRESETS_KEY,
+            JSON.stringify({ presets: PRESETS, default: PRESET_DEFAULT_ID }));
+        } catch (e) {}
+      }
+    } catch (e) {}
+  }
+  function presetList() {
+    return PRESETS.length ? PRESETS : [{ id: "standard", name: "Standard", categories: [] }];
+  }
+  function presetById(id) {
+    return presetList().find((p) => p.id === id) || null;
+  }
+  function currentPresetId() {
+    const sid = st && st.preset;
+    if (sid && presetById(sid)) return sid;
+    const pid = prefs().preset;
+    if (pid && presetById(pid)) return pid;
+    if (presetById(PRESET_DEFAULT_ID)) return PRESET_DEFAULT_ID;
+    return presetList()[0].id;
+  }
+  function labelKey(presetId, catId, labelId) {
+    return [presetId, catId, labelId].join("|");
+  }
+  function parseLabelKey(value) {
+    const parts = String(value || "").split("|");
+    return parts.length === 3 && parts[0] && parts[1] && parts[2]
+      ? { preset: parts[0], cat: parts[1], label: parts[2] } : null;
+  }
+  function labelInfo(presetId, catId, labelId) {
+    const preset = presetById(presetId) || presetById(currentPresetId());
+    if (!preset) return null;
+    const cat = (preset.categories || []).find((c) => c.id === catId) || null;
+    const label = cat ? (cat.labels || []).find((l) => l.id === labelId) || null : null;
+    if (!cat && !label) return null;
+    return {
+      preset: preset.id,
+      cat: catId,
+      label: labelId,
+      categoryName: cat ? cat.name : catId,
+      labelName: label ? label.name : labelId,
+      color: label && label.color ? label.color : "yellow",
+      style: cat && cat.style ? cat.style : "highlight",
+      tag: cat && cat.tag ? cat.tag : "",
+    };
+  }
+  function resolveAnnLabel(ann) {
+    const cat = String((ann && ann.cat) || "");
+    const label = String((ann && ann.label) || "");
+    if (!cat && !label) return null;
+    const pid = (ann && ann.preset) || (st && st.preset) || currentPresetId();
+    return labelInfo(pid, cat, label) || {
+      preset: pid, cat: cat, label: label, categoryName: cat, labelName: label,
+      color: (ann && ann.color) || "yellow", style: hlStyleOf(ann), tag: "",
+    };
+  }
+  function labelOptionsHtml(presetId, selected) {
+    const preset = presetById(presetId);
+    if (!preset || !(preset.categories || []).length) return "";
+    return (preset.categories || []).map((c) => {
+      const opts = (c.labels || []).map((l) => {
+        const val = labelKey(preset.id, c.id, l.id);
+        return `<option value="${esc(val)}"${val === selected ? " selected" : ""}>` +
+          `${esc(c.name)} · ${esc(l.name)}</option>`;
+      }).join("");
+      return opts ? `<optgroup label="${esc(c.name)}">${opts}</optgroup>` : "";
+    }).join("");
+  }
+  function swatchHtml(color) {
+    return `<i class="swatch${isHex(color) ? "" : " sw-" + esc(color || "yellow")}"` +
+      `${isHex(color) ? ` style="background:${esc(color)}"` : ""}></i>`;
+  }
+
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -3463,6 +3561,36 @@
     tocFinish(box);
   }
 
+  function syncPresetPicker() {
+    const sel = $("presetpick");
+    const hint = $("presethint");
+    if (!sel) return;
+    const opts = presetList().map((p) =>
+      `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    if (sel.dataset.opts !== opts) {
+      sel.innerHTML = opts;
+      sel.dataset.opts = opts;
+    }
+    const cur = currentPresetId();
+    sel.value = cur;
+    const p = presetById(cur);
+    if (hint) {
+      hint.textContent = p && (p.categories || []).length
+        ? "Labels: " + p.categories.map((c) => c.name).join(", ") + "."
+        : "No labels in this preset. Choose Study or Fiction to add labels.";
+    }
+  }
+  function setBookPreset(id) {
+    const p = presetById(id) ? id : currentPresetId();
+    st.preset = p;
+    const pr = prefs();
+    pr.preset = p;
+    savePrefs(pr);
+    renderMarks();
+    const prst = presetById(p);
+    toast("Reading preset: " + (prst ? prst.name : p));
+  }
+
   function renderMarks() {
     renderBookmarks();
     renderProgressMarks();
@@ -3470,12 +3598,65 @@
     renderVocab();
     renderQuotes();
     renderSummary();
+    syncPresetPicker();
     const allAnns = st.annotations;
     const allNotes = st.notes;
     const mq = (($("marksearch") && $("marksearch").value) || "").trim().toLowerCase();
+    const fsel = $("markfilter");
+    const activePreset = currentPresetId();
+    const groups = new Map();
+    const addGroup = (pid) => {
+      if (groups.has(pid)) return;
+      const preset = presetById(pid);
+      if (!preset || !(preset.categories || []).length) return;
+      groups.set(pid, preset);
+    };
+    addGroup(activePreset);
+    allAnns.forEach((a) => {
+      if (a.cat || a.label) addGroup(a.preset || (st && st.preset) || activePreset);
+    });
+    if (fsel) {
+      const keep = fsel.value || "";
+      const opts = ['<option value="">All labels</option>',
+        '<option value="__none__">No label</option>'];
+      groups.forEach((preset) => {
+        const items = [];
+        (preset.categories || []).forEach((c) => {
+          (c.labels || []).forEach((l) => {
+            const key = labelKey(preset.id, c.id, l.id);
+            items.push(`<option value="${esc(key)}">${esc(c.name)} · ${esc(l.name)}</option>`);
+          });
+        });
+        if (items.length) {
+          opts.push(`<optgroup label="${esc(preset.name)}">${items.join("")}</optgroup>`);
+        }
+      });
+      const html = opts.join("");
+      if (fsel.dataset.opts !== html) {
+        fsel.innerHTML = html;
+        fsel.dataset.opts = html;
+      }
+      const has = keep && [...fsel.options].some((o) => o.value === keep);
+      fsel.value = has ? keep : "";
+    }
+    const filter = fsel ? fsel.value : "";
+    const labelOf = (a) => resolveAnnLabel(a);
     const hit = (parts) => !mq || parts.join(" ").toLowerCase().includes(mq);
-    const anns = mq ? allAnns.filter((a) => hit([a.quote || "", a.note || "",
-      a.chapter_title || "", "Chapter " + a.chapter])) : allAnns;
+    const inFilter = (a) => {
+      if (!filter) return true;
+      const info = labelOf(a);
+      if (filter === "__none__") return !info;
+      if (!info) return false;
+      return labelKey(info.preset, info.cat, info.label) === filter;
+    };
+    const anns = allAnns.filter((a) => {
+      if (!inFilter(a)) return false;
+      if (!mq) return true;
+      const info = labelOf(a);
+      return hit([a.quote || "", a.note || "", a.chapter_title || "",
+        "Chapter " + a.chapter, a.cat || "", a.label || "",
+        info ? info.categoryName : "", info ? info.labelName : ""]);
+    });
     const notes = mq ? allNotes.filter((n) => hit([n.text || "",
       n.chapter_title || ""])) : allNotes;
     $("markcount").textContent = allAnns.length ? "(" + allAnns.length + ")" : "";
@@ -3484,20 +3665,28 @@
       list.innerHTML = '<div class="noteempty">Select text to highlight it, add a note, ' +
         "or look a word up.</div>";
     } else if (!anns.length) {
-      list.innerHTML = '<div class="noteempty">No highlights match that search.</div>';
+      list.innerHTML = '<div class="noteempty">No highlights match that search or filter.</div>';
     } else {
-      list.innerHTML = anns.map((a) => `
+      list.innerHTML = anns.map((a) => {
+        const info = labelOf(a);
+        const badge = info ? `<div class="lblbadge">${swatchHtml(info.color)}` +
+          `${info.tag ? `<span class="lbltag">${esc(info.tag)}</span>` : ""}` +
+          `${esc(info.categoryName || info.cat)}` +
+          `${info.labelName ? " · " + esc(info.labelName) : ""}</div>` : "";
+        return `
         <div class="markcard" data-ann="${esc(a.id)}" data-jump="${esc(a.id)}">
+          ${badge}
           <div class="q">${a.quote ? esc(a.quote) : "<em>no quote</em>"}</div>
           ${a.note ? `<div class="n">${esc(a.note)}</div>` : ""}
           <div class="foot">
-            <span><i class="swatch${isHex(a.color) ? "" : " sw-" + esc(a.color || "yellow")}"${isHex(a.color) ? ` style="background:${esc(a.color)}"` : ""}></i>${esc(a.chapter_title || ("Chapter " + a.chapter))}</span>
+            <span>${swatchHtml(a.color)}${esc(a.chapter_title || ("Chapter " + a.chapter))}</span>
             <span>
               <button data-jump="${esc(a.id)}" title="Go to this highlight">open</button>
               <button class="rm" data-rmann="${esc(a.id)}" title="Delete this highlight">delete</button>
             </span>
           </div>
-        </div>`).join("");
+        </div>`;
+      }).join("");
     }
     const nb = $("notelist");
     if (!allNotes.length) {
@@ -6562,8 +6751,8 @@
 
   let hlStyle = "highlight";   // the style the colour dots apply: highlight, underline, squiggly
 
-  async function addHighlight(color, note, style) {
-    if (pendingPdf) return pdfAddHighlight(color, note);
+  async function addHighlight(color, note, style, lab) {
+    if (pendingPdf) return pdfAddHighlight(color, note, style, lab);
     if (!pending) return;
     // The bar in the band is the same bar. Here the selection is turned into
     // the book's words first, because a mark can only live in the page.
@@ -6575,9 +6764,14 @@
     }
     const quote = pending.toString().replace(/\s+/g, " ").trim();
     if (!quote) { toast("Select some text first."); return; }
+    const info = lab && lab.cat && lab.label ? lab : null;
     const ann = {
-      kind: "highlight", color: color,
-      style: (style === "underline" || style === "squiggly") ? style : "highlight",
+      kind: "highlight",
+      color: info && info.color ? info.color : color,
+      style: (info && info.style) ||
+        ((style === "underline" || style === "squiggly") ? style : "highlight"),
+      cat: info ? info.cat : "", label: info ? info.label : "",
+      preset: info ? info.preset : "",
       chapter: cur, chapter_title: currentTitle(),
       quote: quote.slice(0, 2000), note: note || "",
       start: posOf(pending.startContainer, pending.startOffset),
@@ -6691,6 +6885,7 @@
         '<svg viewBox="0 0 24 24"><path d="M7 4v7a5 5 0 0010 0V4"/><path d="M5 20h14"/></svg>') +
       styleBtn("squiggly", "Squiggly",
         '<svg viewBox="0 0 24 24"><path d="M4 16c2-3 4 3 6 0s4 3 6 0 3 2 4 0"/><path d="M6 6h12"/></svg>') +
+      selbarLabelHtml() +
       HL.map((c) => `<button class="dot" data-c="${c}" title="Highlight ${c}"></button>`).join("") +
       '<label class="dot custom" title="Highlight in any colour">' +
         '<input type="color" id="hlcustom" value="#FFD84D" ' +
@@ -6735,14 +6930,39 @@
     });
   }
 
+  function selbarLabelHtml() {
+    const cur = presetById(currentPresetId());
+    const has = !!(cur && (cur.categories || []).length);
+    const title = has ? "Save this highlight with a category and label"
+      : "Choose Study or Fiction in Marks and notes to use labels";
+    return `<select id="sellabel" class="sellabel" aria-label="Category and label" ` +
+      `title="${esc(title)}"${has ? "" : " disabled"}>` +
+      `<option value="">Label…</option>` +
+      `${has ? labelOptionsHtml(cur.id, "") : ""}</select>`;
+  }
+
   function showAnnPop(item, x, y) {
     // The popover's buttons look the annotation up by id; keeping the whole
     // object here made Remove/Edit note silently do nothing.
     annPopup = item.ann && item.ann.id;
+    const info = resolveAnnLabel(item.ann);
+    const editPreset = (item.ann.preset && presetById(item.ann.preset))
+      ? item.ann.preset : currentPresetId();
+    const selected = (item.ann.cat && item.ann.label && editPreset)
+      ? labelKey(editPreset, item.ann.cat, item.ann.label) : "";
+    const labelOpts = labelOptionsHtml(editPreset, selected);
     const pop = $("annpop");
     pop.innerHTML = `
       <div class="q">${esc(item.ann.quote || "")}</div>
       ${item.ann.note ? `<div class="n">${esc(item.ann.note)}</div>` : ""}
+      <div class="annlabel">
+        ${info ? `${swatchHtml(info.color)}<span><b>${esc(info.categoryName || info.cat)}</b>` +
+          `${info.labelName ? " · " + esc(info.labelName) : ""}</span>`
+          : "<span>No label</span>"}
+      </div>
+      <select id="annlabel" class="annlabelpick" aria-label="Category and label"${labelOpts ? "" : " disabled"}>
+        <option value="">No label</option>${labelOpts}
+      </select>
       <div class="row">
         ${["highlight", "underline", "squiggly"].map((s) =>
           `<button class="abtn" data-astyle="${s}" aria-pressed="${hlStyleOf(item.ann) === s}" ` +
@@ -6751,6 +6971,7 @@
       </div>
       <div class="row">
         <button class="abtn primary" data-ado="note">${item.ann.note ? "Edit note" : "Add note"}</button>
+        ${info ? '<button class="abtn" data-ado="clearlabel" title="Remove this label">Clear label</button>' : ""}
         <button class="abtn" data-ado="define" title="Look this word up">
           <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round"><path d="M12 6.5C10.4 5 8.3 4.4 6 4.4v14.2c2.3 0 4.4.6 6 2.1 1.6-1.5 3.7-2.1 6-2.1V4.4c-2.3 0-4.4.6-6 2.1z"/><path d="M12 6.5v14.2"/></svg>Define</button>
         <button class="abtn" data-ado="delete" title="Remove this highlight">
@@ -7353,6 +7574,15 @@
     }
   });
 
+  $("selbar").addEventListener("change", async (e) => {
+    if (!e.target || e.target.id !== "sellabel") return;
+    const pick = parseLabelKey(e.target.value);
+    if (!pick) return;
+    const info = labelInfo(pick.preset, pick.cat, pick.label);
+    if (!info) { toast("That label is not in this preset."); return; }
+    await addHighlight(info.color, "", info.style, info);
+  });
+
   $("annpop").addEventListener("click", async (e) => {
     const sbtn = e.target.closest("[data-astyle]");
     if (sbtn && annPopup) {
@@ -7366,6 +7596,11 @@
     if (!btn || !annPopup) return;
     const ann = st.annotations.find((a) => a.id === annPopup);
     if (!ann) { closeBars(); return; }
+    if (btn.dataset.ado === "clearlabel") {
+      await updateAnn(ann.id, { cat: "", label: "", preset: "" });
+      toast("Label cleared.");
+      return;
+    }
     if (btn.dataset.ado === "define") {
       lookup(ann.quote || "", sentenceFromQuote(ann.quote || ""));
       return;
@@ -7377,6 +7612,23 @@
     const note = await askNote(ann.note ? "Edit note" : "Add note", ann.note || "",
       ann.quote || "", "What do you want to remember?");
     if (note !== null) await updateAnn(ann.id, { note: note.trim() });
+  });
+
+  $("annpop").addEventListener("change", async (e) => {
+    if (!e.target || e.target.id !== "annlabel" || !annPopup) return;
+    const ann = st.annotations.find((a) => a.id === annPopup);
+    if (!ann) { closeBars(); return; }
+    const pick = parseLabelKey(e.target.value);
+    if (!pick) {
+      await updateAnn(ann.id, { cat: "", label: "", preset: "" });
+      toast("Label cleared.");
+      return;
+    }
+    const info = labelInfo(pick.preset, pick.cat, pick.label);
+    if (!info) { toast("That label is not in this preset."); return; }
+    await updateAnn(ann.id, { cat: info.cat, label: info.label, preset: info.preset,
+      color: info.color, style: info.style });
+    toast("Label updated.");
   });
 
   $("modal").addEventListener("click", (e) => {
@@ -7648,6 +7900,10 @@
   const scb = $("searchclearbtn"); if (scb) scb.onclick = () => { const sl = $("searchlist"); if (sl) sl.innerHTML = ""; const scc = $("searchcount"); if (scc) scc.textContent = ""; };
   const markSearch = $("marksearch");
   if (markSearch) markSearch.addEventListener("input", () => renderMarks());
+  const markFilter = $("markfilter");
+  if (markFilter) markFilter.addEventListener("change", () => renderMarks());
+  const presetPick = $("presetpick");
+  if (presetPick) presetPick.addEventListener("change", () => setBookPreset(presetPick.value));
   $("findhome").onclick = () => { if (savedFindPos) { openChapter(savedFindPos.chapter, true); setTimeout(() => setScroll(savedFindPos.scroll), 400); savedFindPos = null; toast("Returned to reading position."); } };
   // Re-run highlight when mode/case changes while a query is active
   ["findmode","findcase"].forEach((id) => { const el = $(id); if (el) el.addEventListener("change", () => { const q = ($( "findq").value||"").trim(); if (q) { clearFind(); highlightFind(q); const m = findMarks(); if (m.length) m[0].scrollIntoView({block:"center"}); } }); });
@@ -12933,16 +13189,22 @@
     return true;
   }
 
-  async function pdfAddHighlight(color, note) {
+  async function pdfAddHighlight(color, note, style, lab) {
     const info = pendingPdf;
     if (!info) return;
+    const label = lab && lab.cat && lab.label ? lab : null;
     try {
       let state = null;
       for (const piece of info.pages) {
         const data = await api("/api/reader/annotation", {
           key: KEY, op: "add",
           ann: {
-            kind: "highlight", color: color,
+            kind: "highlight",
+            color: label && label.color ? label.color : color,
+            style: (label && label.style) ||
+              ((style === "underline" || style === "squiggly") ? style : "highlight"),
+            cat: label ? label.cat : "", label: label ? label.label : "",
+            preset: label ? label.preset : "",
             chapter: piece.page, chapter_title: "Page " + piece.page,
             quote: info.text.slice(0, 2000), note: note || "",
             page: piece.page, rects: piece.rects,
@@ -13401,6 +13663,7 @@
   })();
 
     async function start() {
+    await loadPresets();
     adoptCustomAppThemes();
     applyPrefs();
     loadSavedAppTheme();
@@ -13445,9 +13708,10 @@
     try {
       const bookPrefs = (st && st.prefs) || {};
       const globalPrefs = prefs();
+      const bookPreset = (st && st.preset) || PRESET_DEFAULT_ID;
       if (!bookPrefs || !Object.keys(bookPrefs).length) {
         const defaultFont = data.has_fonts ? "book" : "merriweather";
-        const merged = Object.assign({}, globalPrefs, { font: defaultFont });
+        const merged = Object.assign({}, globalPrefs, { font: defaultFont, preset: bookPreset });
         delete merged.face;
         savePrefs(merged);
       } else {
@@ -13456,6 +13720,7 @@
         // book: a book copy saved while it was unpinned used to unpin it on
         // every open, so the panel started closing itself again.
         merged.sidePinned = !!globalPrefs.sidePinned;
+        merged.preset = bookPreset;
         savePrefs(merged);
         // The app theme is one choice for the whole app now, not a property of
         // the book: an older per-book copy must not repaint the shell on open.
