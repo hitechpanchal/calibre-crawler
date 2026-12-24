@@ -146,7 +146,8 @@ or WebP.
   badge, and the popup changes or clears the label. The Marks list searches
   labels and filters by label or unlabelled marks. **Edit** beside the preset
   menu opens a preset editor: make, copy, change and delete your own presets
-  with your own categories, labels, colours and tags.
+  with your own categories, labels, colours and tags. Built-in presets can
+  also be edited in place; delete the edit to restore the original.
 - **Flashcards and vocabulary** with review boxes (Again / Hard / Good),
   due dates, master lists, bulk actions and a study overlay.
 - **Dictionary lookup** with auto-save to Vocabulary and the sentence where

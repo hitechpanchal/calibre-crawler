@@ -7,6 +7,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Added
 
+- **Edit built-in reading presets (Phase 230).** Built-in presets (Study,
+  Fiction, Memoir, Technical, Self-Help, Spiritual) now have an **Edit**
+  button in the preset editor. Change their categories, labels, tags, styles
+  and colours in place. The edit is saved as an override in
+  `user/reading-presets.json` and shows as "edited built-in" under **Your
+  presets**. Delete the edit to restore the original built-in preset.
+  Standard stays plain and has no Edit button.
 - **Library stays open on launch (Phase 229).** When a book from Moon+ opens
   at start, the book opens in its own window and the main library window
   stays open. If the browser blocks the new window, the library shows a bar

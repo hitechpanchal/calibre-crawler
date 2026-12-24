@@ -3727,3 +3727,35 @@ combination nor a fixed key`; restoring it passes.
   `tools/check_help.py` passed; live `sw.js` serves `cc-shell-v308`. The
   launch with a waiting Moon+ book was not tried in a browser; the bar and
   the new window are not viewed.
+
+## Phase 230 - Edit built-in reading presets in place (2026-12-24)
+
+- **Built-in presets can be edited.** In the preset editor (Marks and notes,
+  **Edit** beside the **Reading preset** menu), each labeled built-in preset
+  (Study, Fiction, Memoir, Technical, Self-Help, Spiritual) now has an
+  **Edit** button. Standard stays plain and has no Edit button. The editor
+  opens the built-in's categories and labels; you can add, rename, remove and
+  restyle them.
+- **Saved as an override.** `reader.py`: `_clean_custom_presets()` now
+  accepts a custom entry whose id is a built-in id and marks it
+  `override: true` (a second entry with the same id is renamed as before).
+  `reading_presets()` puts the override in the built-in's place in the list;
+  `_preset_for()` checks the override before the built-in, so label names,
+  badges, filters, exports and notes search use the edited categories.
+  Delete the edit (same `user/reading-presets.json`) to restore the original.
+- **UI.** `js/reader-main.js`: the built-in rows have **Edit**; the edit
+  keeps the built-in id, the list shows it under **Your presets** with
+  "edited built-in", and its Delete asks to restore the original. The editor
+  hint no longer says built-ins cannot be changed. `reader.html` Help
+  overlay updated. Old marks keep their preset id; an edited preset changes
+  the names shown on old marks that use it.
+- **Cache and backup.** `sw.js` `cc-shell-v308` -> `cc-shell-v309`.
+  Backups in `backups/pre-edit-builtin-presets-20261224-132955/`.
+- **Docs.** `features.txt`, `CHANGELOG.md`, `OVERVIEW.md`/`.html`,
+  `USER_GUIDE.md`/`.html`, `README.md`, this log, `CHECKLIST.md`,
+  `PENDING_FEATURES.md` and both `done by Beam.md` files.
+- **Checks.** `reader.py` and `server.py` pass `py_compile`; a temp-file
+  Python test checked override save, merge order, label names, duplicate
+  rename, delete restore and strict errors; `js/reader-main.js` and `sw.js`
+  pass `node --check`; `tools/check_help.py` passed. The editor dialog was
+  not clicked through in a browser.

@@ -1990,3 +1990,15 @@ Last checked: 2026-12-01.
 | Cache and backup | done | `sw.js` `cc-shell-v307` -> `cc-shell-v308`; `backups/pre-open-library-20261224-130952/` |
 | Docs | done | `features.txt`, `CHANGELOG.md`, `OVERVIEW.md`/`.html`, `USER_GUIDE.md`/`.html`, `README.md`, `BUILD_LOG.md`, `CHECKLIST.md`, both `done by Beam.md` files |
 | Checks | passed | inline library script and `sw.js` pass `node --check`; `check_help.py` passed; live `sw.js` serves `cc-shell-v308`; startup with a waiting book not tried in a browser, bar not viewed |
+
+## Batch 212 - edit built-in reading presets (Phase 230)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Edit categories and labels of existing presets | done | built-in presets (Study, Fiction, Memoir, Technical, Self-Help, Spiritual) have an **Edit** button in the preset editor; Standard stays plain |
+| Saved as an override | done | `reader.py` `_clean_custom_presets()` accepts a built-in id as an override (`override: true`) in `user/reading-presets.json`; `reading_presets()` puts it in the built-in's place; `_preset_for()` resolves label names through it |
+| Restore the original | done | **Delete** on an edited built-in in **Your presets** removes the override and restores the built-in default |
+| UI | done | `js/reader-main.js` built-in rows have **Edit**; edited built-ins show under **Your presets** as "edited built-in"; `reader.html` Help overlay updated |
+| Cache and backup | done | `sw.js` `cc-shell-v308` -> `cc-shell-v309`; `backups/pre-edit-builtin-presets-20261224-132955/` |
+| Docs | done | `features.txt`, `CHANGELOG.md`, `OVERVIEW.md`/`.html`, `USER_GUIDE.md`/`.html`, `README.md`, `BUILD_LOG.md`, `PENDING_FEATURES.md`, both `done by Beam.md` files |
+| Checks | passed | `py_compile`, temp-file Python override test, `node --check`, `check_help.py`; editor dialog not clicked through in a browser |

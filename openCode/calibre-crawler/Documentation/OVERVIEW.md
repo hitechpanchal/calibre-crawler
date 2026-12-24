@@ -479,8 +479,11 @@ EPUB passes its format).
   highlight shows a label badge in the Marks
   list, and the popup can change or clear its label. The **Edit** button beside the preset menu opens a
   preset editor for your own presets: categories, labels, colours, tags and
-  styles, saved in `user/reading-presets.json`. Old highlights keep
-  their meaning when the preset changes. The Marks list jumps back, filters
+  styles, saved in `user/reading-presets.json`. Built-in presets can be
+  edited in place too: the edit shows as an edited built-in under Your
+  presets, and deleting it restores the original. An edit changes how that
+  preset's labels show on its old marks; changing a book to another preset
+  never changes old marks. The Marks list jumps back, filters
   by label, searches words, categories and labels as you type, and exports
   to Markdown, HTML, Text, Obsidian, Joplin or Notion. Clicking a highlight
   blinks its words in its own colour.

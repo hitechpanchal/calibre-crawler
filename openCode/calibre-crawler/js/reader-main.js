@@ -3631,7 +3631,7 @@
       if (title) title.textContent = "Reading presets";
       if (sub) sub.textContent = "Make your own categories, labels, colours and tags. " +
         "Custom presets are saved on this computer and appear in every book. " +
-        "Built-in presets cannot be changed.";
+        "Edit a built-in preset to change it in place; delete your edit to get the original back.";
       if (acts) acts.hidden = false;
       const customs = presetList().filter((p) => p.custom);
       const builtins = presetList().filter((p) => !p.custom);
@@ -3640,7 +3640,7 @@
       let html = '<div class="pehead">Your presets</div><div class="pelist">';
       html += customs.length ? customs.map((p) =>
         `<div class="perow"><div class="peinfo"><b>${esc(p.name)}</b>` +
-        `<span>${esc(cats(p))}</span></div>` +
+        `<span>${esc(cats(p))}${p.override ? " · edited built-in" : ""}</span></div>` +
         `<button type="button" data-peedit="${esc(p.id)}">Edit</button>` +
         `<button type="button" class="rm" data-pedel="${esc(p.id)}">Delete</button></div>`
       ).join("") : '<div class="noteempty">No custom presets yet. ' +
@@ -3650,7 +3650,8 @@
         `<div class="perow"><div class="peinfo"><b>${esc(p.name)}</b>` +
         `<span>${esc(cats(p))}</span></div>` +
         (p.id !== "standard"
-          ? `<button type="button" data-pecopy="${esc(p.id)}" title="Start a custom preset from this one">Copy</button>`
+          ? `<button type="button" data-peedit="${esc(p.id)}" title="Change this built-in preset in place">Edit</button>` +
+            `<button type="button" data-pecopy="${esc(p.id)}" title="Start a custom preset from this one">Copy</button>`
           : "") + `</div>`
       ).join("");
       html += '</div>';
@@ -3768,7 +3769,10 @@
   async function peDeletePreset(id) {
     const p = presetById(id);
     if (!p || !p.custom) return;
-    if (!confirm('Delete the preset "' + p.name + '"? Highlights keep their saved label ids, but the names disappear.')) return;
+    const ask = p.override
+      ? 'Restore the original built-in preset "' + p.name + '"? Your changes to its categories and labels are removed. Highlights keep their saved label ids.'
+      : 'Delete the preset "' + p.name + '"? Highlights keep their saved label ids, but the names disappear.';
+    if (!confirm(ask)) return;
     const customs = pePayload(presetList()).filter((x) => x.id !== id);
     try {
       const data = await api("/api/reader/presets", { presets: customs });
@@ -3795,8 +3799,9 @@
       const d = btn.dataset;
       if (d.peedit) {
         const p = presetById(d.peedit);
-        if (p && p.custom) {
-          peDraft = peClone(p); delete peDraft.custom;
+        if (p) {
+          peDraft = peClone(p);
+          delete peDraft.custom; delete peDraft.override;
           peBaseId = p.id; renderPresetEditor();
         }
       } else if (d.pedel) {
