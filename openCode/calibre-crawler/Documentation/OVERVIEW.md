@@ -1,6 +1,6 @@
 # Calibre Crawler — Application Overview
 
-> Last updated: 2026-12-22
+> Last updated: 2026-12-24
 
 ## What Calibre Crawler is
 
@@ -35,8 +35,8 @@ libraries.
   page turns, eye protection, focus mode and profiles fit the reader.
 - **Study while you read.** Highlights, notes, flashcards with review
   boxes, vocabulary and a master vocabulary list, a quotes collection,
-  a summary notebook, translation, dictionary lookup and export in many
-  formats are built in.
+  a summary notebook, reading presets with your own label editor,
+  translation, dictionary lookup and export in many formats are built in.
 - **Move between devices.** Moon+ Reader highlights, bookmarks and the
   saved place come in, and the reading place and folds go back to Moon+.
 - **Offline and durable.** The app installs as a PWA, works without a
@@ -473,7 +473,7 @@ EPUB passes its format).
   Fiction, Memoir, Technical, Self-Help, Spiritual) set a label set for each
   book: with a labeled preset the selection bar has a label picker, a saved
   highlight shows a label badge in the Marks
-  list, and the popup can   change or clear its label. The **Edit** button beside the preset menu opens a
+  list, and the popup can change or clear its label. The **Edit** button beside the preset menu opens a
   preset editor for your own presets: categories, labels, colours, tags and
   styles, saved in `user/reading-presets.json`. Old highlights keep
   their meaning when the preset changes. The Marks list jumps back, filters
@@ -620,9 +620,10 @@ EPUB passes its format).
     config.json        roots, libraries, active library, external viewers, port
     CC.bat, install.bat, Moon-Sync.bat, install-tts.bat, run.sh
                        launchers and setup (Windows batch files, Linux script)
-    Documentation/     build log, roadmap, checklist, master prompt, publishing
-                       guide (PUBLISHING.md), screenshots/ (store pictures)
-                       and this file
+    Documentation/     build log, changelog (CHANGELOG.md), feature requests
+                       (features.txt), roadmap, checklist, master prompt,
+                       publishing guide (PUBLISHING.md), screenshots/ (store
+                       pictures) and this file
 
 - **One process, loopback only.** The server binds `127.0.0.1` (port 8765
   by default) and, when that port is busy, walks upward to the first free one

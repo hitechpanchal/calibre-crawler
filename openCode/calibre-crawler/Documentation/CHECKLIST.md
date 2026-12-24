@@ -1969,3 +1969,13 @@ Last checked: 2026-12-01.
 | Cache and backup | done | `cc-shell-v306` -> `cc-shell-v307`; `backups/pre-reading-custom-presets-20261224-122832/` |
 | Docs and Help | done | Help overlay `#help-marks`, README, USER_GUIDE md/html, OVERVIEW md/html, PENDING_FEATURES, BUILD_LOG, CHECKLIST, both done by Beam files |
 | Checks | passed | `py_compile`, `node --check` reader JS and sw.js, `check_help.py` (81 keys), Python temp-file preset test, server restarted, live GET/POST `/api/reader/presets`, `sw.js` serves `cc-shell-v307`; UI not clicked through in a browser |
+
+## Batch 210 - Feature file, overview, changelog and standing docs rule (Phase 228)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Update the feature file | done | `Documentation/features.txt` appended with the custom reading preset editor (done, Phase 227) |
+| Update the overview file | done | `Documentation/OVERVIEW.md` updated (date, at-a-glance, file tree) and `OVERVIEW.html` rebuilt with pandoc |
+| Create a changelog file | done | new `Documentation/CHANGELOG.md` with dated entries, newest first; full history stays in `BUILD_LOG.md` |
+| Remember after every feature | done | rule added to `CONTRIBUTING.md`, `Documentation/MASTER_PROMPT.md` and new `AGENTS.md` |
+| Backup and checks | done | `backups/pre-docs-rule-20261224-124703/`; pandoc rebuild and `check_help.py` passed; cache stays `cc-shell-v307` |

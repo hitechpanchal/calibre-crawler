@@ -88,13 +88,18 @@ that only the new cache name remains in `caches.keys()`.
 
 Each change updates these files, in the same style as the entries above:
 
+- `Documentation/features.txt` — append each new feature request or feature
+  at the end, so the feature list stays complete.
+- `Documentation/OVERVIEW.md` — describe what the app does now, then
+  rebuild `OVERVIEW.html` with pandoc.
+- `Documentation/CHANGELOG.md` — add a dated entry for every new feature,
+  with the phase number.
 - `Documentation/BUILD_LOG.md` — a new phase with what changed and why.
 - `Documentation/CHECKLIST.md` — a new batch table with what was asked and
   where it lives.
 - `Documentation/PENDING_FEATURES.md` — mark a shipped item done with its
   phase and notes; keep the cache note current.
 - `done by Beam.md` (project root) and `Documentation/done by Beam.md`.
-- `Documentation/OVERVIEW.md`, then rebuild `OVERVIEW.html` with pandoc.
 - For user-facing features, update `Documentation/USER_GUIDE.md` and rebuild
   `USER_GUIDE.html`.
 

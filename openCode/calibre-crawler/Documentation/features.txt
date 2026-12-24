@@ -111,3 +111,9 @@ Can we make our reader do that?
 7. Make the reading feels apply their spacing and measure; mirror the right-side panel's tab rail and text alignment; keep the bookmark fold in front of a right panel.
 8. Show previews of images already saved in theme-images and let the reader select one for a custom texture.
 9. Delete saved textures from that gallery and keep the focus-exit red marker on the exact last-read words, clearing it when focus reading restarts.
+
+---
+
+Custom reading preset editor:
+
+1. Add a custom preset editor so I can make my own categories, labels, colours and tags for books that do not fit the built-in presets. (done - Phase 227)

@@ -250,7 +250,7 @@
 <h1 id="calibre-crawler-application-overview">Calibre Crawler —
 Application Overview</h1>
 <blockquote>
-<p>Last updated: 2026-12-22</p>
+<p>Last updated: 2026-12-24</p>
 </blockquote>
 <h2 id="what-calibre-crawler-is">What Calibre Crawler is</h2>
 <p><strong>Calibre Crawler is your own reading room for a Calibre
@@ -285,8 +285,9 @@ page textures, page turns, eye protection, focus mode and profiles fit
 the reader.</li>
 <li><strong>Study while you read.</strong> Highlights, notes, flashcards
 with review boxes, vocabulary and a master vocabulary list, a quotes
-collection, a summary notebook, translation, dictionary lookup and
-export in many formats are built in.</li>
+collection, a summary notebook, reading presets with your own label
+editor, translation, dictionary lookup and export in many formats are
+built in.</li>
 <li><strong>Move between devices.</strong> Moon+ Reader highlights,
 bookmarks and the saved place come in, and the reading place and folds
 go back to Moon+.</li>
@@ -746,16 +747,16 @@ Story.</li>
 highlight, underline and squiggly (wavy) - with notes; the selection bar
 has style buttons before the colour dots and the highlight popover can
 change the style of a saved mark. Reading presets (Standard, Study,
-Fiction, Memoir, Technical, Self-Help, Spiritual) set a label set for each
-book: with a labeled preset the selection bar has a label picker, a saved
-highlight shows a label badge in the Marks
-list, and the popup can change or clear its label. The <strong>Edit</strong>
-button beside the preset menu opens a preset editor for your own presets:
-categories, labels, colours, tags and styles, saved in
-<code>user/reading-presets.json</code>. Old highlights keep
-their meaning when the preset changes. The Marks list jumps back, filters
-by label, searches words, categories and labels as you type, and exports
-to Markdown, HTML, Text, Obsidian, Joplin or Notion. Clicking a highlight
+Fiction, Memoir, Technical, Self-Help, Spiritual) set a label set for
+each book: with a labeled preset the selection bar has a label picker, a
+saved highlight shows a label badge in the Marks list, and the popup can
+change or clear its label. The <strong>Edit</strong> button beside the
+preset menu opens a preset editor for your own presets: categories,
+labels, colours, tags and styles, saved in
+<code>user/reading-presets.json</code>. Old highlights keep their
+meaning when the preset changes. The Marks list jumps back, filters by
+label, searches words, categories and labels as you type, and exports to
+Markdown, HTML, Text, Obsidian, Joplin or Notion. Clicking a highlight
 blinks its words in its own colour.</li>
 <li><strong>Undo for a delete.</strong> A deleted highlight, note,
 flashcard or word shows <strong>Undo</strong> in the toast for ten
@@ -837,9 +838,9 @@ filled in. <strong>+ Master</strong> and <strong>+ All</strong> copy
 quotes that are not in the master list yet.</li>
 <li>Zettelkasten: atomic notes kept across all books. Click the
 <strong>Z</strong> icon in the side panel rail to open the
-<strong>Zettelkasten</strong> pane and add an idea with a title, body, tags
-and links to other zettels. Backlinks are computed, and each zettel can
-point back to its source book and chapter. The dialog follows the UI
+<strong>Zettelkasten</strong> pane and add an idea with a title, body,
+tags and links to other zettels. Backlinks are computed, and each zettel
+can point back to its source book and chapter. The dialog follows the UI
 theme. Export the whole box as <strong>Markdown</strong>,
 <strong>JSON</strong> or <strong>CSV</strong>.</li>
 <li>Keyboard actions for a selection: <code>H</code> highlights it,
@@ -908,9 +909,10 @@ vendor/pdfjs/      vendored PDF.js 4.10.38 (worker, cMaps, standard fonts)
 config.json        roots, libraries, active library, external viewers, port
 CC.bat, install.bat, Moon-Sync.bat, install-tts.bat, run.sh
                    launchers and setup (Windows batch files, Linux script)
-Documentation/     build log, roadmap, checklist, master prompt, publishing
-                   guide (PUBLISHING.md), screenshots/ (store pictures)
-                   and this file</code></pre>
+Documentation/     build log, changelog (CHANGELOG.md), feature requests
+                   (features.txt), roadmap, checklist, master prompt,
+                   publishing guide (PUBLISHING.md), screenshots/ (store
+                   pictures) and this file</code></pre>
 <ul>
 <li><strong>One process, loopback only.</strong> The server binds
 <code>127.0.0.1</code> (port 8765 by default) and, when that port is

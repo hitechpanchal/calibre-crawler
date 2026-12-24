@@ -3687,3 +3687,23 @@ combination nor a fixed key`; restoring it passes.
   `GET` and `POST /api/reader/presets` checked with a temp custom preset,
   then the test preset was removed. `sw.js` serves `cc-shell-v307`. UI not
   clicked through in a browser.
+
+## Phase 228 - Feature file, overview, changelog and standing docs rule (2026-12-24)
+
+- Backed up `features.txt`, `OVERVIEW.md`/`.html`, `CONTRIBUTING.md`,
+  `MASTER_PROMPT.md`, `BUILD_LOG.md`, `CHECKLIST.md` and both `done by Beam.md`
+  files to `backups/pre-docs-rule-20261224-124703/`.
+- `Documentation/features.txt`: appended the custom reading preset editor
+  request as done (Phase 227).
+- `Documentation/OVERVIEW.md`: date set to 2026-12-24, at-a-glance study line
+  and file tree mention the preset editor, changelog and feature file, and a
+  spacing typo is fixed. `OVERVIEW.html` rebuilt from the Markdown.
+- New `Documentation/CHANGELOG.md`: dated user-facing feature entries for
+  Phase 227 (custom preset editor), Phases 223-226 (reading presets and
+  labels) and recent 2026-12-23 features, with a pointer to `BUILD_LOG.md`.
+- Standing rule recorded in `CONTRIBUTING.md`, `MASTER_PROMPT.md` and new
+  `AGENTS.md`: after every feature, update `features.txt`, `OVERVIEW.md`
+  (and HTML), `CHANGELOG.md` and the other docs.
+- Checks: pandoc rebuilt `OVERVIEW.html`; `python tools/check_help.py` passed;
+  no app HTML, JS or CSS changed, so the cache stays `cc-shell-v307`. UI not
+  checked.

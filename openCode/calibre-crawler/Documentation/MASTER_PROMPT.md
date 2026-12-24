@@ -285,7 +285,10 @@ an "Open in a new tab" link.
 
 Every feature batch must update the documents in the same pass:
 
+- `features.txt` — append the new feature request or feature at the end.
 - `OVERVIEW.md` (and the generated `OVERVIEW.html`) for what the app does now.
+- `CHANGELOG.md` — add a dated entry for every new feature, with the phase
+  number.
 - `BUILD_LOG.md` with a dated phase entry.
 - `CHECKLIST.md` with the request and its status.
 - `FEATURE_ROADMAP.md` when an item moves between planned and done.
