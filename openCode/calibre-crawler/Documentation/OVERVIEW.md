@@ -473,7 +473,9 @@ EPUB passes its format).
   Fiction, Memoir, Technical, Self-Help, Spiritual) set a label set for each
   book: with a labeled preset the selection bar has a label picker, a saved
   highlight shows a label badge in the Marks
-  list, and the popup can change or clear its label. Old highlights keep
+  list, and the popup can   change or clear its label. The **Edit** button beside the preset menu opens a
+  preset editor for your own presets: categories, labels, colours, tags and
+  styles, saved in `user/reading-presets.json`. Old highlights keep
   their meaning when the preset changes. The Marks list jumps back, filters
   by label, searches words, categories and labels as you type, and exports
   to Markdown, HTML, Text, Obsidian, Joplin or Notion. Clicking a highlight

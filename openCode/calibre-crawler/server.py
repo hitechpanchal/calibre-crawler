@@ -2999,6 +2999,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._add_reading_record(payload)
         if path == "/api/reading-record/books":
             return self._edit_reading_books(payload)
+        if path == "/api/reader/presets":
+            return self._reader_save_presets(payload)
         if path == "/api/reader/annotation":
             return self._reader_annotation(payload)
         if path == "/api/reader/card":
@@ -3512,6 +3514,14 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as exc:
             return self._error(400, f"could not build theme: {exc}")
         return self._send_download(body, "application/octet-stream", filename)
+
+    def _reader_save_presets(self, payload):
+        try:
+            presets = book_reader.save_custom_presets(payload.get("presets") or [])
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True, "presets": presets,
+                           "default": book_reader.DEFAULT_PRESET})
 
     def _reader_annotation(self, payload):
         key = str(payload.get("key", ""))

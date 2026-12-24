@@ -1956,3 +1956,16 @@ Last checked: 2026-12-01.
 | Cache and backup | done | `cc-shell-v305` -> `cc-shell-v306`; `backups/pre-reading-labels-more-presets-20261224-120701/` |
 | Docs | done | README, USER_GUIDE md/html, OVERVIEW md/html, PENDING_FEATURES, BUILD_LOG, CHECKLIST, both done by Beam files |
 | Checks | passed | `py_compile`, `node --check` reader JS and sw.js, `check_help.py` (81 keys), Python preset check, server restarted, live endpoint HTTP 200 with all seven presets, `sw.js` serves `cc-shell-v306`; UI not clicked through |
+
+## Batch 209 - Reading presets: custom preset editor (Phase 227)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Make your own presets | done | **Edit** beside the **Reading preset** menu opens `#preseteditor`; **+ New preset** or **Copy** a built-in; **Edit** and **Delete** custom presets |
+| Categories, labels, colours, tags | done | category name, tag (up to 3 characters), style (highlight, underline, squiggly); labels with name and Yellow/Green/Blue/Pink or any custom colour; add and remove categories and labels |
+| Save custom presets | done | `reader.py` `user/reading-presets.json`, `GET` / `POST /api/reader/presets`; limits 30 presets, 8 categories, 12 labels; safe ids and colour checks |
+| Use everywhere | done | preset menu, selection-bar **Label…**, popup label menu, badge list, search, **All labels** filter; exports and notes search resolve custom names |
+| Old highlights | safe | old highlights unchanged; deleting a custom preset keeps highlight words and colour, label names fall back to raw ids |
+| Cache and backup | done | `cc-shell-v306` -> `cc-shell-v307`; `backups/pre-reading-custom-presets-20261224-122832/` |
+| Docs and Help | done | Help overlay `#help-marks`, README, USER_GUIDE md/html, OVERVIEW md/html, PENDING_FEATURES, BUILD_LOG, CHECKLIST, both done by Beam files |
+| Checks | passed | `py_compile`, `node --check` reader JS and sw.js, `check_help.py` (81 keys), Python temp-file preset test, server restarted, live GET/POST `/api/reader/presets`, `sw.js` serves `cc-shell-v307`; UI not clicked through in a browser |

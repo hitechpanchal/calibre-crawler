@@ -1443,7 +1443,58 @@
   .presetbar select{flex:1;min-width:0;height:28px;padding:0 6px;border-radius:7px;
     border:1px solid var(--line);background:var(--panel2);color:var(--text);font:12px var(--ui)}
   .presetbar select:focus{border-color:var(--accent-line);outline:none}
+  .presetbar button{flex:0 0 auto;height:28px;padding:0 8px;border-radius:7px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);
+    font:600 11.5px var(--ui);cursor:pointer}
+  .presetbar button:hover{background:var(--hover)}
   .presethint{font-size:11px;color:var(--dim);line-height:1.35;margin:0 0 9px}
+  /* Preset editor dialog */
+  #preseteditor{position:fixed;inset:0;background:rgba(15,17,17,.5);z-index:85;display:none;
+    align-items:center;justify-content:center;padding:20px}
+  #preseteditor.on{display:flex}
+  #preseteditor .sheet{width:min(640px,96vw);max-height:86vh;overflow:auto;padding:16px}
+  #preseteditor .sub{font-family:var(--ui);font-size:12px;line-height:1.4;
+    border-left:none;padding-left:0;max-height:none;margin-bottom:12px}
+  #preseteditor .pehead{margin:12px 0 4px;font:700 10px var(--ui);letter-spacing:.08em;
+    text-transform:uppercase;color:var(--dim)}
+  #preseteditor .pelist{display:flex;flex-direction:column;gap:6px}
+  #preseteditor .perow{display:flex;align-items:center;gap:6px;padding:7px 9px;
+    border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+  #preseteditor .peinfo{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  #preseteditor .peinfo b{font:600 13px var(--ui);color:var(--text)}
+  #preseteditor .peinfo span{font-size:11px;color:var(--muted);overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  #preseteditor .perow button,#preseteditor .peadd,#preseteditor .perx{
+    padding:5px 10px;border-radius:8px;border:1px solid var(--line);
+    background:var(--panel);color:var(--text);font:600 11.5px var(--ui);cursor:pointer}
+  #preseteditor .perow button:hover,#preseteditor .peadd:hover{background:var(--hover)}
+  #preseteditor .perow button.rm{color:var(--danger, #c8452f)}
+  #preseteditor .pelabel{display:block;margin:8px 0 3px;font:600 11px var(--ui);
+    color:var(--muted)}
+  #preseteditor .peinput{width:100%;box-sizing:border-box;height:30px;padding:0 8px;
+    border-radius:8px;border:1px solid var(--line);background:var(--panel2);
+    color:var(--text);font:12.5px var(--ui);outline:none}
+  #preseteditor .peinput:focus{border-color:var(--accent-line);outline:none}
+  #preseteditor .pecat{border:1px solid var(--line);border-radius:10px;
+    padding:8px 10px 10px;margin:10px 0;background:var(--panel)}
+  #preseteditor .pecathead{display:flex;align-items:center;justify-content:space-between;
+    font:600 12px var(--ui);color:var(--text)}
+  #preseteditor .perow3{display:grid;grid-template-columns:minmax(0,1fr) 64px 118px;
+    gap:8px;align-items:end}
+  #preseteditor .pelabelrow{display:grid;
+    grid-template-columns:minmax(0,1fr) 118px auto auto;gap:6px;margin-top:8px;
+    align-items:center}
+  #preseteditor .pelabelrow .pehex{width:34px;height:30px;padding:0;border:1px solid var(--line);
+    border-radius:7px;background:var(--panel2);cursor:pointer}
+  #preseteditor .peadd{margin-top:8px}
+  #preseteditor .pefoot{margin-top:4px}
+  #preseteditor .acts{margin-top:12px}
+  #preseteditor .acts button{padding:8px 16px;border-radius:9px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);font:600 12.5px var(--ui);cursor:pointer}
+  #preseteditor .acts button:hover{background:var(--hover)}
+  #preseteditor .acts button.primary{background:var(--btn-bg);color:var(--btn-ink);
+    border-color:var(--btn-line)}
+  #preseteditor .noteempty{font-size:12px;color:var(--muted);padding:4px 0}
   .markfilter{width:100%;box-sizing:border-box;height:28px;padding:0 7px;border:1px solid var(--line);
     border-radius:8px;background:var(--panel2);color:var(--text);font:12px var(--ui);
     margin:0 0 8px;outline:none}
@@ -2894,6 +2945,8 @@
         <div class="presetbar">
           <label for="presetpick">Reading preset</label>
           <select id="presetpick" title="Label set for this book"></select>
+          <button id="presetedit" type="button" title="Make or change your own preset"
+                  aria-label="Edit reading presets">Edit</button>
         </div>
         <div id="presethint" class="presethint"></div>
         <div class="sidehead"><span>Highlights</span></div>
@@ -3135,6 +3188,18 @@
     </div>
   </div>
 </div>
+<div id="preseteditor" role="dialog" aria-modal="true" aria-labelledby="petitle">
+  <div class="sheet">
+    <h3 id="petitle">Reading presets</h3>
+    <div class="sub" id="pesub"></div>
+    <div id="pebody"></div>
+    <div class="acts">
+      <button id="penew" type="button">+ New preset</button>
+      <span style="flex:1"></span>
+      <button id="peclose" type="button">Close</button>
+    </div>
+  </div>
+</div>
 <div id="pdfsnapoverlay" hidden aria-hidden="true">
   <div id="pdfsnapbox"></div>
   <div id="pdfsnaphint">Drag a rectangle to copy it — Esc cancels</div>
@@ -3366,6 +3431,15 @@
             search box for words, categories or labels, and the
             <b>All labels</b> filter below it to show one label or the
             unlabelled highlights.</p>
+          <p><b>Your own presets.</b> Click <b>Edit</b> beside the
+            <b>Reading preset</b> menu to open the preset editor. Make a new
+            preset, or copy a built-in preset and change it. In a preset you
+            can add categories and labels, pick each label colour, and set a
+            category tag (up to 3 characters) and highlight style. Custom
+            presets are saved in <code>user/reading-presets.json</code> and
+            appear in every book. Built-in presets cannot be changed. If you
+            delete a custom preset, its highlights keep their colour and words,
+            but their label names disappear.</p>
           <p><b>Folds.</b> Click the folded corner on the right edge of the
             page and pick a colour: Red, Gold, Teal, Plum or Custom. In Focus
             mode, press <kbd>B</kbd> to fold the current passage. The

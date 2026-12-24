@@ -3591,6 +3591,270 @@
     toast("Reading preset: " + (prst ? prst.name : p));
   }
 
+  /* ------------------------------ preset editor ---------------------- */
+  // Custom presets are kept on the server in user/reading-presets.json, so
+  // exports and the library search resolve their label names as well.
+  let peDraft = null;
+  let peBaseId = null;
+
+  function peClone(obj) { return JSON.parse(JSON.stringify(obj)); }
+  function peDraftNew() {
+    return { id: "", name: "", categories: [
+      { id: "", name: "", style: "highlight", tag: "",
+        labels: [{ id: "", name: "", color: "yellow" }] },
+    ] };
+  }
+  function peStorePresets(list) {
+    if (!Array.isArray(list) || !list.length) return;
+    PRESETS = list;
+    try {
+      localStorage.setItem(PRESETS_KEY,
+        JSON.stringify({ presets: PRESETS, default: PRESET_DEFAULT_ID }));
+    } catch (e) {}
+  }
+  function pePayload(list) {
+    return list.filter((p) => p.custom).map((p) => ({
+      id: p.id, name: p.name,
+      categories: (p.categories || []).map((c) => ({
+        id: c.id, name: c.name, style: c.style, tag: c.tag || "",
+        labels: (c.labels || []).map((l) => ({
+          id: l.id, name: l.name, color: l.color || "yellow",
+        })),
+      })),
+    }));
+  }
+  function renderPresetEditor() {
+    const body = $("pebody");
+    if (!body) return;
+    const title = $("petitle"), sub = $("pesub"), acts = $("penew");
+    if (!peDraft) {
+      if (title) title.textContent = "Reading presets";
+      if (sub) sub.textContent = "Make your own categories, labels, colours and tags. " +
+        "Custom presets are saved on this computer and appear in every book. " +
+        "Built-in presets cannot be changed.";
+      if (acts) acts.hidden = false;
+      const customs = presetList().filter((p) => p.custom);
+      const builtins = presetList().filter((p) => !p.custom);
+      const cats = (p) => (p.categories || []).length
+        ? p.categories.map((c) => c.name).join(", ") : "No labels";
+      let html = '<div class="pehead">Your presets</div><div class="pelist">';
+      html += customs.length ? customs.map((p) =>
+        `<div class="perow"><div class="peinfo"><b>${esc(p.name)}</b>` +
+        `<span>${esc(cats(p))}</span></div>` +
+        `<button type="button" data-peedit="${esc(p.id)}">Edit</button>` +
+        `<button type="button" class="rm" data-pedel="${esc(p.id)}">Delete</button></div>`
+      ).join("") : '<div class="noteempty">No custom presets yet. ' +
+        'Click <b>+ New preset</b> to make one.</div>';
+      html += '</div><div class="pehead">Built-in presets</div><div class="pelist">';
+      html += builtins.map((p) =>
+        `<div class="perow"><div class="peinfo"><b>${esc(p.name)}</b>` +
+        `<span>${esc(cats(p))}</span></div>` +
+        (p.id !== "standard"
+          ? `<button type="button" data-pecopy="${esc(p.id)}" title="Start a custom preset from this one">Copy</button>`
+          : "") + `</div>`
+      ).join("");
+      html += '</div>';
+      body.innerHTML = html;
+      return;
+    }
+    if (title) title.textContent = peBaseId ? "Edit preset" : "New preset";
+    if (sub) sub.textContent = "Give the preset a name, then add categories. " +
+      "Each category has a tag (up to 3 characters), a style, and labels with colours.";
+    if (acts) acts.hidden = true;
+    let html = '<label class="pelabel" for="pename">Preset name</label>' +
+      `<input id="pename" class="peinput" maxlength="40" autocomplete="off" ` +
+      `placeholder="For example: Research" value="${esc(peDraft.name)}">`;
+    (peDraft.categories || []).forEach((c, ci) => {
+      const style = c.style || "highlight";
+      html += `<div class="pecat"><div class="pecathead"><b>Category ${ci + 1}</b>` +
+        (peDraft.categories.length > 1
+          ? `<button type="button" class="rm" data-permcat="${ci}">Remove category</button>`
+          : "") + `</div>` +
+        '<div class="perow3">' +
+        `<div><label class="pelabel">Name</label><input class="peinput" maxlength="40" ` +
+        `data-pefield="name" data-ci="${ci}" placeholder="Category name" value="${esc(c.name)}"></div>` +
+        `<div><label class="pelabel">Tag</label><input class="peinput" maxlength="3" ` +
+        `data-pefield="tag" data-ci="${ci}" placeholder="!" value="${esc(c.tag || "")}"></div>` +
+        `<div><label class="pelabel">Style</label><select class="peinput" ` +
+        `data-pefield="style" data-ci="${ci}">` +
+        ["highlight", "underline", "squiggly"].map((s) =>
+          `<option value="${s}"${style === s ? " selected" : ""}>` +
+          `${s[0].toUpperCase() + s.slice(1)}</option>`).join("") +
+        `</select></div></div>`;
+      (c.labels || []).forEach((l, li) => {
+        const hex = isHex(l.color);
+        const col = hex ? "custom" : (l.color || "yellow");
+        html += '<div class="pelabelrow">' +
+          `<input class="peinput" maxlength="40" data-pefield="lname" ` +
+          `data-ci="${ci}" data-li="${li}" placeholder="Label name" value="${esc(l.name)}">` +
+          `<select class="peinput" data-pefield="lcolor" data-ci="${ci}" data-li="${li}">` +
+          ["yellow", "green", "blue", "pink", "custom"].map((v) =>
+            `<option value="${v}"${col === v ? " selected" : ""}>` +
+            `${v === "custom" ? "Custom colour" : v[0].toUpperCase() + v.slice(1)}</option>`).join("") +
+          `</select>` +
+          (hex ? `<input type="color" class="pehex" data-pefield="lhex" ` +
+            `data-ci="${ci}" data-li="${li}" title="Pick any colour" ` +
+            `value="${esc(l.color)}">` : "") +
+          ((c.labels || []).length > 1
+            ? `<button type="button" class="rm perx" data-permlabel="${ci}:${li}" ` +
+              `title="Remove this label">×</button>`
+            : "") + `</div>`;
+      });
+      html += `<button type="button" class="peadd" data-peaddlabel="${ci}">+ Label</button></div>`;
+    });
+    html += '<div class="pefoot"><button type="button" class="peadd" id="peaddcat">' +
+      '+ Category</button></div>' +
+      '<div class="acts"><button type="button" id="peback">Back</button>' +
+      '<button type="button" id="pesave" class="primary">Save preset</button></div>';
+    body.innerHTML = html;
+  }
+  function openPresetEditor() {
+    const dlg = $("preseteditor");
+    if (!dlg) return;
+    peDraft = null; peBaseId = null;
+    renderPresetEditor();
+    dlg.classList.add("on");
+  }
+  function closePresetEditor() {
+    const dlg = $("preseteditor");
+    if (dlg) dlg.classList.remove("on");
+    peDraft = null; peBaseId = null;
+  }
+  function peStartNew(template) {
+    if (template) {
+      peDraft = peClone(template);
+      peDraft.id = "";
+      peDraft.name = (template.name + " copy").slice(0, 40);
+      delete peDraft.custom;
+      peBaseId = "";
+    } else {
+      peDraft = peDraftNew();
+      peBaseId = "";
+    }
+    renderPresetEditor();
+    setTimeout(() => { const el = $("pename"); if (el) el.focus(); }, 30);
+  }
+  async function peSavePreset() {
+    if (!peDraft) return;
+    const name = (peDraft.name || "").trim();
+    if (!name) { toast("Give the preset a name first."); return; }
+    for (const c of (peDraft.categories || [])) {
+      if (!(c.name || "").trim()) { toast("Give every category a name."); return; }
+      if (!(c.labels || []).length) { toast("Add at least one label to each category."); return; }
+      for (const l of c.labels) {
+        if (!(l.name || "").trim()) { toast("Give every label a name."); return; }
+      }
+    }
+    if (!(peDraft.categories || []).length) { toast("Add at least one category."); return; }
+    const draft = peClone(peDraft);
+    draft.name = name;
+    draft.categories.forEach((c) => {
+      c.name = c.name.trim(); c.tag = (c.tag || "").trim();
+      c.labels.forEach((l) => { l.name = l.name.trim(); });
+    });
+    const customs = pePayload(presetList());
+    const at = peBaseId ? customs.findIndex((p) => p.id === peBaseId) : -1;
+    if (at >= 0) customs[at] = draft;
+    else customs.push(draft);
+    try {
+      const data = await api("/api/reader/presets", { presets: customs });
+      peStorePresets(data.presets);
+      peDraft = null; peBaseId = null;
+      renderMarks();
+      renderPresetEditor();
+      toast("Preset saved.");
+    } catch (err) { toast(err.message); }
+  }
+  async function peDeletePreset(id) {
+    const p = presetById(id);
+    if (!p || !p.custom) return;
+    if (!confirm('Delete the preset "' + p.name + '"? Highlights keep their saved label ids, but the names disappear.')) return;
+    const customs = pePayload(presetList()).filter((x) => x.id !== id);
+    try {
+      const data = await api("/api/reader/presets", { presets: customs });
+      peStorePresets(data.presets);
+      renderMarks();
+      renderPresetEditor();
+      toast("Preset deleted.");
+    } catch (err) { toast(err.message); }
+  }
+  function wirePresetEditor() {
+    const dlg = $("preseteditor");
+    const body = $("pebody");
+    if (!dlg || !body) return;
+    $("presetedit").onclick = openPresetEditor;
+    $("penew").onclick = () => peStartNew(null);
+    $("peclose").onclick = closePresetEditor;
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) closePresetEditor(); });
+    dlg.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { e.preventDefault(); closePresetEditor(); }
+    });
+    body.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      const d = btn.dataset;
+      if (d.peedit) {
+        const p = presetById(d.peedit);
+        if (p && p.custom) {
+          peDraft = peClone(p); delete peDraft.custom;
+          peBaseId = p.id; renderPresetEditor();
+        }
+      } else if (d.pedel) {
+        peDeletePreset(d.pedel);
+      } else if (d.pecopy) {
+        const p = presetById(d.pecopy);
+        if (p) peStartNew(p);
+      } else if (d.peaddlabel !== undefined) {
+        const c = peDraft.categories[Number(d.peaddlabel)];
+        if (c) { c.labels.push({ id: "", name: "", color: "yellow" }); renderPresetEditor(); }
+      } else if (d.permlabel !== undefined) {
+        const [ci, li] = d.permlabel.split(":").map(Number);
+        const c = peDraft.categories[ci];
+        if (c && c.labels.length > 1) { c.labels.splice(li, 1); renderPresetEditor(); }
+      } else if (d.permcat !== undefined) {
+        const ci = Number(d.permcat);
+        if (peDraft.categories.length > 1) { peDraft.categories.splice(ci, 1); renderPresetEditor(); }
+      } else if (btn.id === "peaddcat") {
+        peDraft.categories.push({ id: "", name: "", style: "highlight", tag: "",
+          labels: [{ id: "", name: "", color: "yellow" }] });
+        renderPresetEditor();
+      } else if (btn.id === "peback") {
+        peDraft = null; peBaseId = null; renderPresetEditor();
+      } else if (btn.id === "pesave") {
+        peSavePreset();
+      }
+    });
+    body.addEventListener("input", (e) => {
+      const el = e.target;
+      if (el.id === "pename") { if (peDraft) peDraft.name = el.value; return; }
+      const d = el.dataset;
+      if (!peDraft || !d || !d.pefield) return;
+      const ci = Number(d.ci);
+      const c = peDraft.categories[ci];
+      if (!c) return;
+      if (d.pefield === "name") c.name = el.value;
+      else if (d.pefield === "tag") c.tag = el.value;
+      else if (d.pefield === "lname") { const l = c.labels[Number(d.li)]; if (l) l.name = el.value; }
+      else if (d.pefield === "lhex") { const l = c.labels[Number(d.li)]; if (l) l.color = el.value; }
+    });
+    body.addEventListener("change", (e) => {
+      const el = e.target;
+      const d = el.dataset;
+      if (!peDraft || !d || !d.pefield) return;
+      const ci = Number(d.ci);
+      const c = peDraft.categories[ci];
+      if (!c) return;
+      if (d.pefield === "style") c.style = el.value;
+      else if (d.pefield === "lcolor") {
+        const l = c.labels[Number(d.li)];
+        if (!l) return;
+        if (el.value === "custom") { l.color = "#ff9900"; renderPresetEditor(); }
+        else l.color = el.value;
+      }
+    });
+  }
+  wirePresetEditor();
+
   function renderMarks() {
     renderBookmarks();
     renderProgressMarks();

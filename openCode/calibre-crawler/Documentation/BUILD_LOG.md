@@ -3643,3 +3643,47 @@ combination nor a fixed key`; restoring it passes.
   server restarted; live `GET /api/reader/presets` returned HTTP 200 with all
   seven presets, and `sw.js` serves `cc-shell-v306`. UI not clicked through in
   a browser.
+
+## Phase 227 - Reading presets: custom preset editor (2026-12-24)
+
+- Backed up `reader.py`, `server.py`, `reader.html`, `sw.js`,
+  `js/reader-main.js` and the docs to
+  `backups/pre-reading-custom-presets-20261224-122832/`.
+- `reader.py`: custom presets live in `user/reading-presets.json`.
+  `custom_presets()` reads and checks the file (with an mtime cache).
+  `save_custom_presets()` checks a list and writes it: each preset needs a
+  name and at least one category with one label; a preset gets a safe id
+  (`custom-<name>`, made unique); categories and labels get safe ids; styles
+  fall back to `highlight`; tags are cut to 3 characters; colours are Yellow,
+  Green, Blue, Pink or `#rrggbb`; limits are 30 custom presets, 8 categories
+  and 12 labels per category. `reading_presets()` returns the seven built-ins
+  then the custom presets, and `_preset_for`, `_clean_preset`, `prefs.preset`
+  and `_annotation_names` now accept custom ids, so exports, notes search and
+  labels resolve custom preset names too.
+- `server.py`: `GET /api/reader/presets` returns built-ins plus custom
+  presets; new `POST /api/reader/presets` with `{"presets": [...]}` saves the
+  custom list and returns every preset.
+- `reader.html`: **Edit** button beside the **Reading preset** menu, the
+  `#preseteditor` dialog and theme-coloured CSS, and a Help overlay paragraph
+  on your own presets.
+- `js/reader-main.js`: preset editor. The list view shows your presets with
+  **Edit** and **Delete**, and built-in presets with **Copy**. The form has a
+  preset name, categories (name, tag up to 3 characters, style) and labels
+  (name, Yellow/Green/Blue/Pink or any custom colour); add and remove
+  categories and labels; **Save preset** saves through
+  `POST /api/reader/presets` and updates the shared preset list and the
+  offline cache. The preset menu, selection-bar **Label…** picker, popup
+  label menu, badge list, search and **All labels** filter all use custom
+  presets at once. Old highlights stay as they are. Deleting a custom preset
+  keeps highlights with their words and colour; their label names fall back
+  to raw ids.
+- `sw.js`: cache `cc-shell-v306` -> `cc-shell-v307`.
+- Docs: README, USER_GUIDE (md/html), OVERVIEW (md/html),
+  PENDING_FEATURES, CHECKLIST, BUILD_LOG and both done by Beam files.
+- Checks: `python -m py_compile reader.py server.py`, `node --check` on
+  `reader-main.js` and `sw.js`, `tools/check_help.py` (81 keys) and a Python
+  test with a temp presets file passed (save, ids, colours, duplicates,
+  validation errors, resolve names, delete). Local server restarted; live
+  `GET` and `POST /api/reader/presets` checked with a temp custom preset,
+  then the test preset was removed. `sw.js` serves `cc-shell-v307`. UI not
+  clicked through in a browser.

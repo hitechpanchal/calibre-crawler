@@ -241,6 +241,14 @@ READING_PRESETS = [
 _PRESETS_BY_ID = {p["id"]: p for p in READING_PRESETS}
 _PRESET_IDS = set(_PRESETS_BY_ID)
 
+# Custom presets the reader made in the preset editor. They live beside the
+# reader state, so exports and notes search can resolve their label names too.
+PRESETS_PATH = USER_DIR / "reading-presets.json"
+CUSTOM_PRESET_LIMIT = 30
+_CUSTOM_PRESET_MAX_CATS = 8
+_CUSTOM_PRESET_MAX_LABELS = 12
+_CUSTOM_PRESETS_CACHE: dict = {"stamp": None, "data": []}
+
 
 def _clean_ref(value) -> str:
     """A category, label or preset id: lower-case letters, digits, - and _."""
@@ -248,18 +256,176 @@ def _clean_ref(value) -> str:
     return s if _REF.fullmatch(s) else ""
 
 
+def _clean_preset_text(value, limit: int = 40) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def _preset_slug(value, fallback: str) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", str(value or "").lower()).strip("-")
+    return (s[:28].strip("-")) or fallback
+
+
+def _clean_label_color(value) -> str:
+    c = str(value or "").strip()
+    if c in COLORS:
+        return c
+    return c.lower() if _HEX.match(c) else "yellow"
+
+
+def _clean_custom_presets(raw, strict: bool = False) -> list[dict]:
+    """Check a list of reader-made presets and give every part a safe id."""
+    out: list[dict] = []
+    used_presets = set(_PRESET_IDS)
+    if not isinstance(raw, list):
+        if strict:
+            raise Unsupported("presets must be a list")
+        return out
+    for item in raw[:CUSTOM_PRESET_LIMIT]:
+        if not isinstance(item, dict):
+            continue
+        name = _clean_preset_text(item.get("name"))
+        if not name:
+            if strict:
+                raise Unsupported("each custom preset needs a name")
+            continue
+        preset_id = _clean_ref(item.get("id"))
+        if not preset_id or preset_id in used_presets:
+            base = "custom-" + _preset_slug(name, "preset")
+            preset_id = base
+            n = 2
+            while preset_id in used_presets:
+                preset_id = f"{base}-{n}"
+                n += 1
+        used_presets.add(preset_id)
+        cats: list[dict] = []
+        used_cats: set[str] = set()
+        raw_cats = item.get("categories")
+        if not isinstance(raw_cats, list):
+            raw_cats = []
+        for c in raw_cats[:_CUSTOM_PRESET_MAX_CATS]:
+            if not isinstance(c, dict):
+                continue
+            cname = _clean_preset_text(c.get("name"))
+            if not cname:
+                if strict:
+                    raise Unsupported(f"preset \"{name}\" has a category with no name")
+                continue
+            cat_id = _clean_ref(c.get("id"))
+            if not cat_id or cat_id in used_cats:
+                base = _preset_slug(cname, "category")
+                cat_id = base
+                n = 2
+                while cat_id in used_cats:
+                    cat_id = f"{base}-{n}"
+                    n += 1
+            used_cats.add(cat_id)
+            style = str(c.get("style") or "highlight")
+            if style not in ("highlight", "underline", "squiggly"):
+                style = "highlight"
+            tag = str(c.get("tag") or "").strip()[:3]
+            labels: list[dict] = []
+            used_labels: set[str] = set()
+            raw_labels = c.get("labels")
+            if not isinstance(raw_labels, list):
+                raw_labels = []
+            for l in raw_labels[:_CUSTOM_PRESET_MAX_LABELS]:
+                if not isinstance(l, dict):
+                    continue
+                lname = _clean_preset_text(l.get("name"))
+                if not lname:
+                    if strict:
+                        raise Unsupported(
+                            f"category \"{cname}\" has a label with no name")
+                    continue
+                label_id = _clean_ref(l.get("id"))
+                if not label_id or label_id in used_labels:
+                    base = _preset_slug(lname, "label")
+                    label_id = base
+                    n = 2
+                    while label_id in used_labels:
+                        label_id = f"{base}-{n}"
+                        n += 1
+                used_labels.add(label_id)
+                labels.append({"id": label_id, "name": lname,
+                               "color": _clean_label_color(l.get("color"))})
+            if not labels:
+                if strict:
+                    raise Unsupported(
+                        f"category \"{cname}\" needs at least one label")
+                continue
+            cats.append({"id": cat_id, "name": cname, "style": style,
+                         "tag": tag, "labels": labels})
+        if not cats:
+            if strict:
+                raise Unsupported(
+                    f"preset \"{name}\" needs at least one category with a label")
+            continue
+        out.append({"id": preset_id, "name": name, "categories": cats,
+                    "custom": True})
+    return out
+
+
+def custom_presets() -> list[dict]:
+    """The reader-made presets from user/reading-presets.json."""
+    try:
+        st = PRESETS_PATH.stat()
+        stamp = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        stamp = None
+    if stamp is not None and _CUSTOM_PRESETS_CACHE.get("stamp") == stamp:
+        return copy.deepcopy(_CUSTOM_PRESETS_CACHE["data"])
+    data: list[dict] = []
+    if stamp is not None:
+        try:
+            raw = json.loads(PRESETS_PATH.read_text(encoding="utf-8"))
+            items = raw.get("presets") if isinstance(raw, dict) else raw
+            if isinstance(items, list):
+                data = _clean_custom_presets(items)
+        except Exception:
+            data = []
+    _CUSTOM_PRESETS_CACHE["stamp"] = stamp
+    _CUSTOM_PRESETS_CACHE["data"] = data
+    return copy.deepcopy(data)
+
+
+def save_custom_presets(raw) -> list[dict]:
+    """Save the custom presets and return every preset the reader can pick."""
+    if not isinstance(raw, list):
+        raise Unsupported("presets must be a list")
+    if len(raw) > CUSTOM_PRESET_LIMIT:
+        raise Unsupported(f"keep at most {CUSTOM_PRESET_LIMIT} custom presets")
+    cleaned = _clean_custom_presets(raw, strict=True)
+    try:
+        PRESETS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        tmp = PRESETS_PATH.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps({"presets": cleaned}, indent=2,
+                                  ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, PRESETS_PATH)
+    except OSError as exc:
+        raise Unsupported(f"could not save presets: {exc}")
+    _CUSTOM_PRESETS_CACHE["stamp"] = None
+    return reading_presets()
+
+
 def _clean_preset(value) -> str:
     s = _clean_ref(value)
-    return s if s in _PRESET_IDS else ""
+    if s in _PRESET_IDS:
+        return s
+    if s and any(p["id"] == s for p in custom_presets()):
+        return s
+    return ""
 
 
 def reading_presets() -> list[dict]:
-    """The built-in reading presets, in their fixed order."""
-    return copy.deepcopy(READING_PRESETS)
+    """The built-in presets, then the reader-made ones."""
+    return copy.deepcopy(READING_PRESETS) + custom_presets()
 
 
 def _preset_for(preset_id) -> dict | None:
-    return _PRESETS_BY_ID.get(_clean_preset(preset_id) or DEFAULT_PRESET)
+    pid = _clean_preset(preset_id) or DEFAULT_PRESET
+    if pid in _PRESETS_BY_ID:
+        return _PRESETS_BY_ID[pid]
+    return next((p for p in custom_presets() if p["id"] == pid), None)
 
 
 def _annotation_names(ann: dict, book_preset: str = "") -> tuple[str, str]:
@@ -1913,8 +2079,8 @@ def save_prefs(key: str, raw) -> dict:
                 except (TypeError, ValueError):
                     pass
             elif k == "preset":
-                if isinstance(v, str) and v in _PRESET_IDS:
-                    prefs[k] = v
+                if isinstance(v, str) and _clean_preset(v):
+                    prefs[k] = _clean_preset(v)
             elif k == "bgImage":
                 if isinstance(v, str):
                     prefs[k] = v[:1000]

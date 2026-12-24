@@ -144,7 +144,9 @@ or WebP.
   label set for each book. With a labeled preset the selection bar has a label
   picker, saved highlights show a label
   badge, and the popup changes or clears the label. The Marks list searches
-  labels and filters by label or unlabelled marks.
+  labels and filters by label or unlabelled marks. **Edit** beside the preset
+  menu opens a preset editor: make, copy, change and delete your own presets
+  with your own categories, labels, colours and tags.
 - **Flashcards and vocabulary** with review boxes (Again / Hard / Good),
   due dates, master lists, bulk actions and a study overlay.
 - **Dictionary lookup** with auto-save to Vocabulary and the sentence where

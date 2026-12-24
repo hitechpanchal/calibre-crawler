@@ -320,6 +320,17 @@ does not change old highlights. Use the search box for words, categories or
 labels, and the **All labels** filter below it to show one label or the
 unlabelled marks.
 
+**Your own presets.** Click **Edit** beside the **Reading preset** menu to open
+the preset editor. Click **+ New preset** to start, or **Copy** on a built-in
+preset to start from it. Give the preset a name, then add categories. Each
+category has a name, a tag up to 3 characters, a style (highlight, underline
+or squiggly) and its own labels. Each label has a name and a colour: Yellow,
+Green, Blue, Pink or any custom colour. Click **Save preset**. Custom presets
+are saved in `user/reading-presets.json` and appear in the preset menu in every
+book. Click **Edit** on a custom preset to change it, or **Delete** to remove
+it. Built-in presets cannot be changed. If you delete a custom preset, its
+highlights keep their colour and words, but their label names disappear.
+
 The **Marks and notes** tab lists every highlight and book note. Use the
 search box to filter them. Click an entry to jump to it; its words blink in
 their own colour. **+ Note** adds a note about the whole book. The panel

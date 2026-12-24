@@ -252,5 +252,6 @@ does not silently change the meaning of old marks.
 |---|---|---|
 | 1. Data, built-in presets, per-book preset, export/search | ✅ done (Phase 223) | optional `cat` / `label` / `preset` fields; `standard`, `study` and `fiction` presets; `GET /api/reader/presets`; `prefs.preset`; exports and `all_notes` carry labels; no UI yet |
 | 2. Reader UI: label picker, popup edit/clear, Marks badge/search/filter, preset picker | ✅ done (Phase 224-226) | seven built-ins: Standard, Study, Fiction, **Memoir**, **Technical**, **Self-Help** and **Spiritual**; selection bar **Label…** menu; popup label menu, **Clear label** and **No label**; label badge, search and **All labels** filter in Marks; per-book **Reading preset** menu; PDF reflow/page marks carry labels; cache `cc-shell-v306`; no new rail tab |
+| 2b. Custom preset editor | ✅ done (Phase 227) | **Edit** button in Marks opens the preset editor: make, copy, edit and delete custom presets with your own categories, labels, colours and tags; saved in `user/reading-presets.json`; `GET` / `POST /api/reader/presets`; cache `cc-shell-v307` |
 | 3. Margin tags | pending | small overlay tags in the page margin; click opens the highlight; reflow books first |
-| Later | optional | custom preset editor and import, icons, PDF tags |
+| Later | optional | import and export of presets, icons, PDF tags |
