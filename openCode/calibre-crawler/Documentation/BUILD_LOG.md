@@ -3509,14 +3509,22 @@ combination nor a fixed key`; restoring it passes.
 - `sw.js`: cache `cc-shell-v297` -> `cc-shell-v298`.
 - Backed up to `backups/pre-zettel-20261223-190049/`.
 
-## Phase 222 - Zettelkasten as slide panel (2026-12-23)
+## Phase 222 - Zettelkasten in the side rail (2026-12-23, reviewed 2026-12-24)
 
-- Moved the Zettelkasten note box out of the reader side panel. It is now a
-  slide-in panel on the right that opens on demand and does not change the
-  book layout.
-- Trigger: a new icon button in the reader top toolbar (Zettelkasten). The
-  panel has a close button, a + Zettel button, the list of zettels, and the
-  export row (Markdown, JSON, CSV). Escape closes it.
-- Removed the old "Zettelkasten" side-panel tab and pane.
-- `sw.js`: cache `cc-shell-v298` -> `cc-shell-v299`.
-- Backed up to `backups/pre-zettelslide-20261223-195502/`.
+- The Zettelkasten entry is a tab on the reader side rail, marked with the
+  svgrepo `z-letter` icon. The icon uses `currentColor`, so it follows the
+  theme.
+- Clicking the **Z** opens the Zettelkasten pane in the side panel, like
+  Contents, Quotes and the other tabs. The pane has **+ Zettel**, the list of
+  notes and the export row (Markdown, JSON, CSV).
+- The add/edit dialog (`#zetteldlg`) uses the modal overlay and theme colours,
+  with smaller serif/sans type. `Esc` closes it and `Ctrl + Enter` saves it.
+- The short-lived right-hand slide panel and top-toolbar button were removed.
+- The reader Help overlay now has a Zettelkasten section; the docs describe
+  the rail tab, the dialog and the export.
+- Cleanup: removed dead drawer CSS and functions, and fixed the source label
+  when only the chapter title is present.
+- `sw.js`: cache `cc-shell-v298` -> `cc-shell-v303` (through v299-v302 while
+  the Zettelkasten UI settled).
+- Backed up to `backups/pre-zettelslide-20261223-195502/` and
+  `backups/pre-zettelreview-20261224-100146/`.

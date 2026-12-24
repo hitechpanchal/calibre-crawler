@@ -11925,8 +11925,6 @@
   // title, a body, tags and links to other zettels; backlinks are computed.
   let zettelEditing = null;
 
-  function zettelsList() { return []; }
-
   async function loadZettels() {
     try {
       const data = await fetch("/api/reader/zettels").then((r) => r.json());
@@ -11939,17 +11937,6 @@
     zettelsCache = await loadZettels();
     renderZettels();
   }
-  function openZettelDrawer() {
-    const d = $("zetteldrawer");
-    if (!d) return;
-    d.classList.add("on");
-    refreshZettels();
-  }
-  function closeZettelDrawer() {
-    const d = $("zetteldrawer");
-    if (d) d.classList.remove("on");
-  }
-
   function renderZettels() {
     const list = $("zettellist");
     if (!list) return;
@@ -11964,7 +11951,7 @@
           const back = zettelsCache.filter((x) => (x.links || []).includes(z.id))
             .map((x) => x.id);
           const place = (z.source && (z.source.book || z.source.chapter_title))
-            ? esc((z.source.book || "") + (z.source.chapter_title ? " · " + z.source.chapter_title : ""))
+            ? esc([z.source.book, z.source.chapter_title].filter(Boolean).join(" · "))
             : "";
           return `<div class="markcard" data-zettel="${esc(z.id)}">
             <div class="q"><b>${esc(z.title || z.id)}</b></div>

@@ -236,6 +236,8 @@ Readest items not planned: AI features (X-Ray, Context Dictionary, AI translator
 - Item 48 note: the "who said it" speaker line is optional per quote and is
   left out of an export when it is empty.
 
-## Zettelkasten (Phase 221) - IMPLEMENTED
+## Zettelkasten (Phase 221-222) - IMPLEMENTED
 
-Atomic notes across books with ids, tags, links, backlinks and export. See BUILD_LOG.md Phase 221.
+Atomic notes across books with ids, tags, links, backlinks and export. Open it
+from the Z icon in the reader side rail. The dialog uses theme colours and
+smaller type. Cache is `cc-shell-v303`. See BUILD_LOG.md Phases 221-222.

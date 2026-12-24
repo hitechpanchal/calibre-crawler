@@ -1443,29 +1443,6 @@
     border-radius:14px;box-shadow:var(--shadow);z-index:70;display:none;flex-direction:column;
   }
   #dict.on{display:flex}
-  /* ---- zettelkasten slide panel ---- */
-  #zetteldrawer{
-    position:fixed;right:16px;top:70px;bottom:16px;width:380px;max-width:calc(100vw - 32px);
-    background:var(--panel);color:var(--text);border:1px solid var(--line);
-    border-radius:14px;box-shadow:var(--shadow);z-index:70;
-    display:flex;flex-direction:column;
-    transform:translateX(calc(100% + 24px));opacity:0;
-    transition:transform .22s ease,opacity .22s ease;
-    pointer-events:none;
-  }
-  #zetteldrawer.on{transform:translateX(0);opacity:1;pointer-events:auto;}
-  .zdhead{display:flex;align-items:center;gap:8px;padding:12px 14px;
-    border-bottom:1px solid var(--line)}
-  .zdhead b{font:600 16px var(--ui)}
-  .zdhead button{margin-left:auto;font-size:18px;line-height:1;color:var(--muted);
-    background:none;border:none;cursor:pointer}
-  .zdhead #newzettel{margin-left:8px;font-size:13px;padding:4px 10px;
-    border:1px solid var(--line);border-radius:8px;background:var(--panel2);
-    color:var(--text);cursor:pointer}
-  .zdbody{flex:1;overflow:auto;padding:10px 12px}
-  .zdfoot{display:flex;align-items:center;gap:8px;padding:10px 12px;
-    border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
-  .zdfoot a{color:var(--link);text-decoration:none}
   .dhead{display:flex;align-items:baseline;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
   .dhead b{font:600 18px var(--serif)}
   .dhead span{color:var(--muted);font-size:12px}
@@ -3175,6 +3152,7 @@
         <a href="#help-cards">Flashcards</a>
         <a href="#help-vocab">Vocabulary</a>
         <a href="#help-quotes">Quotes</a>
+        <a href="#help-zettel">Zettelkasten</a>
         <a href="#help-summary">Summary notebook</a>
         <a href="#help-export">Export</a>
         <div class="grp">More</div>
@@ -3235,8 +3213,9 @@
             <li><b>?</b>: this Help. <b>📌</b>: pin the top bar.</li>
           </ul>
           <p><b>Side panel tabs</b> (the icon row on the panel edge): Contents,
-            Search results, Marks and notes, Folds, Flashcards, Vocabulary and
-            Summary notebook. <b>Pin</b> keeps the panel open. Page layout →
+            Search results, Marks and notes, Folds, Flashcards, Vocabulary,
+            Summary notebook, Quotes and Zettelkasten (the <b>Z</b> icon).
+            <b>Pin</b> keeps the panel open. Page layout →
             <b>Side panel</b> moves it to the left or right edge, and
             <b>Reopen side panel on edge hover</b> brings it back when the
             mouse touches that edge.</p>
@@ -3671,6 +3650,23 @@
           </ul>
         </section>
 
+        <section id="help-zettel">
+          <h3>Zettelkasten</h3>
+          <ul>
+            <li>Click the <b>Z</b> icon in the side panel rail to open the
+              <b>Zettelkasten</b> pane. Notes are kept across all books.</li>
+            <li>Press <b>+ Zettel</b> to add one idea: a title, body, tags
+              (space separated) and links to other zettel ids (space
+              separated).</li>
+            <li>Each zettel gets its own id and shows its backlinks. A new
+              zettel can point back to the source book and chapter.</li>
+            <li>Use <b>Edit</b> or <b>Delete</b> on a zettel card. Export the
+              whole box as <b>Markdown</b>, <b>JSON</b> or <b>CSV</b>.</li>
+            <li>In the zettel dialog, <kbd>Esc</kbd> closes it and
+              <kbd>Ctrl + Enter</kbd> saves it.</li>
+          </ul>
+        </section>
+
         <section id="help-summary">
           <h3>Summary notebook</h3>
           <p>Open the <b>Summary notebook</b> tab in the side panel, press
@@ -3700,6 +3696,7 @@
               JSON, Markdown.</li>
             <li><b>Quotes</b> tab: Markdown, HTML, EPUB. Master quotes:
               Markdown, HTML, EPUB.</li>
+            <li><b>Zettelkasten</b>: Markdown, JSON, CSV.</li>
             <li><b>Summary notebook</b>: Markdown, HTML, EPUB, View.</li>
             <li><b>Quote card</b> (quote mark in the top bar): turns the
               selected passage into a picture you can share.</li>

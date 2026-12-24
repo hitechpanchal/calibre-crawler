@@ -139,4 +139,5 @@
 
 - 2026-12-23: Phase 221 - Zettelkasten notes. Added atomic notes across books (id, title, body, tags, links, backlinks, source), side-panel tab, add/edit/delete, export to Markdown/JSON/CSV. Cache at cc-shell-v298. Backed up to backups/pre-zettel-20261223-190049/.
 
-- 2026-12-23: Phase 222 - Zettelkasten as a slide panel. Moved the note box out of the side panel into a right-hand slide-in panel opened by a new top-toolbar icon; it no longer changes the book layout. Close button and Escape close it. Cache at cc-shell-v299. Backed up to backups/pre-zettelslide-20261223-195502/.
+- 2026-12-23: Phase 222 - Zettelkasten in the side rail. The Zettelkasten entry is a side-rail tab with the svgrepo z-letter icon (currentColor). Clicking it opens the Zettelkasten pane like the other panels. The add/edit dialog uses the modal overlay, theme colours and smaller elegant fonts. The old top-toolbar button and slide drawer are gone. Cache at cc-shell-v302. Backed up to backups/pre-zettelslide-20261223-195502/.
+- 2026-12-24: Zettelkasten review and docs. Removed dead drawer code, tidied the source label, added the Zettelkasten section to the reader Help overlay, README feature bullet, and updated all docs for the rail tab and dialog. Cache at cc-shell-v303. Backed up to backups/pre-zettelreview-20261224-100146/.

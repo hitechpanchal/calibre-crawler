@@ -147,6 +147,9 @@ or WebP.
   searches.
 - **Quotes — “Best things said”.** Save quotes from the book, keep a master
   list across books, generate quote cards with a QR link, and export.
+- **Zettelkasten.** Atomic notes kept across all books. Open the **Z** tab in
+  the side rail, add one idea per note with tags and links, see backlinks and
+  the source book or chapter, and export as Markdown, JSON or CSV.
 - **Summary notebook.** One summary per chapter plus a whole-book summary.
 - **Export.** Markdown, HTML, Text, EPUB, Obsidian, Joplin, Notion, CSV and
   Anki-ready word lists; one-zip backup and restore of your own data.

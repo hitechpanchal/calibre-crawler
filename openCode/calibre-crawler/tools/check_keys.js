@@ -205,7 +205,7 @@ function readerSources() {
     handlers: {
       main: sliceHandler(src, 'hit("help", e)', 'document.addEventListener("keydown"'),
       keys: sliceHandler(src, "bump(1)", 'document.addEventListener("keydown"'),
-      find: sliceHandler(src, 'if (e.key === "Enter")', '$("findq").addEventListener("keydown"'),
+      find: sliceHandler(src, 'findStep(e.shiftKey ? -1 : 1)', '$("findq").addEventListener("keydown"'),
       pdf: sliceHandler(src, "pdfGoto(PDF.doc.numPages)", 'document.addEventListener("keydown"'),
       spritz: sliceHandler(src, '25 * (e.key === "ArrowUp" ? 1 : -1)',
         'document.addEventListener("keydown"'),

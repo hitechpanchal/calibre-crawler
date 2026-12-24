@@ -374,13 +374,13 @@ ten seconds.
 
 ### Zettelkasten
 
-- Open the **Zettelkasten** tab in the reader side panel.
+- Click the **Z** icon in the side panel rail to open the **Zettelkasten** pane.
 - Press **+ Zettel** to add one idea: a title, body, tags (space separated)
-  and links to other zettel ids (space separated).
-- Each zettel gets its own id and shows its backlinks. It can point back to
-  the source book, chapter and quote.
-- Edit or delete a zettel from its card. Export the whole box as Markdown,
-  JSON or CSV.
+  and links to other zettel ids (space separated). A new zettel keeps its
+  source book and chapter.
+- Each zettel gets its own id and shows its backlinks.
+- Use **Edit** or **Delete** on a card. In the dialog, `Esc` closes it and
+  `Ctrl + Enter` saves it. Export the whole box as Markdown, JSON or CSV.
 
 ### Summary notebook
 
