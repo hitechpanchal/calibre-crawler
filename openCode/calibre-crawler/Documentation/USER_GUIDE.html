@@ -1,3 +1,187 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.12.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>USER_GUIDE</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      color: light-dark(#1a1a1a, #fdfdfd);
+      background-color: #fdfdfd;
+      background-color: light-dark(#fdfdfd, #1a1a1a);
+      color-scheme: light dark;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a, a:visited {
+      color: inherit;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid;
+      border-color: #e6e6e6;
+      border-color: light-dark(#e6e6e6, #4c4c4c);
+      color: #606060;
+      color: light-dark(#606060, #b6b6b6);
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid currentColor;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
+    }
+    th {
+      border-top: 1px solid currentColor;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
 <h1 id="calibre-crawler-user-guide">Calibre Crawler — User Guide</h1>
 <p>This guide teaches you how to use Calibre Crawler. It starts with
 opening the app and moves through the library, the reader, study tools,
@@ -351,34 +535,35 @@ the dictionary, <strong>Listen</strong> to hear it,
 </ol>
 <p>Click a saved highlight to open its popover. There you can change the
 style, edit the note, look the word up or remove the highlight.</p>
-<p><strong>Reading presets and labels.</strong> At the top of <strong>Marks
-and notes</strong>, choose a <strong>Reading preset</strong> for this book:
-<strong>Standard</strong> (no labels), <strong>Study</strong>,
-<strong>Fiction</strong>, <strong>Memoir</strong> (autobiography and life
-stories), <strong>Technical</strong>, <strong>Self-Help</strong> or
-<strong>Spiritual</strong>. With a labeled preset, the selection bar gets a
-<strong>Label…</strong> menu.
- Pick a label to save the highlight with its
-category, label and colour. A saved highlight shows a label badge in the
-list; click the highlight to open its popup, then pick another label,
-<strong>No label</strong>, or <strong>Clear label</strong> to remove it. Old
-highlights keep their colour and stay unlabelled. Changing the preset does
-not change old highlights. Use the search box for words, categories or
-labels, and the <strong>All labels</strong> filter below it to show one
-label or the unlabelled marks.</p>
+<p><strong>Reading presets and labels.</strong> At the top of
+<strong>Marks and notes</strong>, choose a <strong>Reading
+preset</strong> for this book: <strong>Standard</strong> (no labels),
+<strong>Study</strong>, <strong>Fiction</strong>,
+<strong>Memoir</strong> (autobiography and life stories),
+<strong>Technical</strong>, <strong>Self-Help</strong> or
+<strong>Spiritual</strong>. With a labeled preset, the selection bar
+gets a <strong>Label…</strong> menu. Pick a label to save the highlight
+with its category, label and colour. A saved highlight shows a label
+badge in the list; click the highlight to open its popup, then pick
+another label, <strong>No label</strong>, or <strong>Clear
+label</strong> to remove it. Old highlights keep their colour and stay
+unlabelled. Changing the preset does not change old highlights. Use the
+search box for words, categories or labels, and the <strong>All
+labels</strong> filter below it to show one label or the unlabelled
+marks.</p>
 <p><strong>Your own presets.</strong> Click <strong>Edit</strong> beside
-the <strong>Reading preset</strong> menu to open the preset editor. Click
-<strong>+ New preset</strong> to start, or <strong>Copy</strong> on a
-built-in preset to start from it. Give the preset a name, then add
+the <strong>Reading preset</strong> menu to open the preset editor.
+Click <strong>+ New preset</strong> to start, or <strong>Copy</strong>
+on a built-in preset to start from it. Give the preset a name, then add
 categories. Each category has a name, a tag up to 3 characters, a style
 (highlight, underline or squiggly) and its own labels. Each label has a
 name and a colour: Yellow, Green, Blue, Pink or any custom colour. Click
 <strong>Save preset</strong>. Custom presets are saved in
 <code>user/reading-presets.json</code> and appear in the preset menu in
-every book. Click <strong>Edit</strong> on a custom preset to change it, or
-<strong>Delete</strong> to remove it. Built-in presets cannot be changed.
-If you delete a custom preset, its highlights keep their colour and words,
-but their label names disappear.</p>
+every book. Click <strong>Edit</strong> on a custom preset to change it,
+or <strong>Delete</strong> to remove it. Built-in presets cannot be
+changed. If you delete a custom preset, its highlights keep their colour
+and words, but their label names disappear.</p>
 <p>The <strong>Marks and notes</strong> tab lists every highlight and
 book note. Use the search box to filter them. Click an entry to jump to
 it; its words blink in their own colour. <strong>+ Note</strong> adds a
@@ -458,15 +643,15 @@ plate in the corner of the card. Card shapes include <strong>Wide
 </ul>
 <h3 id="zettelkasten">Zettelkasten</h3>
 <ul>
-<li>Click the <strong>Z</strong> icon in the side panel rail to open
-the <strong>Zettelkasten</strong> pane.</li>
+<li>Click the <strong>Z</strong> icon in the side panel rail to open the
+<strong>Zettelkasten</strong> pane.</li>
 <li>Press <strong>+ Zettel</strong> to add one idea: a title, body, tags
 (space separated) and links to other zettel ids (space separated). A new
 zettel keeps its source book and chapter.</li>
 <li>Each zettel gets its own id and shows its backlinks.</li>
-<li>Use <strong>Edit</strong> or <strong>Delete</strong> on a card. In the
-dialog, <code>Esc</code> closes it and <code>Ctrl + Enter</code> saves it.
-Export the whole box as Markdown, JSON or CSV.</li>
+<li>Use <strong>Edit</strong> or <strong>Delete</strong> on a card. In
+the dialog, <code>Esc</code> closes it and <code>Ctrl + Enter</code>
+saves it. Export the whole box as Markdown, JSON or CSV.</li>
 </ul>
 <h3 id="summary-notebook">Summary notebook</h3>
 <ul>
@@ -577,7 +762,10 @@ disk.</li>
 Moon+ <code>.an</code> / <code>.mrexpt</code> file. The reading place
 and folds can be written back to the Moon+ Dropbox folder (Windows and
 the optional <code>Moon-Sync.bat</code>). The reader shows a note when a
-sync is done.</p>
+sync is done. When a book from Moon+ opens at start, the book opens in
+its own window and the library page stays open. If the browser blocks
+the new window, a bar on the library page has a link to open the
+book.</p>
 <hr />
 <h2 id="where-to-find-every-feature">9. Where to find every feature</h2>
 <table>
@@ -949,3 +1137,5 @@ history.</li>
 <li>The in-app <strong>? Help</strong> overlay in both pages: a short
 guide with the key tables.</li>
 </ul>
+</body>
+</html>

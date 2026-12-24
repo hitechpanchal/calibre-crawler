@@ -1979,3 +1979,14 @@ Last checked: 2026-12-01.
 | Create a changelog file | done | new `Documentation/CHANGELOG.md` with dated entries, newest first; full history stays in `BUILD_LOG.md` |
 | Remember after every feature | done | rule added to `CONTRIBUTING.md`, `Documentation/MASTER_PROMPT.md` and new `AGENTS.md` |
 | Backup and checks | done | `backups/pre-docs-rule-20261224-124703/`; pandoc rebuild and `check_help.py` passed; cache stays `cc-shell-v307` |
+
+## Batch 211 - library stays open on launch (Phase 229)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Main library window opens too | done | `index.html` `boot()` opens the waiting Moon+ book with `window.open(url, "_blank")` and does not replace the library page; the library keeps loading |
+| Book still opens at its place | done | the book opens at `/reader?key=...`, so the saved place and marks load as before |
+| If the browser blocks the new window | done | a theme-coloured bar under the header (`#lastbookbar`) shows a link `#lastbooklink` to the book and a close button `#lastbookhide` |
+| Cache and backup | done | `sw.js` `cc-shell-v307` -> `cc-shell-v308`; `backups/pre-open-library-20261224-130952/` |
+| Docs | done | `features.txt`, `CHANGELOG.md`, `OVERVIEW.md`/`.html`, `USER_GUIDE.md`/`.html`, `README.md`, `BUILD_LOG.md`, `CHECKLIST.md`, both `done by Beam.md` files |
+| Checks | passed | inline library script and `sw.js` pass `node --check`; `check_help.py` passed; live `sw.js` serves `cc-shell-v308`; startup with a waiting book not tried in a browser, bar not viewed |

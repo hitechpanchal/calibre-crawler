@@ -166,7 +166,8 @@ or WebP.
 - **Offline reading** of opened chapters through the service worker and
   IndexedDB, and an installable PWA with an update prompt.
 - **Moon+ Reader** import of highlights and bookmarks, and optional sync of
-  the reading place and folds.
+  the reading place and folds. A book that opens from Moon+ at start opens
+  in its own window, beside the library page.
 - **HTTPS** with a self-made certificate (`--https`).
 - **No database of its own.** State is plain JSON in the `calibre-crawler`
   folder and in browser storage. Nothing is sent to a third party except the

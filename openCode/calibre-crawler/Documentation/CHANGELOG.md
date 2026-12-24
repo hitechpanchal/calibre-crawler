@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Added
 
+- **Library stays open on launch (Phase 229).** When a book from Moon+ opens
+  at start, the book opens in its own window and the main library window
+  stays open. If the browser blocks the new window, the library shows a bar
+  with a link to open the book.
 - **Custom reading preset editor (Phase 227).** The **Edit** button beside the
   **Reading preset** menu opens a preset editor. Make, copy, edit and delete
   your own presets with your own categories, labels, colours (Yellow, Green,

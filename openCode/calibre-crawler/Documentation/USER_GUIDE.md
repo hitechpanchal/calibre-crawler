@@ -514,7 +514,10 @@ combination to remove it, or press **Reset shortcuts**.
 Highlights, bookmarks and the saved place can be imported from a Moon+
 `.an` / `.mrexpt` file. The reading place and folds can be written back to
 the Moon+ Dropbox folder (Windows and the optional `Moon-Sync.bat`). The
-reader shows a note when a sync is done.
+reader shows a note when a sync is done. When a book from Moon+ opens at
+start, the book opens in its own window and the library page stays open.
+If the browser blocks the new window, a bar on the library page has a link
+to open the book.
 
 ---
 

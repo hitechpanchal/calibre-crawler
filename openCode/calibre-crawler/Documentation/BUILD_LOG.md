@@ -3707,3 +3707,23 @@ combination nor a fixed key`; restoring it passes.
 - Checks: pandoc rebuilt `OVERVIEW.html`; `python tools/check_help.py` passed;
   no app HTML, JS or CSS changed, so the cache stays `cc-shell-v307`. UI not
   checked.
+
+## Phase 229 - library stays open when the Moon+ book opens at start (2026-12-24)
+
+- **The change.** `index.html` `boot()` called `location.replace("/reader?key=...")`
+  when a Moon+ book was waiting, so the library page was lost. Now it opens
+  `/reader?key=...` in a new window with `window.open(..., "_blank")` and
+  continues to load the library. The main library window stays open.
+- **If the browser blocks the new window.** `window.open` then returns null.
+  The library stays open and a bar under the header (`#lastbookbar`,
+  `#lastbooklink`) gives a one-click link to the book. The bar uses theme
+  colours and has a close button.
+- **Cache and backup.** `sw.js` `cc-shell-v307` -> `cc-shell-v308`.
+  Backups in `backups/pre-open-library-20261224-130952/`.
+- **Docs.** `features.txt`, `CHANGELOG.md`, `OVERVIEW.md`/`.html`,
+  `USER_GUIDE.md`/`.html`, `README.md`, this log, `CHECKLIST.md` and both
+  `done by Beam.md` files.
+- **Checks.** Inline library script and `sw.js` pass `node --check`;
+  `tools/check_help.py` passed; live `sw.js` serves `cc-shell-v308`. The
+  launch with a waiting Moon+ book was not tried in a browser; the bar and
+  the new window are not viewed.

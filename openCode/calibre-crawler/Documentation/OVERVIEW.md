@@ -39,6 +39,8 @@ libraries.
   translation, dictionary lookup and export in many formats are built in.
 - **Move between devices.** Moon+ Reader highlights, bookmarks and the
   saved place come in, and the reading place and folds go back to Moon+.
+  When a book from Moon+ opens at start, it opens in its own window and
+  the library stays open.
 - **Offline and durable.** The app installs as a PWA, works without a
   network, keeps state in plain JSON and asks before an update reloads
   the page.
@@ -424,8 +426,10 @@ EPUB passes its format).
   place and folds back to Moon+ when a book closes, and a short note says
   what came in. `dropbox-force.txt` makes the sync restart Dropbox and wait
   for the Moon+ folder first. A book started on Moon+ joins Continue
-  reading. Everything is optional and does nothing when that folder is
-  not there.
+  reading, and when the app starts it opens in its own window while the
+  library page stays open (a bar on the library has a link if the
+  browser blocks the new window). Everything is optional and does nothing
+  when that folder is not there.
 - **Read aloud:** the speaker button opens a menu with the engine, voice,
   speed and three pause sliders (sentence end, dash, paragraph break, 0–2000
   ms), and a cassette bar appears while reading. Engines: Edge TTS (online,

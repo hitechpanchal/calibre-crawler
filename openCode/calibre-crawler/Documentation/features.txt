@@ -117,3 +117,7 @@ Can we make our reader do that?
 Custom reading preset editor:
 
 1. Add a custom preset editor so I can make my own categories, labels, colours and tags for books that do not fit the built-in presets. (done - Phase 227)
+
+---
+
+Open the main library window too when the app starts and a book opens automatically. (done - Phase 229)
