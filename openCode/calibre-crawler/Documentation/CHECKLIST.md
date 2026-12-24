@@ -1932,3 +1932,14 @@ Last checked: 2026-12-01.
 | Cache and backup | done | `cc-shell-v303` -> `cc-shell-v304`; `backups/pre-reading-labels-p2-20261224-112547/` |
 | Docs and Help | done | Help overlay `#help-marks`, README, USER_GUIDE md/html, OVERVIEW md/html, PENDING_FEATURES, BUILD_LOG, CHECKLIST, both done by Beam files |
 | Checks | passed | `node --check` on reader JS and sw.js, `py_compile`, `check_help.py` (81 keys), live endpoint HTTP 200; UI not clicked through in a browser |
+
+## Batch 207 - Reading presets: Memoir preset (Phase 225)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| A preset for autobiographical books | done | built-in `memoir` preset, **Memoir**, in `READING_PRESETS` in `reader.py`; People (`@`), Turning point (`!`), Feeling (`F`), Lesson (`L`), 16 labels |
+| Preset list in UI and hints | done | `/api/reader/presets` carries Memoir; Standard hint and selection-bar title name Study, Fiction or Memoir; Help overlay updated |
+| Old highlights | safe | existing saved presets and labels unchanged; Memoir is additive |
+| Cache and backup | done | `cc-shell-v304` -> `cc-shell-v305`; `backups/pre-reading-labels-memoir-20261224-115723/` |
+| Docs | done | README, USER_GUIDE md/html, OVERVIEW md/html, PENDING_FEATURES, BUILD_LOG, CHECKLIST, both done by Beam files |
+| Checks | passed | `py_compile`, `node --check` reader JS and sw.js, `check_help.py` (81 keys), Python preset check, server restarted, live endpoint HTTP 200 with `standard`/`study`/`fiction`/`memoir`, `sw.js` serves `cc-shell-v305` |

@@ -133,6 +133,32 @@ READING_PRESETS = [
                                ("favorite", "Favorite", "green"))},
         ],
     },
+    {
+        "id": "memoir",
+        "name": "Memoir",
+        "categories": [
+            {"id": "people", "name": "People", "style": "underline", "tag": "@",
+             "labels": _labels(("family", "Family", "pink"),
+                               ("friend", "Friend", "green"),
+                               ("rival", "Rival", "blue"),
+                               ("mentor", "Mentor", "yellow"))},
+            {"id": "turning", "name": "Turning point", "style": "highlight", "tag": "!",
+             "labels": _labels(("choice", "Choice", "yellow"),
+                               ("loss", "Loss", "blue"),
+                               ("win", "Success", "green"),
+                               ("change", "Change", "pink"))},
+            {"id": "feeling", "name": "Feeling", "style": "squiggly", "tag": "F",
+             "labels": _labels(("joy", "Joy", "yellow"),
+                               ("sad", "Sad", "blue"),
+                               ("anger", "Anger", "pink"),
+                               ("funny", "Funny", "green"))},
+            {"id": "lesson", "name": "Lesson", "style": "underline", "tag": "L",
+             "labels": _labels(("insight", "Insight", "green"),
+                               ("belief", "Belief", "yellow"),
+                               ("regret", "Regret", "blue"),
+                               ("advice", "Advice", "pink"))},
+        ],
+    },
 ]
 _PRESETS_BY_ID = {p["id"]: p for p in READING_PRESETS}
 _PRESET_IDS = set(_PRESETS_BY_ID)

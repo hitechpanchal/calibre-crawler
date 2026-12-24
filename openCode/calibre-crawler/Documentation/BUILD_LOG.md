@@ -3595,3 +3595,25 @@ combination nor a fixed key`; restoring it passes.
   `calibre-crawler`. Live `GET /api/reader/presets` returned HTTP 200 with
   `standard` (0 categories), `study` (3) and `fiction` (4), and `sw.js` serves
   `cc-shell-v304`. UI not clicked through in a browser.
+
+## Phase 225 - Reading presets: Memoir preset (2026-12-24)
+
+- Backed up `reader.py`, `reader.html`, `sw.js`, `js/reader-main.js` and the
+  docs to `backups/pre-reading-labels-memoir-20261224-115723/`.
+- `reader.py`: added built-in `memoir` preset, name **Memoir**, for
+  autobiography and life stories. Four categories: People (`@`: Family,
+  Friend, Rival, Mentor), Turning point (`!`: Choice, Loss, Success, Change),
+  Feeling (`F`: Joy, Sad, Anger, Funny), Lesson (`L`: Insight, Belief, Regret,
+  Advice). Each category has a style and each label has a preset colour.
+- `js/reader-main.js`: the Standard hint and the disabled selection-bar title
+  now name Study, Fiction or Memoir.
+- `reader.html`: the Help overlay lists Memoir as the preset for autobiography
+  and life stories.
+- `sw.js`: cache `cc-shell-v304` -> `cc-shell-v305`.
+- Docs: README, USER_GUIDE (md/html), OVERVIEW (md/html), PENDING_FEATURES,
+  CHECKLIST, BUILD_LOG and both done by Beam files.
+- Checks: `python -m py_compile reader.py server.py`, `node --check` on
+  `reader-main.js` and `sw.js`, `tools/check_help.py` (81 keys) and a Python
+  preset check passed (Standard 0 categories, Study 3, Fiction 4, Memoir 4
+  with 16 labels). Local server restarted; live `GET /api/reader/presets`
+  returned HTTP 200 with all four presets, and `sw.js` serves `cc-shell-v305`.
