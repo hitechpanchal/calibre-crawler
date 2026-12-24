@@ -7,6 +7,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Added
 
+- **Spines view (Phase 231).** A new optional **Spines** button in the library
+  view switch shows books as spines standing on a shelf. Each spine gets its
+  own width, height and colour from the book, with the title and author read
+  top to bottom and a reading progress bar at the foot. Click selects,
+  double-click opens; search, filters, sorting, shelf views and paging work
+  as in the other views. The choice is saved with the other views.
 - **Edit built-in reading presets (Phase 230).** Built-in presets (Study,
   Fiction, Memoir, Technical, Self-Help, Spiritual) now have an **Edit**
   button in the preset editor. Change their categories, labels, tags, styles

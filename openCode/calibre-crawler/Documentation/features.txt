@@ -123,3 +123,5 @@ Custom reading preset editor:
 Open the main library window too when the app starts and a book opens automatically. (done - Phase 229)
 
 Edit categories and labels of built-in reading presets in place (saved as override; delete the edit to restore the original). (done - Phase 230)
+
+Optional Spines view in the library: books shown as spines standing on a shelf, with title, author and reading progress. (done - Phase 231)

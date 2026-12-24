@@ -37,9 +37,10 @@ Abandoned), shelves, library review, statistics and typo-tolerant search.
 
 ### Covers view — a grid of covers with title, author and progress
 
-Switch between **List**, **Covers** and **Mosaic** in one click. Search,
-filter, sort, shelves and paging work in every view, and a click selects a
-book to show its details.
+Switch between **List**, **Covers**, **Mosaic** and **Spines** in one click.
+**Spines** stands the books on a shelf with the title and author read top to
+bottom. Search, filter, sort, shelves and paging work in every view, and a
+click selects a book to show its details.
 
 ![Covers view](Documentation/screenshots/git/covers.png)
 
@@ -95,7 +96,8 @@ or WebP.
   and date filters, field words (`author:`, `tag:`, `pub:1960-1980`, …),
   `+`/`-`, phrases, `OR`, saved searches and recent queries. A small typo in a
   word of four or more letters is corrected and the search retried.
-- **Views and lists.** List, Covers and Mosaic views; a Reading view; Favorites
+- **Views and lists.** List, Covers, Mosaic and Spines views; a Reading view;
+  Favorites
   and To be read shelves; unread marks; **Reading status** (Reading, Complete,
   Abandoned); and a Continue reading strip.
 - **Book details.** Cover, metadata, identifiers, description, formats, and

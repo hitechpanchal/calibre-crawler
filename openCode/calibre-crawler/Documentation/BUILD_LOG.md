@@ -3759,3 +3759,42 @@ combination nor a fixed key`; restoring it passes.
   rename, delete restore and strict errors; `js/reader-main.js` and `sw.js`
   pass `node --check`; `tools/check_help.py` passed. The editor dialog was
   not clicked through in a browser.
+
+## Phase 231 - optional Spines view in the library (2026-12-24)
+
+- **The change.** `index.html`: a fourth view button **▥ Spines** beside
+  List, Covers and Mosaic. In Spines view each book is drawn as a book spine
+  standing on a shelf: the width, height and colour come from a hash of the
+  book key (so a book keeps the same spine on every visit), the title and
+  author run top to bottom with vertical writing, and a progress bar sits at
+  the foot. The shelf is a theme-coloured plank under each row of spines.
+- **Interactions.** Click selects the book and opens the detail panel,
+  double-click opens it, keyboard j/k and arrow keys move the selection.
+  Search, filters, sorting, shelf views and paging work as in the other
+  views. `.spinecard` is included in the row, select, keyboard, mark-all-unread
+  and clear-all selectors.
+- **Saved choice.** `booksView` accepts `spines` in `state`, `applyUiLook`
+  and `/api/ui` (`crawlerBooksView` in `localStorage`). The view stays
+  optional: the default is still List.
+- **Help overlay.** The library Help block now covers List, Covers, Mosaic
+  and Spines.
+- **Cache and backup.** `sw.js` `cc-shell-v309` -> `cc-shell-v310`. Full zip
+  backup `backups/pre-spines-view-20261224-1423.zip`; changed files copied
+  to `backups/pre-spines-view-20261224-1430/`.
+- **Docs.** `features.txt`, `CHANGELOG.md`, `OVERVIEW.md`/`.html`,
+  `USER_GUIDE.md`/`.html`, `README.md`, this log, `CHECKLIST.md`,
+  `PENDING_FEATURES.md` and both `done by Beam.md` files.
+- **Browser check of Phase 230 (done before this work).** Opened `/reader`,
+  opened Marks and notes, clicked **Edit** by the Reading preset menu, edited
+  the built-in **Study** preset (renamed its first label to "Key idea
+  edited") and saved. The server saved an override with id `study` and
+  `override: true` in `user/reading-presets.json`; the list showed "Study …
+  edited built-in" under **Your presets**. The presets file was then restored
+  to its previous content (`custom-fiction` and `custom-fiction-2` only).
+- **Checks.** Inline library script and `sw.js` pass `node --check`;
+  `tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and
+  `USER_GUIDE.html`. Browser check: switched the library to Spines (46
+  spines drawn, 4 per row and on), clicked a spine to select it (detail
+  panel opened), reloaded and the Spines view came back; the view was then
+  set back to Covers, which was the saved view before the test. Spines
+  view seen in a screenshot.

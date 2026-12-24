@@ -2002,3 +2002,18 @@ Last checked: 2026-12-01.
 | Cache and backup | done | `sw.js` `cc-shell-v308` -> `cc-shell-v309`; `backups/pre-edit-builtin-presets-20261224-132955/` |
 | Docs | done | `features.txt`, `CHANGELOG.md`, `OVERVIEW.md`/`.html`, `USER_GUIDE.md`/`.html`, `README.md`, `BUILD_LOG.md`, `PENDING_FEATURES.md`, both `done by Beam.md` files |
 | Checks | passed | `py_compile`, temp-file Python override test, `node --check`, `check_help.py`; editor dialog not clicked through in a browser |
+
+## Batch 213 - optional Spines view in the library (Phase 231)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Optional Spines view | done | fourth view button **▥ Spines** (`data-booksview="spines"`) in the library view switch; default stays List |
+| Spine look | done | `spineHTML()` draws a spine per book: width, height and colour from a key hash, title and author top to bottom, progress bar at the foot, theme-coloured shelf plank under each row (`#rows.view-spines` CSS) |
+| Works with the library | done | click selects, double-click opens, keyboard and mark-all-unread include `.spinecard`; search, filters, sorting, shelf views and paging unchanged |
+| View remembered | done | `crawlerBooksView` and `/api/ui` `booksView` accept `spines` |
+| Help overlay | done | `index.html` Book views block lists List, Covers, Mosaic and Spines |
+| Cache and backup | done | `cc-shell-v309` -> `cc-shell-v310`; full zip `backups/pre-spines-view-20261224-1423.zip` and file copies `backups/pre-spines-view-20261224-1430/` |
+| Docs | done | `features.txt`, `CHANGELOG.md`, `OVERVIEW.md`/`.html`, `USER_GUIDE.md`/`.html`, `README.md`, `BUILD_LOG.md`, `PENDING_FEATURES.md`, both `done by Beam.md` files |
+| Browser check of preset editing | passed | edited built-in **Study** in place in `/reader` (label renamed); saved override (`study`, `override: true`) appeared as "edited built-in"; presets file restored afterwards |
+| Checks | passed | inline library script and `sw.js` `node --check`, `check_help.py`, pandoc rebuild of `OVERVIEW.html` and `USER_GUIDE.html` |
+| Browser check of Spines view | passed | 46 spines drawn in two rows on the shelf, clicked a spine selects it and opens details, reload keeps Spines; view set back to the saved Covers view afterwards; seen in a screenshot |

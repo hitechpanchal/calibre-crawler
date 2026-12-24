@@ -439,6 +439,30 @@
   #rows.view-mosaic .covercard{padding:3px}
   #rows.view-mosaic .covermeta{display:none}
 
+  /* ---------- spines view: books standing on a shelf ---------- */
+  #rows.view-spines{display:flex;flex-wrap:wrap;gap:24px 0;align-items:flex-end;
+    padding:18px 12px 10px}
+  .spinecard{cursor:pointer;padding:0 3px 9px;min-width:0;
+    border-bottom:6px solid var(--shelf-plank,var(--panel2))}
+  .spine{position:relative;width:var(--sw,32px);height:var(--sh,190px);
+    border-radius:3px 3px 1px 1px;padding:9px 3px 8px;overflow:hidden;color:#fff;
+    background:linear-gradient(90deg,rgba(0,0,0,.22),rgba(255,255,255,.12) 16%,rgba(255,255,255,0) 42%,rgba(0,0,0,.12)),var(--sb,#7a5a3a);
+    box-shadow:2px 4px 7px rgba(0,0,0,.28),inset -1px 0 0 rgba(0,0,0,.2);
+    display:flex;flex-direction:row-reverse;justify-content:center;align-items:flex-start;
+    gap:1px;transition:transform .16s ease}
+  .spinecard:hover .spine{transform:translateY(-5px)}
+  .spinecard.sel .spine{outline:2px solid var(--accent);outline-offset:2px}
+  .spinetitle,.spineauthor{writing-mode:vertical-rl;white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .spinetitle{font:600 11.5px/1.15 var(--serif);letter-spacing:.02em;max-height:100%;
+    text-shadow:0 1px 1px rgba(0,0,0,.35)}
+  .spineauthor{font:10px/1.1 inherit;opacity:.82;align-self:flex-end;max-height:72%}
+  .spineprog{position:absolute;left:0;right:0;bottom:0;height:4px;
+    background:rgba(0,0,0,.3)}
+  .spineprog i{display:block;height:100%;background:var(--accent)}
+  @media (prefers-reduced-motion:reduce){
+    .spine{transition:none}.spinecard:hover .spine{transform:none}}
+
   .empty{padding:70px 24px;text-align:center;color:var(--muted)}
   .empty h2{font:400 20px var(--serif);color:var(--text);margin:0 0 8px}
   .empty code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
@@ -1048,14 +1072,16 @@
         the top while the books scroll underneath.</div>
       <div class="cheat-note">Your query, the facets, the dates, the sort and the
         chosen library come back on a reload; a link with its own search wins.</div>
-      <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Book views (List, Covers, Mosaic)</div>
+      <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Book views (List, Covers, Mosaic, Spines)</div>
       <div class="cheat-note">The view switch in the filter bar changes how
         books are drawn. <b>List</b> shows rows with details. <b>Covers</b> shows
         a grid of covers with title, author and reading progress.
-        <b>Mosaic</b> shows a dense wall of covers only. Search, filters,
-        sorting and paging work in all three views. Click a cover to select
-        it, double-click it to open the book. The chosen view is kept for the
-        next visit.</div>
+        <b>Mosaic</b> shows a dense wall of covers only. <b>Spines</b> shows
+        books as spines standing on a shelf, with the title and author read
+        top to bottom and the reading progress at the foot. Search, filters,
+        sorting and paging work in all four views. Click a book to select it,
+        double-click it to open it. The chosen view is kept for the next
+        visit.</div>
       <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Shelves (Favorites, To be read, Continue reading)</div>
             <div class="cheat-note">Each shelf folds with the caret. The count now reads as
         <b>Favorites (12)</b> so the number is never on its own. <b>☰ List</b>
@@ -1210,6 +1236,8 @@
             title="Book covers in a grid with title and author">▦ Covers</button>
     <button class="pill-toggle" type="button" data-booksview="mosaic" aria-pressed="false"
             title="A dense wall of book covers">◧ Mosaic</button>
+    <button class="pill-toggle" type="button" data-booksview="spines" aria-pressed="false"
+            title="Books as spines standing on a shelf">▥ Spines</button>
   </div>
   <div class="spacer"></div>
 
@@ -1421,9 +1449,10 @@
     stripsFrozen: localStorage.getItem("crawlerStripsFrozen") === "1",
     stripsView: localStorage.getItem("crawlerStripsView") === "list" ? "list" : "cards",
     shelfView: null,
-    booksView: (localStorage.getItem("crawlerBooksView") === "grid" ||
-      localStorage.getItem("crawlerBooksView") === "mosaic")
-      ? localStorage.getItem("crawlerBooksView") : "list",
+    booksView: (() => {
+      const v = localStorage.getItem("crawlerBooksView");
+      return v === "grid" || v === "mosaic" || v === "spines" ? v : "list";
+    })(),
     selected: null, facets: null, expanded: new Set(), collapsed: new Set(),
     facetQuery: "", sources: { viewer: "", editor: "" },
     facetSort: (localStorage.getItem("crawlerFacetSort") === "desc" ? "desc" : "asc"),
@@ -2205,7 +2234,8 @@ const APP_THEMES = {
       try { localStorage.setItem("crawlerStripsView", s.stripsView); } catch (e) {}
       renderStrips();
     }
-    if (s.booksView === "list" || s.booksView === "grid" || s.booksView === "mosaic") {
+    if (s.booksView === "list" || s.booksView === "grid" || s.booksView === "mosaic" ||
+        s.booksView === "spines") {
       state.booksView = s.booksView;
       try { localStorage.setItem("crawlerBooksView", s.booksView); } catch (e) {}
       syncBooksViewButtons();
@@ -2303,7 +2333,7 @@ const APP_THEMES = {
     if (!n) return;
     if (!confirm(`Mark all ${num(n)} book${n === 1 ? "" : "s"} in this list unread?\n\n`
       + "They stay in the library; only Calibre Crawler's reading list forgets them.")) return;
-    const rowKeys = [...document.querySelectorAll("#rows .row, #rows .covercard")]
+    const rowKeys = [...document.querySelectorAll("#rows .row, #rows .covercard, #rows .spinecard")]
       .map((r) => r.dataset.key).filter(Boolean);
     const stripKeys = new Set((state.readingBooks || []).map((b) => b.key));
     try {
@@ -2444,6 +2474,40 @@ const APP_THEMES = {
     </div>`;
   }
 
+  // Spines view: books stand on a shelf as spines. Width, height and colour
+  // come from the book key, so a book keeps the same spine on every visit.
+  // The title and author run top to bottom as on a real book spine.
+  const SPINE_HUES = [8, 22, 38, 52, 96, 142, 172, 196, 214, 236, 268, 300, 330];
+  function spineHash(b) {
+    let h = 2166136261;
+    const s = String(b.key || b.title || "");
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  function spineHTML(b) {
+    const h = spineHash(b);
+    const hue = SPINE_HUES[h % SPINE_HUES.length];
+    const sat = 32 + ((h >>> 5) % 18);
+    const lum = 30 + ((h >>> 9) % 14);
+    const w = 28 + ((h >>> 13) % 16);
+    const ht = 152 + ((h >>> 17) % 62);
+    const pct = b.progress > 0.002 ? Math.max(0, Math.min(100, Math.round(b.progress * 100))) : 0;
+    const title = esc(b.title || "Untitled");
+    const author = esc((b.authors || [])[0] || "");
+    const label = title + (author ? " — " + author : "");
+    return `<div class="spinecard${state.selected === b.key ? " sel" : ""}" data-key="${b.key}"
+        data-fmts="${esc(b.formats.join("|"))}" title="${label}" aria-label="${label}">
+      <div class="spine" style="--sw:${w}px;--sh:${ht}px;--sb:hsl(${hue} ${sat}% ${lum}%)">
+        <span class="spinetitle">${title}</span>
+        ${author ? `<span class="spineauthor">${author}</span>` : ""}
+        ${pct ? `<span class="spineprog" title="Calibre's reading position"><i style="width:${pct}%"></i></span>` : ""}
+      </div>
+    </div>`;
+  }
+
   function syncBooksViewButtons() {
     document.querySelectorAll("[data-booksview]").forEach((btn) => {
       const on = btn.dataset.booksview === state.booksView;
@@ -2452,7 +2516,7 @@ const APP_THEMES = {
   }
 
   function setBooksView(view) {
-    const v = view === "grid" || view === "mosaic" ? view : "list";
+    const v = view === "grid" || view === "mosaic" || view === "spines" ? view : "list";
     if (state.booksView === v) return;
     state.booksView = v;
     try { localStorage.setItem("crawlerBooksView", v); } catch (e) {}
@@ -2460,18 +2524,20 @@ const APP_THEMES = {
     saveUiSoon();
     if (state.shelfView) enterShelfView(state.shelfView);
     else runSearch(true);
-    toast(v === "list" ? "Books as a list" : v === "grid" ? "Cover grid" : "Cover mosaic");
+    toast(v === "list" ? "Books as a list" : v === "grid" ? "Cover grid"
+      : v === "mosaic" ? "Cover mosaic" : "Spines on a shelf");
   }
 
   function renderRows(books, reset) {
     const holder = $("rows");
-    const view = (state.booksView === "grid" || state.booksView === "mosaic")
-      ? state.booksView : "list";
+    const view = (state.booksView === "grid" || state.booksView === "mosaic" ||
+      state.booksView === "spines") ? state.booksView : "list";
     holder.classList.toggle("view-grid", view === "grid");
     holder.classList.toggle("view-mosaic", view === "mosaic");
+    holder.classList.toggle("view-spines", view === "spines");
     if (reset) {
       if (!books.length) {
-        holder.classList.remove("view-grid", "view-mosaic");
+        holder.classList.remove("view-grid", "view-mosaic", "view-spines");
         holder.innerHTML = `<div class="empty"><h2>Nothing matches</h2>
           Try fewer filters, or search with <code>author:</code>
           <code>tag:</code> <code>pub:1990-2000</code>.</div>`;
@@ -2480,7 +2546,7 @@ const APP_THEMES = {
       holder.innerHTML = "";
     }
     holder.insertAdjacentHTML("beforeend",
-      books.map(view === "list" ? rowHTML : coverHTML).join(""));
+      books.map(view === "list" ? rowHTML : view === "spines" ? spineHTML : coverHTML).join(""));
     refreshShelfButtons();
     syncDetail();
   }
@@ -2560,7 +2626,7 @@ const APP_THEMES = {
     $("undated").setAttribute("aria-pressed", "false");
     $("readingPill").setAttribute("aria-pressed", "false");
     renderVlibs();
-    document.querySelectorAll(".row.sel, .covercard.sel").forEach((r) => r.classList.remove("sel"));
+    document.querySelectorAll(".row.sel, .covercard.sel, .spinecard.sel").forEach((r) => r.classList.remove("sel"));
     syncDetail();
     runSearch(true);
   }
@@ -2852,7 +2918,7 @@ const APP_THEMES = {
 
   async function selectBook(key) {
     state.selected = key;
-    document.querySelectorAll(".row, .covercard").forEach((r) =>
+    document.querySelectorAll(".row, .covercard, .spinecard").forEach((r) =>
       r.classList.toggle("sel", r.dataset.key === key));
     const box = $("detail");
     syncDetail();
@@ -3775,7 +3841,7 @@ const APP_THEMES = {
     if (!t) return;
     // Declared before any branch that needs it: a const further down would be
     // unreachable from here (and took the Reader button down with it).
-    const row = e.target.closest(".row, .covercard");
+    const row = e.target.closest(".row, .covercard, .spinecard");
     if (t.dataset.reader !== undefined) {
       e.preventDefault(); e.stopPropagation();
       const key = t.dataset.key || (row && row.dataset.key) || state.selected;
@@ -3917,7 +3983,7 @@ const APP_THEMES = {
   });
 
   document.addEventListener("dblclick", (e) => {
-    const row = e.target.closest(".row, .covercard");
+    const row = e.target.closest(".row, .covercard, .spinecard");
     if (row) openBook(row.dataset.key, "viewer");
   });
 
@@ -3979,13 +4045,13 @@ const APP_THEMES = {
       if (typing) { qInput.blur(); return; }
       if (state.selected !== null) {
         state.selected = null;
-        document.querySelectorAll(".row.sel, .covercard.sel").forEach((r) => r.classList.remove("sel"));
+        document.querySelectorAll(".row.sel, .covercard.sel, .spinecard.sel").forEach((r) => r.classList.remove("sel"));
         syncDetail();
       }
       return;
     }
     if (typing) return;
-    const rows = [...document.querySelectorAll(".row, .covercard")];
+    const rows = [...document.querySelectorAll(".row, .covercard, .spinecard")];
     if (!rows.length) return;
     const idx = rows.findIndex((r) => r.dataset.key === state.selected);
     // Bare letters only: Ctrl+J, Ctrl+E and Ctrl+F are browser commands, and

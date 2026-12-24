@@ -69,7 +69,7 @@ large = more than three days. Completed items are marked ✅ **done**.
     2026-12-20 15:05 - roadmap (KOReader); library view switch List / Covers /
     Mosaic in `index.html` (`booksView`, `localStorage` `crawlerBooksView` and
     library UI state), cover tiles with progress bar, click selects, double
-    click opens
+    click opens; optional **Spines** view added in Phase 231 (see below)
 26. Word frequency for the speed reader (bundled English frequency list) -
     ✅ **done** - 2026-12-19 11:17 - roadmap (Kairo); bundled
     `js/english-frequency.js` gives a rank per common word; `spritzDelay()`
@@ -256,3 +256,14 @@ does not silently change the meaning of old marks.
 | 2c. Edit built-in presets in place | ✅ done (Phase 230) | Built-in presets (except Standard) have **Edit**; the edit is saved as an override with the same preset id, shows as "edited built-in" under Your presets, and **Delete** restores the original; cache `cc-shell-v309` |
 | 3. Margin tags | pending | small overlay tags in the page margin; click opens the highlight; reflow books first |
 | Later | optional | import and export of presets, icons, PDF tags |
+
+## Bookshelf-inspired library views (optional) - STARTED
+
+Ideas taken from a Bookshelf-style shelf look and reimplemented here; no
+third-party code is copied. Every part is optional.
+
+| Item | Status | Notes |
+|---|---|---|
+| Spines view | ✅ done (Phase 231) | **▥ Spines** button in the library view switch; books stand as spines on a shelf with title, author and progress; saved in `crawlerBooksView` and `/api/ui` |
+| Face-out rules | pending | optional; show chosen books face-out beside the spines |
+| Per-shelf style | pending | optional; a different look for Favorites, To be read and Continue reading |

@@ -76,8 +76,10 @@ an **Update ready — Reload** prompt.
 
 ### Views and lists
 
-- **List / Covers / Mosaic** switches how books are drawn. Click a book to
-  select it; double-click to open it. The chosen view is remembered.
+- **List / Covers / Mosaic / Spines** switches how books are drawn. **Spines**
+  stands the books on a shelf as book spines, with the title and author read
+  top to bottom and the reading progress at the foot. Click a book to select
+  it; double-click to open it. The chosen view is remembered.
 - **Reading list** collects books you have started, with their progress, and
   resumes them.
 - **Unread marks** hide a book from the Continue reading strip and the Reading
