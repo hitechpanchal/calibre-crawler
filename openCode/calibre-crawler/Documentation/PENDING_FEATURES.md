@@ -241,3 +241,16 @@ Readest items not planned: AI features (X-Ray, Context Dictionary, AI translator
 Atomic notes across books with ids, tags, links, backlinks and export. Open it
 from the Z icon in the reader side rail. The dialog uses theme colours and
 smaller type. Cache is `cc-shell-v303`. See BUILD_LOG.md Phases 221-222.
+
+## Reading presets, labels and margin tags (KOnnotation-inspired) - STARTED
+
+A small plan for highlight categories and labels, reading presets and margin
+symbols. It stores the category and label on the highlight, so a preset change
+does not silently change the meaning of old marks.
+
+| Phase | Status | Notes |
+|---|---|---|
+| 1. Data, built-in presets, per-book preset, export/search | ✅ done (Phase 223) | optional `cat` / `label` / `preset` fields; `standard`, `study` and `fiction` presets; `GET /api/reader/presets`; `prefs.preset`; exports and `all_notes` carry labels; no UI yet |
+| 2. Reader UI: label picker, popup edit/clear, Marks badge/search/filter, preset picker | pending | selection bar and annotation popup; no new rail tab |
+| 3. Margin tags | pending | small overlay tags in the page margin; click opens the highlight; reflow books first |
+| Later | optional | custom preset editor and import, icons, PDF tags |

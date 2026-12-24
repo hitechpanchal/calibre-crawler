@@ -3528,3 +3528,33 @@ combination nor a fixed key`; restoring it passes.
   the Zettelkasten UI settled).
 - Backed up to `backups/pre-zettelslide-20261223-195502/` and
   `backups/pre-zettelreview-20261224-100146/`.
+
+## Phase 223 - Reading presets Phase 1: labels and presets (backend) (2026-12-24)
+
+- Backed up `reader.py`, `server.py`, `BUILD_LOG.md`, `PENDING_FEATURES.md`,
+  `CHECKLIST.md` and both `done by Beam.md` to
+  `backups/pre-reading-labels-p1-20261224-105249/`.
+- `reader.py`: annotations now accept optional `cat`, `label` and `preset` ids
+  (lower-case letters, digits, `-` and `_`, max 32 chars). Old highlights need
+  no migration. `_clean_ann`, `add_annotation`, `update_annotation` and
+  `all_notes` carry the fields. A plain add on the same span keeps an existing
+  label.
+- `reader.py`: three built-in presets: `standard` (no categories, default),
+  `study` (Key idea `!`, Question `?`, Quote `“`) and `fiction` (Character `C`,
+  Plot `P`, Feeling `F`, Language `L`). Each category has a default style, a
+  1-3 character margin tag and four labels with a preset colour.
+- `reader.py`: `save_prefs` accepts `preset` only when it matches a built-in id.
+  `book_state` returns the effective `preset` (`standard` when unset).
+  `reading_presets()` returns a copy of the built-in list.
+- `reader.py`: Markdown, notes-app, text and HTML exports add an optional
+  Category / Label line. It uses the annotation's saved preset, or the book
+  preset when the annotation has none. `all_notes` adds raw ids plus resolved
+  `category_name` and `label_name`.
+- `server.py`: `GET /api/reader/presets` returns the built-in presets and the
+  default id. Library-wide notes search matches category and label names.
+- No reader UI or asset changes in this phase. `sw.js` stays at
+  `cc-shell-v303`. The label picker and margin tags are Phase 2 and 3.
+- Checks: `python -m py_compile reader.py server.py`; temp-file tests for
+  presets, validation, prefs, add/extend/update/clear, `all_notes`, exports and
+  `notes_search` passed. The running server was not restarted, so the new
+  endpoint is not live-tested yet.

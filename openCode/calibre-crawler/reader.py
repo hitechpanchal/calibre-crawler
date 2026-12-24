@@ -17,6 +17,7 @@ positions live in reader-state.json beside this file, keyed by the same
 from __future__ import annotations
 
 import base64
+import copy
 import csv
 import datetime
 import hashlib
@@ -58,6 +59,7 @@ CACHE_DIR = HERE / ".reader-cache"
 COLORS = {"yellow", "green", "blue", "pink"}
 
 _HEX = re.compile(r"^#[0-9a-f]{6}$", re.I)
+_REF = re.compile(r"^[a-z0-9][a-z0-9_-]{0,31}$")
 
 
 def norm_color(value) -> str:
@@ -69,6 +71,120 @@ def norm_color(value) -> str:
     if c in COLORS:
         return c
     return c.lower() if _HEX.match(c) else "yellow"
+
+
+# --------------------------------------------------------------------------
+# reading presets: categories and labels (optional metadata for highlights)
+# --------------------------------------------------------------------------
+
+DEFAULT_PRESET = "standard"
+
+
+def _labels(*items):
+    return [{"id": i, "name": name, "color": color} for i, name, color in items]
+
+
+READING_PRESETS = [
+    {"id": "standard", "name": "Standard", "categories": []},
+    {
+        "id": "study",
+        "name": "Study",
+        "categories": [
+            {"id": "idea", "name": "Key idea", "style": "highlight", "tag": "!",
+             "labels": _labels(("important", "Important", "yellow"),
+                               ("review", "Review", "green"),
+                               ("doubt", "Doubt", "blue"),
+                               ("favorite", "Favorite", "pink"))},
+            {"id": "question", "name": "Question", "style": "underline", "tag": "?",
+             "labels": _labels(("open", "Open", "yellow"),
+                               ("unclear", "Unclear", "blue"),
+                               ("followup", "Follow up", "green"),
+                               ("favorite", "Favorite", "pink"))},
+            {"id": "quote", "name": "Quote", "style": "squiggly", "tag": "“",
+             "labels": _labels(("beautiful", "Beautiful", "pink"),
+                               ("funny", "Funny", "green"),
+                               ("sad", "Sad", "blue"),
+                               ("key", "Key", "yellow"))},
+        ],
+    },
+    {
+        "id": "fiction",
+        "name": "Fiction",
+        "categories": [
+            {"id": "character", "name": "Character", "style": "underline", "tag": "C",
+             "labels": _labels(("favorite", "Favorite", "pink"),
+                               ("suspicious", "Suspicious", "blue"),
+                               ("warm", "Warm", "yellow"),
+                               ("funny", "Funny", "green"))},
+            {"id": "plot", "name": "Plot", "style": "highlight", "tag": "P",
+             "labels": _labels(("twist", "Twist", "pink"),
+                               ("clue", "Clue", "yellow"),
+                               ("important", "Important", "green"),
+                               ("confusing", "Confusing", "blue"))},
+            {"id": "feeling", "name": "Feeling", "style": "squiggly", "tag": "F",
+             "labels": _labels(("happy", "Happy", "yellow"),
+                               ("sad", "Sad", "blue"),
+                               ("angry", "Angry", "pink"),
+                               ("funny", "Funny", "green"))},
+            {"id": "language", "name": "Language", "style": "underline", "tag": "L",
+             "labels": _labels(("beautiful", "Beautiful", "pink"),
+                               ("odd", "Odd", "yellow"),
+                               ("learn", "Learn", "blue"),
+                               ("favorite", "Favorite", "green"))},
+        ],
+    },
+]
+_PRESETS_BY_ID = {p["id"]: p for p in READING_PRESETS}
+_PRESET_IDS = set(_PRESETS_BY_ID)
+
+
+def _clean_ref(value) -> str:
+    """A category, label or preset id: lower-case letters, digits, - and _."""
+    s = str(value or "").strip().lower()
+    return s if _REF.fullmatch(s) else ""
+
+
+def _clean_preset(value) -> str:
+    s = _clean_ref(value)
+    return s if s in _PRESET_IDS else ""
+
+
+def reading_presets() -> list[dict]:
+    """The built-in reading presets, in their fixed order."""
+    return copy.deepcopy(READING_PRESETS)
+
+
+def _preset_for(preset_id) -> dict | None:
+    return _PRESETS_BY_ID.get(_clean_preset(preset_id) or DEFAULT_PRESET)
+
+
+def _annotation_names(ann: dict, book_preset: str = "") -> tuple[str, str]:
+    """Resolve an annotation's cat/label ids to display names.
+
+    The preset saved on the annotation wins. Older callers that have no saved
+    preset fall back to the book's current preset.
+    """
+    cat_id = _clean_ref(ann.get("cat"))
+    label_id = _clean_ref(ann.get("label"))
+    if not cat_id and not label_id:
+        return "", ""
+    preset = _preset_for(ann.get("preset") or book_preset)
+    if not preset:
+        return "", ""
+    cat = next((c for c in preset.get("categories") or []
+                if c.get("id") == cat_id), None)
+    if not cat:
+        return "", ""
+    label = next((l for l in cat.get("labels") or []
+                  if l.get("id") == label_id), None)
+    return str(cat.get("name") or ""), str((label or {}).get("name") or "")
+
+
+def _book_preset(ent: dict) -> str:
+    prefs = ent.get("prefs") if isinstance(ent.get("prefs"), dict) else {}
+    return _clean_preset(prefs.get("preset")) or DEFAULT_PRESET
+
+
 MAX_ANNOTATIONS = 2000
 MAX_NOTES = 500
 MAX_SUMMARY_CHAPTERS = 500
@@ -199,6 +315,7 @@ def book_state(key: str) -> dict:
         "last": dict(ent.get("last") or {}),
         "progress": dict(ent.get("progress") or {}),
         "prefs": dict(ent.get("prefs") or {}),
+        "preset": _book_preset(ent),
         "summary": _clean_summary(ent.get("summary")),
         "moon_sync": dict(ent.get("moon_sync") or {}),
         "moon_pos": dict(ent.get("moon_pos") or {}),
@@ -216,6 +333,7 @@ def all_notes() -> list[dict]:
     for key, ent in (_state().get("books") or {}).items():
         if not isinstance(ent, dict):
             continue
+        book_preset = _book_preset(ent)
         for a in (ent.get("annotations") or []):
             if not isinstance(a, dict):
                 continue
@@ -223,9 +341,15 @@ def all_notes() -> list[dict]:
             note = str(a.get("note") or "").strip()
             if not quote and not note:
                 continue
+            category_name, label_name = _annotation_names(a, book_preset)
             out.append({"key": key, "id": a.get("id") or "",
                         "kind": a.get("kind") or "highlight",
                         "color": a.get("color") or "",
+                        "cat": _clean_ref(a.get("cat")),
+                        "label": _clean_ref(a.get("label")),
+                        "preset": _clean_preset(a.get("preset")),
+                        "category_name": category_name,
+                        "label_name": label_name,
                         "chapter": a.get("chapter") or 1,
                         "page": a.get("page") or 0,
                         "quote": quote, "note": note})
@@ -238,6 +362,8 @@ def all_notes() -> list[dict]:
                 continue
             out.append({"key": key, "id": n.get("id") or "", "kind": "note",
                         "color": n.get("color") or "",
+                        "cat": "", "label": "", "preset": "",
+                        "category_name": "", "label_name": "",
                         "chapter": n.get("chapter") or 1,
                         "page": n.get("page") or 0,
                         "quote": quote, "note": text})
@@ -323,6 +449,9 @@ def _clean_ann(ann: dict) -> dict:
         "kind": kind,
         "color": color,
         "style": style,
+        "cat": _clean_ref(ann.get("cat")),
+        "label": _clean_ref(ann.get("label")),
+        "preset": _clean_preset(ann.get("preset")),
         "chapter": chapter,
         "chapter_title": str(ann.get("chapter_title") or "")[:200],
         "quote": str(ann.get("quote") or "")[:4000],
@@ -356,6 +485,9 @@ def add_annotation(key: str, raw: dict) -> dict:
             existing["note"] = ann["note"] or existing.get("note", "")
             existing["color"] = ann["color"]
             existing["style"] = ann["style"]
+            for field in ("cat", "label", "preset"):
+                if ann.get(field):
+                    existing[field] = ann[field]
             existing["chapter_title"] = ann["chapter_title"] or existing.get("chapter_title", "")
             return dict(existing)
         if len(items) >= MAX_ANNOTATIONS:
@@ -380,6 +512,14 @@ def update_annotation(key: str, ann_id: str, patch: dict) -> dict | None:
                     a["color"] = norm_color(patch["color"])
                 if patch.get("style") in ("highlight", "underline", "squiggly"):
                     a["style"] = patch["style"]
+                if "cat" in patch:
+                    a["cat"] = _clean_ref(patch.get("cat"))
+                if "label" in patch:
+                    a["label"] = _clean_ref(patch.get("label"))
+                if "preset" in patch:
+                    a["preset"] = _clean_preset(patch.get("preset"))
+                if ("cat" in patch or "label" in patch) and not a.get("cat") and not a.get("label"):
+                    a["preset"] = ""
                 # A highlight imported from Moon+ arrives with its words but no
                 # place. The reader finds the words on the page and sends the
                 # place here once, so the mark paints now and on every visit.
@@ -1604,7 +1744,7 @@ def save_prefs(key: str, raw) -> dict:
         "ttsgap_sentence", "ttsgap_dash", "ttsgap_para",
         "ttsvoice_edge", "ttsvoice_kokoro", "ttsvoice_azure", "ttsvoice_piper", "ttsvoice_browser",
         "progressMode", "cardTheme", "cardFontQ", "cardFontA",
-        "autoTurn", "sessionMin", "guideLines", "spritzWpm",
+        "autoTurn", "sessionMin", "guideLines", "spritzWpm", "preset",
     }
     bools = {"hyphen", "antialias", "glyphs", "pinbar", "side",
              "sidePinned", "blueauto", "focusMode", "sideHover",
@@ -1668,6 +1808,9 @@ def save_prefs(key: str, raw) -> dict:
                     prefs[k] = max(0.5, min(2.0, round(float(v), 2)))
                 except (TypeError, ValueError):
                     pass
+            elif k == "preset":
+                if isinstance(v, str) and v in _PRESET_IDS:
+                    prefs[k] = v
             elif k == "bgImage":
                 if isinstance(v, str):
                     prefs[k] = v[:1000]
@@ -2032,6 +2175,7 @@ def export_markdown(key: str, meta: dict) -> str:
     st = book_state(key)
     anns = st["annotations"]
     notes = st["notes"]
+    book_preset = st.get("preset") or ""
     title = meta.get("title") or "Untitled"
     authors = ", ".join(meta.get("authors") or [])
     out = [f"# {title}", ""]
@@ -2049,6 +2193,14 @@ def export_markdown(key: str, meta: dict) -> str:
                 out += _quote_lines(a["quote"]) + [""]
                 if a.get("note"):
                     out += [f"**Note:** {a['note']}", ""]
+                cat_name, label_name = _annotation_names(a, book_preset)
+                if cat_name or label_name:
+                    bits = []
+                    if cat_name:
+                        bits.append(f"**Category:** {cat_name}")
+                    if label_name:
+                        bits.append(f"**Label:** {label_name}")
+                    out += [" · ".join(bits), ""]
                 out += [f"*{a.get('color', 'yellow')} · "
                         f"{str(a.get('created', ''))[:10]}*", "", "---", ""]
     if notes:
@@ -2073,6 +2225,7 @@ def export_note(key: str, meta: dict, target: str) -> str:
     st = book_state(key)
     anns = st["annotations"]
     notes = st["notes"]
+    book_preset = st.get("preset") or ""
     vocab = vocab_cards(key)
     title = meta.get("title") or "Untitled"
     authors = ", ".join(meta.get("authors") or [])
@@ -2102,6 +2255,14 @@ def export_note(key: str, meta: dict, target: str) -> str:
                 out += _quote_lines(a["quote"]) + [""]
                 if a.get("note"):
                     out += [f"**Note:** {a['note']}", ""]
+                cat_name, label_name = _annotation_names(a, book_preset)
+                if cat_name or label_name:
+                    bits = []
+                    if cat_name:
+                        bits.append(f"**Category:** {cat_name}")
+                    if label_name:
+                        bits.append(f"**Label:** {label_name}")
+                    out += [" · ".join(bits), ""]
                 out += [f"*{norm_color(a.get('color'))} · "
                         f"{str(a.get('created', ''))[:10]}*", "", "---", ""]
     if notes:
@@ -2472,6 +2633,7 @@ def export_text(key: str, meta: dict) -> str:
     st = book_state(key)
     anns = st["annotations"]
     notes = st["notes"]
+    book_preset = st.get("preset") or ""
     title = meta.get("title") or "Untitled"
     authors = ", ".join(meta.get("authors") or [])
     line = "=" * max(10, min(len(title), 72))
@@ -2491,6 +2653,14 @@ def export_text(key: str, meta: dict) -> str:
                 out += ["  " + ln for ln in a["quote"].splitlines()] + [""]
                 if a.get("note"):
                     out += ["  Note: " + a["note"], ""]
+                cat_name, label_name = _annotation_names(a, book_preset)
+                if cat_name or label_name:
+                    bits = []
+                    if cat_name:
+                        bits.append("Category: " + cat_name)
+                    if label_name:
+                        bits.append("Label: " + label_name)
+                    out += ["  " + " · ".join(bits), ""]
                 out += [f"  ({a.get('color', 'yellow')}, {str(a.get('created', ''))[:10]})",
                         "", ""]
     if notes:
@@ -2508,6 +2678,7 @@ def export_html(key: str, meta: dict) -> str:
     st = book_state(key)
     anns = [a for a in st["annotations"] if a.get("quote")]
     notes = st["notes"]
+    book_preset = st.get("preset") or ""
     title = html.escape(meta.get("title") or "Untitled")
     authors = html.escape(", ".join(meta.get("authors") or []))
     parts = [
@@ -2527,6 +2698,7 @@ def export_html(key: str, meta: dict) -> str:
         "font-family:system-ui,sans-serif;font-size:14px}",
         ".c-yellow{background:#FFEF9F}.c-green{background:#C8F0C8}"
         ".c-blue{background:#CFE3FA}.c-pink{background:#FBD2E3}",
+        ".lbl{color:#565959;font-size:12px;margin:4px 0 0}",
         ".stamp{color:#767676;font-size:12px;margin-top:4px}",
         "hr{border:none;border-top:1px solid #EDEFEF;margin:18px 0}",
         ".empty{color:#767676;font-style:italic}",
@@ -2550,6 +2722,14 @@ def export_html(key: str, meta: dict) -> str:
                              f'{html.escape(a["quote"])}</mark></blockquote>')
                 if a.get("note"):
                     parts.append(f'<p class="note">{html.escape(a["note"]).replace(chr(10), "<br>")}</p>')
+                cat_name, label_name = _annotation_names(a, book_preset)
+                if cat_name or label_name:
+                    bits = []
+                    if cat_name:
+                        bits.append("Category: " + html.escape(cat_name))
+                    if label_name:
+                        bits.append("Label: " + html.escape(label_name))
+                    parts.append(f'<p class="lbl">{" · ".join(bits)}</p>')
                 parts.append(f'<p class="stamp">{color} · '
                              f'{html.escape(str(a.get("created", ""))[:10])}</p>')
                 parts.append("<hr>")

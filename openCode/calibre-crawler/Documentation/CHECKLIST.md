@@ -1904,3 +1904,16 @@ Last checked: 2026-12-01.
 | Export | done | Markdown, JSON, CSV |
 | Help and docs | done | Help overlay section, README, BUILD_LOG, USER_GUIDE, OVERVIEW, PENDING_FEATURES, done by Beam |
 | Cache and backup | done | `cc-shell-v303`; `backups/pre-zettelreview-20261224-100146/` |
+
+## Batch 205 - Reading presets Phase 1 (backend, Phase 223)
+
+| Asked for | Status | Where |
+|-----------|--------|-------|
+| Explicit category and label fields | done | optional `cat`, `label`, `preset` on annotations in `reader.py`; safe ids, max 32 chars; old marks unchanged |
+| Built-in reading presets | done | `READING_PRESETS` in `reader.py`: Standard, Study, Fiction (categories with style, tag and labels) |
+| Per-book preset setting | done | `prefs.preset` via `save_prefs`; `book_state()` returns the effective `preset` |
+| Export and search fields | done | Category / Label line in Markdown, notes-app, text and HTML exports; ids and resolved names in `all_notes`; library notes search matches names |
+| Presets endpoint | done | `GET /api/reader/presets` in `server.py` |
+| Reader UI | not changed | Phase 2; no asset changes, cache stays `cc-shell-v303` |
+| Backup | done | `backups/pre-reading-labels-p1-20261224-105249/` |
+| Checks | passed | `py_compile`; temp-file tests for presets, validation, add/extend/update/clear, prefs, exports and notes search; live endpoint not checked because the running server was not restarted |

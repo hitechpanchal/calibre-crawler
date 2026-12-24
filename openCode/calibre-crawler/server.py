@@ -2876,6 +2876,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"quotes": book_reader.master_quotes()})
         if path == "/api/reader/zettels":
             return self._json({"zettels": book_reader.zettels()})
+        if path == "/api/reader/presets":
+            return self._json({"presets": book_reader.reading_presets(),
+                               "default": book_reader.DEFAULT_PRESET})
         if path == "/api/reader/export-zettels":
             fmt = (qs.get("fmt") or ["md"])[0]
             body, ctype, name = book_reader.export_zettels(fmt)
@@ -4848,7 +4851,8 @@ def notes_search(query: str, limit: int = 60) -> dict:
     needle = q.lower()
     items = book_reader.all_notes()
     hits = [n for n in items
-            if needle in ((n.get("quote") or "") + " " + (n.get("note") or "")).lower()]
+            if needle in " ".join(str(n.get(k) or "") for k in
+                                  ("quote", "note", "category_name", "label_name")).lower()]
     total = len(hits)
     hits = hits[:limit]
     titles = book_titles([h["key"] for h in hits])
