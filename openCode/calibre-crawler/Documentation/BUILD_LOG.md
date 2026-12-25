@@ -3974,3 +3974,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: `.spinetext` is now an inline flex column; when an author is present it uses `justify-content:space-between`, so the book name sits at the top of the spine and the author surname at the bottom, clearly separate blocks. Books without an author keep the title centred. `fitSpines()` measure uses an 8 px gap. `sw.js` cache v339 -> v340.
 - **Cache and backup.** `sw.js` `cc-shell-v339` -> `cc-shell-v340`; backup `backups/pre-spineblocks-.../`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The view was not opened in a browser.
+
+## Phase 260 - make title/author separation actually apply (2026-12-25)
+
+- **The change.** `index.html`: `.spinetext` is now absolutely positioned to fill the spine content area (top/bottom/left/right), so the flex `space-between` places the title at the top and the author at the bottom. A `hasauthor` class is added in `spineHTML()` (plus a `:has()` fallback) so the rule applies without depending on layout. `sw.js` cache v341 -> v342.
+- **Cache and backup.** `sw.js` `cc-shell-v341` -> `cc-shell-v342`; backup `backups/pre-spineabs-.../`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The view was not opened in a browser.

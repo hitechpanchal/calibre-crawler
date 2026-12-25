@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Title at top, author at bottom of spine (Phase 260).** The title and the
+  author surname now sit at opposite ends of the spine as separate blocks,
+  with the flex rule actually applied (absolute fill + class hook).
+
 - **Title at top, author at bottom of spine (Phase 259).** The book name and the
   author surname are now separate blocks at opposite ends of the spine:
   title at the top, author at the bottom.
