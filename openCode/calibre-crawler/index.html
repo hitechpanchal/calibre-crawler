@@ -575,6 +575,7 @@
   .spinetitle,.spineauthor{display:block;color:inherit;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   .spinetitle{font:400 var(--fs,14.5px)/1.1 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
+  .spinesup{font-size:.62em;vertical-align:super;line-height:0}
     letter-spacing:.015em}
   .spineauthor{font:400 calc(var(--fs,14.5px) * 0.66)/1.1 Inter,"Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;
     opacity:.92;letter-spacing:.07em;text-transform:uppercase;margin-top:6px}
@@ -3155,7 +3156,7 @@ const APP_THEMES = {
       const lastSpace = cut.lastIndexOf(" ");
       displayTitle = (lastSpace > 8 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
     }
-    const title = esc(displayTitle);
+    const title = esc(displayTitle).replace(/[®™©]/g, (c) => `<sup class="spinesup">${c}</sup>`);
     // Pick a spine font pair from the book's tags (genre-based).
     const tagText = (b.tags || []).map((x) => String(x).toLowerCase()).join(" ");
     let titleFont = null, authorFont = null;
@@ -3178,7 +3179,8 @@ const APP_THEMES = {
     const authorFontStyle = authorFont ? ` style="font-family:${authorFont}"` : "";
     const authorFull = (b.authors || [])[0] || "";
     // Just the author's surname, right below the title, in a smaller face.
-    const author = esc(authorFull.trim().split(/\s+/).slice(-1)[0] || "");
+    const authorRaw = authorFull.trim().split(/\s+/).slice(-1)[0] || "";
+    const author = esc(authorRaw).replace(/[®™©]/g, (c) => `<sup class="spinesup">${c}</sup>`);
     const label = esc(fullTitle) + (authorFull ? " — " + esc(authorFull) : "");
     return `<div class="spinecard${state.selected === b.key ? " sel" : ""}" data-key="${b.key}"
         data-fmts="${esc(b.formats.join("|"))}" title="${label}" aria-label="${label}">

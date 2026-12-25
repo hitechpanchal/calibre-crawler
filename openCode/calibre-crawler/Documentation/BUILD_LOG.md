@@ -4088,3 +4088,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: `fitSpines()` now measures text with the font actually applied to each spine (genre-based), instead of always Roboto Condensed/Cinzel/Inter. Broadened genre tag keywords. `Documentation/FONTS.md`: lists the new spine faces and their files. `sw.js` cache v360 -> v361.
 - **Cache and backup.** `sw.js` `cc-shell-v360` -> `cc-shell-v361`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_fonts.py` and `python tools/check_help.py` passed. Not viewed in a browser.
+
+## Phase 281 - superscript trademark symbols on spines (2026-12-25)
+
+- **The change.** `index.html`: characters such as ®, ™ and © in a spine title or author are now wrapped in `<sup class="spinesup">` so they render as superscript. Added `.spinesup` CSS. `sw.js` cache v361 -> v362.
+- **Cache and backup.** `sw.js` `cc-shell-v361` -> `cc-shell-v362`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_fonts.py` and `python tools/check_help.py` passed. Not viewed in a browser.

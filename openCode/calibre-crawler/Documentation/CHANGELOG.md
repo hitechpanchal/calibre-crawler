@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Superscript symbols on spines (Phase 281).** Characters such as
+  ®, ™ and © now render as superscript on spine titles and authors.
+
 - **Review spine fonts (Phase 280).** `fitSpines()` now measures with the
   font actually applied; broadened genre tag keywords; `FONTS.md` lists
   the new faces.
