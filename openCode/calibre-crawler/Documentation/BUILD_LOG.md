@@ -3861,6 +3861,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v324` -> `cc-shell-v325`; backup `backups/pre-import-fonts-20261225-125217/`.
 - **Checks.** `node --check js/user-fonts.js`, `js/reader-main.js` and `sw.js`; inline library scripts `node --check`; `python tools/check_fonts.py`; `python tools/check_help.py`; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The UI was not opened in a browser.
 
+## Phase 246 - bigger cover in the book-information panel (2026-12-25)
+
+- **The change.** `index.html`: `.d-cover` is now 190 px wide and 285 px tall (was 160 × 228 px), the same 2:3 shape. The fallback image rule `.d-head img:not(.d-cover img)` uses the same size. The cover sits beside the title in the book-information panel.
+- **Cache and backup.** `sw.js` `cc-shell-v325` -> `cc-shell-v326`; backup `backups/pre-info-cover-size-20261225-131944/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The panel was not opened in a browser.
+
 ## Phase 244 - font repository and offline fonts (2026-12-25)
 
 - **The change.** Added `Documentation/FONTS.md`, a single list of every font the app uses (library UI, reader menu, quote-card maker, PDF standard fonts) with its file, licence and use. `index.html` now declares `@font-face` for Roboto 400 and Noto Sans 400 from the shipped `vendor/reader-fonts/` files; the built-in Nord, Material, Ayu, Tokyo Night and Nord Light themes name them. `sw.js` SHELL now holds all 58 shipped font files, so the service worker caches them on install. Added `tools/check_fonts.py` to check local `@font-face` files, the SHELL list, theme and reader font stacks, and card faces.

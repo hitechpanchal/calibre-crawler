@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Bigger cover in the book-information panel (Phase 246).** The cover at the
+  top of the book-information panel is now 190 × 285 px (was 160 × 228 px), so
+  it is easier to see.
+
 - **Import your own fonts (Phase 245).** The library Theme maker and the
   reader Text settings now have a **Your fonts** row: **Import font…** adds
   TTF, OTF, WOFF or WOFF2 files from this computer and **Remove** deletes
