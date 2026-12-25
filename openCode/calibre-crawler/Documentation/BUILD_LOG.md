@@ -3837,6 +3837,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v318` -> `cc-shell-v319`; backup `backups/pre-spine-gradient-20261225-105754/`.
 - **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The view was not opened in a browser.
 
+## Phase 240 - spine corners, one band, face-out newest book on a shelf (2026-12-25)
+
+- **The change.** `index.html`: `.spine` border radius reduced from `4px 6px 3px 3px` to `2px 2px 1px 1px`. The lower dark band (`.spine::after`) is removed, so only the top band (`.spine::before`) remains. In `renderRows()`, when the list is a shelf view (`state.shelfView` set) and the view is Spines, the first book renders with `coverHTML()` (a face-out cover on the shelf plank) instead of `spineHTML()`. That book is the last opened for Continue reading and the last added for Favorites and To be read. New CSS under `#rows.view-spines .covercard` sizes the face-out cover and gives it the same shelf plank. Help text and public docs updated.
+- **Cache and backup.** `sw.js` `cc-shell-v319` -> `cc-shell-v320`; backup `backups/pre-spine-tweaks-20261225-112157/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The view was not opened in a browser.
+
 ## Phase 237 - clear spine fonts (2026-12-25)
 
 - **The change.** `index.html`: added `@font-face` rules for the font files the app already ships offline: Inter regular (`/vendor/quotecard/fonts/card/inter-400.woff2`) and Atkinson Hyperlegible regular and bold (`/vendor/reader-fonts/accessibility/atkinson-regular-400.woff2`, `atkinson-bold-700.woff2`). The Hitech theme already named Inter, so it now loads the real face too. Spine title CSS uses bold Atkinson Hyperlegible at 12.5 px, line height 1.25; the author uses regular at 10 px, line height 1.2, letter spacing .07em, uppercase. The blurry text shadow is removed. Fallback stack: Inter, Segoe UI, Arial, sans-serif.

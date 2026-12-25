@@ -80,9 +80,13 @@ an **Update ready — Reload** prompt.
   stands the books on a shelf as book spines, with the title and author read
   top to bottom with the author's surname and the reading progress at the
   foot. Each spine takes a two-colour gradient from the book's own cover
-  (its darker and lighter colours), with two dark bands near the head and
-  foot; the text switches to dark or cream ink for clear contrast. The spine title uses Matangi and the author uses
-  Atkinson Hyperlegible, both shipped with the app. A spine is thick according to the book's page count, taken
+  (its darker and lighter colours), with one dark band near the head; the
+  text switches to dark or cream ink for clear contrast. The spine title
+  uses Matangi and the author uses Atkinson Hyperlegible, both shipped with
+  the app. In a shelf view (Continue reading, Favorites, To be read) the
+  newest book stands face-out with its cover instead of a spine: the last
+  opened book for Continue reading, the last added book for Favorites and
+  To be read. A spine is thick according to the book's page count, taken
   from its file size; it is never thinner than the title text needs. Covers,
   mosaic tiles and the cover in the book-information panel are drawn as a
   real book with a spine groove, a page edge and a shadow. Click a book to

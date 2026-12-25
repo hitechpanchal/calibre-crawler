@@ -7,6 +7,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Spine tweaks and face-out newest book (Phase 240).** Spine corners are
+  almost square (2 px), and the lower dark band is gone, so each spine has
+  one band near the head. In Spines view, a shelf view (Continue reading,
+  Favorites, To be read) starts with its newest book face-out: the last
+  opened book for Continue reading, the last added book for Favorites and
+  To be read. The rest stay as spines.
+
 - **Spine gradient from the cover (Phase 239).** Each spine now uses a
   two-colour gradient instead of one flat colour. `coverTint()` takes the
   average of the cover's darker third and of its lighter third, and spreads
