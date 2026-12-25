@@ -7,6 +7,11 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Spine gradient from the cover (Phase 239).** Each spine now uses a
+  two-colour gradient instead of one flat colour. `coverTint()` takes the
+  average of the cover's darker third and of its lighter third, and spreads
+  the two colours a little when a cover is nearly flat.
+
 - **Matangi spine title (Phase 238).** The spine title now uses the shipped
   Matangi face at 13 px and weight 300, so it is no longer heavy. The author
   stays in regular Atkinson Hyperlegible.

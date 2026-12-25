@@ -509,7 +509,7 @@
         rgba(0,0,0,0) 88%,rgba(0,0,0,.22)),
       linear-gradient(90deg,rgba(0,0,0,.26),rgba(0,0,0,0) 16%,
         rgba(255,255,255,.08) 50%,rgba(0,0,0,0) 86%,rgba(0,0,0,.28)),
-      var(--sb,#6b5140);
+      linear-gradient(180deg,var(--sb,#6b5140),var(--sb2,var(--sb,#6b5140)));
     box-shadow:2px 5px 9px rgba(0,0,0,.35),inset -1px 0 0 rgba(0,0,0,.22),
       inset 1px 0 0 rgba(255,255,255,.12);
     display:flex;flex-direction:row-reverse;justify-content:center;align-items:flex-start;
@@ -1180,10 +1180,10 @@
         books are drawn. <b>List</b> shows rows with details. <b>Covers</b> shows
         a grid of covers with title, author and reading progress.
         <b>Mosaic</b> shows a dense wall of covers only. <b>Spines</b> shows
-        books as spines standing on a shelf. Each spine takes its colour
-        from the book's own cover, with two dark bands near the head and
-        foot, and the title and author switch to dark or cream ink so they
-        stay clear. The title and the author's surname read top to bottom and
+        books as spines standing on a shelf. Each spine takes a two-colour
+        gradient from the book's own cover (its darker and lighter colours),
+        with two dark bands near the head and foot, and the title and author
+        switch to dark or cream ink so they stay clear. The title and the author's surname read top to bottom and
         the reading progress sits at the foot. A spine is thick according to
         the book's page count (from its file size), and no spine is thinner
         than its title text. Covers and mosaic tiles look like a real book:
@@ -2597,17 +2597,35 @@ const APP_THEMES = {
     [40, 26, 44], [270, 20, 34], [190, 24, 34], [12, 30, 32]
   ];
   const spineTints = new Map();
-  // A clear ink for a background: dark on a light cover, cream on a dark one.
-  function tintFor(r, g, b) {
+  function avgPixels(list) {
+    let r = 0, g = 0, b = 0;
+    for (const p of list) { r += p[0]; g += p[1]; b += p[2]; }
+    const n = Math.max(1, list.length);
+    return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
+  }
+  const rgbCss = (p) => `rgb(${p[0]},${p[1]},${p[2]})`;
+  // A two-colour gradient from the cover: the average of its darker third
+  // and of its lighter third. Ink is dark or cream by the overall brightness.
+  function tintFor(all, dark, light) {
+    const [r, g, b] = all;
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const cd = dark.slice(), cl = light.slice();
+    // Keep a visible difference when the cover is almost one flat colour.
+    if (Math.max(Math.abs(cd[0] - cl[0]), Math.abs(cd[1] - cl[1]),
+        Math.abs(cd[2] - cl[2])) < 28) {
+      for (let i = 0; i < 3; i++) {
+        cd[i] = Math.round(cd[i] * 0.86);
+        cl[i] = Math.min(255, Math.round(cl[i] * 1.08 + 8));
+      }
+    }
     return {
-      css: `rgb(${r},${g},${b})`,
+      css: rgbCss(cd), css2: rgbCss(cl),
       ink: lum > 0.58 ? "#161412" : "#faf7f0",
       band: `rgb(${Math.round(r * 0.62)},${Math.round(g * 0.62)},${Math.round(b * 0.62)})`
     };
   }
-  // Read the cover on a small canvas and average its coloured pixels (else
-  // all pixels). Same-origin covers only, so the canvas stays readable.
+  // Read the cover on a small canvas and keep its coloured pixels (else all
+  // pixels). Same-origin covers only, so the canvas stays readable.
   function coverTint(src) {
     return new Promise((resolve) => {
       const img = new Image();
@@ -2618,17 +2636,20 @@ const APP_THEMES = {
           const x = c.getContext("2d");
           x.drawImage(img, 0, 0, 40, 40);
           const d = x.getImageData(0, 0, 40, 40).data;
-          let sr = 0, sg = 0, sb = 0, n = 0, ar = 0, ag = 0, ab = 0, na = 0;
+          const all = [], strong = [];
           for (let i = 0; i < d.length; i += 4) {
-            const r = d[i], g = d[i + 1], b = d[i + 2];
-            ar += r; ag += g; ab += b; na++;
-            const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-            if (mx - mn > 40 && mx > 40) { sr += r; sg += g; sb += b; n++; }
+            const p = [d[i], d[i + 1], d[i + 2]];
+            all.push(p);
+            const mx = Math.max(p[0], p[1], p[2]), mn = Math.min(p[0], p[1], p[2]);
+            if (mx - mn > 40 && mx > 40) strong.push(p);
           }
-          const use = n > na * 0.08;
-          const k = use ? n : na;
-          resolve(tintFor(Math.round((use ? sr : ar) / k),
-            Math.round((use ? sg : ag) / k), Math.round((use ? sb : ab) / k)));
+          const px = strong.length > all.length * 0.08 ? strong : all;
+          const byLum = px.slice().sort((p, q) =>
+            (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) -
+            (0.299 * q[0] + 0.587 * q[1] + 0.114 * q[2]));
+          const k = Math.max(1, Math.floor(byLum.length / 3));
+          resolve(tintFor(avgPixels(px), avgPixels(byLum.slice(0, k)),
+            avgPixels(byLum.slice(byLum.length - k))));
           return;
         } catch (e) {}
         resolve(null);
@@ -2649,6 +2670,7 @@ const APP_THEMES = {
       const apply = (t) => {
         if (!t) return;
         sp.style.setProperty("--sb", t.css);
+        sp.style.setProperty("--sb2", t.css2);
         sp.style.setProperty("--ink", t.ink);
         sp.style.setProperty("--band", t.band);
         sp.dataset.tinted = "1";
