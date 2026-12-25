@@ -23,6 +23,16 @@
   @font-face{font-family:"Playfair Display";font-style:normal;font-weight:400 900;
     font-display:swap;
     src:url("/vendor/quotecard/fonts/playfairdisplay-latin.woff2") format("woff2")}
+  /* Clear small-text faces, shipped with the app so they work offline. */
+  @font-face{font-family:"Inter";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/quotecard/fonts/card/inter-400.woff2") format("woff2")}
+  @font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/accessibility/atkinson-regular-400.woff2") format("woff2")}
+  @font-face{font-family:"Atkinson Hyperlegible";font-style:normal;font-weight:700;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/accessibility/atkinson-bold-700.woff2") format("woff2")}
 
   :root{
     --radius:10px;
@@ -511,11 +521,15 @@
   .spinetitle,.spineauthor{writing-mode:vertical-rl;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2;
     color:var(--ink,#faf7f0)}
-  .spinetitle{font:700 12px/1.14 var(--serif);letter-spacing:.02em;max-height:100%;
-    text-shadow:0 1px 1px rgba(0,0,0,.22)}
-  .spineauthor{font:600 9px/1.1 inherit;opacity:.86;align-self:flex-end;
-    max-height:76%;letter-spacing:.04em;text-transform:uppercase;
-    text-shadow:0 1px 1px rgba(0,0,0,.2)}
+  /* Atkinson Hyperlegible and Inter are made for clear small text. Real
+     Regular and Bold cuts, no thin weights, open spacing, no blurry shadow. */
+  .spinetitle{font:700 12.5px/1.25 "Atkinson Hyperlegible",Inter,"Segoe UI",Arial,sans-serif;
+    letter-spacing:.015em;max-height:100%;
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+  .spineauthor{font:400 10px/1.2 "Atkinson Hyperlegible",Inter,"Segoe UI",Arial,sans-serif;
+    opacity:.9;align-self:flex-end;max-height:76%;letter-spacing:.07em;
+    text-transform:uppercase;-webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility}
   .spineprog{position:absolute;left:0;right:0;bottom:0;height:4px;
     background:rgba(0,0,0,.3)}
   .spineprog i{display:block;height:100%;background:var(--accent)}

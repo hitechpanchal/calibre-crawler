@@ -7,6 +7,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Clear spine fonts (Phase 237).** The library page now loads the shipped
+  Inter and Atkinson Hyperlegible font files offline. Spine titles use bold
+  Atkinson Hyperlegible at 12.5 px and authors use regular at 10 px with open
+  letter spacing, and the blurry text shadow is gone so the small text stays
+  crisp.
+
 - **Spines coloured from the cover (Phase 236).** Each spine now takes its
   colour from the book's own cover, with two dark bands near the head and
   foot. The title and the author's surname switch to dark or cream ink so

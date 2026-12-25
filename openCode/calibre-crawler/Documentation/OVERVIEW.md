@@ -97,7 +97,8 @@ goals here are:
   grid of covers with title, author and reading progress), **Mosaic** (a
   dense wall of covers only) and **Spines** (optional: books standing on a
   shelf, each spine coloured from its own cover, with two dark bands, a
-  title and surname that switch to dark or cream ink for contrast, a
+  title and surname in Atkinson Hyperlegible that switch to dark or cream
+  ink for clear contrast, a
   thickness that follows the book's page count from its file size, and
   progress at the foot). Covers, mosaic tiles and the book-information cover
   are drawn as a real book with a spine groove, a page edge and a shadow.

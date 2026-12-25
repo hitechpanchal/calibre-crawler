@@ -3825,6 +3825,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v313` -> `cc-shell-v314`; backup `backups/pre-realistic-views-20261225-102308/`.
 - **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The views were not opened in a browser.
 
+## Phase 237 - clear spine fonts (2026-12-25)
+
+- **The change.** `index.html`: added `@font-face` rules for the font files the app already ships offline: Inter regular (`/vendor/quotecard/fonts/card/inter-400.woff2`) and Atkinson Hyperlegible regular and bold (`/vendor/reader-fonts/accessibility/atkinson-regular-400.woff2`, `atkinson-bold-700.woff2`). The Hitech theme already named Inter, so it now loads the real face too. Spine title CSS uses bold Atkinson Hyperlegible at 12.5 px, line height 1.25; the author uses regular at 10 px, line height 1.2, letter spacing .07em, uppercase. The blurry text shadow is removed. Fallback stack: Inter, Segoe UI, Arial, sans-serif.
+- **Cache and backup.** `sw.js` `cc-shell-v316` -> `cc-shell-v317`; backup `backups/pre-spine-fonts-20261225-105210/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The views were not opened in a browser.
+
 ## Phase 235 - leather-bound spines; book mock in info panel (2026-12-25)
 
 - **The change.** `index.html`: the Spines view palette (`SPINE_LEATHERS`) now uses eight deep leather dyes (oxblood, brown, tan, dark green, navy, plum, burgundy, dark brown). `.spine` has leather grain, shading, raised bands (`::before`) and a gilt frame (`::after`). The title is 12 px bold gilt serif and the author is 10 px italic gilt, both above the overlays, with the minimum spine width raised from 22 to 28 px so the title fits inside the frame. The book-information cover is wrapped in `.d-cover` and drawn with the same book mock as `.coverpic`: spine groove, page block on the right, shaded edges and a shadow. The library Help text and public docs describe the new look.
