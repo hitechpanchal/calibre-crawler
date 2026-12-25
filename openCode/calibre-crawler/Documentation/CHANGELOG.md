@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Bigger hover cover (Phase 242).** The cover that shows when you hover a
+  spine is now 35% taller than the spine, so it is easier to see.
+
 - **Face-out last added book and hover cover (Phase 241).** In Spines view
   the book added last in the main library now stands face-out with its
   cover, as the newest book already did in a shelf view. Moving the mouse

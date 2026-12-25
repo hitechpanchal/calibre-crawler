@@ -2746,7 +2746,7 @@ const APP_THEMES = {
         ${author ? `<span class="spineauthor">${author}</span>` : ""}
         ${pct ? `<span class="spineprog" title="Calibre's reading position"><i style="width:${pct}%"></i></span>` : ""}
       </div>
-      <div class="spineface" aria-hidden="true" style="height:${ht}px">${b.cover === false ? ""
+      <div class="spineface" aria-hidden="true" style="height:${Math.round(ht * 1.35)}px">${b.cover === false ? ""
         : `<img alt="" src="/cover/${b.key}" loading="lazy" onerror="this.style.visibility='hidden'">`}</div>
     </div>`;
   }
