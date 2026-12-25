@@ -81,8 +81,8 @@ an **Update ready — Reload** prompt.
   top to bottom with the author's surname and the reading progress at the
   foot. Each spine takes its colour from the book's own cover, with two dark
   bands near the head and foot; the text switches to dark or cream ink for
-  clear contrast. Spine text uses Atkinson Hyperlegible (with Inter as the
-  next fallback), a face made for small text, in regular and bold cuts. A spine is thick according to the book's page count, taken
+  clear contrast. The spine title uses Matangi and the author uses
+  Atkinson Hyperlegible, both shipped with the app. A spine is thick according to the book's page count, taken
   from its file size; it is never thinner than the title text needs. Covers,
   mosaic tiles and the cover in the book-information panel are drawn as a
   real book with a spine groove, a page edge and a shadow. Click a book to

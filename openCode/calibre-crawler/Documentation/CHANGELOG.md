@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Matangi spine title (Phase 238).** The spine title now uses the shipped
+  Matangi face at 13 px and weight 300, so it is no longer heavy. The author
+  stays in regular Atkinson Hyperlegible.
+
 - **Clear spine fonts (Phase 237).** The library page now loads the shipped
   Inter and Atkinson Hyperlegible font files offline. Spine titles use bold
   Atkinson Hyperlegible at 12.5 px and authors use regular at 10 px with open

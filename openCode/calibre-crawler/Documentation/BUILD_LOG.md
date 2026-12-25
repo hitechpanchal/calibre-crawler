@@ -3825,6 +3825,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v313` -> `cc-shell-v314`; backup `backups/pre-realistic-views-20261225-102308/`.
 - **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The views were not opened in a browser.
 
+## Phase 238 - Matangi spine title (2026-12-25)
+
+- **The change.** `index.html`: added an `@font-face` rule for the shipped Matangi 300 file (`/vendor/quotecard/fonts/card/matangi-300.woff2`). `.spinetitle` now uses `300 13px/1.25 Matangi` with Atkinson Hyperlegible as the next fallback, so the title is lighter than the earlier bold face. The author stays regular Atkinson Hyperlegible.
+- **Cache and backup.** `sw.js` `cc-shell-v317` -> `cc-shell-v318`; backup `backups/pre-matangi-title-20261225-105512/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The view was not opened in a browser.
+
 ## Phase 237 - clear spine fonts (2026-12-25)
 
 - **The change.** `index.html`: added `@font-face` rules for the font files the app already ships offline: Inter regular (`/vendor/quotecard/fonts/card/inter-400.woff2`) and Atkinson Hyperlegible regular and bold (`/vendor/reader-fonts/accessibility/atkinson-regular-400.woff2`, `atkinson-bold-700.woff2`). The Hitech theme already named Inter, so it now loads the real face too. Spine title CSS uses bold Atkinson Hyperlegible at 12.5 px, line height 1.25; the author uses regular at 10 px, line height 1.2, letter spacing .07em, uppercase. The blurry text shadow is removed. Fallback stack: Inter, Segoe UI, Arial, sans-serif.
