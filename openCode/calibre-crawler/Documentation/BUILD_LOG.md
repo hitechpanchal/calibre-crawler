@@ -3855,6 +3855,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v321` -> `cc-shell-v322`; backup `backups/pre-hover-size-20261225-114009/`.
 - **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed. The view was not opened in a browser.
 
+## Phase 244 - font repository and offline fonts (2026-12-25)
+
+- **The change.** Added `Documentation/FONTS.md`, a single list of every font the app uses (library UI, reader menu, quote-card maker, PDF standard fonts) with its file, licence and use. `index.html` now declares `@font-face` for Roboto 400 and Noto Sans 400 from the shipped `vendor/reader-fonts/` files; the built-in Nord, Material, Ayu, Tokyo Night and Nord Light themes name them. `sw.js` SHELL now holds all 58 shipped font files, so the service worker caches them on install. Added `tools/check_fonts.py` to check local `@font-face` files, the SHELL list, theme and reader font stacks, and card faces.
+- **Cache and backup.** `sw.js` `cc-shell-v323` -> `cc-shell-v324`; backup `backups/pre-font-repo-20261225-115557/`.
+- **Checks.** `python tools/check_fonts.py` passed; inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed. The view was not opened in a browser.
+
 ## Phase 243 - realistic book look for the hover cover (2026-12-25)
 
 - **The change.** `index.html`: `.spineface` now has the same book mock as `.coverpic`: `.spineface::before` draws the spine groove, inset highlights and edge shading, and `.spineface::after` draws the thin page block on the right edge.

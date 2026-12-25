@@ -7,6 +7,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Font repository and offline fonts (Phase 244).** Every font the library,
+  reader and quote-card maker use is now listed in `Documentation/FONTS.md`
+  and held in the offline shell. The library page now also loads the shipped
+  Roboto and Noto Sans files, so the built-in themes that name them look the
+  same without the internet. `tools/check_fonts.py` checks that every font is
+  local, present and cached.
+
 - **Real book look for the hover cover (Phase 243).** The cover that shows
   when you hover a spine now has the same book mock as the covers: a spine
   groove on the left, a page block on the right and soft edge shading.

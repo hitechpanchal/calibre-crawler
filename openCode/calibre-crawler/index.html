@@ -36,6 +36,15 @@
   @font-face{font-family:"Matangi";font-style:normal;font-weight:300;
     font-display:swap;
     src:url("/vendor/quotecard/fonts/card/matangi-300.woff2") format("woff2")}
+  /* UI theme faces that were named by built-in themes but declared only in
+     the reader: keep them here too, so the library themes look the same
+     offline on a computer that has neither face installed. */
+  @font-face{font-family:"Roboto";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/roboto-400.woff2") format("woff2")}
+  @font-face{font-family:"Noto Sans";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/notosans-400.woff2") format("woff2")}
 
   :root{
     --radius:10px;
