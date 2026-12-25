@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Truncate spine titles at 42 chars (Phase 274).** Spine title truncation
+  limit raised from 26 to 42 characters.
+
 - **Shelf-book covers only in main library (Phase 272).** The cover-for-shelf-
   books rule now applies only in the main library; shelf views keep spines.
 

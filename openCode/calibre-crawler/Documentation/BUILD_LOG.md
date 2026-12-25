@@ -4046,3 +4046,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: the cover-for-shelf-books rule now applies only in the main library; shelf views keep their spines (face-out first book only). `sw.js` cache v353 -> v354.
 - **Cache and backup.** `sw.js` `cc-shell-v353` -> `cc-shell-v354`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 274 - truncate spine titles at 42 chars (2026-12-25)
+
+- **The change.** `index.html`: spine title truncation limit raised from 26 to 42 characters. `sw.js` cache v354 -> v355.
+- **Cache and backup.** `sw.js` `cc-shell-v354` -> `cc-shell-v355`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
