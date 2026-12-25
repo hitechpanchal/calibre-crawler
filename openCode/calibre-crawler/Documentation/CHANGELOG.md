@@ -7,6 +7,11 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Flat spine colour and separated title/author (Phase 258).** The gradient
+  colour is removed from the spine; it now uses one flat colour. The book
+  name and the author surname are separated by a clear gap and a dotted
+  divider instead of one continuous line.
+
 - **Remove parenthesised text from spine title (Phase 257).** Text inside
   parentheses is now removed from the book name shown on the spine, in
   addition to the subtitle after a colon.

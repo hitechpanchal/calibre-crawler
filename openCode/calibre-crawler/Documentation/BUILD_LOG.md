@@ -3962,3 +3962,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: `spineHTML()` now also strips any text inside parentheses from the book name shown on the spine (after the subtitle-after-colon cut). `sw.js` cache v336 -> v337.
 - **Cache and backup.** `sw.js` `cc-shell-v336` -> `cc-shell-v337`; backup `backups/pre-spine-paren-.../`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `check_help.py` passed. The view was not opened in a browser.
+
+## Phase 258 - flat spine colour, separated title and author (2026-12-25)
+
+- **The change.** `index.html`: the spine background gradient is removed; the spine now uses one flat colour (`background:var(--sb,#6b5140)`). Title and author are no longer one continuous line: the title keeps a 24 px gap plus a dotted divider before the author surname. `fitSpines()` measure uses a 35 px gap to match. `sw.js` cache v338 -> v339.
+- **Cache and backup.** `sw.js` `cc-shell-v338` -> `cc-shell-v339`; backup `backups/pre-spinegrad-.../`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The view was not opened in a browser.

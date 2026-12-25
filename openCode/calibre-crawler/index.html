@@ -519,12 +519,7 @@
   .spine{position:relative;width:var(--sw,32px);height:var(--sh,190px);
     border-radius:2px 2px 1px 1px;padding:16px 4px 20px;overflow:hidden;
     color:var(--ink,#faf7f0);
-    background:
-      linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,0) 8%,
-        rgba(0,0,0,0) 88%,rgba(0,0,0,.22)),
-      linear-gradient(90deg,rgba(0,0,0,.24),rgba(0,0,0,0) 16%,
-        rgba(255,255,255,.05) 50%,rgba(0,0,0,0) 86%,rgba(0,0,0,.26)),
-      linear-gradient(180deg,var(--sb,#6b5140),var(--sb2,var(--sb,#6b5140)));
+    background:var(--sb,#6b5140);
     box-shadow:2px 5px 9px rgba(0,0,0,.35),inset -1px 0 0 rgba(0,0,0,.22),
       inset 1px 0 0 rgba(255,255,255,.12);
     display:flex;justify-content:center;align-items:center;
@@ -545,7 +540,8 @@
   .spinetitle,.spineauthor{display:inline-block;color:inherit;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   .spinetitle{font:400 var(--fs,14.5px)/1.1 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
-    letter-spacing:.015em;margin-inline-end:10px}
+    letter-spacing:.015em;margin-inline-end:24px;padding-inline-end:10px;
+    border-inline-end:1px dotted currentColor}
   .spine.shortname .spinetext{--fs:15.5px}
   .spine.shortname .spinetitle{font:400 var(--fs,15.5px)/1.1 Cinzel,"Playfair Display","Roboto Condensed",serif;
     letter-spacing:.05em}
@@ -2982,7 +2978,7 @@ const APP_THEMES = {
       const author = sp.querySelector(".spineauthor");
       const shorty = sp.classList.contains("shortname");
       const base = shorty ? 15.5 : 14.5;
-      const avail = Math.max(40, sp.clientHeight - 38);
+      const avail = Math.max(40, sp.clientHeight - 36);
       const t = title.textContent || "";
       const a = author ? author.textContent || "" : "";
       const widthAt = (px) => {
@@ -2990,7 +2986,7 @@ const APP_THEMES = {
         let w = m.measureText(t).width;
         if (a) {
           m.font = `400 ${(px * 0.66).toFixed(2)}px Inter, sans-serif`;
-          w += m.measureText(a).width + 10;
+          w += m.measureText(a).width + 35;
         }
         return w;
       };
