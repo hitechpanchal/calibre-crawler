@@ -95,12 +95,13 @@ goals here are:
 - **Book views (List, Covers, Mosaic, Spines).** A switch in the filter bar
   changes how books are drawn: **List** (rows with details), **Covers** (a
   grid of covers with title, author and reading progress), **Mosaic** (a
-  dense wall of covers only) and **Spines** (optional: classic leather-bound
-  books standing on a shelf, each with its own leather colour, raised bands,
-  gilt frame, gilt title and author, a thickness that follows the book's page
-  count from its file size, and progress at the foot). Covers, mosaic tiles
-  and the book-information cover are drawn as a real book with a spine groove,
-  a page edge and a shadow. Search, filters, sorting,
+  dense wall of covers only) and **Spines** (optional: books standing on a
+  shelf, each spine coloured from its own cover, with two dark bands, a
+  title and surname that switch to dark or cream ink for contrast, a
+  thickness that follows the book's page count from its file size, and
+  progress at the foot). Covers, mosaic tiles and the book-information cover
+  are drawn as a real book with a spine groove, a page edge and a shadow.
+  Search, filters, sorting,
   shelf views and paging work in every view. Click a tile or spine to select
   the book, double-click it to open it. The chosen view comes back on the
   next visit (`crawlerBooksView` and `booksView` in the library UI state).

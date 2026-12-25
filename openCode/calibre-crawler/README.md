@@ -38,11 +38,11 @@ Abandoned), shelves, library review, statistics and typo-tolerant search.
 ### Covers view — a grid of covers with title, author and progress
 
 Switch between **List**, **Covers**, **Mosaic** and **Spines** in one click.
-**Spines** stands classic leather-bound books on a shelf with gilt titles
-read top to bottom, and each spine is as thick as its page count says (from
-the file size). Covers, mosaic tiles and the book-information cover look like
-real books. Search, filter, sort, shelves and paging work in every view, and a
-click selects a book to show its details.
+**Spines** stands books on a shelf, each spine coloured from its own cover
+with clear dark or cream text, and each spine is as thick as its page count
+says (from the file size). Covers, mosaic tiles and the book-information cover
+look like real books. Search, filter, sort, shelves and paging work in every
+view, and a click selects a book to show its details.
 
 ![Covers view](Documentation/screenshots/git/covers.png)
 

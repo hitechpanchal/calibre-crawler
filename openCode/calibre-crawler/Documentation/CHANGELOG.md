@@ -7,6 +7,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Spines coloured from the cover (Phase 236).** Each spine now takes its
+  colour from the book's own cover, with two dark bands near the head and
+  foot. The title and the author's surname switch to dark or cream ink so
+  they stay clear on any cover colour. A book with no cover keeps a fallback
+  colour. The panels use a new library Help line and public docs.
+
 - **Leather-bound spines; book mock in the info panel (Phase 235).** Spines
   now look like classic leather-bound books: deep leather dyes with grain,
   raised bands, a gilt frame and larger gilt title and author. The minimum

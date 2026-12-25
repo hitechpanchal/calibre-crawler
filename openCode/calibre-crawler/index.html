@@ -484,55 +484,38 @@
   .spinecard::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:7px;
     pointer-events:none;
     background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.3))}
-  /* Classic leather-bound spine: deep dyed leather with grain, raised bands,
-     a gilt frame and gilt lettering. */
+  /* Realistic spine: the base colour comes from the book's own cover (see
+     coverTint), with two dark bands near the head and foot and a rounded
+     spine shading. The title and author switch to dark or cream ink for
+     clear contrast against the cover colour. */
   .spine{position:relative;width:var(--sw,32px);height:var(--sh,190px);
-    border-radius:6px 6px 3px 3px;padding:19px 6px 19px;overflow:hidden;
-    color:#f6dfa0;
+    border-radius:4px 6px 3px 3px;padding:18px 5px 22px;overflow:hidden;
+    color:var(--ink,#faf7f0);
     background:
-      radial-gradient(120% 80% at 30% 0%,rgba(255,225,170,.14),transparent 60%),
-      linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 7%,rgba(0,0,0,0) 86%,
-        rgba(0,0,0,.45)),
-      linear-gradient(90deg,rgba(0,0,0,.55),rgba(255,235,190,.18) 12%,
-        rgba(255,255,255,0) 32%,rgba(0,0,0,.12) 62%,rgba(255,230,180,.16) 88%,
-        rgba(0,0,0,.5)),
-      repeating-linear-gradient(35deg,rgba(255,255,255,.028) 0 1px,rgba(0,0,0,.04) 1px 2px),
-      repeating-linear-gradient(-25deg,rgba(255,255,255,.022) 0 1px,rgba(0,0,0,.035) 1px 2px),
-      var(--sb,#5a3a22);
-    box-shadow:4px 6px 11px rgba(0,0,0,.42),
-      inset -2px 0 0 rgba(0,0,0,.35),inset 2px 0 0 rgba(255,220,160,.16),
-      inset 0 2px 0 rgba(255,220,160,.2);
+      linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 8%,
+        rgba(0,0,0,0) 88%,rgba(0,0,0,.22)),
+      linear-gradient(90deg,rgba(0,0,0,.26),rgba(0,0,0,0) 16%,
+        rgba(255,255,255,.08) 50%,rgba(0,0,0,0) 86%,rgba(0,0,0,.28)),
+      var(--sb,#6b5140);
+    box-shadow:2px 5px 9px rgba(0,0,0,.35),inset -1px 0 0 rgba(0,0,0,.22),
+      inset 1px 0 0 rgba(255,255,255,.12);
     display:flex;flex-direction:row-reverse;justify-content:center;align-items:flex-start;
     gap:2px;transition:transform .16s ease}
-  /* raised bands across the leather, repeating down the spine */
-  .spine::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-    background:repeating-linear-gradient(180deg,
-      rgba(0,0,0,0) 0 36px,
-      rgba(0,0,0,.5) 36px 38px,
-      rgba(255,225,170,.22) 38px 39px,
-      rgba(255,255,255,.1) 39px 42px,
-      rgba(0,0,0,.4) 42px 44px,
-      rgba(0,0,0,0) 44px 48px)}
-  /* gilt foil frame lines along the edges */
-  .spine::after{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-    background:
-      linear-gradient(90deg,transparent 0 4px,rgba(224,188,110,.7) 4px 5px,
-        transparent 5px calc(100% - 5px),rgba(224,188,110,.7) calc(100% - 5px) calc(100% - 4px),
-        transparent calc(100% - 4px)),
-      linear-gradient(180deg,transparent 0 11px,rgba(224,188,110,.75) 11px 12px,
-        transparent 12px calc(100% - 13px),rgba(224,188,110,.75) calc(100% - 13px) calc(100% - 12px),
-        transparent calc(100% - 12px))}
+  /* two dark bands, like a printed cover design */
+  .spine::before,.spine::after{content:"";position:absolute;left:0;right:0;
+    height:4px;z-index:1;pointer-events:none;background:var(--band,rgba(0,0,0,.3))}
+  .spine::before{top:7px}
+  .spine::after{bottom:8px}
   .spinecard:hover .spine{transform:translateY(-5px)}
   .spinecard.sel .spine{outline:2px solid var(--accent);outline-offset:2px}
   .spinetitle,.spineauthor{writing-mode:vertical-rl;white-space:nowrap;
-    overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2}
-  .spinetitle{font:700 12px/1.14 var(--serif);letter-spacing:.03em;max-height:100%;
-    color:#f7dc94;
-    text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 1px rgba(0,0,0,.9),
-      0 -1px 0 rgba(90,50,15,.8)}
-  .spineauthor{font:italic 600 10px/1.1 var(--serif);color:#ecd08f;opacity:.92;
-    align-self:flex-end;max-height:72%;letter-spacing:.01em;
-    text-shadow:0 1px 2px rgba(0,0,0,.85),0 0 1px rgba(0,0,0,.8)}
+    overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2;
+    color:var(--ink,#faf7f0)}
+  .spinetitle{font:700 12px/1.14 var(--serif);letter-spacing:.02em;max-height:100%;
+    text-shadow:0 1px 1px rgba(0,0,0,.22)}
+  .spineauthor{font:600 9px/1.1 inherit;opacity:.86;align-self:flex-end;
+    max-height:76%;letter-spacing:.04em;text-transform:uppercase;
+    text-shadow:0 1px 1px rgba(0,0,0,.2)}
   .spineprog{position:absolute;left:0;right:0;bottom:0;height:4px;
     background:rgba(0,0,0,.3)}
   .spineprog i{display:block;height:100%;background:var(--accent)}
@@ -1180,13 +1163,15 @@
         books are drawn. <b>List</b> shows rows with details. <b>Covers</b> shows
         a grid of covers with title, author and reading progress.
         <b>Mosaic</b> shows a dense wall of covers only. <b>Spines</b> shows
-        books as spines standing on a shelf, drawn as classic leather-bound
-        volumes with raised bands, a gilt frame and gilt lettering. The title
-        and author read top to bottom and the reading progress sits at the
-        foot. A spine is thick according to the book's page count (from its
-        file size), and no spine is thinner than its title text. Covers and
-        mosaic tiles look like a real book: spine groove, page edge, shadow.
-        The book-information panel shows the cover as a real book too. Search, filters,
+        books as spines standing on a shelf. Each spine takes its colour
+        from the book's own cover, with two dark bands near the head and
+        foot, and the title and author switch to dark or cream ink so they
+        stay clear. The title and the author's surname read top to bottom and
+        the reading progress sits at the foot. A spine is thick according to
+        the book's page count (from its file size), and no spine is thinner
+        than its title text. Covers and mosaic tiles look like a real book:
+        spine groove, page edge, shadow. The book-information panel shows the
+        cover as a real book too. Search, filters,
         sorting and paging work in all four views. Click a book to select it,
         double-click it to open it. The chosen view is kept for the next
         visit.</div>
@@ -2588,12 +2573,77 @@ const APP_THEMES = {
   // one page): a short book is thin, a long book is thick. The 22 px minimum
   // leaves room for one line of the title text. The title and author run top
   // to bottom as on a real book spine.
-  // Classic leather dyes: oxblood, brown, tan, dark green, navy, plum,
-  // burgundy and dark brown, picked by the hash so a book keeps its spine.
-  const SPINE_LEATHERS = [
-    [355, 55, 22], [24, 45, 24], [38, 40, 27], [150, 32, 19],
-    [212, 42, 20], [275, 30, 21], [10, 48, 26], [32, 30, 18]
+  // Fallback colours for a book with no cover (or before the cover colour
+  // loads). With a cover, the spine takes the cover's own main colour.
+  const SPINE_FALLBACK = [
+    [28, 30, 38], [210, 24, 36], [150, 22, 32], [355, 28, 36],
+    [40, 26, 44], [270, 20, 34], [190, 24, 34], [12, 30, 32]
   ];
+  const spineTints = new Map();
+  // A clear ink for a background: dark on a light cover, cream on a dark one.
+  function tintFor(r, g, b) {
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return {
+      css: `rgb(${r},${g},${b})`,
+      ink: lum > 0.58 ? "#161412" : "#faf7f0",
+      band: `rgb(${Math.round(r * 0.62)},${Math.round(g * 0.62)},${Math.round(b * 0.62)})`
+    };
+  }
+  // Read the cover on a small canvas and average its coloured pixels (else
+  // all pixels). Same-origin covers only, so the canvas stays readable.
+  function coverTint(src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const c = document.createElement("canvas");
+          c.width = c.height = 40;
+          const x = c.getContext("2d");
+          x.drawImage(img, 0, 0, 40, 40);
+          const d = x.getImageData(0, 0, 40, 40).data;
+          let sr = 0, sg = 0, sb = 0, n = 0, ar = 0, ag = 0, ab = 0, na = 0;
+          for (let i = 0; i < d.length; i += 4) {
+            const r = d[i], g = d[i + 1], b = d[i + 2];
+            ar += r; ag += g; ab += b; na++;
+            const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+            if (mx - mn > 40 && mx > 40) { sr += r; sg += g; sb += b; n++; }
+          }
+          const use = n > na * 0.08;
+          const k = use ? n : na;
+          resolve(tintFor(Math.round((use ? sr : ar) / k),
+            Math.round((use ? sg : ag) / k), Math.round((use ? sb : ab) / k)));
+          return;
+        } catch (e) {}
+        resolve(null);
+      };
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+  }
+  // Colour each spine from its cover, after the cards are in the page.
+  function tintSpines(holder, books) {
+    const byKey = new Map(books.map((b) => [b.key, b]));
+    holder.querySelectorAll(".spinecard").forEach((card) => {
+      const sp = card.querySelector(".spine");
+      if (!sp || sp.dataset.tinted) return;
+      const key = card.dataset.key;
+      const b = byKey.get(key);
+      if (b && b.cover === false) return;
+      const apply = (t) => {
+        if (!t) return;
+        sp.style.setProperty("--sb", t.css);
+        sp.style.setProperty("--ink", t.ink);
+        sp.style.setProperty("--band", t.band);
+        sp.dataset.tinted = "1";
+      };
+      if (spineTints.has(key)) { apply(spineTints.get(key)); return; }
+      coverTint("/cover/" + key).then((t) => {
+        if (!t) return;
+        spineTints.set(key, t);
+        apply(t);
+      });
+    });
+  }
   function spineHash(b) {
     let h = 2166136261;
     const s = String(b.key || b.title || "");
@@ -2613,13 +2663,15 @@ const APP_THEMES = {
   }
   function spineHTML(b) {
     const h = spineHash(b);
-    const [hue, sat, lum] = SPINE_LEATHERS[h % SPINE_LEATHERS.length];
+    const [hue, sat, lum] = SPINE_FALLBACK[h % SPINE_FALLBACK.length];
     const w = spineWidth(b);
     const ht = 152 + ((h >>> 17) % 62);
     const pct = b.progress > 0.002 ? Math.max(0, Math.min(100, Math.round(b.progress * 100))) : 0;
     const title = esc(b.title || "Untitled");
-    const author = esc((b.authors || [])[0] || "");
-    const label = title + (author ? " — " + author : "");
+    const authorFull = (b.authors || [])[0] || "";
+    // Like most printed spines: just the author's surname at the foot.
+    const author = esc(authorFull.trim().split(/\s+/).slice(-1)[0] || "");
+    const label = title + (authorFull ? " — " + esc(authorFull) : "");
     return `<div class="spinecard${state.selected === b.key ? " sel" : ""}" data-key="${b.key}"
         data-fmts="${esc(b.formats.join("|"))}" title="${label}" aria-label="${label}">
       <div class="spine" style="--sw:${w}px;--sh:${ht}px;--sb:hsl(${hue} ${sat}% ${lum}%)">
@@ -2669,6 +2721,7 @@ const APP_THEMES = {
     }
     holder.insertAdjacentHTML("beforeend",
       books.map(view === "list" ? rowHTML : view === "spines" ? spineHTML : coverHTML).join(""));
+    if (view === "spines") tintSpines(holder, books);
     refreshShelfButtons();
     syncDetail();
   }
