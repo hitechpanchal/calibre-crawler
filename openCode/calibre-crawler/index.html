@@ -449,6 +449,9 @@
   #rows.view-grid,#rows.view-mosaic{display:grid;gap:14px;align-items:start}
   #rows.view-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
   #rows.view-mosaic{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:11px}
+  /* Masonry: covers packed into columns of varying height, no row gaps. */
+  #rows.view-masonry{column-width:160px;column-gap:11px}
+  #rows.view-masonry .covercard{break-inside:avoid;margin-bottom:11px;display:inline-block;width:100%}
   .covercard{cursor:pointer;border:1px solid transparent;border-radius:9px;padding:7px 7px 7px 11px;
     min-width:0;color:var(--list-text,var(--text))}
   .covercard:hover{background:var(--hover)}
@@ -1495,6 +1498,8 @@
             title="Book covers in a grid with title and author">▦ Covers</button>
     <button class="pill-toggle" type="button" data-booksview="mosaic" aria-pressed="false"
             title="A dense wall of book covers">◧ Mosaic</button>
+    <button class="pill-toggle" type="button" data-booksview="masonry" aria-pressed="false"
+            title="Covers packed into columns (masonry layout)">▦ Masonry</button>
     <button class="pill-toggle" type="button" data-booksview="spines" aria-pressed="false"
             title="Books as spines standing on a shelf">▥ Spines</button>
   </div>
@@ -1731,7 +1736,7 @@
     shelfView: null,
     booksView: (() => {
       const v = localStorage.getItem("crawlerBooksView");
-      return v === "grid" || v === "mosaic" || v === "spines" ? v : "list";
+      return v === "grid" || v === "mosaic" || v === "masonry" || v === "spines" ? v : "list";
     })(),
     shelfWood: (() => {
       const v = localStorage.getItem("crawlerShelfWood");
@@ -2591,7 +2596,7 @@ const APP_THEMES = {
       renderStrips();
     }
     if (s.booksView === "list" || s.booksView === "grid" || s.booksView === "mosaic" ||
-        s.booksView === "spines") {
+        s.booksView === "masonry" || s.booksView === "spines") {
       state.booksView = s.booksView;
       try { localStorage.setItem("crawlerBooksView", s.booksView); } catch (e) {}
       syncBooksViewButtons();
@@ -3144,7 +3149,7 @@ const APP_THEMES = {
   }
 
   function setBooksView(view) {
-    const v = view === "grid" || view === "mosaic" || view === "spines" ? view : "list";
+    const v = view === "grid" || view === "mosaic" || view === "masonry" || view === "spines" ? view : "list";
     if (state.booksView === v) return;
     state.booksView = v;
     try { localStorage.setItem("crawlerBooksView", v); } catch (e) {}
@@ -3153,7 +3158,7 @@ const APP_THEMES = {
     if (state.shelfView) enterShelfView(state.shelfView);
     else runSearch(true);
     toast(v === "list" ? "Books as a list" : v === "grid" ? "Cover grid"
-      : v === "mosaic" ? "Cover mosaic" : "Spines on a shelf");
+      : v === "mosaic" ? "Cover mosaic" : v === "masonry" ? "Masonry layout" : "Spines on a shelf");
   }
 
   function isShelfBook(key) {
@@ -3169,6 +3174,7 @@ const APP_THEMES = {
       state.booksView === "spines") ? state.booksView : "list";
     holder.classList.toggle("view-grid", view === "grid");
     holder.classList.toggle("view-mosaic", view === "mosaic");
+    holder.classList.toggle("view-masonry", view === "masonry");
     holder.classList.toggle("view-spines", view === "spines");
     ["wood-oak", "wood-maple", "wood-birch", "wood-cedar", "wood-walnut"]
       .forEach((c) => holder.classList.remove(c));

@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Masonry view (Phase 273).** Added a Masonry view that packs covers of
+  different heights into columns with no row gaps.
+
 - **Shelf-book covers only in main library (Phase 272).** The cover-for-shelf-
   books rule now applies only in the main library; shelf views keep spines.
 
