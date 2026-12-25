@@ -792,6 +792,13 @@
     border:1px solid var(--line);color:var(--text);outline:none;font-size:12.5px}
   #thememaker .tmrow input:focus,#thememaker .tmrow select:focus{
     border-color:var(--accent)}
+  #thememaker .tmrow button{height:34px;padding:0 12px;border-radius:7px;
+    background:var(--panel2);color:var(--text);border:1px solid var(--line);
+    font-size:12.5px;cursor:pointer;white-space:nowrap}
+  #thememaker .tmrow button:hover{border-color:var(--accent)}
+  #thememaker .tmrow button:disabled{opacity:.45;cursor:not-allowed}
+  #thememaker .tmfonthint{color:var(--muted);font-size:11.5px;margin:-4px 0 12px;
+    line-height:1.45}
   #thememaker .tmsecs{display:grid;grid-template-columns:1fr 1fr;
     gap:9px;margin:13px 0 4px}
   #thememaker .tmsec{border:1px solid var(--line);border-radius:10px;
@@ -1269,7 +1276,9 @@
         borders, Highlight and links. Each part sets its own background, text
         and muted text color. The shelves band starts with the page colors
         swapped, so it stands out. Pick an app font and a heading font, then
-        save the theme under <b>Custom</b>. The reading page has its own maker in its Theme panel: <b>My themes</b> → <b>New theme…</b> gives cards for the Reading page, Top bar, Side panel, Status bar, Buttons and borders, and Highlight and links. It saves reader themes apart from the library’s. The reader’s UI theme menu shows the themes you made in the library under <b>Custom</b>. A library theme’s Aside and Footer colors also paint the reader’s side panel and status bar.</div>
+        save the theme under <b>Custom</b>. Use <b>Your fonts</b> in the theme
+        maker to import your own font file (TTF, OTF, WOFF or WOFF2); it stays
+        on this computer and works offline. The reading page has its own maker in its Theme panel: <b>My themes</b> → <b>New theme…</b> gives cards for the Reading page, Top bar, Side panel, Status bar, Buttons and borders, and Highlight and links. It saves reader themes apart from the library’s. The reader’s UI theme menu shows the themes you made in the library under <b>Custom</b>. A library theme’s Aside and Footer colors also paint the reader’s side panel and status bar.</div>
       <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Keyboard — library</div>
       <div class="cheat-row"><code>/</code>
         <span>focus the search box (or <code>Ctrl/Cmd + K</code>)</span></div>
@@ -1558,6 +1567,17 @@
       <label for="tmserif">Heading font</label>
       <select id="tmserif"></select>
     </div>
+    <div class="tmrow">
+      <label for="tmremovefontsel">Your fonts</label>
+      <select id="tmremovefontsel" title="Fonts you imported"></select>
+      <button type="button" class="ghost" id="tmremovefont" disabled>Remove</button>
+      <button type="button" id="tmimport">Import font…</button>
+      <input id="tmfontfile" type="file" hidden
+             accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" multiple>
+    </div>
+    <p class="tmfonthint" id="tmfontnote">Imported fonts stay on this computer and
+      work offline. Use only fonts you have the right to use. TTF, OTF, WOFF or
+      WOFF2, up to 20 MB each.</p>
     <div class="tmsecs" id="tmcolors"></div>
     <div class="tmactions">
       <button type="button" class="ghost danger" id="tmdelete" hidden>Delete theme</button>
@@ -1595,6 +1615,7 @@
   </div>
 </div>
 
+<script src="/js/user-fonts.js"></script>
 <script>
 (() => {
   "use strict";
@@ -1967,16 +1988,24 @@ const APP_THEMES = {
       sel.appendChild(o);
     });
   }
+  function themeFontOptions() {
+    const list = THEME_FONTS.slice();
+    const lib = window.CCUserFonts ? window.CCUserFonts.list() : [];
+    lib.forEach((f) => {
+      list.push({ label: f.name + " (imported)",
+        stack: window.CCUserFonts.stack(f.id, "system-ui, sans-serif") });
+    });
+    return list;
+  }
   function fillFontSelect(sel, value) {
     if (!sel) return;
-    if (!sel.options.length) {
-      THEME_FONTS.forEach((f) => {
-        const o = document.createElement("option");
-        o.value = f.stack;
-        o.textContent = f.label;
-        sel.appendChild(o);
-      });
-    }
+    sel.textContent = "";
+    themeFontOptions().forEach((f) => {
+      const o = document.createElement("option");
+      o.value = f.stack;
+      o.textContent = f.label;
+      sel.appendChild(o);
+    });
     let hit = [...sel.options].find((o) => o.value === value);
     if (!hit && value) {
       hit = document.createElement("option");
@@ -1985,6 +2014,33 @@ const APP_THEMES = {
       sel.appendChild(hit);
     }
     sel.value = hit ? hit.value : "";
+  }
+  function fillRemoveFontSelect() {
+    const sel = $("tmremovefontsel");
+    if (!sel) return;
+    const prev = sel.value;
+    const lib = window.CCUserFonts ? window.CCUserFonts.list() : [];
+    sel.textContent = "";
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = lib.length ? "Choose an imported font" : "No imported fonts";
+    sel.appendChild(none);
+    lib.forEach((f) => {
+      const o = document.createElement("option");
+      o.value = f.id;
+      o.textContent = f.name;
+      sel.appendChild(o);
+    });
+    sel.value = lib.some((f) => f.id === prev) ? prev : "";
+    sel.disabled = !lib.length;
+    const btn = $("tmremovefont");
+    if (btn) btn.disabled = !lib.length;
+  }
+  function refreshThemeFonts() {
+    fillFontSelect($("tmfont"), $("tmfont") ? $("tmfont").value : "");
+    fillFontSelect($("tmserif"), $("tmserif") ? $("tmserif").value : "");
+    fillRemoveFontSelect();
+    if ($("thememaker") && !$("thememaker").hidden) previewThemeMaker();
   }
   function withRegionDefaults(vars) {
     const out = { ...vars };
@@ -2024,6 +2080,7 @@ const APP_THEMES = {
     });
     fillFontSelect($("tmfont"), vars["--ui"] || DEFAULT_UI);
     fillFontSelect($("tmserif"), vars["--serif"] || DEFAULT_SERIF);
+    fillRemoveFontSelect();
   }
   function themeMakerVars() {
     const vars = { ...themeMakerBaseVars };
@@ -2237,6 +2294,41 @@ const APP_THEMES = {
   $("tmcancel").addEventListener("click", () => closeThemeMaker(true));
   $("tmsave").addEventListener("click", saveThemeMaker);
   $("tmdelete").addEventListener("click", deleteThemeMaker);
+  function initUserFonts() {
+    if (!window.CCUserFonts) return;
+    const file = $("tmfontfile");
+    const note = $("tmfontnote");
+    $("tmimport").addEventListener("click", () => file.click());
+    file.addEventListener("change", async () => {
+      const res = await window.CCUserFonts.addFiles(file.files);
+      file.value = "";
+      const bits = [];
+      if (res.added.length) {
+        bits.push("Imported " + res.added.length +
+          (res.added.length === 1 ? " font: " : " fonts: ") +
+          res.added.map((f) => f.name).join(", ") +
+          ". Choose it in App font or Heading font.");
+      }
+      if (res.errors.length) bits.push(res.errors.join(" "));
+      if (note) note.textContent = bits.join(" ") || "No font was imported.";
+      if (res.added.length) {
+        toast("Imported " + res.added.map((f) => f.name).join(", ") + ".");
+      }
+    });
+    $("tmremovefont").addEventListener("click", async () => {
+      const sel = $("tmremovefontsel");
+      if (!sel || !sel.value) return;
+      const name = (window.CCUserFonts.find(sel.value) || {}).name || "Font";
+      await window.CCUserFonts.remove(sel.value);
+      if (note) note.textContent = "Removed " + name + ".";
+    });
+    window.addEventListener("ccuserfonts", refreshThemeFonts);
+    window.CCUserFonts.ready.then(() => {
+      fillRemoveFontSelect();
+      if ($("thememaker") && !$("thememaker").hidden) refreshThemeFonts();
+    });
+  }
+  initUserFonts();
   $("thememaker").addEventListener("click", (e) => {
     if (e.target === $("thememaker")) closeThemeMaker(true);
   });

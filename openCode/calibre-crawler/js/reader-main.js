@@ -1169,18 +1169,26 @@
   const FONT_ALIAS = { serif: "georgia", sans: "inter" };
      const FONT_DEFAULT = "book";
 
+  /* Imported fonts from js/user-fonts.js. Their ids start with "user-". */
+  function userFont(id) {
+    if (!window.CCUserFonts || typeof id !== "string" || !id.startsWith("user-")) return null;
+    return window.CCUserFonts.find(id);
+  }
   function fontId(v) {
     if (typeof v === "string" && FONTS.some((f) => f.id === v)) return v;
+    if (userFont(v)) return v;
     if (FONT_ALIAS[v]) return FONT_ALIAS[v];
     return FONT_DEFAULT;
   }
   function fontStack(id) {
+    if (userFont(id)) return window.CCUserFonts.stack(id, "Georgia, serif");
     const f = FONTS.find((x) => x.id === id) || FONTS[0];
     return f.stack;
   }
-  (function buildFontSelect() {
+  function buildFontSelect() {
     const sel = $("face");
     if (!sel) return;
+    const prev = sel.value;
     sel.textContent = "";
     FONTS.forEach((f) => {
       const o = document.createElement("option");
@@ -1188,7 +1196,103 @@
       o.textContent = f.label;
       sel.append(o);
     });
-  })();
+    if (window.CCUserFonts) {
+      window.CCUserFonts.list().forEach((f) => {
+        const o = document.createElement("option");
+        o.value = f.id;
+        o.textContent = f.name + " (imported)";
+        sel.append(o);
+      });
+    }
+    if (prev) sel.value = prev;
+  }
+  buildFontSelect();
+
+  function refreshFontTools() {
+    const sel = $("fontremove");
+    if (!sel) return;
+    const prev = sel.value;
+    const lib = window.CCUserFonts ? window.CCUserFonts.list() : [];
+    sel.textContent = "";
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = lib.length ? "Pick a font" : "No imported fonts";
+    sel.append(none);
+    lib.forEach((f) => {
+      const o = document.createElement("option");
+      o.value = f.id;
+      o.textContent = f.name;
+      sel.append(o);
+    });
+    sel.value = lib.some((f) => f.id === prev) ? prev : "";
+    sel.disabled = !lib.length;
+    const btn = $("fontremovebtn");
+    if (btn) btn.disabled = !lib.length;
+  }
+
+  function fontToolsRow() {
+    const row = mk("div", { className: "setrow" });
+    row.append(mk("span", { textContent: "Your fonts" }));
+    const box = mk("span", { className: "fonttools" });
+    const file = mk("input", { type: "file", id: "fontfile", hidden: true,
+      multiple: true,
+      accept: ".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" });
+    const imp = mk("button", { type: "button", id: "fontimport",
+      textContent: "Import…",
+      title: "Import a font file from this computer (TTF, OTF, WOFF or WOFF2)" });
+    const sel = mk("select", { id: "fontremove",
+      title: "An imported font to remove" });
+    const rem = mk("button", { type: "button", id: "fontremovebtn",
+      textContent: "Remove", title: "Remove the chosen imported font" });
+    box.append(sel, rem, imp, file);
+    row.append(box);
+    imp.addEventListener("click", () => file.click());
+    file.addEventListener("change", async () => {
+      if (!window.CCUserFonts) return;
+      const res = await window.CCUserFonts.addFiles(file.files);
+      file.value = "";
+      if (res.added.length) {
+        const last = res.added[res.added.length - 1];
+        const p = prefs();
+        p.font = last.id;
+        delete p.face;
+        savePrefs(p);
+        applyPrefs();
+        toast("Imported " + (res.added.length === 1
+          ? last.name : res.added.length + " fonts") + ".");
+      }
+      if (res.errors.length) toast(res.errors[0]);
+    });
+    rem.addEventListener("click", async () => {
+      const id = sel.value;
+      if (!id || !window.CCUserFonts) return;
+      const name = (window.CCUserFonts.find(id) || {}).name || "Font";
+      await window.CCUserFonts.remove(id);
+      const p = prefs();
+      if (p.font === id) {
+        p.font = FONT_DEFAULT;
+        delete p.face;
+        savePrefs(p);
+      }
+      applyPrefs();
+      toast("Removed " + name + ".");
+    });
+    refreshFontTools();
+    return row;
+  }
+
+  if (window.CCUserFonts) {
+    window.CCUserFonts.ready.then(() => {
+      buildFontSelect();
+      refreshFontTools();
+      applyPrefs();
+    });
+    window.addEventListener("ccuserfonts", () => {
+      buildFontSelect();
+      refreshFontTools();
+      applyPrefs();
+    });
+  }
 
   // Page background: a texture (a light CSS pattern) or an image the reader
   // uploads, plus an overlay colour with its own transparency. The tint sits
@@ -2122,6 +2226,7 @@
     if (textmenu) {
       addText(heading("Text", true));
       addText(setRow("Font", $("face"), "Reading font"));
+      addText(fontToolsRow());
       addText(rangeRow("Size", "size", 14, 32, 1, "Text size (Shift + / -)"));
       // A− / A+ live with the other text controls, not in the header: they do
       // the same thing as the Size slider and belong beside it.

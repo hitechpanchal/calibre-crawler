@@ -7,6 +7,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Import your own fonts (Phase 245).** The library Theme maker and the
+  reader Text settings now have a **Your fonts** row: **Import font…** adds
+  TTF, OTF, WOFF or WOFF2 files from this computer and **Remove** deletes
+  them. Imported fonts are kept in the browser's IndexedDB, are shared by
+  the library and the reader, and work offline. No commercial font file is
+  bundled with the app.
+
 - **Font repository and offline fonts (Phase 244).** Every font the library,
   reader and quote-card maker use is now listed in `Documentation/FONTS.md`
   and held in the offline shell. The library page now also loads the shipped

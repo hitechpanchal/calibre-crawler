@@ -39,7 +39,10 @@ Abandoned), shelves, library review, statistics and typo-tolerant search.
 
 Switch between **List**, **Covers**, **Mosaic** and **Spines** in one click.
 Every font the library, reader and quote-card maker use ships inside the app
-(see `Documentation/FONTS.md`) and is cached for offline use. **Spines** stands books on a shelf, each spine coloured from its own cover
+(see `Documentation/FONTS.md`) and is cached for offline use. No commercial
+font file is included. You can import your own font files from the library
+Theme maker or the reader's Text settings; they stay in this browser and work
+offline. **Spines** stands books on a shelf, each spine coloured from its own cover
 with clear dark or cream text, and each spine is as thick as its page count
 says (from the file size). The last added book in the main library stands
 face-out with its cover, and so does the newest book in a shelf view. Hover

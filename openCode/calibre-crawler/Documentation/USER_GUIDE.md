@@ -228,6 +228,12 @@ font list (including accessibility fonts such as OpenDyslexic and Atkinson),
 size, line spacing, paragraph spacing, first-line indent, hyphenation, font
 weight, smooth text, ligatures and the reset buttons.
 
+Below the font list, **Your fonts → Import…** adds a font file from your
+computer (TTF, OTF, WOFF or WOFF2, up to 20 MB). Pick a font in the same row
+and press **Remove** to delete it. Imported fonts work offline and are listed
+in the reading font menu with "(imported)" after the name. The library Theme
+maker has the same **Your fonts** row for **App font** and **Heading font**.
+
 ### Reading ruler
 
 1. Open **Text** settings and find the **Reading ruler** section.

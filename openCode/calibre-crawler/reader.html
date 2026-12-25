@@ -1844,6 +1844,9 @@
   .setrow>span{flex:0 0 auto;color:var(--text)}
   .setrow b{color:var(--dim);font-weight:500;font-size:11px;margin-left:5px}
   .setrow select{max-width:158px;height:26px;font-size:12px}
+  .setrow .fonttools{display:flex;align-items:center;justify-content:flex-end;
+    gap:5px;flex-wrap:wrap;max-width:235px}
+  .setrow .fonttools select{max-width:120px}
   /* The panel lives inside .htools, whose dark button/select colours would
      otherwise leave its controls white-on-cream and unreadable. */
   #settings button,#settings select,#settings .setrow select,
@@ -3458,6 +3461,10 @@
               text</b>.</li>
             <li><b>A−</b> / <b>A+</b> in Text settings change the size one
               step. The top bar font menu picks the reading font directly.</li>
+            <li><b>Your fonts</b> in Text settings: <b>Import…</b> adds your own
+              TTF, OTF, WOFF or WOFF2 font file. It stays on this computer,
+              works offline and shows in the font menu with “(imported)”.
+              <b>Remove</b> deletes the chosen imported font.</li>
             <li><b>Page layout</b> (page icon) sets the layout, pages side by
               side, side panel edge, page width, side / top / bottom padding,
               alignment and progress display.</li>
@@ -3951,6 +3958,7 @@
 <script src="/vendor/quotecard/cardengine.js"></script>
 <script src="/vendor/quotecard/cardmaker.js"></script>
 <script src="/js/english-frequency.js"></script>
+<script src="/js/user-fonts.js"></script>
 <script src="/js/reader-main.js"></script>
 <script>
   // PWA update prompt: a new service worker waits until the reader presses

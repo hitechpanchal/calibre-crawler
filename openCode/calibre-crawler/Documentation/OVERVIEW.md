@@ -1,6 +1,6 @@
 # Calibre Crawler — Application Overview
 
-> Last updated: 2026-12-24
+> Last updated: 2026-12-25
 
 ## What Calibre Crawler is
 
@@ -217,7 +217,7 @@ goals here are:
 
 
 
-  and heading fonts, previews the result live, and saves it under Custom in
+  and heading fonts, previews the result live, and saves it under Custom in The **Your fonts** row imports your own TTF, OTF, WOFF or WOFF2 files; they stay on this computer, work offline and show with "(imported)" after the name.
 
 
 
@@ -325,9 +325,12 @@ EPUB passes its format).
 - **Layouts:** paged or continuous flow, one to three columns, measure
   and padding controls, click zones on the left/right edge to turn
   pages.
-- **Typography:** font family (including Bookerly, Literata,
-  Merriweather, Garamond, Libre Caslon and others), size slider, line
-  spacing, paragraph spacing, first-line indent, hyphenation, alignment.
+- **Typography:** font family (including Literata, Merriweather,
+  Garamond, Libre Caslon and others, plus your own imported fonts), size
+  slider, line spacing, paragraph spacing, first-line indent,
+  hyphenation, alignment. No commercial font file is bundled; import
+  your own fonts from the library Theme maker or the reader Text
+  settings.
 - **Page turns:** Apple-style curl, Google-style flip, slide, fade or
   none.
 - **Reader feels:** Classic, Play Books, iBooks, Paper (e-ink) and

@@ -90,6 +90,7 @@ REQUIRED = (
     "offline.html",
     "favicon.png",
     "js/reader-main.js",
+    "js/user-fonts.js",
     "vendor/quotecard/cardmaker.css",
     "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js",

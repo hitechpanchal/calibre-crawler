@@ -2,7 +2,9 @@
 
 Every font the app uses for the library, the reader and the quote-card maker
 ships inside the app, in `vendor/`. No page asks an online font service for a
-face. With no internet, the pages keep their designed type.
+face. With no internet, the pages keep their designed type. No commercial font
+file ships in `vendor/`; you can import your own font files (see "Imported
+fonts" below).
 
 Run `python tools/check_fonts.py` to check that every font is local, present,
 declared and in the offline cache. It must print `OK`.
@@ -95,6 +97,25 @@ PDF.js draws pages with `vendor/pdfjs/standard_fonts/`: Liberation Sans
 (regular, italic, bold, bold italic) and the Foxit base fonts (Courier, Times,
 Helvetica, Symbol, Dingbats).
 
+## Imported fonts (your own)
+
+Your own fonts are optional. The app ships no commercial font files. Import
+only font files you have the right to use.
+
+- **Library:** **More → Theme → Create theme** (Theme maker). The **Your
+  fonts** row has **Import font…** and **Remove**. Imported fonts then appear
+  in the **App font** and **Heading font** lists with "(imported)" after the
+  name.
+- **Reader:** **Text** settings → **Your fonts** → **Import…**. Imported fonts
+  then appear in the reading font menu with "(imported)" after the name. Pick
+  one in **Your fonts** and press **Remove** to delete it.
+- Files: TTF, OTF, WOFF or WOFF2, up to 20 MB each.
+- Storage: files stay in this browser's IndexedDB on this computer (database
+  `crawlerUserFonts`), shared by the library and the reader. They work offline,
+  are not uploaded, and are not part of the app folder or git.
+- A theme or book that names a removed font falls back to the next face in its
+  stack.
+
 ## Offline behaviour
 
 - The service worker (`sw.js`) lists all 58 shipped font files in its `SHELL`.
@@ -103,4 +124,6 @@ Helvetica, Symbol, Dingbats).
   disk even with no network.
 - `python tools/check_fonts.py` fails if a `@font-face` uses a remote URL, a
   listed file is missing, a font file is not in `SHELL`, a theme or reader
-  font starts with an unbundled family, or a card face has no file.
+  font starts with an unbundled family, a card face has no file, or a
+  commercial font file is put under `vendor/`. It also checks that both pages
+  load `js/user-fonts.js` and that the script is in `SHELL`.

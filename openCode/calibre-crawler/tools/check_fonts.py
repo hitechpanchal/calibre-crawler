@@ -10,6 +10,9 @@ Checks:
   3. The first family of each reader Font menu stack and each library theme font
      stack is either declared by a local @font-face or is a known system face.
   4. Every quote-card face in vendor/quotecard/cardfonts.js has its file.
+  5. No commercial font file is bundled under vendor/.
+  6. Both pages load js/user-fonts.js (import your own fonts) and the file is
+     in the offline shell.
 """
 import io
 import os
@@ -23,6 +26,10 @@ SYSTEM_UI = {"system-ui", "-apple-system", "Segoe UI", "Arial", "Helvetica",
              "Palatino", "Book Antiqua", "Courier New", "Iowan Old Style"}
 SYSTEM_READER = {"Bookerly", "Garamond", "Minion", "Minion Pro", "Georgia",
                  "Palatino", "Palatino Linotype", "Calibre"}
+# Commercial faces must not ship as files. Names may still appear in a stack
+# as a preference for an installed copy, with a bundled fallback after them.
+COMMERCIAL_HINTS = ("bookerly", "minion", "amazonember", "amazon-ember",
+                    "adobegaramond", "adobe-garamond", "adobecaslon")
 errors = []
 
 
@@ -79,6 +86,19 @@ def main():
     for rel in files:
         if "/" + rel not in shell:
             errors.append("sw.js SHELL is missing /%s" % rel)
+        low = os.path.basename(rel).lower()
+        for hint in COMMERCIAL_HINTS:
+            if hint in low:
+                errors.append("commercial font file must not be bundled: %s" % rel)
+
+    # 2b. own-font import script on both pages and offline
+    if not os.path.isfile(os.path.join(APP, "js", "user-fonts.js")):
+        errors.append("js/user-fonts.js is missing")
+    if "/js/user-fonts.js" not in shell:
+        errors.append("sw.js SHELL is missing /js/user-fonts.js")
+    for page in ("index.html", "reader.html"):
+        if 'src="/js/user-fonts.js"' not in read(page):
+            errors.append("%s: does not load /js/user-fonts.js" % page)
 
     # 3a. library theme fonts
     m = re.search(r"const\s+THEME_FONTS\s*=\s*\[(.*?)\];", read("index.html"), re.S)

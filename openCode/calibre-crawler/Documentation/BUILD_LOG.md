@@ -3855,6 +3855,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v321` -> `cc-shell-v322`; backup `backups/pre-hover-size-20261225-114009/`.
 - **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed. The view was not opened in a browser.
 
+## Phase 245 - import your own fonts (2026-12-25)
+
+- **The change.** Added `js/user-fonts.js`: it reads font files (TTF, OTF, WOFF, WOFF2; 20 MB limit) with `FontFace`, keeps them in IndexedDB (`crawlerUserFonts`), loads them on both pages and emits `ccuserfonts`. `index.html`: the theme maker has a **Your fonts** row with **Import font…** and **Remove**; imported fonts join the App font and Heading font lists as "(imported)". Reader: `reader.html` loads the script and has small styles; `js/reader-main.js` adds a **Your fonts** row to Text settings, adds imported fonts to the reading font menu, and accepts `user-*` ids. `sw.js` SHELL includes `/js/user-fonts.js`; `install.py` and `pack_ship.py` list the new file. `tools/check_fonts.py` fails on a bundled commercial font file and checks the import script. No commercial font file is shipped.
+- **Cache and backup.** `sw.js` `cc-shell-v324` -> `cc-shell-v325`; backup `backups/pre-import-fonts-20261225-125217/`.
+- **Checks.** `node --check js/user-fonts.js`, `js/reader-main.js` and `sw.js`; inline library scripts `node --check`; `python tools/check_fonts.py`; `python tools/check_help.py`; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The UI was not opened in a browser.
+
 ## Phase 244 - font repository and offline fonts (2026-12-25)
 
 - **The change.** Added `Documentation/FONTS.md`, a single list of every font the app uses (library UI, reader menu, quote-card maker, PDF standard fonts) with its file, licence and use. `index.html` now declares `@font-face` for Roboto 400 and Noto Sans 400 from the shipped `vendor/reader-fonts/` files; the built-in Nord, Material, Ayu, Tokyo Night and Nord Light themes name them. `sw.js` SHELL now holds all 58 shipped font files, so the service worker caches them on install. Added `tools/check_fonts.py` to check local `@font-face` files, the SHELL list, theme and reader font stacks, and card faces.
