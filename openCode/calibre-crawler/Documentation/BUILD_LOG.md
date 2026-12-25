@@ -3861,6 +3861,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v324` -> `cc-shell-v325`; backup `backups/pre-import-fonts-20261225-125217/`.
 - **Checks.** `node --check js/user-fonts.js`, `js/reader-main.js` and `sw.js`; inline library scripts `node --check`; `python tools/check_fonts.py`; `python tools/check_help.py`; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The UI was not opened in a browser.
 
+## Phase 247 - even bigger cover in the book-information panel (2026-12-25)
+
+- **The change.** `index.html`: `.d-cover` is now 260 px wide and 390 px tall (was 190 × 285 px), the same 2:3 shape. The fallback image rule `.d-head img:not(.d-cover img)` uses the same size. `.d-head` now wraps (`flex-wrap:wrap`) and `.d-title` has `flex:1 1 160px`, so in the 400 px panel the title moves below the cover instead of being squeezed beside it.
+- **Cache and backup.** `sw.js` `cc-shell-v326` -> `cc-shell-v327`; backup `backups/pre-info-cover-big-20261225-132328/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The panel was not opened in a browser.
+
 ## Phase 246 - bigger cover in the book-information panel (2026-12-25)
 
 - **The change.** `index.html`: `.d-cover` is now 190 px wide and 285 px tall (was 160 × 228 px), the same 2:3 shape. The fallback image rule `.d-head img:not(.d-cover img)` uses the same size. The cover sits beside the title in the book-information panel.

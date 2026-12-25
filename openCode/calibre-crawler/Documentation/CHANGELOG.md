@@ -7,6 +7,11 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Even bigger cover in the book-information panel (Phase 247).** The cover at
+  the top of the book-information panel is now 260 × 390 px (was 190 × 285 px).
+  When the panel is too narrow to hold the cover and the title side by side, the
+  title moves below the cover.
+
 - **Bigger cover in the book-information panel (Phase 246).** The cover at the
   top of the book-information panel is now 190 × 285 px (was 160 × 228 px), so
   it is easier to see.
