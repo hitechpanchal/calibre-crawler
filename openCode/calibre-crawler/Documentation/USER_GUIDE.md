@@ -79,8 +79,10 @@ an **Update ready — Reload** prompt.
 - **List / Covers / Mosaic / Spines** switches how books are drawn. **Spines**
   stands the books on a shelf as book spines, with the title and author read
   top to bottom with the author's surname and the reading progress at the
-  foot. Each spine takes a two-colour gradient from the book's own cover
-  (its darker and lighter colours), with one dark band near the head; the
+  foot. Each spine takes a two-colour gradient from the left edge of the
+  book's own cover, the part that wraps around a real spine. If that edge is
+  pale, dark or has almost no colour, it takes the whole cover colour
+  instead, with one dark band near the head; the
   text switches to dark or cream ink for clear contrast. The spine title
   uses the condensed Roboto Condensed face and the author surname uses Inter,
   both shipped with the app, with a soft shadow in the opposite tone to the

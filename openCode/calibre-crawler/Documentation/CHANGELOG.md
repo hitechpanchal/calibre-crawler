@@ -7,6 +7,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Spine colour from the left edge of the cover (Phase 252).** A real
+  spine takes the colour at the left edge of the front cover. Spines now do
+  the same. The library reads a strip 5 % to 15 % from the left of the cover
+  and uses its colour, made vivid. When that strip is pale, dark or has
+  almost no colour, the spine uses the whole cover colour as before.
+
 - **Condensed spine title (Phase 251).** The bold spine text looked too
   heavy. The spine title now uses the condensed Roboto Condensed face at
   14.5 px and regular weight, so a long title fits the narrow spine. The

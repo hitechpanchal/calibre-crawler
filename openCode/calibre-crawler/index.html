@@ -2843,6 +2843,31 @@ const APP_THEMES = {
       band: band.css
     };
   }
+  // The left edge of the cover is the part that wraps around a real spine, so
+  // take the spine colour from there first. Use it only when it is a clear
+  // colour; a pale, dark or near-grey edge returns null and the whole cover is
+  // used instead. The edge colour gives a soft two-tone gradient of its own.
+  function leftTint(strip) {
+    if (!strip.length) return null;
+    const base = avgPixels(strip);
+    const [r, g, b] = base;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const sat = mx ? (mx - mn) / mx : 0;
+    if (lum < 0.16 || lum > 0.78 || sat < 0.15) return null;
+    const top = vivid(base.map((v) => Math.min(255, Math.round(v * 1.06 + 6))),
+      0.66, 0.46, 0.56);
+    const bot = vivid(base.map((v) => Math.round(v * 0.84)), 0.66, 0.36, 0.46);
+    const band = vivid(base.map((v) => Math.round(v * 0.62)), 0.7, 0.26, 0.34);
+    const darkInk = top.l > 0.52;
+    return {
+      css: bot.css, css2: top.css,
+      ink: darkInk ? "#161412" : "#faf7f0",
+      inkSh: darkInk ? "0 1px 0 rgba(255,255,255,.45)"
+        : "0 1px 2px rgba(0,0,0,.5)",
+      band: band.css
+    };
+  }
   // Read the cover on a small canvas and keep its coloured pixels (else all
   // pixels). Same-origin covers only, so the canvas stays readable.
   function coverTint(src) {
@@ -2855,13 +2880,17 @@ const APP_THEMES = {
           const x = c.getContext("2d");
           x.drawImage(img, 0, 0, 40, 40);
           const d = x.getImageData(0, 0, 40, 40).data;
-          const all = [], strong = [];
+          const all = [], strong = [], strip = [];
           for (let i = 0; i < d.length; i += 4) {
             const p = [d[i], d[i + 1], d[i + 2]];
             all.push(p);
+            const col = (i / 4) % 40;
+            if (col >= 2 && col <= 5) strip.push(p);
             const mx = Math.max(p[0], p[1], p[2]), mn = Math.min(p[0], p[1], p[2]);
             if (mx - mn > 40 && mx > 40) strong.push(p);
           }
+          const left = leftTint(strip);
+          if (left) { resolve(left); return; }
           const px = strong.length > all.length * 0.08 ? strong : all;
           const byLum = px.slice().sort((p, q) =>
             (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) -

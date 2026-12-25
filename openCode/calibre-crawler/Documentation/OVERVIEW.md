@@ -96,7 +96,9 @@ goals here are:
   changes how books are drawn: **List** (rows with details), **Covers** (a
   grid of covers with title, author and reading progress), **Mosaic** (a
   dense wall of covers only) and **Spines** (optional: books standing on a
-  shelf, each spine shown as a two-colour gradient from its own cover, with
+  shelf, each spine shown as a two-colour gradient from the left edge of
+  its own cover (the part that wraps around a real spine; if that edge is
+  pale, dark or near grey, the whole cover is used), with
   one dark band near the head, a condensed Roboto Condensed title and an
   Inter author surname that switch to dark or cream ink, with a soft shadow
   in the opposite tone, for clear contrast, a
