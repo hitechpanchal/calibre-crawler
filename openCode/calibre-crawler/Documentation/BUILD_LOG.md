@@ -4016,3 +4016,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: the head band is now a solid accent colour (no gradient). `sw.js` cache v348 -> v349.
 - **Cache and backup.** `sw.js` `cc-shell-v348` -> `cc-shell-v349`.
 - **Checks.** `node --check sw.js`; `python tools/check_help.py`; `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 267 - cover-derived head band (2026-12-25)
+
+- **The change.** `index.html`: the head band colour is now derived from the cover again (darkened cover colour), not a hue-shifted accent. `sw.js` cache v349 -> v350.
+- **Cache and backup.** `sw.js` `cc-shell-v349` -> `cc-shell-v350`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.

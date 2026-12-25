@@ -2893,8 +2893,8 @@ const APP_THEMES = {
     }
     const top = vivid(cl, 0.54, 0.46, 0.52);
     const bot = vivid(cd, 0.54, 0.39, 0.45);
-    const [bh, bs, bl] = rgbToHsl(all);
-    const band = hslCss((bh + 0.15) % 1, 0.65, 0.55);
+    const band = vivid([Math.round(all[0] * 0.68), Math.round(all[1] * 0.68),
+      Math.round(all[2] * 0.68)], 0.58, 0.29, 0.35);
     // Dark ink on a light spine, cream ink on a dark spine. The average of
     // the two stops decides, so a dark spine never gets black text.
     const darkInk = (bot.l + top.l) / 2 >= 0.45;
@@ -2921,8 +2921,7 @@ const APP_THEMES = {
     const top = vivid(base.map((v) => Math.min(255, Math.round(v * 1.03 + 3))),
       0.54, 0.46, 0.52);
     const bot = vivid(base.map((v) => Math.round(v * 0.92)), 0.54, 0.39, 0.45);
-    const [bh2, bs2, bl2] = rgbToHsl(base);
-    const band = hslCss((bh2 + 0.15) % 1, 0.65, 0.55);
+    const band = vivid(base.map((v) => Math.round(v * 0.7)), 0.58, 0.29, 0.35);
     const darkInk = (bot.l + top.l) / 2 >= 0.45;
     return {
       css: bot.css, css2: top.css,
@@ -2946,7 +2945,8 @@ const APP_THEMES = {
     if (topL - botL < 0.06) topL = Math.min(0.92, botL + 0.06);
     const bot = hslCss(h, s2, botL);
     const top = hslCss(h, s2, topL);
-    const band = hslCss((h + 0.15) % 1, 0.65, 0.55);
+    const bandL = Math.max(0.1, l * 0.6);
+    const band = hslCss(h, Math.max(s2, 0.3), bandL);
     const avgL = (botL + topL) / 2;
     const darkInk = avgL >= 0.5;
     return {

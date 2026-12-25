@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Cover-derived head band (Phase 267).** The head band colour is now a
+  darkened cover colour, not a hue-shifted accent.
+
 - **Solid head band (Phase 266).** The head band is now a solid accent colour
   with no gradient.
 
