@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Superscript CSS fix (Phase 283).** Moved `.spinesup` out of the
+  `.spinetitle` rule; verified in a browser.
+
 - **Spine font debug log (Phase 282).** Logs the chosen genre font
   per spine to the browser console.
 

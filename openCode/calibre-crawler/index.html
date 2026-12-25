@@ -575,8 +575,8 @@
   .spinetitle,.spineauthor{display:block;color:inherit;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   .spinetitle{font:400 var(--fs,14.5px)/1.1 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
-  .spinesup{font-size:.62em;vertical-align:super;line-height:0}
     letter-spacing:.015em}
+  .spinesup{font-size:.62em;vertical-align:super;line-height:0}
   .spineauthor{font:400 calc(var(--fs,14.5px) * 0.66)/1.1 Inter,"Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;
     opacity:.92;letter-spacing:.07em;text-transform:uppercase;margin-top:6px}
   .spine.shortname .spinetext{--fs:15.5px}
@@ -3177,7 +3177,6 @@ const APP_THEMES = {
       (!titleFont || titleFont.includes("Cinzel"));
     const titleFontStyle = titleFont ? ` style="font-family:${titleFont}"` : "";
     const authorFontStyle = authorFont ? ` style="font-family:${authorFont}"` : "";
-    if (titleFont) console.log("[spine font]", displayTitle.slice(0, 40), "->", titleFont);
     const authorFull = (b.authors || [])[0] || "";
     // Just the author's surname, right below the title, in a smaller face.
     const authorRaw = authorFull.trim().split(/\s+/).slice(-1)[0] || "";

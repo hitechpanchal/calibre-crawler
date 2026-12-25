@@ -4100,3 +4100,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: added a `console.log("[spine font]", ...)` line for each spine that picks a genre font, to help verify tag matching. `sw.js` cache v362 -> v363.
 - **Cache and backup.** `sw.js` `cc-shell-v362` -> `cc-shell-v363`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`. Not viewed in a browser.
+
+## Phase 283 - fix superscript CSS placement (2026-12-25)
+
+- **The change.** `index.html`: moved the `.spinesup` rule out of the `.spinetitle` rule so it is a valid separate rule. Verified in a browser that `.spinesup` computes to 8.99 px font size, `vertical-align: super` and `line-height: 0` inside the rotated spine. `sw.js` cache v364 -> v365.
+- **Cache and backup.** `sw.js` `cc-shell-v364` -> `cc-shell-v365`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_fonts.py` and `python tools/check_help.py` passed. Verified in a browser (computed style + screenshot).
