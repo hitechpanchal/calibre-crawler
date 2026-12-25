@@ -7,6 +7,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Vivid spine colours (Phase 249).** Spines in Spines view now take a
+  strong colour from the book's cover, not a pale one. Each spine keeps the
+  cover's hue, but the colour has more saturation and stays in a clear light
+  range. The dark band at the head is stronger too. Books with no cover use a
+  stronger fallback colour. The white shine on a spine is lighter, so it does
+  not wash the colour out.
+
 - **New button look in the book-information panel (Phase 248).** The action
   buttons (Read here, Summary notebook, Read, Edit book, Folder) now have a
   theme-coloured gradient, a soft shadow and a clear focus ring. They sit in a

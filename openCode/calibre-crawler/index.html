@@ -514,10 +514,10 @@
     border-radius:2px 2px 1px 1px;padding:18px 5px 22px;overflow:hidden;
     color:var(--ink,#faf7f0);
     background:
-      linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 8%,
+      linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,0) 8%,
         rgba(0,0,0,0) 88%,rgba(0,0,0,.22)),
-      linear-gradient(90deg,rgba(0,0,0,.26),rgba(0,0,0,0) 16%,
-        rgba(255,255,255,.08) 50%,rgba(0,0,0,0) 86%,rgba(0,0,0,.28)),
+      linear-gradient(90deg,rgba(0,0,0,.24),rgba(0,0,0,0) 16%,
+        rgba(255,255,255,.05) 50%,rgba(0,0,0,0) 86%,rgba(0,0,0,.26)),
       linear-gradient(180deg,var(--sb,#6b5140),var(--sb2,var(--sb,#6b5140)));
     box-shadow:2px 5px 9px rgba(0,0,0,.35),inset -1px 0 0 rgba(0,0,0,.22),
       inset 1px 0 0 rgba(255,255,255,.12);
@@ -2779,8 +2779,8 @@ const APP_THEMES = {
   // Fallback colours for a book with no cover (or before the cover colour
   // loads). With a cover, the spine takes the cover's own main colour.
   const SPINE_FALLBACK = [
-    [28, 30, 38], [210, 24, 36], [150, 22, 32], [355, 28, 36],
-    [40, 26, 44], [270, 20, 34], [190, 24, 34], [12, 30, 32]
+    [30, 62, 42], [210, 64, 40], [150, 56, 36], [355, 62, 42],
+    [22, 70, 42], [270, 54, 40], [190, 66, 38], [8, 64, 40]
   ];
   const spineTints = new Map();
   function avgPixels(list) {
@@ -2789,12 +2789,33 @@ const APP_THEMES = {
     const n = Math.max(1, list.length);
     return [Math.round(r / n), Math.round(g / n), Math.round(b / n)];
   }
-  const rgbCss = (p) => `rgb(${p[0]},${p[1]},${p[2]})`;
+  function rgbToHsl(p) {
+    const r = p[0] / 255, g = p[1] / 255, b = p[2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const l = (mx + mn) / 2;
+    let h = 0, s = 0;
+    if (mx !== mn) {
+      const d = mx - mn;
+      s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+      if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+      else if (mx === g) h = ((b - r) / d + 2) / 6;
+      else h = ((r - g) / d + 4) / 6;
+    }
+    return [h, s, l];
+  }
+  const hslCss = (h, s, l) =>
+    `hsl(${Math.round(h * 360)} ${Math.round(Math.max(0, Math.min(1, s)) * 100)}% ${Math.round(Math.max(0, Math.min(1, l)) * 100)}%)`;
+  // Keep the cover's hue but make the colour strong, not pastel: raise the
+  // saturation and hold the lightness inside a band that stays clear.
+  function vivid(p, minSat, minL, maxL) {
+    const [h, s, l] = rgbToHsl(p);
+    return { css: hslCss(h, Math.max(s, minSat), Math.max(minL, Math.min(maxL, l))),
+      l: Math.max(minL, Math.min(maxL, l)) };
+  }
   // A two-colour gradient from the cover: the average of its darker third
-  // and of its lighter third. Ink is dark or cream by the overall brightness.
+  // and of its lighter third, both made vivid. Ink is dark or cream by the
+  // lightness of the lighter colour.
   function tintFor(all, dark, light) {
-    const [r, g, b] = all;
-    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     const cd = dark.slice(), cl = light.slice();
     // Keep a visible difference when the cover is almost one flat colour.
     if (Math.max(Math.abs(cd[0] - cl[0]), Math.abs(cd[1] - cl[1]),
@@ -2804,10 +2825,14 @@ const APP_THEMES = {
         cl[i] = Math.min(255, Math.round(cl[i] * 1.08 + 8));
       }
     }
+    const top = vivid(cl, 0.66, 0.46, 0.56);
+    const bot = vivid(cd, 0.66, 0.36, 0.46);
+    const band = vivid([Math.round(all[0] * 0.62), Math.round(all[1] * 0.62),
+      Math.round(all[2] * 0.62)], 0.7, 0.26, 0.34);
     return {
-      css: rgbCss(cd), css2: rgbCss(cl),
-      ink: lum > 0.58 ? "#161412" : "#faf7f0",
-      band: `rgb(${Math.round(r * 0.62)},${Math.round(g * 0.62)},${Math.round(b * 0.62)})`
+      css: bot.css, css2: top.css,
+      ink: top.l > 0.52 ? "#161412" : "#faf7f0",
+      band: band.css
     };
   }
   // Read the cover on a small canvas and keep its coloured pixels (else all
