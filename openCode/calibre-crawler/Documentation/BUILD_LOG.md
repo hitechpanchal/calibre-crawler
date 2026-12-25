@@ -4070,3 +4070,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: added "waterfall" to the view computation in `renderRows()`, so the Waterfall view no longer falls back to the list view. `sw.js` cache v357 -> v358.
 - **Cache and backup.** `sw.js` `cc-shell-v357` -> `cc-shell-v358`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 278 - remove Waterfall view (2026-12-25)
+
+- **The change.** `index.html`: removed the Waterfall view and all its code (button, CSS, layout function, resize handler). `sw.js` cache v358 -> v359.
+- **Cache and backup.** `sw.js` `cc-shell-v358` -> `cc-shell-v359`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. No Waterfall references remain.
