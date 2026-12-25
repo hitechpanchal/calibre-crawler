@@ -4094,3 +4094,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: characters such as ®, ™ and © in a spine title or author are now wrapped in `<sup class="spinesup">` so they render as superscript. Added `.spinesup` CSS. `sw.js` cache v361 -> v362.
 - **Cache and backup.** `sw.js` `cc-shell-v361` -> `cc-shell-v362`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_fonts.py` and `python tools/check_help.py` passed. Not viewed in a browser.
+
+## Phase 282 - spine font debug log (2026-12-25)
+
+- **The change.** `index.html`: added a `console.log("[spine font]", ...)` line for each spine that picks a genre font, to help verify tag matching. `sw.js` cache v362 -> v363.
+- **Cache and backup.** `sw.js` `cc-shell-v362` -> `cc-shell-v363`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`. Not viewed in a browser.

@@ -3177,6 +3177,7 @@ const APP_THEMES = {
       (!titleFont || titleFont.includes("Cinzel"));
     const titleFontStyle = titleFont ? ` style="font-family:${titleFont}"` : "";
     const authorFontStyle = authorFont ? ` style="font-family:${authorFont}"` : "";
+    if (titleFont) console.log("[spine font]", displayTitle.slice(0, 40), "->", titleFont);
     const authorFull = (b.authors || [])[0] || "";
     // Just the author's surname, right below the title, in a smaller face.
     const authorRaw = authorFull.trim().split(/\s+/).slice(-1)[0] || "";
