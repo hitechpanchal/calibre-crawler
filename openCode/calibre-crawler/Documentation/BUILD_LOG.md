@@ -4040,3 +4040,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: in Spines view, a book that is also in Continue reading, Favorites or To be read now shows its cover instead of a spine. Added `isShelfBook()` and reordered init so shelves load before the first render. `sw.js` cache v352 -> v353.
 - **Cache and backup.** `sw.js` `cc-shell-v352` -> `cc-shell-v353`; full snapshot backup `backups/full-snapshot-20261225-203155/`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 272 - shelf-book covers only in main library (2026-12-25)
+
+- **The change.** `index.html`: the cover-for-shelf-books rule now applies only in the main library; shelf views keep their spines (face-out first book only). `sw.js` cache v353 -> v354.
+- **Cache and backup.** `sw.js` `cc-shell-v353` -> `cc-shell-v354`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.

@@ -3203,7 +3203,9 @@ const APP_THEMES = {
         if (view === "list") return rowHTML(b);
         if (view === "spines") {
           if (faceKey && b.key === faceKey) return coverHTML(b);
-          if (isShelfBook(b.key)) return coverHTML(b);
+          // Only in the main library: a book that is also on a shelf stands
+          // out with its cover. Shelf views keep their spines.
+          if (!state.shelfView && isShelfBook(b.key)) return coverHTML(b);
           return spineHTML(b);
         }
         return coverHTML(b);

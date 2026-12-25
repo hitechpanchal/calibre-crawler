@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Shelf-book covers only in main library (Phase 272).** The cover-for-shelf-
+  books rule now applies only in the main library; shelf views keep spines.
+
 - **Cover for shelf books (Phase 271).** In Spines view, a book that is also
   in Continue reading, Favorites or To be read shows its cover instead of a
   spine.
