@@ -1,5 +1,5 @@
 /* Calibre Crawler service worker — offline app shell. */
-const CACHE = "cc-shell-v330";
+const CACHE = "cc-shell-v331";
 const SHELL = [
   "/",
   "/index.html",
@@ -68,6 +68,7 @@ const SHELL = [
   "/vendor/reader-fonts/notosans-400.woff2",
   "/vendor/reader-fonts/notoserif-400.woff2",
   "/vendor/reader-fonts/roboto-400.woff2",
+  "/vendor/reader-fonts/roboto-condensed-400.woff2",
   "/vendor/reader-fonts/sourcecodepro-400.woff2",
   "/vendor/reader-fonts/sourceserif4-400.woff2",
   "/vendor/reader-fonts/ubuntu-400.woff2",

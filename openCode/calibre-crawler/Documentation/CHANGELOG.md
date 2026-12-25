@@ -7,6 +7,11 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Condensed spine title (Phase 251).** The bold spine text looked too
+  heavy. The spine title now uses the condensed Roboto Condensed face at
+  14.5 px and regular weight, so a long title fits the narrow spine. The
+  author surname uses regular Inter at 10.5 px. The ink shadow is softer.
+
 - **Tighter shelf and clearer spine text (Phase 250).** Spines now stand
   2 px apart instead of 6 px, so the shelf looks full. The spine title and
   the author surname now use the bold Atkinson Hyperlegible face, at 13.5 px

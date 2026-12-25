@@ -36,6 +36,9 @@
   @font-face{font-family:"Matangi";font-style:normal;font-weight:300;
     font-display:swap;
     src:url("/vendor/quotecard/fonts/card/matangi-300.woff2") format("woff2")}
+  @font-face{font-family:"Roboto Condensed";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/roboto-condensed-400.woff2") format("woff2")}
   /* UI theme faces that were named by built-in themes but declared only in
      the reader: keep them here too, so the library themes look the same
      offline on a computer that has neither face installed. */
@@ -531,15 +534,16 @@
   .spinetitle,.spineauthor{writing-mode:vertical-rl;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2;
     color:var(--ink,#faf7f0)}
-  /* Atkinson Hyperlegible bold for both title and author: its letter shapes
-     stay clear at the small spine sizes. A thin shadow in the opposite tone
-     to the ink keeps the text apart from the cover colour. */
-  .spinetitle{font:700 13.5px/1.22 "Atkinson Hyperlegible",Inter,"Segoe UI",Arial,sans-serif;
-    letter-spacing:.01em;max-height:100%;text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.6));
+  /* A condensed face (Roboto Condensed) for the title, so a long title fits
+     the narrow spine at a readable size without a heavy look. The author is
+     set in Inter, regular and small. A soft shadow in the opposite tone to
+     the ink keeps the text apart from the cover colour. */
+  .spinetitle{font:400 14.5px/1.2 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
+    letter-spacing:.015em;max-height:100%;text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.5));
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-  .spineauthor{font:700 10.5px/1.15 "Atkinson Hyperlegible",Inter,"Segoe UI",Arial,sans-serif;
-    opacity:1;align-self:flex-end;max-height:76%;letter-spacing:.06em;
-    text-transform:uppercase;text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.6));
+  .spineauthor{font:400 10.5px/1.15 Inter,"Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;
+    opacity:.92;align-self:flex-end;max-height:76%;letter-spacing:.08em;
+    text-transform:uppercase;text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.5));
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   /* The newest book stands face-out with its cover to the front: the last
      added book in the main library, and the newest book of a shelf view. */
@@ -2834,8 +2838,8 @@ const APP_THEMES = {
     return {
       css: bot.css, css2: top.css,
       ink: darkInk ? "#161412" : "#faf7f0",
-      inkSh: darkInk ? "0 1px 0 rgba(255,255,255,.55)"
-        : "0 1px 2px rgba(0,0,0,.65)",
+      inkSh: darkInk ? "0 1px 0 rgba(255,255,255,.45)"
+        : "0 1px 2px rgba(0,0,0,.5)",
       band: band.css
     };
   }

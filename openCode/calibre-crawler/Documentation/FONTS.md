@@ -31,10 +31,11 @@ files sit beside the fonts: `vendor/reader-fonts/NOTICE.txt`,
 | Face | File | Used for |
 |---|---|---|
 | Playfair Display | `vendor/quotecard/fonts/playfairdisplay-latin.woff2` | Theme headings (Rose Pine, theme maker) |
-| Inter | `vendor/quotecard/fonts/card/inter-400.woff2` | Hitech, Catppuccin app font; spine fallback |
-| Atkinson Hyperlegible 400 / 700 | `vendor/reader-fonts/accessibility/atkinson-regular-400.woff2`, `atkinson-bold-700.woff2` | Spine title and author; legacy App font |
+| Inter | `vendor/quotecard/fonts/card/inter-400.woff2` | Hitech, Catppuccin app font; spine author |
+| Atkinson Hyperlegible 400 / 700 | `vendor/reader-fonts/accessibility/atkinson-regular-400.woff2`, `atkinson-bold-700.woff2` | Legacy App font |
 | Matangi 300 | `vendor/quotecard/fonts/card/matangi-300.woff2` | Quote-card script attribution; library @font-face kept |
 | Roboto 400 | `vendor/reader-fonts/roboto-400.woff2` | Nord, Material, Ayu app font |
+| Roboto Condensed 400 | `vendor/reader-fonts/roboto-condensed-400.woff2` | Spine title (condensed) |
 | Noto Sans 400 | `vendor/reader-fonts/notosans-400.woff2` | Tokyo Night, Nord Light app font |
 
 The theme maker also offers system faces: System UI, Segoe UI, Arial,

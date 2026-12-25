@@ -82,8 +82,9 @@ an **Update ready — Reload** prompt.
   foot. Each spine takes a two-colour gradient from the book's own cover
   (its darker and lighter colours), with one dark band near the head; the
   text switches to dark or cream ink for clear contrast. The spine title
-  and the author surname use bold Atkinson Hyperlegible, shipped with the
-  app, with a thin shadow in the opposite tone to the ink. The last added book in the main library stands face-out with its
+  uses the condensed Roboto Condensed face and the author surname uses Inter,
+  both shipped with the app, with a soft shadow in the opposite tone to the
+  ink. The last added book in the main library stands face-out with its
   cover, and so does the newest book in a shelf view (Continue reading,
   Favorites, To be read): the last opened book for Continue reading, the
   last added book for Favorites and To be read. Move the mouse over a spine
