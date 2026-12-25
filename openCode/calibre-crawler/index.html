@@ -539,14 +539,16 @@
     top:50%;left:50%;
     transform:translate(-50%,-50%) rotate(90deg);
     transform-origin:center center;
-    white-space:nowrap;text-align:center;line-height:1.15;
+    white-space:normal;text-align:center;line-height:1.15;
     font-size:var(--fs,14.5px)}
   .spinetitle,.spineauthor{display:block;color:inherit;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   .spinetitle{font:400 var(--fs,14.5px)/1.1 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
-    letter-spacing:.015em}
+    letter-spacing:.015em;white-space:normal;word-break:break-word;
+    max-width:var(--mw,180px)}
   .spineauthor{font:400 calc(var(--fs,14.5px) * 0.66)/1.1 Inter,"Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;
-    opacity:.92;letter-spacing:.07em;text-transform:uppercase;margin-top:6px}
+    opacity:.92;letter-spacing:.07em;text-transform:uppercase;margin-top:6px;
+    white-space:nowrap}
   .spine.shortname .spinetext{--fs:15.5px}
   .spine.shortname .spinetitle{font:400 var(--fs,15.5px)/1.1 Cinzel,"Playfair Display","Roboto Condensed",serif;
     letter-spacing:.05em}
@@ -2999,50 +3001,31 @@ const APP_THEMES = {
       img.src = src;
     });
   }
-  // Shrink the spine text so the longest line fits the spine height and the
-  // two stacked lines fit the spine width. No ellipsis: the face size follows
-  // the text length.
+  // Shrink the spine text so the whole group fits the spine. Long titles may
+  // wrap to several lines (up to what the spine width allows) instead of
+  // shrinking to a tiny size. No ellipsis.
   function fitSpines(holder) {
-    let m = null;
     holder.querySelectorAll(".spine").forEach((sp) => {
-      const title = sp.querySelector(".spinetitle");
       const box = sp.querySelector(".spinetext");
-      if (!title || !box) return;
-      if (!m) m = document.createElement("canvas").getContext("2d");
-      const author = sp.querySelector(".spineauthor");
+      if (!box) return;
       const shorty = sp.classList.contains("shortname");
       const base = shorty ? 15.5 : 14.5;
       const availH = Math.max(40, sp.clientHeight - 36);
       const availW = Math.max(14, sp.clientWidth - 8);
-      const t = title.textContent || "";
-      const a = author ? author.textContent || "" : "";
-      const sizeAt = (px) => {
-        m.font = `400 ${px}px ${shorty ? "Cinzel" : "'Roboto Condensed'"}, sans-serif`;
-        const tw = m.measureText(t).width;
-        let aw = 0;
-        if (a) {
-          m.font = `400 ${(px * 0.66).toFixed(2)}px Inter, sans-serif`;
-          aw = m.measureText(a).width;
-        }
-        const longest = Math.max(tw, aw);
-        const twoLineH = px + (a ? px * 0.66 + 6 : 0);
-        return { longest, twoLineH };
-      };
-      let fs = base;
-      const r = sizeAt(base);
-      if (r.longest > availH || r.twoLineH > availW) {
-        // shrink until both constraints hold
-        let lo = 7.5, hi = base;
-        for (let i = 0; i < 20; i++) {
-          const mid = (lo + hi) / 2;
-          const rr = sizeAt(mid);
-          if (rr.longest <= availH && rr.twoLineH <= availW) lo = mid;
-          else hi = mid;
-        }
-        fs = Math.floor(lo * 10) / 10;
-        if (fs < 7.5) fs = 7.5;
+      sp.style.setProperty("--mw", availH + "px");
+      box.style.setProperty("--fs", base + "px");
+      // force reflow so offsetHeight reflects the new size
+      void box.offsetHeight;
+      if (box.offsetHeight <= availW) return;
+      let lo = 7.5, hi = base;
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        box.style.setProperty("--fs", mid + "px");
+        void box.offsetHeight;
+        if (box.offsetHeight <= availW) lo = mid; else hi = mid;
       }
-      if (Math.abs(fs - base) > 0.05) box.style.setProperty("--fs", fs + "px");
+      const fs = Math.max(7.5, Math.floor(lo * 10) / 10);
+      box.style.setProperty("--fs", fs + "px");
     });
   }
   // Colour each spine from its cover, after the cards are in the page.

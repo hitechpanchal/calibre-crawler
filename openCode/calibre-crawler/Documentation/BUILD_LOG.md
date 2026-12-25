@@ -4028,3 +4028,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: `tintSpines()` now clears `spineTints` and removes `data-tinted` when `crawlerSpineTintVer` does not match `SPINE_TINT_VER` (v350), so cached colours from older rules are dropped. `sw.js` cache v350 -> v351.
 - **Cache and backup.** `sw.js` `cc-shell-v350` -> `cc-shell-v351`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 269 - wrap long spine titles (2026-12-25)
+
+- **The change.** `index.html`: long spine titles now wrap to several lines instead of shrinking to a tiny size. `.spinetitle` allows wrapping (max width = spine height); `fitSpines()` measures the rendered group and shrinks the font only until the group fits the spine width. `sw.js` cache v351 -> v352.
+- **Cache and backup.** `sw.js` `cc-shell-v351` -> `cc-shell-v352`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Layout verified in a browser test page.

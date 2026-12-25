@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Wrap long spine titles (Phase 269).** Long titles now wrap to several
+  lines instead of shrinking to a tiny size.
+
 - **Clear spine colour cache on load (Phase 268).** Cached spine colours
   from older rules are dropped so the new colour rules apply to every book.
 
