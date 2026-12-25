@@ -42,6 +42,37 @@
   @font-face{font-family:"Cinzel";font-style:normal;font-weight:400;
     font-display:swap;
     src:url("/vendor/reader-fonts/cinzel-400.woff2") format("woff2")}
+  /* Genre spine faces (free Google Fonts). */
+  @font-face{font-family:"Oswald";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/quotecard/fonts/card/oswald-400.woff2") format("woff2")}
+  @font-face{font-family:"Montserrat";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/quotecard/fonts/card/montserrat-400.woff2") format("woff2")}
+  @font-face{font-family:"EB Garamond";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/quotecard/fonts/card/ebgaramond-400.woff2") format("woff2")}
+  @font-face{font-family:"Cormorant Garamond";font-style:normal;font-weight:300;
+    font-display:swap;
+    src:url("/vendor/quotecard/fonts/card/cormorant-300.woff2") format("woff2")}
+  @font-face{font-family:"Libre Baskerville";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/quotecard/fonts/card/librebaskerville-400.woff2") format("woff2")}
+  @font-face{font-family:"Bebas Neue";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/bebas-neue-400.woff2") format("woff2")}
+  @font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/barlow-condensed-400.woff2") format("woff2")}
+  @font-face{font-family:"Open Sans";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/open-sans-400.woff2") format("woff2")}
+  @font-face{font-family:"Source Sans 3";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/source-sans-3-400.woff2") format("woff2")}
+  @font-face{font-family:"Lato";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/lato-400.woff2") format("woff2")}
   /* UI theme faces that were named by built-in themes but declared only in
      the reader: keep them here too, so the library themes look the same
      offline on a computer that has neither face installed. */
@@ -3120,7 +3151,26 @@ const APP_THEMES = {
       displayTitle = (lastSpace > 8 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
     }
     const title = esc(displayTitle);
-    const shortName = displayTitle.replace(/\u2026$/, "").length <= 14;
+    // Pick a spine font pair from the book's tags (genre-based).
+    const tagText = (b.tags || []).map((x) => String(x).toLowerCase()).join(" ");
+    let titleFont = null, authorFont = null;
+    if (/fantasy|romance|myth|horror/.test(tagText)) {
+      titleFont = "\"Cinzel\", \"Playfair Display\", serif";
+      authorFont = "\"Lato\", Inter, sans-serif";
+    } else if (/thriller|action|sci.?fi|science fiction|crime|mystery/.test(tagText)) {
+      titleFont = "\"Oswald\", \"Roboto Condensed\", sans-serif";
+      authorFont = "\"Montserrat\", \"Open Sans\", sans-serif";
+    } else if (/literary|classic/.test(tagText) || /\bhistory\b/.test(tagText)) {
+      titleFont = "\"EB Garamond\", Georgia, serif";
+      authorFont = "\"Source Sans 3\", \"Open Sans\", sans-serif";
+    } else if (/non.?fiction|business|self.?help|biograph/.test(tagText)) {
+      titleFont = "\"Barlow Condensed\", \"Roboto Condensed\", sans-serif";
+      authorFont = "\"Open Sans\", Inter, sans-serif";
+    }
+    const shortName = (displayTitle.replace(/\u2026$/, "").length <= 14) &&
+      (!titleFont || titleFont.includes("Cinzel"));
+    const titleFontStyle = titleFont ? ` style="font-family:${titleFont}"` : "";
+    const authorFontStyle = authorFont ? ` style="font-family:${authorFont}"` : "";
     const authorFull = (b.authors || [])[0] || "";
     // Just the author's surname, right below the title, in a smaller face.
     const author = esc(authorFull.trim().split(/\s+/).slice(-1)[0] || "");
@@ -3128,7 +3178,7 @@ const APP_THEMES = {
     return `<div class="spinecard${state.selected === b.key ? " sel" : ""}" data-key="${b.key}"
         data-fmts="${esc(b.formats.join("|"))}" title="${label}" aria-label="${label}">
       <div class="spine${shortName ? " shortname" : ""}" style="--sw:${w}px;--sh:${ht}px;--sb:hsl(${hue} ${sat}% ${lum}%);--ink:${lum >= 42 ? "#161412" : "#faf7f0"}">
-        <div class="spinetext"><span class="spinetitle">${title}</span>${author ? `<span class="spineauthor">${author}</span>` : ""}</div>
+        <div class="spinetext"><span class="spinetitle"${titleFontStyle}>${title}</span>${author ? `<span class="spineauthor"${authorFontStyle}>${author}</span>` : ""}</div>
         ${pct ? `<span class="spineprog" title="Calibre's reading position"><i style="width:${pct}%"></i></span>` : ""}
       </div>
       <div class="spineface" aria-hidden="true" style="height:${Math.round(ht * 1.35)}px">${b.cover === false ? ""

@@ -7,6 +7,11 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Genre spine fonts (Phase 279).** Spine title and author fonts now
+  follow the book's tags (thriller/sci-fi, non-fiction/business,
+  literary/history, fantasy/romance), with Roboto Condensed + Inter as
+  the default.
+
 - **Remove Waterfall view (Phase 278).** Removed the Waterfall view and all
   its code.
 
