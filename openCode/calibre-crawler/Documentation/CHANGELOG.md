@@ -7,6 +7,15 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Subtle spine colours, fitted spine text, realistic wood (Phase 255).**
+  The spine gradient is now subtle: the two colours sit close together and
+  the saturation is lower. The title and the author surname now run on one
+  vertical line, the title first and the author right below it. The face
+  size shrinks to fit the spine height, so no ellipsis is needed. Dark ink
+  is now used on every spine that is not truly dark, so light text no
+  longer lands on a light spine. The wood shelf uses SVG noise tiles for
+  realistic grain, and maple, cedar and walnut have burl eyes.
+
 - **Cleaner spine type and burl wood shelves (Phase 254).** The text shadow
   on spine text is gone. A spine now shows only the book name, not the
   subtitle after a colon. The author surname sits right below the title in

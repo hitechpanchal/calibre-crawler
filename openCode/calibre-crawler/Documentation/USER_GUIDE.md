@@ -87,13 +87,16 @@ an **Update ready — Reload** prompt.
   The spine shows only the book name, not the subtitle after a colon, in the
   condensed Roboto Condensed face; a short book name (14 letters or fewer)
   takes the decorative Cinzel face. The author surname sits right below the
-  title in smaller Inter. All three faces ship with the app. The last added
+  title on the same vertical line in smaller Inter; the face size shrinks so
+  the full title and author fit the spine, with no ellipsis. All three faces
+  ship with the app. The last added
   book in the main library stands face-out with its cover, and so does the newest book in a shelf view (Continue reading,
   Favorites, To be read): the last opened book for Continue reading, the
   last added book for Favorites and To be read. Move the mouse over a spine
   to turn it and show its cover. In Spines view the **Shelf** menu can give the
   shelf a wood look: **theme** (plain), **oak**, **maple (burl)**, **birch**,
-  **cedar** or **walnut (burl)**. A
+  **cedar** or **walnut (burl)**. The grain and burl come from small SVG
+  noise tiles built into the page, so they work offline. A
   spine is thick according to the book's page count, taken from its file size
   on a log scale, from 26 px to 52 px; it is never thinner than the title
   text needs. Covers,

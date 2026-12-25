@@ -101,12 +101,14 @@ goals here are:
   pale, dark or near grey, the whole cover is used), with
   one dark band near the head, the book name only (no subtitle) in condensed
   Roboto Condensed or, for a short name, the decorative Cinzel face, the
-  author surname right below it in small Inter, dark or cream ink for clear
-  contrast and no text shadow, a thickness that follows the book's page
-  count from its file size on a log scale (26 px to 52 px), and progress at
-  the foot. In Spines view a small menu can give the shelf a wood look
-  (**maple** and **walnut** with burl, or **oak**, **birch**, **cedar**, or
-  the plain theme colour). The last added book in the main library stands
+  author surname right below the title on the same vertical line in small
+  Inter, the face size fitted to the spine height (no ellipsis), dark or cream
+  ink for clear contrast and no text shadow, a thickness that follows the
+  book's page count from its file size on a log scale (26 px to 52 px), and
+  progress at the foot. In Spines view a small menu can give the shelf a wood
+  look (**maple** and **walnut** with burl, **oak**, **birch**, **cedar**, or
+  the plain theme colour); the grain and burl come from small built-in SVG
+  noise tiles, so it works offline. The last added book in the main library stands
   face-out with its cover, and so does the newest book in a shelf view: the
   last opened book for Continue reading, the last added book for Favorites
   and To be read. Hover a spine to turn it and show its cover). Covers,
