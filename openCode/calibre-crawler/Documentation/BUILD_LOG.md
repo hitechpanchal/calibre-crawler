@@ -3855,6 +3855,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v321` -> `cc-shell-v322`; backup `backups/pre-hover-size-20261225-114009/`.
 - **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed. The view was not opened in a browser.
 
+## Phase 243 - realistic book look for the hover cover (2026-12-25)
+
+- **The change.** `index.html`: `.spineface` now has the same book mock as `.coverpic`: `.spineface::before` draws the spine groove, inset highlights and edge shading, and `.spineface::after` draws the thin page block on the right edge.
+- **Cache and backup.** `sw.js` `cc-shell-v322` -> `cc-shell-v323`; backup `backups/pre-hover-book-20261225-114334/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed. The view was not opened in a browser.
+
 ## Phase 237 - clear spine fonts (2026-12-25)
 
 - **The change.** `index.html`: added `@font-face` rules for the font files the app already ships offline: Inter regular (`/vendor/quotecard/fonts/card/inter-400.woff2`) and Atkinson Hyperlegible regular and bold (`/vendor/reader-fonts/accessibility/atkinson-regular-400.woff2`, `atkinson-bold-700.woff2`). The Hitech theme already named Inter, so it now loads the real face too. Spine title CSS uses bold Atkinson Hyperlegible at 12.5 px, line height 1.25; the author uses regular at 10 px, line height 1.2, letter spacing .07em, uppercase. The blurry text shadow is removed. Fallback stack: Inter, Segoe UI, Arial, sans-serif.

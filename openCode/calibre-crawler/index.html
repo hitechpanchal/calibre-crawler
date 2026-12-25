@@ -550,6 +550,27 @@
       0 12px 20px -9px rgba(0,0,0,.55),0 4px 7px rgba(0,0,0,.28);
     transition:transform .2s ease,opacity .12s ease}
   .spineface img{width:100%;height:100%;object-fit:cover;display:block}
+  /* the same book mock as the covers: spine groove on the left, page block
+     on the right and soft shading on the edges */
+  .spineface::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;
+    border-radius:2px 6px 6px 2px;
+    background:
+      linear-gradient(90deg,
+        rgba(0,0,0,.46) 0,
+        rgba(0,0,0,.2) 2.4%,
+        rgba(255,255,255,.16) 3%,
+        rgba(255,255,255,0) 7%,
+        rgba(0,0,0,0) 88%,
+        rgba(0,0,0,.12) 100%),
+      linear-gradient(180deg,
+        rgba(255,255,255,.16) 0,
+        rgba(255,255,255,0) 14%,
+        rgba(0,0,0,0) 86%,
+        rgba(0,0,0,.16) 100%)}
+  .spineface::after{content:"";position:absolute;top:2px;right:0;bottom:2px;width:3px;
+    z-index:3;pointer-events:none;opacity:.9;
+    background:repeating-linear-gradient(90deg,#f1ead8 0 1px,#c9bfa6 1px 2px);
+    box-shadow:-1px 0 2px rgba(0,0,0,.35)}
   .spinecard:hover .spineface,.spinecard:focus-within .spineface{
     transform:translateX(-50%) perspective(700px) rotateY(0deg);
     opacity:1;pointer-events:auto;

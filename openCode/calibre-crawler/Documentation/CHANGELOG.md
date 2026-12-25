@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Real book look for the hover cover (Phase 243).** The cover that shows
+  when you hover a spine now has the same book mock as the covers: a spine
+  groove on the left, a page block on the right and soft edge shading.
+
 - **Bigger hover cover (Phase 242).** The cover that shows when you hover a
   spine is now 35% taller than the spine, so it is easier to see.
 
