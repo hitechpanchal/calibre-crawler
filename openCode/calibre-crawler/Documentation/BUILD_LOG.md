@@ -3980,3 +3980,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: `.spinetext` is now absolutely positioned to fill the spine content area (top/bottom/left/right), so the flex `space-between` places the title at the top and the author at the bottom. A `hasauthor` class is added in `spineHTML()` (plus a `:has()` fallback) so the rule applies without depending on layout. `sw.js` cache v341 -> v342.
 - **Cache and backup.** `sw.js` `cc-shell-v341` -> `cc-shell-v342`; backup `backups/pre-spineabs-.../`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The view was not opened in a browser.
+
+## Phase 261 - visible gap between title and author (2026-12-25)
+
+- **The change.** `index.html`: title and author are absolutely positioned at the top and bottom of the spine text area, and `fitSpines()` now keeps a 40 px gap between them, so the separation is visible. `sw.js` cache v343 -> v344.
+- **Cache and backup.** `sw.js` `cc-shell-v343` -> `cc-shell-v344`; backup `backups/pre-spineabs2-.../`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The view was not opened in a browser.

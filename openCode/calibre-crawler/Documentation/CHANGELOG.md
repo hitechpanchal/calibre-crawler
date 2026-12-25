@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Visible gap between title and author on spine (Phase 261).** The book name
+  and the author surname now sit at opposite ends of the spine with a clear
+  40 px gap between them.
+
 - **Title at top, author at bottom of spine (Phase 260).** The title and the
   author surname now sit at opposite ends of the spine as separate blocks,
   with the flex rule actually applied (absolute fill + class hook).
