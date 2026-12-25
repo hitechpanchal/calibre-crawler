@@ -39,8 +39,10 @@ Abandoned), shelves, library review, statistics and typo-tolerant search.
 
 Switch between **List**, **Covers**, **Mosaic** and **Spines** in one click.
 **Spines** stands the books on a shelf with the title and author read top to
-bottom. Search, filter, sort, shelves and paging work in every view, and a
-click selects a book to show its details.
+bottom, and each spine is as thick as its page count says (from the file
+size). Covers and mosaic tiles look like real books. Search, filter, sort,
+shelves and paging work in every view, and a click selects a book to show its
+details.
 
 ![Covers view](Documentation/screenshots/git/covers.png)
 

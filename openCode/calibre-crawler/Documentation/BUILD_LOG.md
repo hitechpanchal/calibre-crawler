@@ -3818,3 +3818,9 @@ combination nor a fixed key`; restoring it passes.
 - **Docs and repo.** Internal docs stay in `intDocs/` (now in `.gitignore`, root `done by Beam.md` merged there and removed from git). README, CONTRIBUTING and AGENTS point to the new internal doc paths. Moved internal docs are removed from git.
 - **Backups.** `backups/pre-verify-cleanup-20261225-093116/`.
 - **Checks.** `py_compile reader.py server.py`, `node --check sw.js`, `node --check js/reader-main.js`, `node tools/...` inline script check, `python tools/check_help.py`.
+
+## Phase 234 - realistic spines, covers and mosaic (2026-12-25)
+
+- **The change.** `index.html`: in Spines view `spineWidth(b)` sets the spine width from the book file size (`b.size`) as a page-count stand-in on a log scale: about 40 KB -> 22 px, about 4.8 MB -> 60 px. The minimum width of 22 px keeps one line of the 11 px title text visible. `spineHTML()` uses it instead of the hash width; height and colour still come from the hash. Spines gain a cloth texture, two headbands, rounded edges, inset highlights and a shelf shadow. Covers and mosaic tiles (`.coverpic`) gain a cover mock: spine groove on the left, page block on the right, shaded edges, layered shadow and a small lift on hover (off with reduced motion). The library Help text, `OVERVIEW.md`, `USER_GUIDE.md`, `README.md` and `CHANGELOG.md` note the new spine thickness and the book look.
+- **Cache and backup.** `sw.js` `cc-shell-v313` -> `cc-shell-v314`; backup `backups/pre-realistic-views-20261225-102308/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The views were not opened in a browser.

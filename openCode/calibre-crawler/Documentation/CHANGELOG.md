@@ -3,6 +3,18 @@
 All notable features of Calibre Crawler, newest first. The full build history
 is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
+## 2026-12-25
+
+### Changed
+
+- **Realistic spines, covers and mosaic (Phase 234).** In Spines view the
+  thickness of a spine now follows the book's page count, taken from its file
+  size (about 2 KB per page). No spine is thinner than 22 px, so the title
+  text stays visible. Spines gain cloth texture, headbands, rounded edges and
+  a shelf shadow. Covers and mosaic tiles are drawn as a real book: spine
+  groove on the left, page block on the right, shaded edges, a shadow under
+  the book and a small lift on hover.
+
 ## 2026-12-24
 
 ### Added
