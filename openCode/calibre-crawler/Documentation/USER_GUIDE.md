@@ -90,8 +90,11 @@ an **Update ready — Reload** prompt.
   cover, and so does the newest book in a shelf view (Continue reading,
   Favorites, To be read): the last opened book for Continue reading, the
   last added book for Favorites and To be read. Move the mouse over a spine
-  to turn it and show its cover. A spine is thick according to the book's page count, taken
-  from its file size; it is never thinner than the title text needs. Covers,
+  to turn it and show its cover. In Spines view the **Shelf** menu can give the
+  shelf a wood look: **theme** (plain), **oak**, **pine** or **mahogany**. A
+  spine is thick according to the book's page count, taken from its file size
+  on a log scale, from 26 px to 52 px; it is never thinner than the title
+  text needs. Covers,
   mosaic tiles and the cover in the book-information panel are drawn as a
   real book with a spine groove, a page edge and a shadow. Click a book to
   select it; double-click to open it. The chosen view is remembered.

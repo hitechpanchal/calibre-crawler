@@ -599,6 +599,33 @@
     .covercard:hover .coverpic{transform:none}
     .spinecard:hover .spineface{transform:translateX(-50%)}}
 
+  /* Optional wooden bookshelf for Spines view: the back panel and the plank
+     are drawn with gradients only, so no image is downloaded. The colour
+     choice is saved with the UI state; "theme" is the plain shelf. */
+  #shelfWood{padding:4px 6px;height:auto}
+  #rows.view-spines[class*="wood-"]{border-radius:10px;
+    padding-top:28px;padding-bottom:16px;
+    box-shadow:inset 0 10px 18px rgba(0,0,0,.35),inset 0 -4px 10px rgba(0,0,0,.25)}
+  #rows.view-spines.wood-oak{--shelf-plank:#8a5a2b;
+    background:
+      repeating-linear-gradient(92deg,rgba(60,35,10,.10) 0 2px,
+        rgba(255,255,255,.04) 2px 5px,rgba(60,35,10,0) 5px 12px),
+      linear-gradient(180deg,#bd8a50,#a2703c 55%,#8a5a2b)}
+  #rows.view-spines.wood-pine{--shelf-plank:#b98b4a;
+    background:
+      repeating-linear-gradient(92deg,rgba(120,80,30,.10) 0 2px,
+        rgba(255,255,255,.06) 2px 5px,rgba(120,80,30,0) 5px 13px),
+      linear-gradient(180deg,#e2bd80,#d2a968 55%,#b98b4a)}
+  #rows.view-spines.wood-mahogany{--shelf-plank:#42180e;
+    background:
+      repeating-linear-gradient(92deg,rgba(30,10,5,.16) 0 2px,
+        rgba(255,255,255,.045) 2px 5px,rgba(30,10,5,0) 5px 12px),
+      linear-gradient(180deg,#7b3621,#63281a 55%,#42180e)}
+  #rows.view-spines[class*="wood-"] .spinecard,
+  #rows.view-spines[class*="wood-"] .covercard{border-bottom-width:9px}
+  #rows.view-spines[class*="wood-"] .spinecard::after,
+  #rows.view-spines[class*="wood-"] .covercard::after{bottom:-9px;height:9px}
+
   .empty{padding:70px 24px;text-align:center;color:var(--muted)}
   .empty h2{font:400 20px var(--serif);color:var(--text);margin:0 0 8px}
   .empty code{background:var(--panel2);border:1px solid var(--line);border-radius:4px;
@@ -1457,6 +1484,13 @@
     <button class="pill-toggle" type="button" data-booksview="spines" aria-pressed="false"
             title="Books as spines standing on a shelf">▥ Spines</button>
   </div>
+  <select id="shelfWood" class="pill-toggle" hidden
+          title="Wood for the shelf in Spines view" aria-label="Shelf wood">
+    <option value="theme">Shelf: theme</option>
+    <option value="oak">Shelf: oak</option>
+    <option value="pine">Shelf: pine</option>
+    <option value="mahogany">Shelf: mahogany</option>
+  </select>
   <div class="spacer"></div>
 
   <div class="field">
@@ -1682,6 +1716,10 @@
     booksView: (() => {
       const v = localStorage.getItem("crawlerBooksView");
       return v === "grid" || v === "mosaic" || v === "spines" ? v : "list";
+    })(),
+    shelfWood: (() => {
+      const v = localStorage.getItem("crawlerShelfWood");
+      return v === "oak" || v === "pine" || v === "mahogany" ? v : "theme";
     })(),
     selected: null, facets: null, expanded: new Set(), collapsed: new Set(),
     facetQuery: "", sources: { viewer: "", editor: "" },
@@ -2483,6 +2521,7 @@ const APP_THEMES = {
       stripsFrozen: state.stripsFrozen,
       stripsView: state.stripsView,
       booksView: state.booksView,
+      shelfWood: state.shelfWood,
     };
     UI_FILTERS.forEach((k) => { out[k] = state[k].slice(); });
     return out;
@@ -2540,6 +2579,11 @@ const APP_THEMES = {
       state.booksView = s.booksView;
       try { localStorage.setItem("crawlerBooksView", s.booksView); } catch (e) {}
       syncBooksViewButtons();
+    }
+    if (s.shelfWood === "theme" || s.shelfWood === "oak" || s.shelfWood === "pine" ||
+        s.shelfWood === "mahogany") {
+      state.shelfWood = s.shelfWood;
+      try { localStorage.setItem("crawlerShelfWood", s.shelfWood); } catch (e) {}
     }
   }
 
@@ -2941,13 +2985,13 @@ const APP_THEMES = {
     }
     return h >>> 0;
   }
-  // 40 KB -> thin (28 px), about 4.8 MB -> thick (66 px), on a log scale so
+  // 40 KB -> thin (26 px), about 4.8 MB -> thick (52 px), on a log scale so
   // small books still differ and the largest books do not become too wide.
-  // 28 px leaves room for the 12 px gilt title between the gold frame lines.
+  // 26 px still fits one line of the 14.5 px condensed title.
   function spineWidth(b) {
     const kb = Math.max(1, (b.size || 0) / 1024);
     const t = Math.max(0, Math.min(1, Math.log(kb / 40) / Math.log(120)));
-    return Math.round(28 + t * 38);
+    return Math.round(26 + t * 26);
   }
   function spineHTML(b) {
     const h = spineHash(b);
@@ -2999,6 +3043,14 @@ const APP_THEMES = {
     holder.classList.toggle("view-grid", view === "grid");
     holder.classList.toggle("view-mosaic", view === "mosaic");
     holder.classList.toggle("view-spines", view === "spines");
+    holder.classList.remove("wood-oak", "wood-pine", "wood-mahogany");
+    if (view === "spines" && state.shelfWood !== "theme")
+      holder.classList.add("wood-" + state.shelfWood);
+    const woodSel = $("shelfWood");
+    if (woodSel) {
+      woodSel.hidden = view !== "spines";
+      woodSel.value = state.shelfWood;
+    }
     if (reset) {
       if (!books.length) {
         holder.classList.remove("view-grid", "view-mosaic", "view-spines");
@@ -4188,6 +4240,17 @@ const APP_THEMES = {
 
   document.querySelectorAll("[data-booksview]").forEach((btn) => {
     btn.addEventListener("click", () => setBooksView(btn.dataset.booksview));
+  });
+  const shelfWoodSel = $("shelfWood");
+  if (shelfWoodSel) shelfWoodSel.addEventListener("change", () => {
+    const v = shelfWoodSel.value;
+    state.shelfWood = (v === "oak" || v === "pine" || v === "mahogany") ? v : "theme";
+    try { localStorage.setItem("crawlerShelfWood", state.shelfWood); } catch (e) {}
+    saveUiSoon();
+    const h = $("rows");
+    h.classList.remove("wood-oak", "wood-pine", "wood-mahogany");
+    if (state.booksView === "spines" && state.shelfWood !== "theme")
+      h.classList.add("wood-" + state.shelfWood);
   });
   syncBooksViewButtons();
 

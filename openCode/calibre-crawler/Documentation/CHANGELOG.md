@@ -7,6 +7,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Wood shelf and thinner spines (Phase 253).** In Spines view a new
+  **Shelf** menu gives the shelf a wood look: **theme** (plain, the
+  default), **oak**, **pine** or **mahogany**. The wood is drawn with
+  colour gradients only, so nothing is downloaded. Spines are now less
+  thick on a log scale: 26 px to 52 px (was 28 px to 66 px).
+
 - **Spine colour from the left edge of the cover (Phase 252).** A real
   spine takes the colour at the left edge of the front cover. Spines now do
   the same. The library reads a strip 5 % to 15 % from the left of the cover

@@ -102,8 +102,10 @@ goals here are:
   one dark band near the head, a condensed Roboto Condensed title and an
   Inter author surname that switch to dark or cream ink, with a soft shadow
   in the opposite tone, for clear contrast, a
-  thickness that follows the book's page count from its file size, and
-  progress at the foot. The last added book in the main library stands
+  thickness that follows the book's page count from its file size on a log
+  scale (26 px to 52 px), and progress at the foot. In Spines view a small
+  menu can give the shelf a wood look (oak, pine or mahogany, or the plain
+  theme colour). The last added book in the main library stands
   face-out with its cover, and so does the newest book in a shelf view: the
   last opened book for Continue reading, the last added book for Favorites
   and To be read. Hover a spine to turn it and show its cover). Covers,
