@@ -3110,8 +3110,17 @@ const APP_THEMES = {
     // colon. A short name takes the decorative Cinzel face.
     const mainTitle = (fullTitle.split(":")[0].trim() || fullTitle)
       .replace(/\s*\([^)]*\)/g, "").trim() || fullTitle;
-    const title = esc(mainTitle);
-    const shortName = mainTitle.length <= 14;
+    // Very long titles are truncated on the spine so the text stays readable.
+    // Cut at a word boundary and add an ellipsis.
+    const MAX_SPINE_TITLE = 26;
+    let displayTitle = mainTitle;
+    if (displayTitle.length > MAX_SPINE_TITLE) {
+      const cut = displayTitle.slice(0, MAX_SPINE_TITLE);
+      const lastSpace = cut.lastIndexOf(" ");
+      displayTitle = (lastSpace > 8 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
+    }
+    const title = esc(displayTitle);
+    const shortName = displayTitle.replace(/\u2026$/, "").length <= 14;
     const authorFull = (b.authors || [])[0] || "";
     // Just the author's surname, right below the title, in a smaller face.
     const author = esc(authorFull.trim().split(/\s+/).slice(-1)[0] || "");

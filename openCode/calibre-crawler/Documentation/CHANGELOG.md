@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Truncate long spine titles (Phase 270).** Very long titles are cut to
+  26 characters at a word boundary with an ellipsis.
+
 - **Clear spine colour cache on load (Phase 268).** Cached spine colours
   from older rules are dropped so the new colour rules apply to every book.
 
