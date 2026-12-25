@@ -3052,7 +3052,8 @@ const APP_THEMES = {
     const fullTitle = (b.title || "Untitled").trim();
     // Like most printed spines: the book name only, not the subtitle after a
     // colon. A short name takes the decorative Cinzel face.
-    const mainTitle = fullTitle.split(":")[0].trim() || fullTitle;
+    const mainTitle = (fullTitle.split(":")[0].trim() || fullTitle)
+      .replace(/\s*\([^)]*\)/g, "").trim() || fullTitle;
     const title = esc(mainTitle);
     const shortName = mainTitle.length <= 14;
     const authorFull = (b.authors || [])[0] || "";

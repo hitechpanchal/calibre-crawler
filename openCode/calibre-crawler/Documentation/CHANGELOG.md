@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Remove parenthesised text from spine title (Phase 257).** Text inside
+  parentheses is now removed from the book name shown on the spine, in
+  addition to the subtitle after a colon.
+
 - **Subtle seamless wood, separate spine text, no shelf gap (Phase 256).**
   The wood texture is now one subtle, seamless grain tile with no burls,
   and the shelf plank is darker than the back panel. The title and the

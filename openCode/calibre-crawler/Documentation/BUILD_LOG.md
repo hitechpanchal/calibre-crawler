@@ -3956,3 +3956,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: title and author on a spine are now separate inline blocks (`.spinetitle` and `.spineauthor` become `display:inline-block`) with a 10 px gap between them, so they no longer read as one line; `fitSpines()` keeps the 10 px gap in its measure. Wood shelf: all burl layers removed; one subtle, seamless SVG `feTurbulence` grain tile (stitchTiles, low contrast) over the wood colour, `background-blend-mode:multiply,normal`; plank colour (`--shelf-plank`) is now darker than the back panel. Gap between book and shelf removed: `.covercard` and `.spinecard` bottom padding set to 0, so the book sits on the shelf. `sw.js` cache v335 -> v336.
 - **Cache and backup.** `sw.js` `cc-shell-v335` -> `cc-shell-v336`; backup `backups/pre-spinefix-.../`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The view was not opened in a browser.
+
+## Phase 257 - remove parenthesised text from spine title (2026-12-25)
+
+- **The change.** `index.html`: `spineHTML()` now also strips any text inside parentheses from the book name shown on the spine (after the subtitle-after-colon cut). `sw.js` cache v336 -> v337.
+- **Cache and backup.** `sw.js` `cc-shell-v336` -> `cc-shell-v337`; backup `backups/pre-spine-paren-.../`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `check_help.py` passed. The view was not opened in a browser.
