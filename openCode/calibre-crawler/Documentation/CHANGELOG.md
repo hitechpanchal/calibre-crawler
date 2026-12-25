@@ -7,6 +7,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **New button look in the book-information panel (Phase 248).** The action
+  buttons (Read here, Summary notebook, Read, Edit book, Folder) now have a
+  theme-coloured gradient, a soft shadow and a clear focus ring. They sit in a
+  two-column row. The shelf, status and reading buttons in the panel now have
+  the same theme colours and a pressed look when they are on.
+
 - **Even bigger cover in the book-information panel (Phase 247).** The cover at
   the top of the book-information panel is now 260 × 390 px (was 190 × 285 px).
   When the panel is too narrow to hold the cover and the title side by side, the

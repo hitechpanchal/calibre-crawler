@@ -3861,6 +3861,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v324` -> `cc-shell-v325`; backup `backups/pre-import-fonts-20261225-125217/`.
 - **Checks.** `node --check js/user-fonts.js`, `js/reader-main.js` and `sw.js`; inline library scripts `node --check`; `python tools/check_fonts.py`; `python tools/check_help.py`; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The UI was not opened in a browser.
 
+## Phase 248 - new button look in the book-information panel (2026-12-25)
+
+- **The change.** `index.html`: the book-information action buttons (`.d-act button`) now use a theme-colour gradient (`--btn-bg` mixed with white and black), a 10 px radius, a 40 px height, a soft shadow, a hover lift, a pressed state and an accent focus ring. `.d-act` wraps, so the five buttons sit in two columns in the 400 px panel. Ghost actions use a panel-tone gradient. `.shelfbtns` is now a flex row, and `.shelfbtns button` plus `#detail .kv dd > button.ghost` (Favorites, To be read, Status, reading row) get the same theme-coloured button look, with an accent press state for `.on`.
+- **Cache and backup.** `sw.js` `cc-shell-v327` -> `cc-shell-v328`; backup `backups/pre-info-buttons-20261225-133347/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The panel was not opened in a browser.
+
 ## Phase 247 - even bigger cover in the book-information panel (2026-12-25)
 
 - **The change.** `index.html`: `.d-cover` is now 260 px wide and 390 px tall (was 190 × 285 px), the same 2:3 shape. The fallback image rule `.d-head img:not(.d-cover img)` uses the same size. `.d-head` now wraps (`flex-wrap:wrap`) and `.d-title` has `flex:1 1 160px`, so in the 400 px panel the title moves below the cover instead of being squeezed beside it.
