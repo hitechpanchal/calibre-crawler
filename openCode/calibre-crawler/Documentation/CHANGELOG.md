@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Fix Waterfall column count (Phase 276).** Waterfall now uses at least
+  2 columns so it no longer looks like a list.
+
 - **Waterfall view (Phase 275).** Added a Waterfall view that places each
   cover in the shortest column, with resize handling.
 

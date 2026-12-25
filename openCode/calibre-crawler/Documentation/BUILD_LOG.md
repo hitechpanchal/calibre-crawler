@@ -4058,3 +4058,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: added a Waterfall view using JavaScript that places each cover in the shortest column, with resize and image-load re-layout. `sw.js` cache v355 -> v356.
 - **Cache and backup.** `sw.js` `cc-shell-v355` -> `cc-shell-v356`; full snapshot backup `backups/full-snapshot-20261225-205148/`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Layout verified in a browser test page.
+
+## Phase 276 - fix Waterfall column count (2026-12-25)
+
+- **The change.** `index.html`: Waterfall now uses at least 2 columns (min 150 px) and re-layouts after 120 ms, so it no longer collapses to a single column. `sw.js` cache v356 -> v357.
+- **Cache and backup.** `sw.js` `cc-shell-v356` -> `cc-shell-v357`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.

@@ -3217,7 +3217,10 @@ const APP_THEMES = {
         return coverHTML(b);
       }).join(""));
     if (view === "spines") { fitSpines(holder); tintSpines(holder, books); }
-    if (view === "waterfall") { requestAnimationFrame(() => layoutWaterfall(holder)); }
+    if (view === "waterfall") {
+      requestAnimationFrame(() => layoutWaterfall(holder));
+      setTimeout(() => layoutWaterfall(holder), 120);
+    }
     refreshShelfButtons();
     syncDetail();
   }
@@ -3239,7 +3242,8 @@ const APP_THEMES = {
       });
       oldCols.forEach((c) => c.remove());
     }
-    const colCount = Math.max(1, Math.floor(holder.clientWidth / 170));
+    const w = holder.clientWidth || holder.offsetWidth || window.innerWidth || 800;
+    const colCount = Math.max(2, Math.floor(w / 150));
     const cols = [];
     for (let i = 0; i < colCount; i++) {
       const c = document.createElement("div");
