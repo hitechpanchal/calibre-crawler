@@ -36,6 +36,7 @@ files sit beside the fonts: `vendor/reader-fonts/NOTICE.txt`,
 | Matangi 300 | `vendor/quotecard/fonts/card/matangi-300.woff2` | Quote-card script attribution; library @font-face kept |
 | Roboto 400 | `vendor/reader-fonts/roboto-400.woff2` | Nord, Material, Ayu app font |
 | Roboto Condensed 400 | `vendor/reader-fonts/roboto-condensed-400.woff2` | Spine title (condensed) |
+| Cinzel 400 | `vendor/reader-fonts/cinzel-400.woff2` | Spine title for short book names |
 | Noto Sans 400 | `vendor/reader-fonts/notosans-400.woff2` | Tokyo Night, Nord Light app font |
 
 The theme maker also offers system faces: System UI, Segoe UI, Arial,

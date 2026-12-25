@@ -36,9 +36,12 @@
   @font-face{font-family:"Matangi";font-style:normal;font-weight:300;
     font-display:swap;
     src:url("/vendor/quotecard/fonts/card/matangi-300.woff2") format("woff2")}
-  @font-face{font-family:"Roboto Condensed";font-style:normal;font-weight:400;
+    @font-face{font-family:"Roboto Condensed";font-style:normal;font-weight:400;
     font-display:swap;
     src:url("/vendor/reader-fonts/roboto-condensed-400.woff2") format("woff2")}
+  @font-face{font-family:"Cinzel";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/reader-fonts/cinzel-400.woff2") format("woff2")}
   /* UI theme faces that were named by built-in themes but declared only in
      the reader: keep them here too, so the library themes look the same
      offline on a computer that has neither face installed. */
@@ -514,7 +517,7 @@
      The corners are almost square. The title and author switch to dark or
      cream ink for clear contrast against the cover colour. */
   .spine{position:relative;width:var(--sw,32px);height:var(--sh,190px);
-    border-radius:2px 2px 1px 1px;padding:17px 4px 21px;overflow:hidden;
+    border-radius:2px 2px 1px 1px;padding:16px 4px 20px;overflow:hidden;
     color:var(--ink,#faf7f0);
     background:
       linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,0) 8%,
@@ -524,8 +527,8 @@
       linear-gradient(180deg,var(--sb,#6b5140),var(--sb2,var(--sb,#6b5140)));
     box-shadow:2px 5px 9px rgba(0,0,0,.35),inset -1px 0 0 rgba(0,0,0,.22),
       inset 1px 0 0 rgba(255,255,255,.12);
-    display:flex;flex-direction:row-reverse;justify-content:center;align-items:flex-start;
-    gap:2px;transition:transform .16s ease}
+    display:flex;flex-direction:column;justify-content:flex-start;align-items:center;
+    gap:7px;transition:transform .16s ease}
   /* one dark band near the head, like a printed cover design */
   .spine::before{content:"";position:absolute;left:0;right:0;top:7px;
     height:4px;z-index:1;pointer-events:none;background:var(--band,rgba(0,0,0,.3))}
@@ -535,15 +538,17 @@
     overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2;
     color:var(--ink,#faf7f0)}
   /* A condensed face (Roboto Condensed) for the title, so a long title fits
-     the narrow spine at a readable size without a heavy look. The author is
-     set in Inter, regular and small. A soft shadow in the opposite tone to
-     the ink keeps the text apart from the cover colour. */
+     the narrow spine at a readable size without a heavy look. A short book
+     name takes the decorative Cinzel face instead. The author surname sits
+     right below the title in a smaller regular face. No text shadow: the
+     spine colour and the ink colour already contrast. */
   .spinetitle{font:400 14.5px/1.2 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
-    letter-spacing:.015em;max-height:100%;text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.5));
+    letter-spacing:.015em;flex:0 1 auto;min-height:0;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-  .spineauthor{font:400 10.5px/1.15 Inter,"Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;
-    opacity:.92;align-self:flex-end;max-height:76%;letter-spacing:.08em;
-    text-transform:uppercase;text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.5));
+  .spine.shortname .spinetitle{font:400 15.5px/1.15 Cinzel,"Playfair Display","Roboto Condensed",serif;
+    letter-spacing:.05em}
+  .spineauthor{font:400 9.5px/1.15 Inter,"Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;
+    flex:none;opacity:.92;letter-spacing:.07em;text-transform:uppercase;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   /* The newest book stands face-out with its cover to the front: the last
      added book in the main library, and the newest book of a shelf view. */
@@ -608,19 +613,40 @@
     box-shadow:inset 0 10px 18px rgba(0,0,0,.35),inset 0 -4px 10px rgba(0,0,0,.25)}
   #rows.view-spines.wood-oak{--shelf-plank:#8a5a2b;
     background:
+      radial-gradient(ellipse 46px 26px at 30% 35%,rgba(70,40,15,.16),transparent 70%) 0 0/210px 150px,
       repeating-linear-gradient(92deg,rgba(60,35,10,.10) 0 2px,
         rgba(255,255,255,.04) 2px 5px,rgba(60,35,10,0) 5px 12px),
       linear-gradient(180deg,#bd8a50,#a2703c 55%,#8a5a2b)}
-  #rows.view-spines.wood-pine{--shelf-plank:#b98b4a;
+  #rows.view-spines.wood-maple{--shelf-plank:#b98f55;
     background:
-      repeating-linear-gradient(92deg,rgba(120,80,30,.10) 0 2px,
-        rgba(255,255,255,.06) 2px 5px,rgba(120,80,30,0) 5px 13px),
-      linear-gradient(180deg,#e2bd80,#d2a968 55%,#b98b4a)}
-  #rows.view-spines.wood-mahogany{--shelf-plank:#42180e;
+      radial-gradient(ellipse 30px 18px at 28% 32%,rgba(120,70,20,.28) 0 55%,
+        rgba(120,70,20,.10) 62%,transparent 74%) 0 0/190px 140px,
+      radial-gradient(ellipse 22px 14px at 75% 70%,rgba(120,70,20,.24) 0 50%,
+        rgba(120,70,20,.08) 60%,transparent 72%) 30px 20px/190px 140px,
+      repeating-linear-gradient(93deg,rgba(140,95,40,.09) 0 2px,
+        rgba(255,255,255,.08) 2px 5px,rgba(140,95,40,0) 5px 14px),
+      linear-gradient(180deg,#f0d7a4,#e2c184 55%,#c9a063)}
+  #rows.view-spines.wood-birch{--shelf-plank:#c6ab7a;
     background:
-      repeating-linear-gradient(92deg,rgba(30,10,5,.16) 0 2px,
-        rgba(255,255,255,.045) 2px 5px,rgba(30,10,5,0) 5px 12px),
-      linear-gradient(180deg,#7b3621,#63281a 55%,#42180e)}
+      repeating-linear-gradient(91deg,rgba(120,100,60,.08) 0 1px,
+        rgba(255,255,255,.10) 1px 4px,rgba(120,100,60,0) 4px 10px),
+      radial-gradient(ellipse 40px 24px at 68% 40%,rgba(150,115,70,.14),transparent 70%) 0 0/230px 160px,
+      linear-gradient(180deg,#f3e6c8,#e8d4ad 55%,#cdb485)}
+  #rows.view-spines.wood-cedar{--shelf-plank:#8b4a2c;
+    background:
+      repeating-linear-gradient(92deg,rgba(90,35,15,.12) 0 2px,
+        rgba(255,255,255,.05) 2px 5px,rgba(90,35,15,0) 5px 13px),
+      radial-gradient(ellipse 34px 20px at 34% 60%,rgba(70,25,10,.22),transparent 70%) 0 0/200px 150px,
+      linear-gradient(180deg,#b8683e,#a1542f 55%,#8b4a2c)}
+  #rows.view-spines.wood-walnut{--shelf-plank:#3f2514;
+    background:
+      radial-gradient(ellipse 28px 16px at 26% 34%,rgba(20,8,3,.40) 0 55%,
+        rgba(20,8,3,.14) 64%,transparent 76%) 0 0/180px 130px,
+      radial-gradient(ellipse 20px 12px at 72% 68%,rgba(20,8,3,.36) 0 50%,
+        rgba(20,8,3,.10) 62%,transparent 74%) 40px 25px/180px 130px,
+      repeating-linear-gradient(93deg,rgba(25,10,5,.16) 0 2px,
+        rgba(255,255,255,.045) 2px 5px,rgba(25,10,5,0) 5px 12px),
+      linear-gradient(180deg,#7a4d2c,#5f3a20 55%,#3f2514)}
   #rows.view-spines[class*="wood-"] .spinecard,
   #rows.view-spines[class*="wood-"] .covercard{border-bottom-width:9px}
   #rows.view-spines[class*="wood-"] .spinecard::after,
@@ -1488,8 +1514,10 @@
           title="Wood for the shelf in Spines view" aria-label="Shelf wood">
     <option value="theme">Shelf: theme</option>
     <option value="oak">Shelf: oak</option>
-    <option value="pine">Shelf: pine</option>
-    <option value="mahogany">Shelf: mahogany</option>
+    <option value="maple">Shelf: maple (burl)</option>
+    <option value="birch">Shelf: birch</option>
+    <option value="cedar">Shelf: cedar</option>
+    <option value="walnut">Shelf: walnut (burl)</option>
   </select>
   <div class="spacer"></div>
 
@@ -1719,7 +1747,7 @@
     })(),
     shelfWood: (() => {
       const v = localStorage.getItem("crawlerShelfWood");
-      return v === "oak" || v === "pine" || v === "mahogany" ? v : "theme";
+      return ["oak", "maple", "birch", "cedar", "walnut"].includes(v) ? v : "theme";
     })(),
     selected: null, facets: null, expanded: new Set(), collapsed: new Set(),
     facetQuery: "", sources: { viewer: "", editor: "" },
@@ -2580,8 +2608,8 @@ const APP_THEMES = {
       try { localStorage.setItem("crawlerBooksView", s.booksView); } catch (e) {}
       syncBooksViewButtons();
     }
-    if (s.shelfWood === "theme" || s.shelfWood === "oak" || s.shelfWood === "pine" ||
-        s.shelfWood === "mahogany") {
+    if (s.shelfWood && (s.shelfWood === "theme" ||
+        ["oak", "maple", "birch", "cedar", "walnut"].includes(s.shelfWood))) {
       state.shelfWood = s.shelfWood;
       try { localStorage.setItem("crawlerShelfWood", s.shelfWood); } catch (e) {}
     }
@@ -2999,14 +3027,19 @@ const APP_THEMES = {
     const w = spineWidth(b);
     const ht = 152 + ((h >>> 17) % 62);
     const pct = b.progress > 0.002 ? Math.max(0, Math.min(100, Math.round(b.progress * 100))) : 0;
-    const title = esc(b.title || "Untitled");
+    const fullTitle = (b.title || "Untitled").trim();
+    // Like most printed spines: the book name only, not the subtitle after a
+    // colon. A short name takes the decorative Cinzel face.
+    const mainTitle = fullTitle.split(":")[0].trim() || fullTitle;
+    const title = esc(mainTitle);
+    const shortName = mainTitle.length <= 14;
     const authorFull = (b.authors || [])[0] || "";
-    // Like most printed spines: just the author's surname at the foot.
+    // Just the author's surname, right below the title, in a smaller face.
     const author = esc(authorFull.trim().split(/\s+/).slice(-1)[0] || "");
-    const label = title + (authorFull ? " — " + esc(authorFull) : "");
+    const label = esc(fullTitle) + (authorFull ? " — " + esc(authorFull) : "");
     return `<div class="spinecard${state.selected === b.key ? " sel" : ""}" data-key="${b.key}"
         data-fmts="${esc(b.formats.join("|"))}" title="${label}" aria-label="${label}">
-      <div class="spine" style="--sw:${w}px;--sh:${ht}px;--sb:hsl(${hue} ${sat}% ${lum}%)">
+      <div class="spine${shortName ? " shortname" : ""}" style="--sw:${w}px;--sh:${ht}px;--sb:hsl(${hue} ${sat}% ${lum}%)">
         <span class="spinetitle">${title}</span>
         ${author ? `<span class="spineauthor">${author}</span>` : ""}
         ${pct ? `<span class="spineprog" title="Calibre's reading position"><i style="width:${pct}%"></i></span>` : ""}
@@ -3043,7 +3076,8 @@ const APP_THEMES = {
     holder.classList.toggle("view-grid", view === "grid");
     holder.classList.toggle("view-mosaic", view === "mosaic");
     holder.classList.toggle("view-spines", view === "spines");
-    holder.classList.remove("wood-oak", "wood-pine", "wood-mahogany");
+    ["wood-oak", "wood-maple", "wood-birch", "wood-cedar", "wood-walnut"]
+      .forEach((c) => holder.classList.remove(c));
     if (view === "spines" && state.shelfWood !== "theme")
       holder.classList.add("wood-" + state.shelfWood);
     const woodSel = $("shelfWood");
@@ -4244,11 +4278,13 @@ const APP_THEMES = {
   const shelfWoodSel = $("shelfWood");
   if (shelfWoodSel) shelfWoodSel.addEventListener("change", () => {
     const v = shelfWoodSel.value;
-    state.shelfWood = (v === "oak" || v === "pine" || v === "mahogany") ? v : "theme";
+    state.shelfWood = ["oak", "maple", "birch", "cedar", "walnut"].includes(v)
+      ? v : "theme";
     try { localStorage.setItem("crawlerShelfWood", state.shelfWood); } catch (e) {}
     saveUiSoon();
     const h = $("rows");
-    h.classList.remove("wood-oak", "wood-pine", "wood-mahogany");
+    ["wood-oak", "wood-maple", "wood-birch", "wood-cedar", "wood-walnut"]
+      .forEach((c) => h.classList.remove(c));
     if (state.booksView === "spines" && state.shelfWood !== "theme")
       h.classList.add("wood-" + state.shelfWood);
   });

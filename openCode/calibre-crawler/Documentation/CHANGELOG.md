@@ -7,6 +7,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Cleaner spine type and burl wood shelves (Phase 254).** The text shadow
+  on spine text is gone. A spine now shows only the book name, not the
+  subtitle after a colon. The author surname sits right below the title in
+  a smaller 9.5 px Inter face. A short book name (14 letters or fewer) uses
+  the decorative Cinzel face. The Shelf menu now offers **oak**, **maple**,
+  **birch**, **cedar** and **walnut**; maple and walnut have burl patterns.
+
 - **Wood shelf and thinner spines (Phase 253).** In Spines view a new
   **Shelf** menu gives the shelf a wood look: **theme** (plain, the
   default), **oak**, **pine** or **mahogany**. The wood is drawn with

@@ -83,15 +83,17 @@ an **Update ready — Reload** prompt.
   book's own cover, the part that wraps around a real spine. If that edge is
   pale, dark or has almost no colour, it takes the whole cover colour
   instead, with one dark band near the head; the
-  text switches to dark or cream ink for clear contrast. The spine title
-  uses the condensed Roboto Condensed face and the author surname uses Inter,
-  both shipped with the app, with a soft shadow in the opposite tone to the
-  ink. The last added book in the main library stands face-out with its
-  cover, and so does the newest book in a shelf view (Continue reading,
+  text switches to dark or cream ink for clear contrast, with no text shadow.
+  The spine shows only the book name, not the subtitle after a colon, in the
+  condensed Roboto Condensed face; a short book name (14 letters or fewer)
+  takes the decorative Cinzel face. The author surname sits right below the
+  title in smaller Inter. All three faces ship with the app. The last added
+  book in the main library stands face-out with its cover, and so does the newest book in a shelf view (Continue reading,
   Favorites, To be read): the last opened book for Continue reading, the
   last added book for Favorites and To be read. Move the mouse over a spine
   to turn it and show its cover. In Spines view the **Shelf** menu can give the
-  shelf a wood look: **theme** (plain), **oak**, **pine** or **mahogany**. A
+  shelf a wood look: **theme** (plain), **oak**, **maple (burl)**, **birch**,
+  **cedar** or **walnut (burl)**. A
   spine is thick according to the book's page count, taken from its file size
   on a log scale, from 26 px to 52 px; it is never thinner than the title
   text needs. Covers,
