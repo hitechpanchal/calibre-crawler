@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Clear spine colour cache on load (Phase 268).** Cached spine colours
+  from older rules are dropped so the new colour rules apply to every book.
+
 - **Cover-derived head band (Phase 267).** The head band colour is now a
   darkened cover colour, not a hue-shifted accent.
 

@@ -2848,6 +2848,9 @@ const APP_THEMES = {
     [22, 52, 44], [270, 42, 42], [190, 50, 40], [8, 48, 42]
   ];
   const spineTints = new Map();
+  // Bump this when the spine colour rules change, so cached colours from
+  // older rules are dropped and every spine is re-tinted.
+  const SPINE_TINT_VER = "v350";
   function avgPixels(list) {
     let r = 0, g = 0, b = 0;
     for (const p of list) { r += p[0]; g += p[1]; b += p[2]; }
@@ -3044,6 +3047,17 @@ const APP_THEMES = {
   }
   // Colour each spine from its cover, after the cards are in the page.
   function tintSpines(holder, books) {
+    // Drop colours cached under an older colour rule so the new rules apply
+    // to every book.
+    try {
+      if (localStorage.getItem("crawlerSpineTintVer") !== SPINE_TINT_VER) {
+        spineTints.clear();
+        holder.querySelectorAll(".spine[data-tinted]").forEach((sp) => {
+          delete sp.dataset.tinted;
+        });
+        localStorage.setItem("crawlerSpineTintVer", SPINE_TINT_VER);
+      }
+    } catch (e) {}
     const byKey = new Map(books.map((b) => [b.key, b]));
     holder.querySelectorAll(".spinecard").forEach((card) => {
       const sp = card.querySelector(".spine");

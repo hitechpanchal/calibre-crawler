@@ -4022,3 +4022,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: the head band colour is now derived from the cover again (darkened cover colour), not a hue-shifted accent. `sw.js` cache v349 -> v350.
 - **Cache and backup.** `sw.js` `cc-shell-v349` -> `cc-shell-v350`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 268 - clear spine colour cache on load (2026-12-25)
+
+- **The change.** `index.html`: `tintSpines()` now clears `spineTints` and removes `data-tinted` when `crawlerSpineTintVer` does not match `SPINE_TINT_VER` (v350), so cached colours from older rules are dropped. `sw.js` cache v350 -> v351.
+- **Cache and backup.** `sw.js` `cc-shell-v350` -> `cc-shell-v351`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
