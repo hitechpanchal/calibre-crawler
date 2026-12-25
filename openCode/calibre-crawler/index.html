@@ -526,9 +526,7 @@
     transition:transform .16s ease}
   /* one dark band near the head, like a printed cover design */
   .spine::before{content:"";position:absolute;left:0;right:0;top:7px;
-    height:4px;z-index:1;pointer-events:none;
-    background:linear-gradient(90deg, var(--band,rgba(0,0,0,.3)),
-      color-mix(in srgb, var(--band,rgba(0,0,0,.3)) 55%, #fff))}
+    height:4px;z-index:1;pointer-events:none;background:var(--band,rgba(0,0,0,.3))}
   .spinecard:hover .spine{transform:translateY(-5px)}
   .spinecard.sel .spine{outline:2px solid var(--accent);outline-offset:2px}
   /* Title and author are two separate blocks: the title first, then the

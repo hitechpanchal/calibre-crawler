@@ -4010,3 +4010,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: the top head band is now a contrasting accent colour (hue shifted 54 deg) with a gradient fade, instead of a dark cut mark. Applied in `tintFor()`, `leftTint()` and `dominantTint()`. `sw.js` cache v347 -> v348.
 - **Cache and backup.** `sw.js` `cc-shell-v347` -> `cc-shell-v348`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 266 - solid head band (2026-12-25)
+
+- **The change.** `index.html`: the head band is now a solid accent colour (no gradient). `sw.js` cache v348 -> v349.
+- **Cache and backup.** `sw.js` `cc-shell-v348` -> `cc-shell-v349`.
+- **Checks.** `node --check sw.js`; `python tools/check_help.py`; `python tools/check_fonts.py` passed. Not viewed in a browser.

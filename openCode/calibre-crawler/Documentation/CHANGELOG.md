@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Solid head band (Phase 266).** The head band is now a solid accent colour
+  with no gradient.
+
 - **Colourful head band (Phase 265).** The top head band is now a contrasting
   accent colour with a gradient fade instead of a dark cut mark.
 
