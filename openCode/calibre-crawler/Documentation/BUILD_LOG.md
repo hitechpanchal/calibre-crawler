@@ -3804,3 +3804,17 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `reader.py`: removed the override mechanism for built-in presets (`_clean_custom_presets`, `reading_presets()`, `_preset_for()` back to their pre-Phase-230 form). Built-in presets can no longer be edited in place; only custom presets can be edited or deleted. Added a **Thought** category (labels Holistic, Practical, Critical, Analytical, Creative, Convergent) to the Fiction, Memoir and Self-Help presets. `js/reader-main.js`: preset editor no longer shows an Edit button on built-in presets (only Copy), no "edited built-in" label, and the delete confirm message is the simple one. Subtitle says built-in presets cannot be changed. `sw.js`: `cc-shell-v310` -> `cc-shell-v311`.
 - **Backups.** `backups/pre-remove-preset-edit-20261224/` (reader.py, reader-main.js).
 - **Checks.** `py_compile reader.py server.py`, `node --check sw.js`, `node --check js/reader-main.js`, and a temp Python check of `reading_presets()` (Thought present in Fiction, Memoir, Self-Help with six labels; no override entries).
+
+## Fix - Thought category not showing in presets (2026-12-24)
+
+- **The change.** `js/reader-main.js`: versioned the cached reading-presets localStorage key from `crawlerReadingPresets` to `crawlerReadingPresets-v2` and cleared the stale key on load, so the reader fetches the current preset list (with the Thought category) instead of using a stale cached copy. `sw.js`: `cc-shell-v311` -> `cc-shell-v312`.
+- **Checks.** `node --check js/reader-main.js`, `node --check sw.js` passed.
+
+## Phase 233 - Verify Phase 232, fix preset Help text, remove dead code (2026-12-25)
+
+- **Verified.** Live `GET /api/reader/presets` returned Thought (Holistic, Practical, Critical, Analytical, Creative, Convergent) in Fiction, Memoir and Self-Help; built-ins show no Edit button, only Copy; `crawlerReadingPresets-v2` cache key and stale-key cleanup are in place.
+- **Bug fixed.** `reader.html` Help overlay still told the reader to edit a built-in preset in place ("edited built-in"). It now says built-in presets cannot be changed and to use Copy.
+- **Dead code removed.** `js/reader-main.js`: unused `charIndexAtPoint`, `findFoldScroll`, `ttsInitials`. `reader.py`: unused `zettel_backlinks`. `server.py`: unused `LIB_SOURCES`. `reader.html`: unused `#toccount` span. `sw.js`: `cc-shell-v312` -> `cc-shell-v313`.
+- **Docs and repo.** Internal docs stay in `intDocs/` (now in `.gitignore`, root `done by Beam.md` merged there and removed from git). README, CONTRIBUTING and AGENTS point to the new internal doc paths. Moved internal docs are removed from git.
+- **Backups.** `backups/pre-verify-cleanup-20261225-093116/`.
+- **Checks.** `py_compile reader.py server.py`, `node --check sw.js`, `node --check js/reader-main.js`, `node tools/...` inline script check, `python tools/check_help.py`.

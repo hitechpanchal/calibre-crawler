@@ -21,3 +21,7 @@ run.log
 __pycache__/
 *.pyc
 status.json
+
+# Internal documents: stay on this computer, never commit.
+intDocs/
+done by Beam.md

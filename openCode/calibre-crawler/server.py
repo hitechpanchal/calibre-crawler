@@ -89,7 +89,6 @@ SKIP_DIRS = {
 
 # Where a library in the registry came from. Discovery tries them in this order,
 # so a library Calibre still lists is reported as Calibre's, not as a leftover.
-LIB_SOURCES = ("calibre", "config", "scan", "manual")
 # config.json may remember how a library was first found, but never "calibre":
 # that answer is only ever decided live, from Calibre's own settings.
 STORED_SOURCES = ("config", "scan", "manual")

@@ -33,14 +33,15 @@ For Read aloud on the server, run `install-tts.bat` (Windows) or
 | `notebook.html` | Standalone summary notebook view |
 | `sw.js` | Service worker and offline cache (`CACHE` name) |
 | `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js`, backups; `shoot_readme.cjs` refreshes the README screenshots in `Documentation/screenshots/git/` |
-| `Documentation/` | Overview, user guide, build log, checklist, backlog |
+| `Documentation/` | Public docs: overview, user guide, build log, changelog |
+| `intDocs/` | Internal notes (local only, never committed) |
 
 ## Before you change code
 
 1. **Back up the files you will edit** into a new folder:
    `backups/<short-name>-<YYYYMMDD-HHMMSS>/`. Keep the same relative paths
    inside it (for example `js/reader-main.js`).
-2. Read `Documentation/PENDING_FEATURES.md` to see what is planned and what
+2. Read `intDocs/PENDING_FEATURES.md` to see what is planned and what
    is off limits (some items need API keys or are on hold).
 3. Keep EPUB formatting unchanged and keep Moon+ format safe.
 
@@ -88,27 +89,30 @@ that only the new cache name remains in `caches.keys()`.
 
 Each change updates these files, in the same style as the entries above:
 
-- `Documentation/features.txt` — append each new feature request or feature
+- `intDocs/features.txt` — append each new feature request or feature
   at the end, so the feature list stays complete.
 - `Documentation/OVERVIEW.md` — describe what the app does now, then
   rebuild `OVERVIEW.html` with pandoc.
 - `Documentation/CHANGELOG.md` — add a dated entry for every new feature,
   with the phase number.
 - `Documentation/BUILD_LOG.md` — a new phase with what changed and why.
-- `Documentation/CHECKLIST.md` — a new batch table with what was asked and
+- `intDocs/CHECKLIST.md` — a new batch table with what was asked and
   where it lives.
-- `Documentation/PENDING_FEATURES.md` — mark a shipped item done with its
+- `intDocs/PENDING_FEATURES.md` — mark a shipped item done with its
   phase and notes; keep the cache note current.
-- `done by Beam.md` (project root) and `Documentation/done by Beam.md`.
+- `intDocs/done by Beam.md`.
 - For user-facing features, update `Documentation/USER_GUIDE.md` and rebuild
   `USER_GUIDE.html`.
+
+Internal docs (`intDocs/`) stay on this computer. Never commit or push them.
 
 ## Git workflow
 
 - Branch from `master` for a feature, or work on `master` for small fixes.
 - Commit only the files of your change inside `calibre-crawler/`. Do not
-  commit local state: `user/`, `reader-state.json`, `searches.json`,
-  `unread.json`, `shelves.json`, `backups/` and `__pycache__/` stay out.
+  commit local state or internal docs: `user/`, `intDocs/`, `reader-state.json`,
+  `searches.json`, `unread.json`, `shelves.json`, `backups/` and `__pycache__/`
+  stay out.
 - Write a short commit subject that says what changed, for example
   `Add footnote popup (item 55)`.
 - Do not push to `master` without the maintainer's OK. Open a pull request
@@ -116,6 +120,6 @@ Each change updates these files, in the same style as the entries above:
 
 ## Feature list
 
-The Readest feature list in `Documentation/PENDING_FEATURES.md` (items 50–72)
+The Readest feature list in `intDocs/PENDING_FEATURES.md` (items 50–72)
 is a good source of small, agreed changes. Items 22, 23 and 43 need an
 external API key; do not work on them unless the maintainer asks.

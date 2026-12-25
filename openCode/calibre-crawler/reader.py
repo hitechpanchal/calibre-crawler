@@ -1593,14 +1593,6 @@ def delete_zettel(zid: str) -> bool:
     return bool(_mutate_zettels(work))
 
 
-def zettel_backlinks(zid: str) -> list[str]:
-    out = []
-    for z in zettels():
-        if zid in (z.get("links") or []):
-            out.append(z["id"])
-    return out
-
-
 def export_zettels(fmt: str) -> tuple:
     fmt = (fmt or "md").lower()
     zs = zettels()

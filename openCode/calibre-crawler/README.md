@@ -213,7 +213,7 @@ settings and press **Rescan**.
 | `sw.js` | Service worker and offline cache (`CACHE` name) |
 | `vendor/` | Bundled libraries: PDF.js, quote-card maker, QR generator, fonts (about 6 MB) |
 | `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js`; `shoot_readme.cjs` refreshes the README screenshots |
-| `Documentation/` | Overview, user guide, build log, checklist, backlog, screenshots |
+| `Documentation/` | Overview, user guide, build log, changelog, screenshots |
 
 ## How it is built
 
@@ -240,15 +240,10 @@ better accessibility.
 
 1. Read [CONTRIBUTING.md](CONTRIBUTING.md) for setup, coding rules and the
    checks every change runs.
-2. Look at [Documentation/PENDING_FEATURES.md](Documentation/PENDING_FEATURES.md)
-   for agreed work, sorted by cost. Items 62–72 are good medium and large
-   projects: reading statistics upgrade, proofread replacement rules, FB2/TXT/CBZ
-   support, vertical CJK text, offline TTS audio and more.
-3. Keep changes focused. Back up the files you edit into `backups/`, bump
-   `CACHE` in `sw.js`, and update the docs: `BUILD_LOG.md`, `CHECKLIST.md`,
-   `PENDING_FEATURES.md`, `OVERVIEW.md` and `USER_GUIDE.md` (rebuild the HTML
-   with pandoc).
-4. Run the checks:
+2. Keep changes focused. Back up the files you edit into `backups/`, bump
+   `CACHE` in `sw.js`, and update the docs: `CHANGELOG.md`, `BUILD_LOG.md`,
+   `OVERVIEW.md` and `USER_GUIDE.md` (rebuild the HTML with pandoc).
+3. Run the checks:
 
    ```bash
    node --check js/reader-main.js
@@ -258,7 +253,7 @@ better accessibility.
    python tools/check_contrast.py
    ```
 
-5. Open a pull request that says what changed and what you tested. Do not
+4. Open a pull request that says what changed and what you tested. Do not
    commit local state (`user/`, `backups/`, `reader-state.json`,
    `unread.json`, `status.json`, `shelves.json`, `searches.json`).
 
@@ -289,7 +284,7 @@ checks, small missing-feature reports with a screenshot, and tests in
 - [Overview](Documentation/OVERVIEW.md) — what the app is and how it works
   ([HTML version](Documentation/OVERVIEW.html)).
 - [Contributing](CONTRIBUTING.md) — setup, project map, coding and doc rules.
-- [Pending features](Documentation/PENDING_FEATURES.md) — the backlog.
+- [Changelog](Documentation/CHANGELOG.md) — notable changes by date.
 - [Build log](Documentation/BUILD_LOG.md) — change history by phase.
 
 ## Credits and license

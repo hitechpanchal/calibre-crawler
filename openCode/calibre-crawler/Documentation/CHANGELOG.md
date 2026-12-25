@@ -37,6 +37,11 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
   and filter by label or unlabelled marks. Exports carry the category and
   label names.
 
+### Fixed
+
+- **Preset editor Help and dead code.** The reader Help overlay now says that built-in presets cannot be changed (it still described the removed in-place edit). Removed unused code: `charIndexAtPoint`, `findFoldScroll` and `ttsInitials` in `js/reader-main.js`, `zettel_backlinks` in `reader.py`, `LIB_SOURCES` in `server.py`, and the unused `#toccount` element in `reader.html`. Cache `cc-shell-v312` -> `cc-shell-v313`.
+- **Thought category not showing (cache).** The reader cached the reading-preset list in `localStorage` under `crawlerReadingPresets`; a stale copy without the new Thought category could keep showing. The key is now versioned (`crawlerReadingPresets-v2`) and the stale key is cleared on load, so the current preset list is fetched. Cache `cc-shell-v311` -> `cc-shell-v312`.
+
 ## 2026-12-23
 
 ### Added

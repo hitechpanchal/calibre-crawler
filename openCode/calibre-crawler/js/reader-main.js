@@ -34,15 +34,21 @@
   // is kept in localStorage so labels still resolve offline.
   let PRESETS = [];
   let PRESET_DEFAULT_ID = "standard";
-  const PRESETS_KEY = "crawlerReadingPresets";
+  const PRESETS_KEY = "crawlerReadingPresets-v2";
   function readCachedPresets() {
     try {
-      const raw = JSON.parse(localStorage.getItem(PRESETS_KEY) || "null");
+      let raw = JSON.parse(localStorage.getItem(PRESETS_KEY) || "null");
+      if (!(raw && Array.isArray(raw.presets) && raw.presets.length)) {
+        // First load after the key change: reuse the previous cache (if any)
+        // so labels still resolve offline; the online fetch overwrites it.
+        raw = JSON.parse(localStorage.getItem("crawlerReadingPresets") || "null");
+      }
       if (raw && Array.isArray(raw.presets) && raw.presets.length) {
         PRESETS = raw.presets;
         PRESET_DEFAULT_ID = raw.default || "standard";
       }
     } catch (e) {}
+    try { localStorage.removeItem("crawlerReadingPresets"); } catch (e) {}
     if (!PRESETS.length) PRESETS = [{ id: "standard", name: "Standard", categories: [] }];
   }
   async function loadPresets() {
@@ -3084,47 +3090,6 @@
     saveFolds(loadFolds().filter((f) => f.id !== id), null, [id]);
     renderProgressMarks();
     paintFold(); toast("Bookmark removed");
-  }
-
-    function findFoldScroll(f) {
-    // Only try to land on the saved word in paged (spread) mode; in scroll
-    // mode the chapter scrolls vertically and the horizontal math does not apply.
-    if (!spread) return null;
-    // A fold should land on its word, not just its page: try to find the
-    // saved preview phrase in the rendered chapter and scroll to it.
-    const preview = (f.preview || "").trim();
-    const word = preview.split(/\s+/).filter(Boolean)[0];
-    if (word) {
-      try {
-        const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT);
-        let node;
-        while ((node = walker.nextNode())) {
-          const idx = (node.nodeValue || "").indexOf(word);
-          if (idx >= 0) {
-            const range = document.createRange();
-            range.setStart(node, idx);
-            range.setEnd(node, Math.min((node.nodeValue || "").length,
-              idx + word.length));
-            const r = range.getBoundingClientRect();
-            const sr = scroller.getBoundingClientRect();
-            const target = scroller.scrollLeft + (r.left - sr.left);
-            const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
-            let snapped = Math.max(0, Math.min(max, target));
-            // Land on the page that holds the word, not between two pages.
-            if (spread) {
-              try {
-                const g = colGeom();
-                const span = Math.max(1, g.pitch * g.count);
-                snapped = Math.min(max, Math.max(0,
-                  Math.round((snapped - g.pad) / span) * span + g.pad));
-              } catch (e) {}
-            }
-            return snapped;
-          }
-        }
-      } catch (e) {}
-    }
-    return null;
   }
 
   // The page a fold's words sit on now, counted the same way the reader counts
@@ -10414,12 +10379,6 @@
     return best;
   }
 
-  function charIndexAtPoint(index, x, y) {
-    const at = caretAt(x, y);
-    if (!at) return -1;
-    return charIndexForNode(index, at.node, at.offset);
-  }
-
   function wordStartAt(index, pos) {
     const t = index.text;
     if (!t) return 0;
@@ -10614,12 +10573,6 @@
       return "Street" + (/^\s+[A-Z]/.test(after) ? "." : "");
     }
     return "Saint";
-  }
-
-  function ttsInitials(m, text) {
-    const base = m[1].replace(/\./g, "").replace(/\s+/g, " ");
-    const after = text.slice(m.index + m[0].length);
-    return /^\s*(?:$|[A-Z"\u201c\u2018(\[])/.test(after) ? base + "." : base;
   }
 
   function ttsDotted(m, text) {
