@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Title at top, author at bottom of spine (Phase 259).** The book name and the
+  author surname are now separate blocks at opposite ends of the spine:
+  title at the top, author at the bottom.
+
 - **Flat spine colour and separated title/author (Phase 258).** The gradient
   colour is removed from the spine; it now uses one flat colour. The book
   name and the author surname are separated by a clear gap and a dotted

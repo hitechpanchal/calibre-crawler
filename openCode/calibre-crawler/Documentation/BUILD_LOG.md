@@ -3968,3 +3968,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: the spine background gradient is removed; the spine now uses one flat colour (`background:var(--sb,#6b5140)`). Title and author are no longer one continuous line: the title keeps a 24 px gap plus a dotted divider before the author surname. `fitSpines()` measure uses a 35 px gap to match. `sw.js` cache v338 -> v339.
 - **Cache and backup.** `sw.js` `cc-shell-v338` -> `cc-shell-v339`; backup `backups/pre-spinegrad-.../`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The view was not opened in a browser.
+
+## Phase 259 - title at top, author at bottom of spine (2026-12-25)
+
+- **The change.** `index.html`: `.spinetext` is now an inline flex column; when an author is present it uses `justify-content:space-between`, so the book name sits at the top of the spine and the author surname at the bottom, clearly separate blocks. Books without an author keep the title centred. `fitSpines()` measure uses an 8 px gap. `sw.js` cache v339 -> v340.
+- **Cache and backup.** `sw.js` `cc-shell-v339` -> `cc-shell-v340`; backup `backups/pre-spineblocks-.../`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The view was not opened in a browser.

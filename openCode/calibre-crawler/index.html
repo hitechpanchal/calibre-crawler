@@ -536,12 +536,14 @@
   .spinetext{writing-mode:vertical-rl;white-space:nowrap;overflow:hidden;
     position:relative;z-index:2;color:var(--ink,#faf7f0);
     max-height:100%;max-width:100%;line-height:1.1;
-    font-size:var(--fs,14.5px)}
+    font-size:var(--fs,14.5px);
+    display:inline-flex;flex-direction:row;justify-content:center;
+    align-items:center;height:100%;gap:0}
+  .spinetext:has(.spineauthor){justify-content:space-between}
   .spinetitle,.spineauthor{display:inline-block;color:inherit;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   .spinetitle{font:400 var(--fs,14.5px)/1.1 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
-    letter-spacing:.015em;margin-inline-end:24px;padding-inline-end:10px;
-    border-inline-end:1px dotted currentColor}
+    letter-spacing:.015em}
   .spine.shortname .spinetext{--fs:15.5px}
   .spine.shortname .spinetitle{font:400 var(--fs,15.5px)/1.1 Cinzel,"Playfair Display","Roboto Condensed",serif;
     letter-spacing:.05em}
@@ -2986,7 +2988,7 @@ const APP_THEMES = {
         let w = m.measureText(t).width;
         if (a) {
           m.font = `400 ${(px * 0.66).toFixed(2)}px Inter, sans-serif`;
-          w += m.measureText(a).width + 35;
+          w += m.measureText(a).width + 8;
         }
         return w;
       };
