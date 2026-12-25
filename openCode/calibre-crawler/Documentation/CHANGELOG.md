@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Cover for shelf books (Phase 271).** In Spines view, a book that is also
+  in Continue reading, Favorites or To be read shows its cover instead of a
+  spine.
+
 - **Truncate long spine titles (Phase 270).** Very long titles are cut to
   26 characters at a word boundary with an ellipsis.
 

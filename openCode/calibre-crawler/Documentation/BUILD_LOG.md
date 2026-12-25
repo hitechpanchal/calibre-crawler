@@ -4034,3 +4034,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: very long spine titles are truncated to 26 characters at a word boundary with an ellipsis, so the text stays readable. `sw.js` cache v351 -> v352.
 - **Cache and backup.** `sw.js` `cc-shell-v351` -> `cc-shell-v352`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 271 - cover instead of spine for shelf books (2026-12-25)
+
+- **The change.** `index.html`: in Spines view, a book that is also in Continue reading, Favorites or To be read now shows its cover instead of a spine. Added `isShelfBook()` and reordered init so shelves load before the first render. `sw.js` cache v352 -> v353.
+- **Cache and backup.** `sw.js` `cc-shell-v352` -> `cc-shell-v353`; full snapshot backup `backups/full-snapshot-20261225-203155/`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.

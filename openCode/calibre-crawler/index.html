@@ -3156,6 +3156,13 @@ const APP_THEMES = {
       : v === "mosaic" ? "Cover mosaic" : "Spines on a shelf");
   }
 
+  function isShelfBook(key) {
+    if ((state.readingBooks || []).some((b) => b.key === key)) return true;
+    if ((state.shelves && state.shelves.favorite || []).some((b) => b.key === key)) return true;
+    if ((state.shelves && state.shelves.tbr || []).some((b) => b.key === key)) return true;
+    return false;
+  }
+
   function renderRows(books, reset) {
     const holder = $("rows");
     const view = (state.booksView === "grid" || state.booksView === "mosaic" ||
@@ -3195,7 +3202,9 @@ const APP_THEMES = {
       books.map((b) => {
         if (view === "list") return rowHTML(b);
         if (view === "spines") {
-          return faceKey && b.key === faceKey ? coverHTML(b) : spineHTML(b);
+          if (faceKey && b.key === faceKey) return coverHTML(b);
+          if (isShelfBook(b.key)) return coverHTML(b);
+          return spineHTML(b);
         }
         return coverHTML(b);
       }).join(""));
@@ -4323,10 +4332,10 @@ const APP_THEMES = {
     readURL();
     await loadUi(!location.search);
     loadSavedList();
-    runSearch(true);
     await loadShelves();
     await loadShelf();
     renderShelfCats();
+    runSearch(true);
     if (INITIAL_SHELF && ["favorite", "tbr", "reading"].includes(INITIAL_SHELF)) {
       await enterShelfView(INITIAL_SHELF);
     }
@@ -4583,6 +4592,7 @@ const APP_THEMES = {
         await post("/api/reading-now", { key: rkey, op: "remove" });
         await loadShelf();
         if (state.shelfView === "reading") await enterShelfView("reading");
+        if (state.booksView === "spines" && !state.shelfView) runSearch(true);
         if (state.selected === rkey) selectBook(rkey);
         toast("removed from continue reading");
       } catch (err) { toast(err.message, true); }
@@ -5181,6 +5191,7 @@ const APP_THEMES = {
       await post("/api/shelves", { key, shelf, on });
       await loadShelves();
       renderShelfCats();
+      if (state.booksView === "spines" && !state.shelfView) runSearch(true);
       if (state.selected === key) selectBook(key);
       toast(on ? "added to " + String(state.shelfLabels[shelf] || shelf).toLowerCase()
                : "removed from " + String(state.shelfLabels[shelf] || shelf).toLowerCase());
