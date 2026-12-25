@@ -97,8 +97,9 @@ goals here are:
   grid of covers with title, author and reading progress), **Mosaic** (a
   dense wall of covers only) and **Spines** (optional: books standing on a
   shelf, each spine shown as a two-colour gradient from its own cover, with
-  one dark band near the head, a title in Matangi and a surname in Atkinson
-  Hyperlegible that switch to dark or cream ink for clear contrast, a
+  one dark band near the head, a book title and author surname in bold
+  Atkinson Hyperlegible that switch to dark or cream ink, with a thin shadow
+  in the opposite tone, for clear contrast, a
   thickness that follows the book's page count from its file size, and
   progress at the foot. The last added book in the main library stands
   face-out with its cover, and so does the newest book in a shelf view: the

@@ -499,9 +499,9 @@
       0 6px 10px -5px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.25)}
 
   /* ---------- spines view: books standing on a shelf ---------- */
-  #rows.view-spines{display:flex;flex-wrap:wrap;gap:24px 0;align-items:flex-end;
-    padding:22px 12px 12px}
-  .spinecard{cursor:pointer;padding:0 3px 10px;min-width:0;position:relative;
+  #rows.view-spines{display:flex;flex-wrap:wrap;gap:22px 0;align-items:flex-end;
+    padding:22px 8px 12px}
+  .spinecard{cursor:pointer;padding:0 1px 10px;min-width:0;position:relative;
     border-bottom:7px solid var(--shelf-plank,var(--panel2))}
   .spinecard::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:7px;
     pointer-events:none;
@@ -511,7 +511,7 @@
      The corners are almost square. The title and author switch to dark or
      cream ink for clear contrast against the cover colour. */
   .spine{position:relative;width:var(--sw,32px);height:var(--sh,190px);
-    border-radius:2px 2px 1px 1px;padding:18px 5px 22px;overflow:hidden;
+    border-radius:2px 2px 1px 1px;padding:17px 4px 21px;overflow:hidden;
     color:var(--ink,#faf7f0);
     background:
       linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,0) 8%,
@@ -531,19 +531,20 @@
   .spinetitle,.spineauthor{writing-mode:vertical-rl;white-space:nowrap;
     overflow:hidden;text-overflow:ellipsis;position:relative;z-index:2;
     color:var(--ink,#faf7f0)}
-  /* Matangi (humanist Latin, 300) for the title; Atkinson Hyperlegible
-     regular for the small author. No blurry shadow. */
-  .spinetitle{font:300 13px/1.25 Matangi,"Atkinson Hyperlegible",Inter,"Segoe UI",Arial,sans-serif;
-    letter-spacing:.02em;max-height:100%;
+  /* Atkinson Hyperlegible bold for both title and author: its letter shapes
+     stay clear at the small spine sizes. A thin shadow in the opposite tone
+     to the ink keeps the text apart from the cover colour. */
+  .spinetitle{font:700 13.5px/1.22 "Atkinson Hyperlegible",Inter,"Segoe UI",Arial,sans-serif;
+    letter-spacing:.01em;max-height:100%;text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.6));
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-  .spineauthor{font:400 10px/1.2 "Atkinson Hyperlegible",Inter,"Segoe UI",Arial,sans-serif;
-    opacity:.9;align-self:flex-end;max-height:76%;letter-spacing:.07em;
-    text-transform:uppercase;-webkit-font-smoothing:antialiased;
-    text-rendering:optimizeLegibility}
+  .spineauthor{font:700 10.5px/1.15 "Atkinson Hyperlegible",Inter,"Segoe UI",Arial,sans-serif;
+    opacity:1;align-self:flex-end;max-height:76%;letter-spacing:.06em;
+    text-transform:uppercase;text-shadow:var(--ink-sh,0 1px 2px rgba(0,0,0,.6));
+    -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
   /* The newest book stands face-out with its cover to the front: the last
      added book in the main library, and the newest book of a shelf view. */
   #rows.view-spines .covercard{position:relative;flex:0 0 132px;width:132px;
-    padding:0 3px 10px;border:0;border-radius:0;background:transparent;
+    padding:0 2px 10px;border:0;border-radius:0;background:transparent;
     border-bottom:7px solid var(--shelf-plank,var(--panel2))}
   #rows.view-spines .covercard::after{content:"";position:absolute;left:0;right:0;
     bottom:-7px;height:7px;pointer-events:none;
@@ -2829,9 +2830,12 @@ const APP_THEMES = {
     const bot = vivid(cd, 0.66, 0.36, 0.46);
     const band = vivid([Math.round(all[0] * 0.62), Math.round(all[1] * 0.62),
       Math.round(all[2] * 0.62)], 0.7, 0.26, 0.34);
+    const darkInk = top.l > 0.52;
     return {
       css: bot.css, css2: top.css,
-      ink: top.l > 0.52 ? "#161412" : "#faf7f0",
+      ink: darkInk ? "#161412" : "#faf7f0",
+      inkSh: darkInk ? "0 1px 0 rgba(255,255,255,.55)"
+        : "0 1px 2px rgba(0,0,0,.65)",
       band: band.css
     };
   }
@@ -2883,6 +2887,7 @@ const APP_THEMES = {
         sp.style.setProperty("--sb", t.css);
         sp.style.setProperty("--sb2", t.css2);
         sp.style.setProperty("--ink", t.ink);
+        sp.style.setProperty("--ink-sh", t.inkSh);
         sp.style.setProperty("--band", t.band);
         sp.dataset.tinted = "1";
       };

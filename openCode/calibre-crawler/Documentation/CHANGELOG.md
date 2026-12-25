@@ -7,6 +7,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Tighter shelf and clearer spine text (Phase 250).** Spines now stand
+  2 px apart instead of 6 px, so the shelf looks full. The spine title and
+  the author surname now use the bold Atkinson Hyperlegible face, at 13.5 px
+  and 10.5 px. The author is no longer faded. A thin shadow in the opposite
+  tone to the ink keeps the text clear on light and dark covers.
+
 - **Vivid spine colours (Phase 249).** Spines in Spines view now take a
   strong colour from the book's cover, not a pale one. Each spine keeps the
   cover's hue, but the colour has more saturation and stays in a clear light
