@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Title and author on separate lines, group rotated (Phase 262).** The book name
+  and the author surname are now two separate lines, centred, and the whole
+  group is rotated 90 deg clockwise and centred on the spine.
+
 - **Visible gap between title and author on spine (Phase 261).** The book name
   and the author surname now sit at opposite ends of the spine with a clear
   40 px gap between them.

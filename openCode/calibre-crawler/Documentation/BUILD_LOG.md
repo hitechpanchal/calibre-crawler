@@ -3986,3 +3986,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: title and author are absolutely positioned at the top and bottom of the spine text area, and `fitSpines()` now keeps a 40 px gap between them, so the separation is visible. `sw.js` cache v343 -> v344.
 - **Cache and backup.** `sw.js` `cc-shell-v343` -> `cc-shell-v344`; backup `backups/pre-spineabs2-.../`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. The view was not opened in a browser.
+
+## Phase 262 - title and author as separate lines, group rotated (2026-12-25)
+
+- **The change.** `index.html`: spine text is no longer one vertical flow. The title and the author surname are now two separate horizontal lines, centred, then the whole group is rotated 90 deg clockwise and centred on the spine. `fitSpines()` now fits the longest line to the spine height and the two stacked lines to the spine width. `sw.js` cache v344 -> v345.
+- **Cache and backup.** `sw.js` `cc-shell-v344` -> `cc-shell-v345`; backup `backups/pre-spinerot-.../`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Verified the layout in a browser test page.

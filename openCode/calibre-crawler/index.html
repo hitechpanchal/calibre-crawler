@@ -533,19 +533,20 @@
      author surname below it with a clear gap. The face size (--fs) is set by
      fitSpines() so both blocks fit the spine height without an ellipsis.
      No text shadow: the spine and ink colours already contrast. */
-  .spinetext{writing-mode:vertical-rl;white-space:nowrap;overflow:hidden;
-    position:absolute;z-index:2;color:var(--ink,#faf7f0);
-    top:16px;bottom:20px;left:4px;right:4px;
-    max-width:100%;line-height:1.1;
+  /* Title and author are two separate horizontal lines, centred, then the
+     whole group is rotated 90 deg clockwise so it reads down the spine. */
+  .spinetext{position:absolute;z-index:2;color:var(--ink,#faf7f0);
+    top:50%;left:50%;
+    transform:translate(-50%,-50%) rotate(90deg);
+    transform-origin:center center;
+    white-space:nowrap;text-align:center;line-height:1.15;
     font-size:var(--fs,14.5px)}
-  .spinetitle,.spineauthor{display:inline-block;color:inherit;
+  .spinetitle,.spineauthor{display:block;color:inherit;
     -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
-  .spinetitle{position:absolute;top:0;left:0;
-    font:400 var(--fs,14.5px)/1.1 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
+  .spinetitle{font:400 var(--fs,14.5px)/1.1 "Roboto Condensed",Roboto,Inter,"Segoe UI",Arial,sans-serif;
     letter-spacing:.015em}
-  .spineauthor{position:absolute;bottom:0;left:0;
-    font:400 calc(var(--fs,14.5px) * 0.66)/1.1 Inter,"Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;
-    opacity:.92;letter-spacing:.07em;text-transform:uppercase}
+  .spineauthor{font:400 calc(var(--fs,14.5px) * 0.66)/1.1 Inter,"Atkinson Hyperlegible","Segoe UI",Arial,sans-serif;
+    opacity:.92;letter-spacing:.07em;text-transform:uppercase;margin-top:6px}
   .spine.shortname .spinetext{--fs:15.5px}
   .spine.shortname .spinetitle{font:400 var(--fs,15.5px)/1.1 Cinzel,"Playfair Display","Roboto Condensed",serif;
     letter-spacing:.05em}
@@ -2968,8 +2969,9 @@ const APP_THEMES = {
       img.src = src;
     });
   }
-  // Shrink the spine text so the title and the author surname fit the spine
-  // height on one line. No ellipsis: the face size follows the text length.
+  // Shrink the spine text so the longest line fits the spine height and the
+  // two stacked lines fit the spine width. No ellipsis: the face size follows
+  // the text length.
   function fitSpines(holder) {
     let m = null;
     holder.querySelectorAll(".spine").forEach((sp) => {
@@ -2980,21 +2982,36 @@ const APP_THEMES = {
       const author = sp.querySelector(".spineauthor");
       const shorty = sp.classList.contains("shortname");
       const base = shorty ? 15.5 : 14.5;
-      const avail = Math.max(40, sp.clientHeight - 36);
+      const availH = Math.max(40, sp.clientHeight - 36);
+      const availW = Math.max(14, sp.clientWidth - 8);
       const t = title.textContent || "";
       const a = author ? author.textContent || "" : "";
-      const widthAt = (px) => {
+      const sizeAt = (px) => {
         m.font = `400 ${px}px ${shorty ? "Cinzel" : "'Roboto Condensed'"}, sans-serif`;
-        let w = m.measureText(t).width;
+        const tw = m.measureText(t).width;
+        let aw = 0;
         if (a) {
           m.font = `400 ${(px * 0.66).toFixed(2)}px Inter, sans-serif`;
-          w += m.measureText(a).width + 40;
+          aw = m.measureText(a).width;
         }
-        return w;
+        const longest = Math.max(tw, aw);
+        const twoLineH = px + (a ? px * 0.66 + 6 : 0);
+        return { longest, twoLineH };
       };
       let fs = base;
-      const w = widthAt(base);
-      if (w > avail) fs = Math.max(7.5, Math.floor(base * avail / w * 10) / 10);
+      const r = sizeAt(base);
+      if (r.longest > availH || r.twoLineH > availW) {
+        // shrink until both constraints hold
+        let lo = 7.5, hi = base;
+        for (let i = 0; i < 20; i++) {
+          const mid = (lo + hi) / 2;
+          const rr = sizeAt(mid);
+          if (rr.longest <= availH && rr.twoLineH <= availW) lo = mid;
+          else hi = mid;
+        }
+        fs = Math.floor(lo * 10) / 10;
+        if (fs < 7.5) fs = 7.5;
+      }
       if (Math.abs(fs - base) > 0.05) box.style.setProperty("--fs", fs + "px");
     });
   }
