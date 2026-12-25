@@ -4082,3 +4082,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: added genre-based spine font pairing driven by book tags (thriller/sci-fi -> Oswald + Montserrat; non-fiction/business -> Barlow Condensed + Open Sans; literary/history -> EB Garamond + Source Sans 3; fantasy/romance -> Cinzel + Lato; default -> Roboto Condensed + Inter, Cinzel for short names). Added `@font-face` for Oswald, Montserrat, EB Garamond, Cormorant Garamond, Libre Baskerville, Bebas Neue, Barlow Condensed, Open Sans, Source Sans 3, Lato. Downloaded five missing font files to `vendor/reader-fonts/`. `sw.js` cache v359 -> v360.
 - **Cache and backup.** `sw.js` `cc-shell-v359` -> `cc-shell-v360`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_fonts.py` and `python tools/check_help.py` passed. Not viewed in a browser.
+
+## Phase 280 - review spine fonts, fix sizing, update FONTS.md (2026-12-25)
+
+- **The change.** `index.html`: `fitSpines()` now measures text with the font actually applied to each spine (genre-based), instead of always Roboto Condensed/Cinzel/Inter. Broadened genre tag keywords. `Documentation/FONTS.md`: lists the new spine faces and their files. `sw.js` cache v360 -> v361.
+- **Cache and backup.** `sw.js` `cc-shell-v360` -> `cc-shell-v361`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_fonts.py` and `python tools/check_help.py` passed. Not viewed in a browser.

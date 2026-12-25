@@ -7,6 +7,10 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Review spine fonts (Phase 280).** `fitSpines()` now measures with the
+  font actually applied; broadened genre tag keywords; `FONTS.md` lists
+  the new faces.
+
 - **Genre spine fonts (Phase 279).** Spine title and author fonts now
   follow the book's tags (thriller/sci-fi, non-fiction/business,
   literary/history, fantasy/romance), with Roboto Condensed + Inter as

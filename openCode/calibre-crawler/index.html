@@ -3047,12 +3047,17 @@ const APP_THEMES = {
       const availW = Math.max(14, sp.clientWidth - 8);
       const t = title.textContent || "";
       const a = author ? author.textContent || "" : "";
+      // Use the font actually applied to the title/author (genre-based),
+      // not a fixed face, so the size estimate matches the rendered text.
+      const titleFontFamily = (title.style.fontFamily || "").trim() ||
+        (shorty ? "Cinzel" : "'Roboto Condensed'");
+      const authorFontFamily = (author && author.style.fontFamily || "").trim() || "Inter";
       const sizeAt = (px) => {
-        m.font = `400 ${px}px ${shorty ? "Cinzel" : "'Roboto Condensed'"}, sans-serif`;
+        m.font = `400 ${px}px ${titleFontFamily}`;
         const tw = m.measureText(t).width;
         let aw = 0;
         if (a) {
-          m.font = `400 ${(px * 0.66).toFixed(2)}px Inter, sans-serif`;
+          m.font = `400 ${(px * 0.66).toFixed(2)}px ${authorFontFamily}`;
           aw = m.measureText(a).width;
         }
         const longest = Math.max(tw, aw);
@@ -3154,16 +3159,16 @@ const APP_THEMES = {
     // Pick a spine font pair from the book's tags (genre-based).
     const tagText = (b.tags || []).map((x) => String(x).toLowerCase()).join(" ");
     let titleFont = null, authorFont = null;
-    if (/fantasy|romance|myth|horror/.test(tagText)) {
+    if (/fantasy|romance|myth|horror|paranormal|supernatural/.test(tagText)) {
       titleFont = "\"Cinzel\", \"Playfair Display\", serif";
       authorFont = "\"Lato\", Inter, sans-serif";
-    } else if (/thriller|action|sci.?fi|science fiction|crime|mystery/.test(tagText)) {
+    } else if (/thriller|action|sci.?fi|science fiction|crime|mystery|suspense|detective/.test(tagText)) {
       titleFont = "\"Oswald\", \"Roboto Condensed\", sans-serif";
       authorFont = "\"Montserrat\", \"Open Sans\", sans-serif";
-    } else if (/literary|classic/.test(tagText) || /\bhistory\b/.test(tagText)) {
+    } else if (/literary|classic|\bhistory\b|historical|biograph|memoir/.test(tagText)) {
       titleFont = "\"EB Garamond\", Georgia, serif";
       authorFont = "\"Source Sans 3\", \"Open Sans\", sans-serif";
-    } else if (/non.?fiction|business|self.?help|biograph/.test(tagText)) {
+    } else if (/non.?fiction|nonfiction|business|self.?help|science|philosophy|religion/.test(tagText)) {
       titleFont = "\"Barlow Condensed\", \"Roboto Condensed\", sans-serif";
       authorFont = "\"Open Sans\", Inter, sans-serif";
     }
