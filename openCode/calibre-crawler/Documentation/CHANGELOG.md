@@ -7,6 +7,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Subtle seamless wood, separate spine text, no shelf gap (Phase 256).**
+  The wood texture is now one subtle, seamless grain tile with no burls,
+  and the shelf plank is darker than the back panel. The title and the
+  author surname on a spine are now separate blocks with a clear gap, so
+  they no longer read as one line. The book now sits on the shelf with no
+  gap between them.
+
 - **Subtle spine colours, fitted spine text, realistic wood (Phase 255).**
   The spine gradient is now subtle: the two colours sit close together and
   the saturation is lower. The title and the author surname now run on one
