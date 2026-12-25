@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Waterfall view (Phase 275).** Added a Waterfall view that places each
+  cover in the shortest column, with resize handling.
+
 - **Truncate spine titles at 42 chars (Phase 274).** Spine title truncation
   limit raised from 26 to 42 characters.
 

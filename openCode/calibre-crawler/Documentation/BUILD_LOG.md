@@ -4052,3 +4052,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: spine title truncation limit raised from 26 to 42 characters. `sw.js` cache v354 -> v355.
 - **Cache and backup.** `sw.js` `cc-shell-v354` -> `cc-shell-v355`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 275 - Waterfall view (2026-12-25)
+
+- **The change.** `index.html`: added a Waterfall view using JavaScript that places each cover in the shortest column, with resize and image-load re-layout. `sw.js` cache v355 -> v356.
+- **Cache and backup.** `sw.js` `cc-shell-v355` -> `cc-shell-v356`; full snapshot backup `backups/full-snapshot-20261225-205148/`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Layout verified in a browser test page.

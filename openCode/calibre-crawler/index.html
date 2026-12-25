@@ -449,6 +449,9 @@
   #rows.view-grid,#rows.view-mosaic{display:grid;gap:14px;align-items:start}
   #rows.view-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
   #rows.view-mosaic{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:11px}
+  /* Waterfall: JS places each cover in the shortest column. */
+  #rows.view-waterfall{display:flex;gap:11px;align-items:flex-start}
+  #rows.view-waterfall .wf-col{flex:1;display:flex;flex-direction:column;gap:11px;min-width:0}
   .covercard{cursor:pointer;border:1px solid transparent;border-radius:9px;padding:7px 7px 7px 11px;
     min-width:0;color:var(--list-text,var(--text))}
   .covercard:hover{background:var(--hover)}
@@ -1495,6 +1498,8 @@
             title="Book covers in a grid with title and author">▦ Covers</button>
     <button class="pill-toggle" type="button" data-booksview="mosaic" aria-pressed="false"
             title="A dense wall of book covers">◧ Mosaic</button>
+    <button class="pill-toggle" type="button" data-booksview="waterfall" aria-pressed="false"
+            title="Covers packed into balanced columns">▦ Waterfall</button>
     <button class="pill-toggle" type="button" data-booksview="spines" aria-pressed="false"
             title="Books as spines standing on a shelf">▥ Spines</button>
   </div>
@@ -1731,7 +1736,7 @@
     shelfView: null,
     booksView: (() => {
       const v = localStorage.getItem("crawlerBooksView");
-      return v === "grid" || v === "mosaic" || v === "spines" ? v : "list";
+      return v === "grid" || v === "mosaic" || v === "waterfall" || v === "spines" ? v : "list";
     })(),
     shelfWood: (() => {
       const v = localStorage.getItem("crawlerShelfWood");
@@ -2591,7 +2596,7 @@ const APP_THEMES = {
       renderStrips();
     }
     if (s.booksView === "list" || s.booksView === "grid" || s.booksView === "mosaic" ||
-        s.booksView === "spines") {
+        s.booksView === "waterfall" || s.booksView === "spines") {
       state.booksView = s.booksView;
       try { localStorage.setItem("crawlerBooksView", s.booksView); } catch (e) {}
       syncBooksViewButtons();
@@ -3144,7 +3149,7 @@ const APP_THEMES = {
   }
 
   function setBooksView(view) {
-    const v = view === "grid" || view === "mosaic" || view === "spines" ? view : "list";
+    const v = view === "grid" || view === "mosaic" || view === "waterfall" || view === "spines" ? view : "list";
     if (state.booksView === v) return;
     state.booksView = v;
     try { localStorage.setItem("crawlerBooksView", v); } catch (e) {}
@@ -3153,7 +3158,7 @@ const APP_THEMES = {
     if (state.shelfView) enterShelfView(state.shelfView);
     else runSearch(true);
     toast(v === "list" ? "Books as a list" : v === "grid" ? "Cover grid"
-      : v === "mosaic" ? "Cover mosaic" : "Spines on a shelf");
+      : v === "mosaic" ? "Cover mosaic" : v === "waterfall" ? "Waterfall layout" : "Spines on a shelf");
   }
 
   function isShelfBook(key) {
@@ -3169,6 +3174,7 @@ const APP_THEMES = {
       state.booksView === "spines") ? state.booksView : "list";
     holder.classList.toggle("view-grid", view === "grid");
     holder.classList.toggle("view-mosaic", view === "mosaic");
+    holder.classList.toggle("view-waterfall", view === "waterfall");
     holder.classList.toggle("view-spines", view === "spines");
     ["wood-oak", "wood-maple", "wood-birch", "wood-cedar", "wood-walnut"]
       .forEach((c) => holder.classList.remove(c));
@@ -3211,9 +3217,65 @@ const APP_THEMES = {
         return coverHTML(b);
       }).join(""));
     if (view === "spines") { fitSpines(holder); tintSpines(holder, books); }
+    if (view === "waterfall") { requestAnimationFrame(() => layoutWaterfall(holder)); }
     refreshShelfButtons();
     syncDetail();
   }
+
+  // ---------------- waterfall layout ----------------
+  let wfTimer = null;
+  function layoutWaterfall(holder) {
+    if (state.booksView !== "waterfall") return;
+    const cards = Array.from(holder.querySelectorAll(":scope > .covercard"));
+    if (!cards.length) return;
+    // remove old columns (keep cards)
+    const oldCols = holder.querySelectorAll(":scope > .wf-col");
+    // collect cards from columns if present
+    let allCards = cards;
+    if (oldCols.length) {
+      allCards = [];
+      oldCols.forEach((c) => {
+        Array.from(c.querySelectorAll(":scope > .covercard")).forEach((cd) => allCards.push(cd));
+      });
+      oldCols.forEach((c) => c.remove());
+    }
+    const colCount = Math.max(1, Math.floor(holder.clientWidth / 170));
+    const cols = [];
+    for (let i = 0; i < colCount; i++) {
+      const c = document.createElement("div");
+      c.className = "wf-col";
+      holder.appendChild(c);
+      cols.push(c);
+    }
+    const heights = new Array(colCount).fill(0);
+    for (const card of allCards) {
+      let idx = 0;
+      for (let i = 1; i < colCount; i++) {
+        if (heights[i] < heights[idx]) idx = i;
+      }
+      cols[idx].appendChild(card);
+      heights[idx] += card.offsetHeight || 200;
+      // re-measure after images load
+      const imgs = card.querySelectorAll("img");
+      imgs.forEach((img) => {
+        if (!img.complete) {
+          img.addEventListener("load", () => {
+            clearTimeout(wfTimer);
+            wfTimer = setTimeout(() => layoutWaterfall(holder), 80);
+          }, { once: true });
+        }
+      });
+    }
+  }
+  // re-layout on resize
+  let wfResizeTimer = null;
+  window.addEventListener("resize", () => {
+    if (state.booksView !== "waterfall") return;
+    const holder = $("rows");
+    if (!holder) return;
+    clearTimeout(wfResizeTimer);
+    wfResizeTimer = setTimeout(() => layoutWaterfall(holder), 120);
+  });
 
   // ---------------- facets ----------------
   function sortFacetItems(a, b) {
