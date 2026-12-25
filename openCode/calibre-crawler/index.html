@@ -2895,9 +2895,9 @@ const APP_THEMES = {
     const bot = vivid(cd, 0.54, 0.39, 0.45);
     const band = vivid([Math.round(all[0] * 0.68), Math.round(all[1] * 0.68),
       Math.round(all[2] * 0.68)], 0.58, 0.29, 0.35);
-    // Dark ink on every colour that is not truly dark: the lighter stop of
-    // the gradient decides, so cream ink never lands on a light spine.
-    const darkInk = top.l >= 0.42;
+    // Dark ink on a light spine, cream ink on a dark spine. The average of
+    // the two stops decides, so a dark spine never gets black text.
+    const darkInk = (bot.l + top.l) / 2 >= 0.45;
     return {
       css: bot.css, css2: top.css,
       ink: darkInk ? "#161412" : "#faf7f0",
@@ -2922,7 +2922,7 @@ const APP_THEMES = {
       0.54, 0.46, 0.52);
     const bot = vivid(base.map((v) => Math.round(v * 0.92)), 0.54, 0.39, 0.45);
     const band = vivid(base.map((v) => Math.round(v * 0.7)), 0.58, 0.29, 0.35);
-    const darkInk = top.l >= 0.42;
+    const darkInk = (bot.l + top.l) / 2 >= 0.45;
     return {
       css: bot.css, css2: top.css,
       ink: darkInk ? "#161412" : "#faf7f0",

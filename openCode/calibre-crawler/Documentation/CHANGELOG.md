@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Fix spine text colour (Phase 263).** Dark spines now get cream text instead
+  of black, so the title and author stay readable.
+
 - **Title and author on separate lines, group rotated (Phase 262).** The book name
   and the author surname are now two separate lines, centred, and the whole
   group is rotated 90 deg clockwise and centred on the spine.

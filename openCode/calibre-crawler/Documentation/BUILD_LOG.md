@@ -3992,3 +3992,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: spine text is no longer one vertical flow. The title and the author surname are now two separate horizontal lines, centred, then the whole group is rotated 90 deg clockwise and centred on the spine. `fitSpines()` now fits the longest line to the spine height and the two stacked lines to the spine width. `sw.js` cache v344 -> v345.
 - **Cache and backup.** `sw.js` `cc-shell-v344` -> `cc-shell-v345`; backup `backups/pre-spinerot-.../`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Verified the layout in a browser test page.
+
+## Phase 263 - fix spine text colour (2026-12-25)
+
+- **The change.** `index.html`: `tintFor()` and `leftTint()` now choose dark or cream ink from the average of the two colour stops, so a dark spine gets cream text instead of black. `sw.js` cache v345 -> v346.
+- **Cache and backup.** `sw.js` `cc-shell-v345` -> `cc-shell-v346`; backup `backups/pre-inkfix-.../`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
