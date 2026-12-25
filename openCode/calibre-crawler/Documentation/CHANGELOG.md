@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Dominant cover colour for spine (Phase 264).** The spine background now
+  uses the dominant cover colour, so a white cover gives a white spine.
+
 - **Fix spine text colour (Phase 263).** Dark spines now get cream text instead
   of black, so the title and author stay readable.
 

@@ -2931,6 +2931,32 @@ const APP_THEMES = {
       band: band.css
     };
   }
+  // Use the dominant cover colour for the spine, keeping the original
+  // lightness so a white cover stays white and a dark cover stays dark.
+  function dominantTint(base) {
+    if (!base || !base.length) return null;
+    const [r, g, b] = base;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    const sat = mx ? (mx - mn) / mx : 0;
+    const [h, s, l] = rgbToHsl(base);
+    const s2 = Math.max(s, sat < 0.08 ? 0 : 0.18);
+    let botL = Math.max(0.12, l * 0.88);
+    let topL = Math.min(0.92, l * 1.06 + 0.02);
+    if (topL - botL < 0.06) topL = Math.min(0.92, botL + 0.06);
+    const bot = hslCss(h, s2, botL);
+    const top = hslCss(h, s2, topL);
+    const bandL = Math.max(0.1, l * 0.6);
+    const band = hslCss(h, Math.max(s2, 0.3), bandL);
+    const avgL = (botL + topL) / 2;
+    const darkInk = avgL >= 0.5;
+    return {
+      css: bot, css2: top,
+      ink: darkInk ? "#161412" : "#faf7f0",
+      inkSh: darkInk ? "0 1px 0 rgba(255,255,255,.45)"
+        : "0 1px 2px rgba(0,0,0,.5)",
+      band: band
+    };
+  }
   // Read the cover on a small canvas and keep its coloured pixels (else all
   // pixels). Same-origin covers only, so the canvas stays readable.
   function coverTint(src) {
@@ -2943,17 +2969,18 @@ const APP_THEMES = {
           const x = c.getContext("2d");
           x.drawImage(img, 0, 0, 40, 40);
           const d = x.getImageData(0, 0, 40, 40).data;
-          const all = [], strong = [], strip = [];
+          const all = [], strong = [];
           for (let i = 0; i < d.length; i += 4) {
             const p = [d[i], d[i + 1], d[i + 2]];
             all.push(p);
-            const col = (i / 4) % 40;
-            if (col >= 2 && col <= 5) strip.push(p);
             const mx = Math.max(p[0], p[1], p[2]), mn = Math.min(p[0], p[1], p[2]);
             if (mx - mn > 40 && mx > 40) strong.push(p);
           }
-          const left = leftTint(strip);
-          if (left) { resolve(left); return; }
+          // Use the dominant cover colour for the spine background, so a
+          // white cover gives a white spine instead of the left-edge colour.
+          const dominant = avgPixels(strong.length > all.length * 0.08 ? strong : all);
+          const dom = dominantTint(dominant);
+          if (dom) { resolve(dom); return; }
           const px = strong.length > all.length * 0.08 ? strong : all;
           const byLum = px.slice().sort((p, q) =>
             (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) -

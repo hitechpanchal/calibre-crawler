@@ -3998,3 +3998,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: `tintFor()` and `leftTint()` now choose dark or cream ink from the average of the two colour stops, so a dark spine gets cream text instead of black. `sw.js` cache v345 -> v346.
 - **Cache and backup.** `sw.js` `cc-shell-v345` -> `cc-shell-v346`; backup `backups/pre-inkfix-.../`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 264 - dominant cover colour for spine (2026-12-25)
+
+- **The change.** `index.html`: the spine background now uses the dominant cover colour instead of the left 5-15% strip, so a white cover gives a white spine. Added `dominantTint()`; `coverTint()` calls it first. `sw.js` cache v346 -> v347.
+- **Cache and backup.** `sw.js` `cc-shell-v346` -> `cc-shell-v347`; full snapshot backup `backups/full-snapshot-20261225-201440/`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
