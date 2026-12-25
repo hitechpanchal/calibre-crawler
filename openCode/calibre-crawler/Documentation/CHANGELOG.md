@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Fix Waterfall view flag (Phase 277).** Waterfall no longer falls back
+  to the list view.
+
 - **Fix Waterfall column count (Phase 276).** Waterfall now uses at least
   2 columns so it no longer looks like a list.
 

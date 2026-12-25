@@ -3171,7 +3171,7 @@ const APP_THEMES = {
   function renderRows(books, reset) {
     const holder = $("rows");
     const view = (state.booksView === "grid" || state.booksView === "mosaic" ||
-      state.booksView === "spines") ? state.booksView : "list";
+      state.booksView === "waterfall" || state.booksView === "spines") ? state.booksView : "list";
     holder.classList.toggle("view-grid", view === "grid");
     holder.classList.toggle("view-mosaic", view === "mosaic");
     holder.classList.toggle("view-waterfall", view === "waterfall");

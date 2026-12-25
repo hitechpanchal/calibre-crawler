@@ -4064,3 +4064,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: Waterfall now uses at least 2 columns (min 150 px) and re-layouts after 120 ms, so it no longer collapses to a single column. `sw.js` cache v356 -> v357.
 - **Cache and backup.** `sw.js` `cc-shell-v356` -> `cc-shell-v357`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
+
+## Phase 277 - fix Waterfall view flag (2026-12-25)
+
+- **The change.** `index.html`: added "waterfall" to the view computation in `renderRows()`, so the Waterfall view no longer falls back to the list view. `sw.js` cache v357 -> v358.
+- **Cache and backup.** `sw.js` `cc-shell-v357` -> `cc-shell-v358`.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_help.py` and `python tools/check_fonts.py` passed. Not viewed in a browser.
