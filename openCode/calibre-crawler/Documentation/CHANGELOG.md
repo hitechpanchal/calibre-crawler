@@ -7,6 +7,9 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Colourful head band (Phase 265).** The top head band is now a contrasting
+  accent colour with a gradient fade instead of a dark cut mark.
+
 - **Dominant cover colour for spine (Phase 264).** The spine background now
   uses the dominant cover colour, so a white cover gives a white spine.
 
