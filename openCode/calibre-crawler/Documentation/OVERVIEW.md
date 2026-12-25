@@ -100,9 +100,11 @@ goals here are:
   one dark band near the head, a title in Matangi and a surname in Atkinson
   Hyperlegible that switch to dark or cream ink for clear contrast, a
   thickness that follows the book's page count from its file size, and
-  progress at the foot. In a shelf view the newest book stands face-out with
-  its cover: the last opened book for Continue reading, the last added book
-  for Favorites and To be read). Covers, mosaic tiles and the book-information cover
+  progress at the foot. The last added book in the main library stands
+  face-out with its cover, and so does the newest book in a shelf view: the
+  last opened book for Continue reading, the last added book for Favorites
+  and To be read. Hover a spine to turn it and show its cover). Covers,
+  mosaic tiles and the book-information cover
   are drawn as a real book with a spine groove, a page edge and a shadow.
   Search, filters, sorting,
   shelf views and paging work in every view. Click a tile or spine to select

@@ -7,6 +7,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Face-out last added book and hover cover (Phase 241).** In Spines view
+  the book added last in the main library now stands face-out with its
+  cover, as the newest book already did in a shelf view. Moving the mouse
+  over a spine turns it in place to show the book's cover; the layout does
+  not shift. The turn is off for reduced motion.
+
 - **Spine tweaks and face-out newest book (Phase 240).** Spine corners are
   almost square (2 px), and the lower dark band is gone, so each spine has
   one band near the head. In Spines view, a shelf view (Continue reading,

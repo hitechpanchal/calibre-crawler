@@ -40,8 +40,9 @@ Abandoned), shelves, library review, statistics and typo-tolerant search.
 Switch between **List**, **Covers**, **Mosaic** and **Spines** in one click.
 **Spines** stands books on a shelf, each spine coloured from its own cover
 with clear dark or cream text, and each spine is as thick as its page count
-says (from the file size). In a shelf view the newest book (last opened or
-last added) stands face-out with its cover. Covers, mosaic tiles and the
+says (from the file size). The last added book in the main library stands
+face-out with its cover, and so does the newest book in a shelf view. Hover
+a spine to turn it and show its cover. Covers, mosaic tiles and the
 book-information cover look like real books. Search, filter, sort, shelves and paging work in every
 view, and a click selects a book to show its details.
 

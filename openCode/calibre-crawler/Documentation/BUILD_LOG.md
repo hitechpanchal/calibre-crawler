@@ -3843,6 +3843,12 @@ combination nor a fixed key`; restoring it passes.
 - **Cache and backup.** `sw.js` `cc-shell-v319` -> `cc-shell-v320`; backup `backups/pre-spine-tweaks-20261225-112157/`.
 - **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The view was not opened in a browser.
 
+## Phase 241 - face-out last added book, hover cover on a spine (2026-12-25)
+
+- **The change.** `index.html`: in Spines view `renderRows()` now picks one face-out book on each fresh render: the first book in a shelf view, and in the main library the book with the newest `added` date in the loaded list. `spineHTML()` adds a hidden `.spineface` cover image sized to the spine height. On hover (or focus within) the cover turns in place from edge-on (`rotateY(-90deg)`) to face-on over the spine (`z-index:5`, `pointer-events:auto` only while shown), with a transform and opacity transition and no layout shift. Reduced motion skips the turn. Help text and public docs updated.
+- **Cache and backup.** `sw.js` `cc-shell-v320` -> `cc-shell-v321`; backup `backups/pre-spine-hover-20261225-113534/`.
+- **Checks.** Inline library script and `sw.js` pass `node --check`; `python tools/check_help.py` passed; pandoc rebuilt `OVERVIEW.html` and `USER_GUIDE.html`. The view was not opened in a browser.
+
 ## Phase 237 - clear spine fonts (2026-12-25)
 
 - **The change.** `index.html`: added `@font-face` rules for the font files the app already ships offline: Inter regular (`/vendor/quotecard/fonts/card/inter-400.woff2`) and Atkinson Hyperlegible regular and bold (`/vendor/reader-fonts/accessibility/atkinson-regular-400.woff2`, `atkinson-bold-700.woff2`). The Hitech theme already named Inter, so it now loads the real face too. Spine title CSS uses bold Atkinson Hyperlegible at 12.5 px, line height 1.25; the author uses regular at 10 px, line height 1.2, letter spacing .07em, uppercase. The blurry text shadow is removed. Fallback stack: Inter, Segoe UI, Arial, sans-serif.

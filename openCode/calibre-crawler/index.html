@@ -531,8 +531,8 @@
     opacity:.9;align-self:flex-end;max-height:76%;letter-spacing:.07em;
     text-transform:uppercase;-webkit-font-smoothing:antialiased;
     text-rendering:optimizeLegibility}
-  /* A shelf's newest book (last opened or last added) stands face-out at
-     the start of the shelf, with its cover to the front. */
+  /* The newest book stands face-out with its cover to the front: the last
+     added book in the main library, and the newest book of a shelf view. */
   #rows.view-spines .covercard{position:relative;flex:0 0 132px;width:132px;
     padding:0 3px 10px;border:0;border-radius:0;background:transparent;
     border-bottom:7px solid var(--shelf-plank,var(--panel2))}
@@ -541,13 +541,28 @@
     background:linear-gradient(180deg,rgba(255,255,255,.08),rgba(0,0,0,.3))}
   #rows.view-spines .covercard .covermeta{display:none}
   #rows.view-spines .covercard.sel{outline:2px solid var(--accent);outline-offset:2px}
+  /* Hover a spine: the book turns from its spine to its cover, in place. */
+  .spineface{position:absolute;left:50%;bottom:0;aspect-ratio:2/3;z-index:5;
+    transform:translateX(-50%) perspective(700px) rotateY(-90deg);
+    transform-origin:center;opacity:0;pointer-events:none;
+    border-radius:2px 6px 6px 2px;overflow:hidden;background:var(--thumb);
+    box-shadow:0 0 0 1px rgba(0,0,0,.28),0 1px 0 rgba(255,255,255,.14) inset,
+      0 12px 20px -9px rgba(0,0,0,.55),0 4px 7px rgba(0,0,0,.28);
+    transition:transform .2s ease,opacity .12s ease}
+  .spineface img{width:100%;height:100%;object-fit:cover;display:block}
+  .spinecard:hover .spineface,.spinecard:focus-within .spineface{
+    transform:translateX(-50%) perspective(700px) rotateY(0deg);
+    opacity:1;pointer-events:auto;
+    transition:transform .22s ease .03s,opacity .1s ease .03s}
+  .spinecard:hover{z-index:9}
   .spineprog{position:absolute;left:0;right:0;bottom:0;height:4px;
     background:rgba(0,0,0,.3)}
   .spineprog i{display:block;height:100%;background:var(--accent)}
   @media (prefers-reduced-motion:reduce){
-    .spine,.coverpic{transition:none}
+    .spine,.coverpic,.spineface{transition:none}
     .spinecard:hover .spine,
-    .covercard:hover .coverpic{transform:none}}
+    .covercard:hover .coverpic{transform:none}
+    .spinecard:hover .spineface{transform:translateX(-50%)}}
 
   .empty{padding:70px 24px;text-align:center;color:var(--muted)}
   .empty h2{font:400 20px var(--serif);color:var(--text);margin:0 0 8px}
@@ -1192,10 +1207,12 @@
         gradient from the book's own cover (its darker and lighter colours),
         with one dark band near the head, and the title and author
         switch to dark or cream ink so they stay clear. The title and the author's surname read top to bottom and
-        the reading progress sits at the foot. In a shelf view (Continue
-        reading, Favorites, To be read) the first book stands face-out with its
-        cover: the last opened book for Continue reading, the last added book
-        for Favorites and To be read. A spine is thick according to
+        the reading progress sits at the foot. The last added book in the
+        main library stands face-out with its cover, and so does the first
+        book of a shelf view (Continue reading, Favorites, To be read): the
+        last opened book for Continue reading, the last added book for
+        Favorites and To be read. Move the mouse over a spine to turn it and
+        show its cover. A spine is thick according to
         the book's page count (from its file size), and no spine is thinner
         than its title text. Covers and mosaic tiles look like a real book:
         spine groove, page edge, shadow. The book-information panel shows the
@@ -2729,6 +2746,8 @@ const APP_THEMES = {
         ${author ? `<span class="spineauthor">${author}</span>` : ""}
         ${pct ? `<span class="spineprog" title="Calibre's reading position"><i style="width:${pct}%"></i></span>` : ""}
       </div>
+      <div class="spineface" aria-hidden="true" style="height:${ht}px">${b.cover === false ? ""
+        : `<img alt="" src="/cover/${b.key}" loading="lazy" onerror="this.style.visibility='hidden'">`}</div>
     </div>`;
   }
 
@@ -2769,14 +2788,20 @@ const APP_THEMES = {
       }
       holder.innerHTML = "";
     }
-    // A shelf's first book is its newest (last opened or last added). In
-    // Spines view it stands face-out with its cover instead of a spine.
-    const faceOut = view === "spines" && !!state.shelfView && !!reset;
+    // In Spines view the newest book stands face-out with its cover: the
+    // first book of a shelf (last opened or last added) or the book added
+    // last in the main library, found by its added date.
+    let faceKey = null;
+    if (view === "spines" && !!reset && books.length) {
+      faceKey = state.shelfView ? books[0].key
+        : books.reduce((best, b) =>
+            String(b.added || "") > String(best.added || "") ? b : best, books[0]).key;
+    }
     holder.insertAdjacentHTML("beforeend",
-      books.map((b, i) => {
+      books.map((b) => {
         if (view === "list") return rowHTML(b);
         if (view === "spines") {
-          return faceOut && i === 0 ? coverHTML(b) : spineHTML(b);
+          return faceKey && b.key === faceKey ? coverHTML(b) : spineHTML(b);
         }
         return coverHTML(b);
       }).join(""));

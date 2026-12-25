@@ -83,10 +83,11 @@ an **Update ready — Reload** prompt.
   (its darker and lighter colours), with one dark band near the head; the
   text switches to dark or cream ink for clear contrast. The spine title
   uses Matangi and the author uses Atkinson Hyperlegible, both shipped with
-  the app. In a shelf view (Continue reading, Favorites, To be read) the
-  newest book stands face-out with its cover instead of a spine: the last
-  opened book for Continue reading, the last added book for Favorites and
-  To be read. A spine is thick according to the book's page count, taken
+  the app. The last added book in the main library stands face-out with its
+  cover, and so does the newest book in a shelf view (Continue reading,
+  Favorites, To be read): the last opened book for Continue reading, the
+  last added book for Favorites and To be read. Move the mouse over a spine
+  to turn it and show its cover. A spine is thick according to the book's page count, taken
   from its file size; it is never thinner than the title text needs. Covers,
   mosaic tiles and the cover in the book-information panel are drawn as a
   real book with a spine groove, a page edge and a shadow. Click a book to
