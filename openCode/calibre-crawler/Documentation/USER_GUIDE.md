@@ -78,11 +78,13 @@ an **Update ready — Reload** prompt.
 
 - **List / Covers / Mosaic / Spines** switches how books are drawn. **Spines**
   stands the books on a shelf as book spines, with the title and author read
-  top to bottom and the reading progress at the foot. A spine is thick
-  according to the book's page count, taken from its file size; it is never
-  thinner than the title text needs. Covers and mosaic tiles are drawn as a
-  real book with a spine groove, a page edge and a shadow. Click a book to
-  select it; double-click to open it. The chosen view is remembered.
+  top to bottom and the reading progress at the foot. Spines look like
+  classic leather-bound books: leather grain, raised bands, a gilt frame and
+  gilt title and author. A spine is thick according to the book's page count,
+  taken from its file size; it is never thinner than the title text needs.
+  Covers, mosaic tiles and the cover in the book-information panel are drawn
+  as a real book with a spine groove, a page edge and a shadow. Click a book
+  to select it; double-click to open it. The chosen view is remembered.
 - **Reading list** collects books you have started, with their progress, and
   resumes them.
 - **Unread marks** hide a book from the Continue reading strip and the Reading

@@ -7,6 +7,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Leather-bound spines; book mock in the info panel (Phase 235).** Spines
+  now look like classic leather-bound books: deep leather dyes with grain,
+  raised bands, a gilt frame and larger gilt title and author. The minimum
+  spine width is now 28 px so the gilt title stays clear. The cover in the
+  book-information panel is drawn as a real book with a spine groove, a page
+  block and a shadow, the same as the Covers and Mosaic tiles.
+
 - **Realistic spines, covers and mosaic (Phase 234).** In Spines view the
   thickness of a spine now follows the book's page count, taken from its file
   size (about 2 KB per page). No spine is thinner than 22 px, so the title
