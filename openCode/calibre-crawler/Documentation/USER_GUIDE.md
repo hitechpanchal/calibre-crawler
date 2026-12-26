@@ -7,7 +7,8 @@ settings. Each section tells you where a control is and what it does.
 Calibre Crawler is a local search and study reader for your Calibre libraries.
 It runs on your own computer. It has no account, no cloud service and no
 telemetry. It reads EPUB, MOBI, AZW3 and PDF books. It never changes your
-Calibre database.
+Calibre database. Calibre Crawler is free to use and share. It has no paid
+version.
 
 ---
 

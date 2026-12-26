@@ -36,6 +36,9 @@ lands.
 
 ## Changed
 
+- **Free to use (Phase 297).** Calibre Crawler is given away for free. The
+  README and docs say that it is free to use and share and that there is no
+  paid version.
 - Reads still use `metadata.db` in read-only mode. The metadata editor is
   the only write path, and it goes through `calibredb`.
 

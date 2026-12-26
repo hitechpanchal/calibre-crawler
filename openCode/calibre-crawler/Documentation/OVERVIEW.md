@@ -7,7 +7,7 @@
 **Calibre Crawler is your own reading room for a Calibre library.** It
 turns the books already on your computer into a fast, quiet place to
 search, open and read — without opening Calibre itself and without an
-internet connection.
+internet connection. It is free to use and share, with no paid version.
 
 It runs as one small Python program on your computer and opens in the
 browser. It has two parts:

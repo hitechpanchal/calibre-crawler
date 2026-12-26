@@ -4195,3 +4195,9 @@ combination nor a fixed key`; restoring it passes.
 - **Cause.** The reader opens in its own window. The library page loaded `/api/reading-now` only at page load, so the strip kept the old progress and list until a reload.
 - **Fix.** The reader posts `{type: "reader-closed"}` on BroadcastChannel `crawler-reading` in its `pagehide` handler (next to `/api/reader/close`). `index.html` listens on that channel and calls `refreshAfterReader()`: `loadShelf()` after 350 ms and again at 1.4 s, because the reader saves its place while it closes. The library page also calls it on `window` `focus` and `visibilitychange` (when visible) as a fallback. When the Continue reading shelf view is open and the reading list changed, `enterShelfView("reading")` reloads the rows.
 - **Checked.** Inline library script and `js/reader-main.js` syntax check; `node --check sw.js`; server restarted on 8765; browser test opened a book, turned pages, closed the reader tab and saw the strip update without reload. `sw.js` cache `cc-shell-v376` -> `cc-shell-v377`. USER_GUIDE, OVERVIEW and their HTML rebuilt.
+
+## Phase 297 - free to use note (2026-12-26)
+
+- **Request.** Add a note that the app is free to use and given away for free.
+- **Change.** `README.md` intro and Credits and license, `Documentation/USER_GUIDE.md` intro and `Documentation/OVERVIEW.md` intro now say Calibre Crawler is free, with no paid version, and free to use and share under the MIT License. USER_GUIDE.html and OVERVIEW.html rebuilt with pandoc. No app HTML, JS or CSS changed, so the `sw.js` cache stays at `cc-shell-v377`.
+- **Checked.** Docs read back; HTML rebuilt.

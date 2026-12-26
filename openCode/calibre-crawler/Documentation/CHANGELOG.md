@@ -31,6 +31,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Free to use note (Phase 297).** Calibre Crawler is given away for free. The README, user guide and overview now say that it is free to use and share and that there is no paid version. It stays under the MIT License.
+
 - **Crime/suspense priority and monospace computer spines (Phase 285).**
   Crime/suspense tags now win over fantasy, and computer/programming
   books use JetBrains Mono for the title.

@@ -11,6 +11,9 @@ maker.
 Everything runs on your own computer. There is no account, no cloud and no
 telemetry. Your Calibre database is only read, never changed.
 
+Calibre Crawler is free. You can download it, use it and share it at no cost.
+There is no paid version, no price and no subscription.
+
 ![Calibre Crawler — library page](Documentation/screenshots/git/library.png)
 
 ## Contents
@@ -306,6 +309,8 @@ checks, small missing-feature reports with a screenshot, and tests in
 
 Built by [@hitechpanchal](https://hitechpanchal.github.io/Profile/).
 
-Released under the [MIT License](LICENSE). Bundled third-party libraries keep
+Calibre Crawler is given away for free. It is released under the
+[MIT License](LICENSE), so you can use, copy, share and change it. Bundled
+third-party libraries keep
 their own licenses: see `vendor/pdfjs/LICENSE`, `vendor/reader-fonts/NOTICE.txt`
 and the license headers in `vendor/quotecard/` (qrcode-generator is MIT).
