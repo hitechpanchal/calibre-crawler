@@ -577,11 +577,52 @@ def unread_ids(lib: dict) -> list[int]:
             out.append(int(key[len(prefix):]))
     return out
 
+def ext_book_dict(key: str) -> dict | None:
+    """One book opened from this computer, in the same shape as a library row."""
+    if not str(key).startswith("ext:"):
+        return None
+    meta = book_reader.external_target(key)
+    if not meta:
+        return None
+    path = Path(meta["path"])
+    try:
+        size = path.stat().st_size
+    except OSError:
+        size = 0
+    prog = next((p for p in book_reader.progress_books() if p["key"] == key), {})
+    unread = key in load_unread()
+    fmt = (meta.get("fmt") or "").upper()
+    percent = round(float(prog.get("percent") or 0), 4)
+    return {
+        "key": key, "id": 0, "lib": "ext",
+        "libname": meta.get("library") or "This computer",
+        "title": meta.get("title") or path.stem,
+        "sort": "", "author_sort": "",
+        "authors": meta.get("authors") or [],
+        "series": "", "series_index": None, "publisher": "", "tags": [],
+        "languages": [], "pubdate": "", "added": "", "added_ts": "",
+        "formats": [fmt] if fmt else list(meta.get("formats") or []),
+        "path": str(path), "size": size, "rating": 0, "cover": False,
+        "progress": 0.0 if unread else percent,
+        "lastread": 0.0, "matches": [],
+        "unread": unread, "status": load_status().get(key, ""),
+        "files": ([{"format": fmt, "size": size, "exists": True}]
+                  if fmt else []),
+        "identifiers": {}, "description": "", "description_html": "",
+        "data_files": [], "series_books": [],
+        "chapter": prog.get("chapter") or 1,
+        "total": prog.get("total") or 0,
+        "finished": bool(prog.get("finished")),
+    }
+
+
 def books_by_keys(keys: list[str]) -> dict:
     """Full book rows for the given keys, for the shelves page's library view."""
     by_lib: dict[str, list[tuple[str, int]]] = {}
+    ext_keys: list[str] = []
     for key in keys:
         if str(key).startswith("ext:"):
+            ext_keys.append(str(key))
             continue
         lib, book_id = parse_key(str(key))
         if lib:
@@ -616,8 +657,11 @@ def books_by_keys(keys: list[str]) -> dict:
             continue
         finally:
             con.close()
+    for key in ext_keys:
+        book = ext_book_dict(key)
+        if book:
+            out.append(book)
     return {"books": out}
-
 
 
 def is_library(path: str | os.PathLike) -> bool:
@@ -3775,6 +3819,25 @@ class Handler(BaseHTTPRequestHandler):
             except sqlite3.Error as exc:
                 return self._error(500, f"database error: {exc}")
             return self._json({"ok": True, "marked": marked})
+        if key.startswith("ext:"):
+            # A book opened from this computer: only its reading marks apply.
+            if not book_reader.external_target(key):
+                return self._error(404, "book not found")
+            if "status" in payload:
+                value = str(payload.get("status") or "").strip().lower()
+                if value and value not in STATUS_LABELS:
+                    return self._error(400, "unknown reading status")
+                try:
+                    value = set_status(key, value)
+                except OSError as exc:
+                    return self._error(500, f"could not save: {exc}")
+                return self._json({"ok": True, "key": key, "status": value})
+            on = payload.get("unread") in (True, 1, "1", "true")
+            try:
+                on = set_unread(key, on)
+            except OSError as exc:
+                return self._error(500, f"could not save: {exc}")
+            return self._json({"ok": True, "key": key, "unread": on})
         lib, book_id = parse_key(key)
         if not lib:
             return self._error(404, "unknown library")
@@ -4728,6 +4791,11 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(200, body, ctype, cache="no-cache")
 
     def _detail(self, key):
+        if key.startswith("ext:"):
+            book = ext_book_dict(key)
+            if not book:
+                return self._error(404, "book not found")
+            return self._json(book)
         lib, book_id = parse_key(key)
         if not lib:
             return self._error(404, "unknown library")

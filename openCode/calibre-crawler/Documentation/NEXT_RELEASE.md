@@ -41,6 +41,10 @@ lands.
 
 ## Fixed
 
+- **External books in Continue reading (Phase 295).** Books opened from a
+  folder outside the library now show in the Continue reading shelf list as
+  well as in the top strip. They can be marked unread there and from their
+  detail panel, and **mark all unread** includes them.
 - **Identifiers with invisible marks (Phase 292).** Identifiers copied from a
   shop can hold invisible bidi marks, such as `asin ‏: ‎B07X39GYZV`. The
   metadata editor now strips these marks, so a book like Maut Ka Khel saves

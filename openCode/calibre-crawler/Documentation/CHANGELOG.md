@@ -37,6 +37,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Fixed
 
+- **External books in Continue reading (Phase 295).** Books opened from a folder outside the library now show in the Continue reading shelf list (`/api/books?keys=` includes `ext:` keys), open a small detail panel, and can be marked unread there. POST `/api/reading` accepts `ext:` keys for unread and status, and **mark all unread** includes them.
+
 - **Identifiers with invisible bidi marks (Phase 292).** The metadata editor strips invisible bidi marks (U+200B-U+200F, U+202A-U+202E, U+2060-U+2069, U+FEFF, U+00AD) from identifier keys and values. A book whose identifier was `asin ‏: ‎B07X39GYZV` now saves and becomes `asin:B07X39GYZV`.
 
 - **Genre spine font quoting (Phase 284).** Fixed the inline

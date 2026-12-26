@@ -2849,13 +2849,21 @@ const APP_THEMES = {
       const p = queryParams({ noFacets: true });
       p.delete("limit"); p.delete("offset");
       const r = await post("/api/reading", { all: true, query: p.toString() });
-      toast(`marked ${num(r.marked)} book${r.marked === 1 ? "" : "s"} unread`);
-      // clear the app's own Continue reading progress for any of them
+      let marked = Number(r.marked) || 0;
       for (const key of rowKeys) {
+        // Books opened from outside the library are not in the query results.
+        if (key.startsWith("ext:")) {
+          try {
+            await post("/api/reading", { key, unread: true });
+            marked++;
+          } catch (e) { /* best effort */ }
+        }
+        // clear the app's own Continue reading progress for any of them
         if (stripKeys.has(key)) {
           try { await post("/api/reading-now", { key, op: "remove" }); } catch (e) { /* best effort */ }
         }
       }
+      toast(`marked ${num(marked)} book${marked === 1 ? "" : "s"} unread`);
       await loadShelf();
       if (state.shelfView === "reading") await enterShelfView("reading");
       await runSearch(true);
