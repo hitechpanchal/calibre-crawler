@@ -4134,3 +4134,5 @@ combination nor a fixed key`; restoring it passes.
 - Added `releases/v1.1.0-mobileread.txt`, a plain-text release update for the MobileRead forum (no Markdown).
 
 - Formatted `releases/v1.1.0-mobileread.txt` with basic HTML tags (b, br, ul, ol, li, a).
+
+- Formatted `releases/v1.1.0-mobileread.txt` with MobileRead forum BBCode (b, size, list, *, url), checked from https://www.mobileread.com/forums/misc.php?do=bbcode.

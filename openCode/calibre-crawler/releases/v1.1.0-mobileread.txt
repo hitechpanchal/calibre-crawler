@@ -1,72 +1,62 @@
-<b>Calibre Crawler v1.1.0 - Update</b><br>
-Release date: 26 December 2026<br>
-<br>
-<b>Download:</b> calibre-crawler-v1.1.0.zip (4.28 MB)<br>
-<b>SHA-256:</b> 0bd0adf041a66d732f9d2ae27676018f802e2c73beacde9e663b0359ed8f5c3f<br>
-<b>Project page:</b> <a href="https://github.com/hitechpanchal/calibre-crawler">https://github.com/hitechpanchal/calibre-crawler</a><br>
-<br>
-Calibre Crawler is a local reader and library app for Calibre libraries.
-It runs offline on Windows. It needs only Python, with no extra packages.<br>
-<br>
-<b>INSTALL</b><br>
-<ol>
-<li>Unzip calibre-crawler-v1.1.0.zip.</li>
-<li>Double-click install.bat.</li>
-<li>Open the app from the shortcut or the start command in SHIP-README.txt.</li>
-</ol>
-The zip includes all fonts. After the update, click the "Update ready -
-Reload" prompt to load the new offline cache.<br>
-<br>
-<b>NEW IN v1.1.0</b><br>
-<ul>
-<li><b>Spines view:</b> books show as spines on a shelf. Each spine has a width,
-height and colour from the book. Colours come from the book cover.
-Pick a shelf wood: theme, oak, maple, birch, cedar or walnut. The newest
-book stands face-out with its cover. Hover a spine to turn it to its cover.</li>
-<li><b>Genre spine fonts:</b> title and author fonts follow the book tags.<br>
-Crime and suspense: Oswald + Montserrat.<br>
-Computer and programming: JetBrains Mono + Inter.<br>
-Fantasy and romance: Cinzel + Lato.<br>
-Literary and history: EB Garamond + Source Sans 3.<br>
-Non-fiction and business: Barlow Condensed + Open Sans.<br>
-Default: Roboto Condensed + Inter.</li>
-<li><b>Trademark symbols:</b> (R), (TM) and (C) show as superscript on spines.</li>
-<li><b>Zettelkasten notes:</b> atomic notes across all books, with tags, links,
-backlinks, source book and chapter. Open from the Z tab on the side rail.
-Export as Markdown, JSON or CSV.</li>
-<li><b>Reading presets:</b> new built-in presets Memoir, Technical, Self-Help and
-Spiritual. Labels have categories, search and filters. A custom preset
-editor lets you make, copy, edit and delete your own presets.</li>
-<li><b>Your own fonts:</b> import TTF, OTF, WOFF or WOFF2 files in the library
-Theme maker and the reader Text settings. Fonts stay in this browser and
-work offline.</li>
-<li><b>Editable word in the lookup popup:</b> change the word and look it up again.</li>
-<li><b>Bigger book cover</b> in the book-information panel. The action buttons use
-the theme colours.</li>
-<li><b>The library stays open on launch</b> when a Moon+ book opens at start.</li>
-</ul>
-<b>CHANGED</b><br>
-<ul>
-<li>Cover and mosaic tiles are drawn as real books: spine groove, page block,
-edges and a shadow.</li>
-<li>Spine corners are nearly square, with one head band. Spine text is fitted
-to the spine: long titles are cut at a word boundary and shrink to fit.</li>
-<li>Top-toolbar icons follow the theme.</li>
-<li>The library loads the shipped Roboto and Noto Sans files, so built-in
-themes look the same offline.</li>
-<li>All fonts are listed in Documentation/FONTS.md and cached for offline use.</li>
-</ul>
-<b>FIXED</b><br>
-<ul>
-<li>Spine text uses cream ink on dark spines, so it stays readable.</li>
-<li>Cached spine colours from older colour rules are dropped on load.</li>
-<li>Genre spine fonts now show on spines.</li>
-<li>Superscript style for trademark symbols is now a valid CSS rule.</li>
-</ul>
-<b>NOTES</b><br>
-<ul>
-<li>The app reads metadata.db in read-only mode.</li>
-<li>Reader state is stored in user/reader-state.json.</li>
-<li>No commercial font files ship with the app.</li>
-<li>The app needs only the Python standard library.</li>
-</ul>
+[size=4][b]Calibre Crawler v1.1.0 - Update[/b][/size]
+Release date: 26 December 2026
+
+[b]Download:[/b] calibre-crawler-v1.1.0.zip (4.28 MB)
+[b]SHA-256:[/b] 0bd0adf041a66d732f9d2ae27676018f802e2c73beacde9e663b0359ed8f5c3f
+[b]Project page:[/b] [url=https://github.com/hitechpanchal/calibre-crawler]https://github.com/hitechpanchal/calibre-crawler[/url]
+
+Calibre Crawler is a local reader and library app for Calibre libraries. It runs offline on Windows. It needs only Python, with no extra packages.
+
+[size=3][b]INSTALL[/b][/size]
+[list=1]
+[*]Unzip calibre-crawler-v1.1.0.zip.
+[*]Double-click install.bat.
+[*]Open the app from the shortcut or the start command in SHIP-README.txt.
+[/list]
+The zip includes all fonts. After the update, click the "Update ready - Reload" prompt to load the new offline cache.
+
+[size=3][b]NEW IN v1.1.0[/b][/size]
+[list]
+[*][b]Spines view:[/b] books show as spines on a shelf. Each spine has a width, height and colour from the book. Colours come from the book cover. Pick a shelf wood: theme, oak, maple, birch, cedar or walnut. The newest book stands face-out with its cover. Hover a spine to turn it to its cover.
+[*][b]Genre spine fonts:[/b] title and author fonts follow the book tags.
+[list]
+[*]Crime and suspense: Oswald + Montserrat.
+[*]Computer and programming: JetBrains Mono + Inter.
+[*]Fantasy and romance: Cinzel + Lato.
+[*]Literary and history: EB Garamond + Source Sans 3.
+[*]Non-fiction and business: Barlow Condensed + Open Sans.
+[*]Default: Roboto Condensed + Inter.
+[/list]
+[*][b]Trademark symbols:[/b] (R), (TM) and (C) show as superscript on spines.
+[*][b]Zettelkasten notes:[/b] atomic notes across all books, with tags, links, backlinks, source book and chapter. Open from the Z tab on the side rail. Export as Markdown, JSON or CSV.
+[*][b]Reading presets:[/b] new built-in presets Memoir, Technical, Self-Help and Spiritual. Labels have categories, search and filters. A custom preset editor lets you make, copy, edit and delete your own presets.
+[*][b]Your own fonts:[/b] import TTF, OTF, WOFF or WOFF2 files in the library Theme maker and the reader Text settings. Fonts stay in this browser and work offline.
+[*][b]Editable word in the lookup popup:[/b] change the word and look it up again.
+[*][b]Bigger book cover[/b] in the book-information panel. The action buttons use the theme colours.
+[*][b]The library stays open on launch[/b] when a Moon+ book opens at start.
+[/list]
+
+[size=3][b]CHANGED[/b][/size]
+[list]
+[*]Cover and mosaic tiles are drawn as real books: spine groove, page block, edges and a shadow.
+[*]Spine corners are nearly square, with one head band. Spine text is fitted to the spine: long titles are cut at a word boundary and shrink to fit.
+[*]Top-toolbar icons follow the theme.
+[*]The library loads the shipped Roboto and Noto Sans files, so built-in themes look the same offline.
+[*]All fonts are listed in Documentation/FONTS.md and cached for offline use.
+[/list]
+
+[size=3][b]FIXED[/b][/size]
+[list]
+[*]Spine text uses cream ink on dark spines, so it stays readable.
+[*]Cached spine colours from older colour rules are dropped on load.
+[*]Genre spine fonts now show on spines.
+[*]Superscript style for trademark symbols is now a valid CSS rule.
+[/list]
+
+[size=3][b]NOTES[/b][/size]
+[list]
+[*]The app reads metadata.db in read-only mode.
+[*]Reader state is stored in user/reader-state.json.
+[*]No commercial font files ship with the app.
+[*]The app needs only the Python standard library.
+[/list]
