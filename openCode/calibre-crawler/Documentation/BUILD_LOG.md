@@ -4132,3 +4132,5 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `pack_ship.py` now writes the ship zip to `releases/calibre-crawler-<VERSION>.zip` (constant `VERSION = "v1.1.0"`). Added `releases/calibre-crawler-v1.1.0.zip` and `releases/v1.1.0.md` with release info, SHA-256 and notes.
 
 - Added `releases/v1.1.0-mobileread.txt`, a plain-text release update for the MobileRead forum (no Markdown).
+
+- Formatted `releases/v1.1.0-mobileread.txt` with basic HTML tags (b, br, ul, ol, li, a).
