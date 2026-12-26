@@ -203,18 +203,22 @@
   // Heavy B2-C2. Lower levels are treated as common words.
   function breezeCommonMaxLevel() {
     const lvl = breezeLevel();
-    if (lvl === 1) return 5; // common through C1
-    if (lvl === 3) return 3; // common through B1
-    return 4; // common through B2
+    if (lvl === 1) return 4; // common through B2
+    if (lvl === 3) return 2; // common through A2
+    return 3; // common through B1
   }
-  function breezeCommonSet() {
-    const maxCommon = breezeCommonMaxLevel();
-    const levels = window.__CEFR_LEVEL || {};
-    const set = new Set();
-    for (const w in levels) {
-      if (levels[w] <= maxCommon) set.add(w);
+  // Level of one word: CEFR first, then frequency rank, then rare.
+  function wordLevel(w) {
+    const cefr = (window.__CEFR_LEVEL || {})[w];
+    if (cefr) return cefr;
+    const freq = window.__EN_FREQ || [];
+    const idx = freq.indexOf(w);
+    if (idx >= 0) {
+      if (idx < 1000) return 1;
+      if (idx < 2500) return 2;
+      return 3;
     }
-    return set;
+    return 5; // unknown word: treat as advanced
   }
   const TTS_VOICES = {
     edge: [
@@ -1522,13 +1526,12 @@
     const re = /\b([a-z]{4,})\b/g;
     let m, last = 0, changed = false;
     const frag = document.createDocumentFragment();
-    const common = breezeCommonSet();
+    const maxCommon = breezeCommonMaxLevel();
     while ((m = re.exec(text)) !== null) {
       const word = m[1];
       const lower = word.toLowerCase();
       if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-      const cefr = (window.__CEFR_LEVEL || {})[lower];
-      if (!cefr || common.has(lower)) {
+      if (wordLevel(lower) <= maxCommon) {
         frag.appendChild(document.createTextNode(m[0]));
       } else {
         changed = true;
@@ -1946,7 +1949,8 @@
      ["#pageset", "pagesetmenu", "pagebtn"],
      ["#ttswrap", "ttsmenu", "listen"],
      ["#findwrap", "findpanel", "findbtn"],
-     ["#lightwrap", "lightpop", "lightbtn"]].forEach(([wrap, menu, btn]) => {
+     ["#lightwrap", "lightpop", "lightbtn"],
+     ["#breezeset", "breezemenu", "breezeBtn"]].forEach(([wrap, menu, btn]) => {
       if (keep === wrap) return;
       const box = $(menu);
       if (box && !box.hidden) {
@@ -2341,9 +2345,6 @@
       addText(rangeRow("Paragraph spacing", "ps", 0, 2, 0.1, "Space between paragraphs"));
       addText(rangeRow("First-line indent", "indent", 0, 3, 0.25, "Indent the first line"));
       addText(checkRow("Hyphenation", "hyphen", "Break long words at the line end"));
-      addText(pickRow("Breeze level", "breezeLevel",
-        [[1, "Light (fewer hints)"], [2, "Medium"], [3, "Heavy (more hints)"]],
-        "How many words get a hint"));
       addText(pickRow("Font weight", "fw", [["400", "Normal"], ["700", "Bold"]], "Weight of the reading text"));
       addText(checkRow("Smooth text (antialiasing)", "antialias", "Softer letter edges on screen"));
       addText(checkRow("Ligatures & glyphs", "glyphs", "Join letters like fi, fl and use fancy glyphs"));
@@ -2859,17 +2860,6 @@
     pick("width", "width");
     pick("speedstyle", "speedstyle");
     pick("swiftbg", "swiftbg");
-    const breezeLevelEl = $("breezeLevel");
-    if (breezeLevelEl) {
-      breezeLevelEl.value = String(prefs().breezeLevel || 2);
-      breezeLevelEl.addEventListener("change", () => {
-        const q = prefs();
-        q.breezeLevel = Number(breezeLevelEl.value);
-        savePrefs(q);
-        applyPrefs();
-        if (M && cur) openChapter(cur, { restore: true });
-      });
-    }
     pick("bgTexture", "bgTexture");
     pick("bgBlend", "bgBlend");
     pick("sidePos", "sidePos");
@@ -14278,6 +14268,28 @@
 
   /* ------------------------------ chrome ----------------------------- */
     buildSettings();
+    const breezeLevelEl = $("breezeLevel");
+    if (breezeLevelEl) {
+      breezeLevelEl.value = String(prefs().breezeLevel || 2);
+      breezeLevelEl.addEventListener("change", () => {
+        const q = prefs();
+        q.breezeLevel = Number(breezeLevelEl.value);
+        savePrefs(q);
+        applyPrefs();
+        if (M && cur) openChapter(cur, { restore: true });
+      });
+    }
+    const breezeToggleEl = $("breezeToggle");
+    if (breezeToggleEl) {
+      breezeToggleEl.checked = !!prefs().breeze;
+      breezeToggleEl.addEventListener("change", () => {
+        const q = prefs();
+        q.breeze = !!breezeToggleEl.checked;
+        savePrefs(q);
+        syncBreezeBtn();
+        if (M && cur) openChapter(cur, { restore: true });
+      });
+    }
     buildAppThemePanel();
     buildCardSet();
   paintKeys();
@@ -14381,20 +14393,30 @@
     }
 
     const breezeBtn = $("breezeBtn");
+    const breezemenu = $("breezemenu");
+    const breezeToggle = $("breezeToggle");
     function syncBreezeBtn() {
       if (!breezeBtn) return;
       const on = breezeOn();
       breezeBtn.classList.toggle("on", on);
       breezeBtn.setAttribute("aria-pressed", on ? "true" : "false");
     }
-    if (breezeBtn) {
-      breezeBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
+    if (breezeToggle) {
+      breezeToggle.checked = breezeOn();
+      breezeToggle.addEventListener("change", () => {
         const p = prefs();
-        p.breeze = !breezeOn();
+        p.breeze = !!breezeToggle.checked;
         savePrefs(p);
         syncBreezeBtn();
         if (M && cur) openChapter(cur, { restore: true });
+      });
+    }
+    if (breezeBtn && breezemenu) {
+      breezeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        breezemenu.hidden = !breezemenu.hidden;
+        breezeBtn.setAttribute("aria-expanded", String(!breezemenu.hidden));
+        if (!breezemenu.hidden) closeOtherPanels("#breeze");
       });
     }
     syncBreezeBtn();

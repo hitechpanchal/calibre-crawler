@@ -70,3 +70,6 @@ lands.
 
 - **Breeze Reading CEFR levels (Phase 302).** Light/Medium/Heavy now use
   CEFR word levels (A1-C2). Cache bumped cc-shell-v381 -> cc-shell-v382.
+
+- **Breeze Reading panel and working hints (Phase 303).** Level setting moved
+  under the Breeze icon; missing hints fixed. Cache bumped cc-shell-v382 -> cc-shell-v383.

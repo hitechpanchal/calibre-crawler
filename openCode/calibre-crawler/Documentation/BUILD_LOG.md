@@ -4231,3 +4231,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Use word levels from Cambridge/Oxford (CEFR) to tune Breeze Reading, for Light and all settings.
 - **Change.** Added `js/cefr-levels.js` with 8607 words mapped to CEFR levels A1-C2. `breezeCommonSet()` now uses CEFR levels: Light breezes only C2, Medium C1-C2, Heavy B2-C2. Added script include in `reader.html`. Cache bumped cc-shell-v381 -> cc-shell-v382.
 - **Checked.** `node --check`, `python -m py_compile`, `tools/check_help.py`.
+
+## Phase 303 - Breeze panel and working hints (2026-12-26)
+
+- **Request.** Breeze Reading not happening; move Breeze setting from Text panel to its own panel under the Breeze icon.
+- **Change.** `js/reader-main.js`: `wordLevel()` now falls back from CEFR to frequency rank, then treats unknown words as advanced; thresholds shifted so more words get hints. Added `#breezemenu` panel with an enable checkbox and level select; binding moved out of Text settings; button now opens the panel. `reader.html`: added `#breezeset` / `#breezemenu` and CSS. Removed Breeze level row from Text settings. Cache bumped cc-shell-v382 -> cc-shell-v383.
+- **Checked.** `node --check`, `python -m py_compile`, `tools/check_help.py`.

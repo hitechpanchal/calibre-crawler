@@ -365,4 +365,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
   Light/Medium/Heavy: Light breezes C2 words, Medium C1-C2, Heavy B2-C2.
   Cache bumped cc-shell-v381 -> cc-shell-v382.
 
+## 2026-12-26
+
+### Changed
+
+- Breeze Reading (Phase 303). Fixed missing hints with a word-level
+  fallback (CEFR, then frequency, then rare). Moved the level setting to a
+  panel under the Breeze icon; the button now opens that panel. Cache bumped
+  cc-shell-v382 -> cc-shell-v383.
+
 See `BUILD_LOG.md` for all earlier phases.
