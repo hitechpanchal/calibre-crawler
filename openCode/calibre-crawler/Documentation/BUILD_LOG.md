@@ -4180,3 +4180,4 @@ combination nor a fixed key`; restoring it passes.
 - **Help.** Book views block in the help menu names the column menu.
 - **Checked.** `node --check sw.js`; inline library script syntax check; `tools/check_help.py`; browser check of 2 and 3 columns, switching views hides/shows the menu, reload keeps the choice. Not viewed: small screen widths.
 - `sw.js` cache `cc-shell-v371` -> `cc-shell-v373` (v372 added the select; v373 added `.pill-toggle[hidden]{display:none}` so the column menu and the Shelf menu hide on other views); docs USER_GUIDE, OVERVIEW and HTML rebuilt.
+- **Column border (same phase).** Rows in the second and third columns get `border-left:1px solid var(--line)` with extra left padding; the grid gap is 0 and rows stretch so the line runs from the first row to the last. Empty-state box has no line. `sw.js` cache `cc-shell-v373` -> `cc-shell-v374`.

@@ -7,7 +7,8 @@ lands.
 ## Added
 
 - **List view columns (Phase 294).** In List view a small menu beside the
-  view switch sets 1, 2 or 3 columns of book rows. The choice is remembered.
+  view switch sets 1, 2 or 3 columns of book rows, with a line between the
+  columns. The choice is remembered.
 - **Custom column search and grouped search terms (Phase 291).** Search by a
   Calibre custom column with `#label:value`, for example
   `#epubcheck_result:true` or `#edition:3`. Bool, text, comments, numbers,

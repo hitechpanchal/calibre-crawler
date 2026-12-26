@@ -484,12 +484,16 @@
   #rows.view-grid,#rows.view-mosaic{display:grid;gap:14px;align-items:start}
   #rows.view-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
   #rows.view-mosaic{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:11px}
-  #rows.view-list.lcols-2,#rows.view-list.lcols-3{display:grid;gap:10px 12px;align-items:start}
+  #rows.view-list.lcols-2,#rows.view-list.lcols-3{display:grid;gap:0;align-items:stretch}
   #rows.view-list.lcols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
   #rows.view-list.lcols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
   #rows.view-list.lcols-2 .empty,#rows.view-list.lcols-3 .empty{grid-column:1/-1}
   #rows.view-list.lcols-2 .row,#rows.view-list.lcols-3 .row{
-    grid-template-columns:40px minmax(0,1fr);align-items:start;padding:8px}
+    grid-template-columns:40px minmax(0,1fr);align-items:start;padding:9px 8px}
+  #rows.view-list.lcols-2 .row:nth-child(2n),
+  #rows.view-list.lcols-3 .row:nth-child(3n+2),
+  #rows.view-list.lcols-3 .row:nth-child(3n){
+    border-left:1px solid var(--line);border-radius:0;padding-left:14px}
   #rows.view-list.lcols-2 .thumb,#rows.view-list.lcols-3 .thumb{width:40px;height:56px}
   #rows.view-list.lcols-2 .row>div:last-child,#rows.view-list.lcols-3 .row>div:last-child{grid-column:2}
   #rows.view-list.lcols-2 .row .when,#rows.view-list.lcols-3 .row .when{text-align:left;margin-top:4px}
