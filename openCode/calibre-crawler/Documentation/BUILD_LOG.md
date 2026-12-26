@@ -4117,3 +4117,7 @@ combination nor a fixed key`; restoring it passes.
 
 - **The change.** `index.html`: the thriller/action/sci-fi/crime/mystery/suspense/detective rule is now checked before the fantasy rule, so crime/suspense books use Oswald + Montserrat even when they also have fantasy tags. Added a computer/technology rule (computers, programming, software, coding, languages, AI, algorithms, Linux and more) that uses JetBrains Mono for the title and Inter for the author. Added the `JetBrains Mono` `@font-face` (file was already in `sw.js` SHELL). Monospace titles truncate at 26 characters and may shrink to 6.5 px so they fit the spine. `sw.js` cache v366 -> v367.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `check_fonts.py` and `check_help.py` passed. In a browser after clearing the service worker cache: on `tag:computers` all 79 spines use JetBrains Mono with no overflow; on `tag:crime or tag:suspense` the checked books (The Tasting Menu, Shutter Island, The Fire, etc.) use Oswald + Montserrat with no overflow.
+
+## Phase 286 - release notes for v1.1.0 (2026-12-26)
+
+- **The change.** Added `Documentation/RELEASE_NOTES_v1.1.0.md` with the changes since the v1.0.0 tag (Phases 219-285).
