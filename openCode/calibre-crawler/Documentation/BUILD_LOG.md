@@ -4213,3 +4213,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Review the pull request safe rendered viewer and HTML sanitizer for security gaps, then merge.
 - **Change.** Merged PR #1 (macOS support + safe rendered viewer for book data files). Hardened `_sanitize_data_html` in `server.py`: removes applet, base and meta-refresh tags; strips target and rel attributes; neutralises javascript:/vbscript: URLs; adds rel="noopener noreferrer" to links. Cache bumped cc-shell-v378 -> cc-shell-v379.
 - **Checked.** py_compile, node --check, check_help.py, sanitizer sample tests.
+
+## Phase 300 - Breeze Reading hints (2026-12-26)
+
+- **Request.** Add a Word Wise-like feature ("Breeze Reading") that shows simple definitions above hard words in any book, on demand.
+- **Change.** Toolbar toggle `#breezeBtn` in `reader.html`; common-word set from `js/english-frequency.js`; `applyBreeze()` wraps rare words (4+ letters not in the common set) in ruby with a hint; `fetchBreezeDefs()` gets short senses from new `POST /api/dict/batch` (server `dict_batch` / `dict_short`, using the existing dictionary cache). Runs in `openChapter` paint before highlights. Cache bumped cc-shell-v379 -> cc-shell-v380.
+- **Checked.** `python -m py_compile server.py`, `node --check js/reader-main.js`, `tools/check_help.py`, batch endpoint smoke test.

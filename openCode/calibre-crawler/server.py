@@ -3731,6 +3731,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_position(payload)
         if path == "/api/reader/moon-sync":
             return self._reader_moon_sync(payload)
+        if path == "/api/dict/batch":
+            words = payload.get("words")
+            if not isinstance(words, list):
+                words = []
+            return self._json(dict_batch(words))
         if path == "/api/reader/prefs":
             return self._reader_prefs(payload)
         if path == "/api/reader/close":
@@ -5243,6 +5248,34 @@ def dict_lookup(word: str) -> dict:
         except OSError:
             pass
     return {"word": w, "entries": entries, "cached": False}
+
+
+def dict_short(word: str) -> str | None:
+    """One short sense for Breeze Reading, or None if there is none."""
+    data = dict_lookup(word)
+    for entry in (data.get("entries") or []):
+        for meaning in (entry.get("meanings") or []):
+            for d in (meaning.get("definitions") or []):
+                txt = str(d.get("definition") or "").strip()
+                if txt:
+                    # Keep the first clause only; Word Wise shows a few words.
+                    txt = txt.split(";")[0].split(",")[0].strip()
+                    return txt[:70]
+    return None
+
+
+def dict_batch(words: list) -> dict:
+    """Short senses for many words at once."""
+    out = {}
+    seen = set()
+    for raw in (words or []):
+        w = re.sub(r"[^A-Za-z'\u2019-]+", "", str(raw or "")).strip()[:60].lower()
+        w = w.replace("\u2019", "'")
+        if not w or w in seen:
+            continue
+        seen.add(w)
+        out[w] = dict_short(w)
+    return {"defs": out}
 
 
 DICT_CARDS_CACHE = USER_DIR / "dict-cards.json"

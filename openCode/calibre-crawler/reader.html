@@ -360,6 +360,8 @@
   /* Drawn icons stay their own size and colour; the shared toolbar rule gives
      every button svg a 16px box and a white stroke, which would halo these. */
   .htools .ibtn .isvg{width:19px;height:19px;stroke:none;display:block}
+  #breezeBtn{color:var(--head-dim);transition:color .2s ease,background .2s ease}
+  #breezeBtn.on{color:var(--head-text);background:rgba(255,255,255,.12)}
   #pinbarbtn{color:var(--head-dim);transition:color .2s ease,background .2s ease}
   #pinbarbtn.on{color:var(--head-text)}
   #pinbarbtn svg{width:18px;height:18px;fill:currentColor;stroke:none;display:block}
@@ -1513,6 +1515,12 @@
   #websearches{min-height:54px}
   .markcard .ctx{margin-top:6px;font-size:12px;color:var(--muted);font-style:italic;
     line-height:1.5;border-left:2px solid var(--accent-line);padding-left:8px}
+  /* ---- Breeze Reading hints ---- */
+  ruby.breeze-w{ruby-position:over;white-space:normal}
+  ruby.breeze-w rt.breeze-hint{font-size:.55em;font-style:italic;
+    color:var(--muted);line-height:1;white-space:nowrap}
+  ruby.breeze-w rt.breeze-hint[data-state="loading"]{opacity:.45}
+  ruby.breeze-w rt.breeze-hint[data-state="none"]{opacity:.35}
   /* ---- dictionary ---- */
   #dict{
     position:fixed;right:16px;top:70px;bottom:16px;width:360px;max-width:calc(100vw - 32px);
@@ -2457,6 +2465,10 @@
         <div class="fpstatus"><span id="findstatus"></span><span id="findcount"></span></div>
         <div id="findlist" class="fpresults"></div>
       </div>
+    </div>
+    <div id="breezewrap">
+      <button id="breezeBtn" class="ibtn" title="Breeze Reading: simple hints above hard words"
+              aria-pressed="false">Breeze</button>
     </div>
     <div id="textset">
       <button id="textbtn" class="ibtn" title="Text settings"

@@ -197,6 +197,8 @@
     function prefs() {
     try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { return {}; }
   }
+  const BREEZE_COMMON = new Set((window.__EN_FREQ || []).map((w) => String(w).toLowerCase()));
+  function breezeOn() { try { return !!(prefs().breeze); } catch (e) { return false; } }
   const TTS_VOICES = {
     edge: [
       ["en-US-AriaNeural", "Aria (Female)", "en-US"],
@@ -1495,6 +1497,86 @@
       wrapDialogue(on);
       if (st && st.annotations && st.annotations.length) applyHighlights();
     } catch (e) {}
+  }
+
+  function breezeTransformText(textNode, rare) {
+    const text = textNode.data;
+    const re = /\b([A-Za-z]{4,})\b/g;
+    let m, last = 0, changed = false;
+    const frag = document.createDocumentFragment();
+    while ((m = re.exec(text)) !== null) {
+      const word = m[1];
+      const lower = word.toLowerCase();
+      if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+      if (BREEZE_COMMON.has(lower)) {
+        frag.appendChild(document.createTextNode(m[0]));
+      } else {
+        changed = true;
+        rare.add(lower);
+        const ruby = document.createElement("ruby");
+        ruby.className = "breeze-w";
+        ruby.dataset.w = lower;
+        ruby.appendChild(document.createTextNode(word));
+        const rt = document.createElement("rt");
+        rt.className = "breeze-hint";
+        rt.textContent = "…";
+        rt.dataset.state = "loading";
+        ruby.appendChild(rt);
+        frag.appendChild(ruby);
+      }
+      last = m.index + m[0].length;
+    }
+    if (!changed) return null;
+    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    return frag;
+  }
+
+  function applyBreeze() {
+    if (!breezeOn() || !page) return;
+    if (page.querySelector("ruby.breeze-w")) return; // already done
+    const rare = new Set();
+    const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, (n) => {
+      const p = n.parentNode;
+      if (!p) return NodeFilter.FILTER_REJECT;
+      if (p.closest && p.closest("ruby.breeze-w")) return NodeFilter.FILTER_REJECT;
+      const tag = (p.nodeName || "").toLowerCase();
+      if (tag === "script" || tag === "style") return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    });
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const n of nodes) {
+      const frag = breezeTransformText(n, rare);
+      if (frag) n.parentNode.replaceChild(frag, n);
+    }
+    if (rare.size) fetchBreezeDefs([...rare]);
+  }
+
+  async function fetchBreezeDefs(words) {
+    if (!words || !words.length || !breezeOn()) return;
+    const chunkSize = 40;
+    for (let i = 0; i < words.length; i += chunkSize) {
+      if (!breezeOn()) return;
+      const chunk = words.slice(i, i + chunkSize);
+      try {
+        const res = await fetch("/api/dict/batch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ words: chunk }),
+        });
+        const data = await res.json().catch(() => ({}));
+        const defs = (data && data.defs) || {};
+        for (const w of chunk) {
+          const def = defs[w];
+          const short = def ? String(def).split(/[;,.]/)[0].trim().slice(0, 48) : "";
+          document.querySelectorAll('ruby.breeze-w[data-w="' + w + '"] rt.breeze-hint')
+            .forEach((rt) => {
+              rt.textContent = short || "—";
+              rt.dataset.state = short ? "ready" : "none";
+            });
+        }
+      } catch (e) { /* offline: leave placeholders */ }
+    }
   }
 
   function applyPrefs() {
@@ -4640,6 +4722,7 @@
         a.dataset.jumpChapter = a.getAttribute("href").slice(2);
       });
             applyDialogue(prefs());
+      applyBreeze();
       applyHighlights();
       anchorLooseHighlights();
       anchorLooseFolds();
@@ -14266,6 +14349,25 @@
         }
       });
     }
+
+    const breezeBtn = $("breezeBtn");
+    function syncBreezeBtn() {
+      if (!breezeBtn) return;
+      const on = breezeOn();
+      breezeBtn.classList.toggle("on", on);
+      breezeBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    }
+    if (breezeBtn) {
+      breezeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const p = prefs();
+        p.breeze = !breezeOn();
+        savePrefs(p);
+        syncBreezeBtn();
+        if (M && cur) openChapter(cur, { restore: true });
+      });
+    }
+    syncBreezeBtn();
 
     const textbtn = $("textbtn");
     const textsetmenu = $("textsetmenu");

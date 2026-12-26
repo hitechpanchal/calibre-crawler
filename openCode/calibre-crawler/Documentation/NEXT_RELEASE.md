@@ -6,6 +6,8 @@ lands.
 
 ## Added
 
+- **Breeze Reading (Phase 300).** A toolbar toggle in the reader shows short definitions above hard words in HTML books. Definitions come from the existing dictionary cache.
+
 - **List view columns (Phase 294).** In List view a small menu beside the
   view switch sets 1, 2 or 3 columns of book rows, with a line between the
   columns and larger covers in the multi-column layouts. The choice is remembered.
