@@ -31,6 +31,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **macOS support and safe rendered viewer (Phase 299).** Merged pull request #1: macOS paths and launchers, and a sandboxed viewer for HTML, Markdown and text files in a book's data folder. Hardened the HTML sanitizer (removes applet/base/meta-refresh, strips target/rel and javascript: URLs, adds noopener).
+
 - **Author link now points to Linktree (Phase 298).** The credit links in the library footer, the reader footer, the reader About panel and the README now open https://linktr.ee/hitechpanchal instead of the old profile page.
 
 - **Free to use note (Phase 297).** Calibre Crawler is given away for free. The README, user guide and overview now say that it is free to use and share and that there is no paid version. It stays under the MIT License.

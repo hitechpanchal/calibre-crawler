@@ -2767,9 +2767,17 @@ def html_to_text(value: str | None) -> str:
 
 
 RENDERABLE_DATA_EXTS = {".html", ".htm", ".md", ".markdown", ".txt"}
-_SCRIPT_TAG_RE = re.compile(r"<\s*(script|iframe|object|embed)\b[^>]*>.*?<\s*/\s*\1\s*>", re.I | re.S)
-_SCRIPT_SELF_RE = re.compile(r"<\s*(script|iframe|object|embed)\b[^>]*/?\s*>", re.I)
+_SCRIPT_TAG_RE = re.compile(r"<\s*(script|iframe|object|embed|applet)\b[^>]*>.*?<\s*/\s*\1\s*>", re.I | re.S)
+_SCRIPT_SELF_RE = re.compile(r"<\s*(script|iframe|object|embed|applet)\b[^>]*/?\s*>", re.I)
 _EVENT_ATTR_RE = re.compile(r"""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.I)
+_BASE_TAG_RE = re.compile(r"<\s*base\b[^>]*>", re.I)
+_META_REFRESH_RE = re.compile(
+    r"<\s*meta\b[^>]*http-equiv\s*=\s*['\"]?\s*refresh['\"]?[^>]*>", re.I)
+_TARGET_ATTR_RE = re.compile(r"\s+target\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
+_REL_ATTR_RE = re.compile(r"\s+rel\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I)
+_JS_URL_RE = re.compile(
+    r'(\s(?:href|src)\s*=\s*["\'])(?:javascript|vbscript):[^"\']*(["\'])', re.I)
+_NOOPENER_RE = re.compile(r"(<a\b)(?![^>]*\brel\s*=)", re.I)
 
 
 def _list_book_data_files(book_dir: Path | None) -> list[dict]:
@@ -2815,7 +2823,13 @@ def _sanitize_data_html(raw: str) -> str:
     """Strip active elements and event handlers before serving HTML under a sandboxed CSP."""
     cleaned = _SCRIPT_TAG_RE.sub("", raw or "")
     cleaned = _SCRIPT_SELF_RE.sub("", cleaned)
+    cleaned = _BASE_TAG_RE.sub("", cleaned)
+    cleaned = _META_REFRESH_RE.sub("", cleaned)
     cleaned = _EVENT_ATTR_RE.sub("", cleaned)
+    cleaned = _TARGET_ATTR_RE.sub("", cleaned)
+    cleaned = _REL_ATTR_RE.sub("", cleaned)
+    cleaned = _JS_URL_RE.sub(r"\1#\2", cleaned)
+    cleaned = _NOOPENER_RE.sub(r'\1 rel="noopener noreferrer"', cleaned)
     return cleaned
 
 

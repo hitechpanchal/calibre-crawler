@@ -36,6 +36,8 @@ lands.
 
 ## Changed
 
+- **macOS support and safe rendered viewer (Phase 299).** Merged pull request #1: macOS paths and launchers, and a sandboxed viewer for HTML, Markdown and text files in a book's data folder.
+
 - **Author link now points to Linktree (Phase 298).** The credit links in the library footer, the reader footer, the reader About panel and the README now open https://linktr.ee/hitechpanchal.
 
 - **Free to use (Phase 297).** Calibre Crawler is given away for free. The
