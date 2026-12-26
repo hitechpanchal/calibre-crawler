@@ -5,6 +5,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ## 2026-12-26
 
+### Changed
+
+- **Crime/suspense priority and monospace computer spines (Phase 285).**
+  Crime/suspense tags now win over fantasy, and computer/programming
+  books use JetBrains Mono for the title.
+
 ### Fixed
 
 - **Genre spine font quoting (Phase 284).** Fixed the inline

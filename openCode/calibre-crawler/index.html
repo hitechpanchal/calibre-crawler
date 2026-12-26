@@ -73,6 +73,9 @@
   @font-face{font-family:"Lato";font-style:normal;font-weight:400;
     font-display:swap;
     src:url("/vendor/reader-fonts/lato-400.woff2") format("woff2")}
+  @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:400;
+    font-display:swap;
+    src:url("/vendor/quotecard/fonts/card/jetbrainsmono-400.woff2") format("woff2")}
   /* UI theme faces that were named by built-in themes but declared only in
      the reader: keep them here too, so the library themes look the same
      offline on a computer that has neither face installed. */
@@ -3078,8 +3081,10 @@ const APP_THEMES = {
       let fs = base;
       const r = sizeAt(base);
       if (r.longest > availH || r.twoLineH > availW) {
-        // shrink until both constraints hold
-        let lo = 7.5, hi = base;
+        // shrink until both constraints hold. Monospace faces are wider, so
+        // they may go a little smaller to stay inside the spine.
+        const minFs = /JetBrains Mono/.test(titleFontFamily) ? 6.5 : 7.5;
+        let lo = minFs, hi = base;
         for (let i = 0; i < 20; i++) {
           const mid = (lo + hi) / 2;
           const rr = sizeAt(mid);
@@ -3087,7 +3092,7 @@ const APP_THEMES = {
           else hi = mid;
         }
         fs = Math.floor(lo * 10) / 10;
-        if (fs < 7.5) fs = 7.5;
+        if (fs < minFs) fs = minFs;
       }
       if (Math.abs(fs - base) > 0.05) box.style.setProperty("--fs", fs + "px");
     });
@@ -3157,25 +3162,19 @@ const APP_THEMES = {
     // colon. A short name takes the decorative Cinzel face.
     const mainTitle = (fullTitle.split(":")[0].trim() || fullTitle)
       .replace(/\s*\([^)]*\)/g, "").trim() || fullTitle;
-    // Very long titles are truncated on the spine so the text stays readable.
-    // Cut at a word boundary and add an ellipsis.
-    const MAX_SPINE_TITLE = 42;
-    let displayTitle = mainTitle;
-    if (displayTitle.length > MAX_SPINE_TITLE) {
-      const cut = displayTitle.slice(0, MAX_SPINE_TITLE);
-      const lastSpace = cut.lastIndexOf(" ");
-      displayTitle = (lastSpace > 8 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
-    }
-    const title = esc(displayTitle).replace(/[®™©]/g, (c) => `<sup class="spinesup">${c}</sup>`);
     // Pick a spine font pair from the book's tags (genre-based).
+    // Order matters: crime/suspense wins over fantasy when a book has both.
     const tagText = (b.tags || []).map((x) => String(x).toLowerCase()).join(" ");
     let titleFont = null, authorFont = null;
-    if (/fantasy|romance|myth|horror|paranormal|supernatural/.test(tagText)) {
-      titleFont = "\"Cinzel\", \"Playfair Display\", serif";
-      authorFont = "\"Lato\", Inter, sans-serif";
-    } else if (/thriller|action|sci.?fi|science fiction|crime|mystery|suspense|detective/.test(tagText)) {
+    if (/thriller|action|sci.?fi|science fiction|crime|mystery|suspense|detective/.test(tagText)) {
       titleFont = "\"Oswald\", \"Roboto Condensed\", sans-serif";
       authorFont = "\"Montserrat\", \"Open Sans\", sans-serif";
+    } else if (/comput|programming|programmer|software|coding|\bcode\b|developer|\bpython\b|javascript|typescript|\bjava\b|\bhtml\b|\bcss\b|\bsql\b|database|linux|unix|networking|cyber ?security|information technology|artificial intelligence|machine learning|\bai\b|algorithm|data science|data structure|operating system|system administration|devops|cloud computing|web (?:development|design|programming)/.test(tagText)) {
+      titleFont = "\"JetBrains Mono\", \"Source Code Pro\", Consolas, monospace";
+      authorFont = "\"Inter\", \"Atkinson Hyperlegible\", sans-serif";
+    } else if (/fantasy|romance|myth|horror|paranormal|supernatural/.test(tagText)) {
+      titleFont = "\"Cinzel\", \"Playfair Display\", serif";
+      authorFont = "\"Lato\", Inter, sans-serif";
     } else if (/literary|classic|\bhistory\b|historical|biograph|memoir/.test(tagText)) {
       titleFont = "\"EB Garamond\", Georgia, serif";
       authorFont = "\"Source Sans 3\", \"Open Sans\", sans-serif";
@@ -3183,6 +3182,18 @@ const APP_THEMES = {
       titleFont = "\"Barlow Condensed\", \"Roboto Condensed\", sans-serif";
       authorFont = "\"Open Sans\", Inter, sans-serif";
     }
+    // Very long titles are truncated on the spine so the text stays readable.
+    // Cut at a word boundary and add an ellipsis. Monospace titles are wider,
+    // so they keep fewer characters.
+    const isMono = /JetBrains Mono/.test(titleFont || "");
+    const MAX_SPINE_TITLE = isMono ? 26 : 42;
+    let displayTitle = mainTitle;
+    if (displayTitle.length > MAX_SPINE_TITLE) {
+      const cut = displayTitle.slice(0, MAX_SPINE_TITLE);
+      const lastSpace = cut.lastIndexOf(" ");
+      displayTitle = (lastSpace > 8 ? cut.slice(0, lastSpace) : cut).trim() + "\u2026";
+    }
+    const title = esc(displayTitle).replace(/[®™©]/g, (c) => `<sup class="spinesup">${c}</sup>`);
     const shortName = (displayTitle.replace(/\u2026$/, "").length <= 14) &&
       (!titleFont || titleFont.includes("Cinzel"));
     const titleFontStyle = titleFont ? ` style='font-family:${titleFont}'` : "";

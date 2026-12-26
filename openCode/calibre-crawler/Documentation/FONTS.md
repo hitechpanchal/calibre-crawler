@@ -37,13 +37,14 @@ files sit beside the fonts: `vendor/reader-fonts/NOTICE.txt`,
 | Roboto 400 | `vendor/reader-fonts/roboto-400.woff2` | Nord, Material, Ayu app font |
 | Roboto Condensed 400 | `vendor/reader-fonts/roboto-condensed-400.woff2` | Spine title (default and non-fiction) |
 | Cinzel 400 | `vendor/reader-fonts/cinzel-400.woff2` | Spine title for short book names and fantasy/romance |
-| Oswald 400 | `vendor/quotecard/fonts/card/oswald-400.woff2` | Spine title for thriller/action/sci-fi tags |
-| Montserrat 400 | `vendor/quotecard/fonts/card/montserrat-400.woff2` | Spine author for thriller/action/sci-fi tags |
+| Oswald 400 | `vendor/quotecard/fonts/card/oswald-400.woff2` | Spine title for crime/suspense/thriller/action/sci-fi tags |
+| Montserrat 400 | `vendor/quotecard/fonts/card/montserrat-400.woff2` | Spine author for crime/suspense/thriller/action/sci-fi tags |
 | EB Garamond 400 | `vendor/quotecard/fonts/card/ebgaramond-400.woff2` | Spine title for literary/history tags |
 | Source Sans 3 400 | `vendor/reader-fonts/source-sans-3-400.woff2` | Spine author for literary/history tags |
 | Barlow Condensed 400 | `vendor/reader-fonts/barlow-condensed-400.woff2` | Spine title for non-fiction/business tags |
 | Open Sans 400 | `vendor/reader-fonts/open-sans-400.woff2` | Spine author for non-fiction/business tags |
 | Lato 400 | `vendor/reader-fonts/lato-400.woff2` | Spine author for fantasy/romance tags |
+| JetBrains Mono 400 | `vendor/quotecard/fonts/card/jetbrainsmono-400.woff2` | Spine title for computer/programming tags |
 | Bebas Neue 400 | `vendor/reader-fonts/bebas-neue-400.woff2` | Spine title (available; not used by default) |
 | Libre Baskerville 400 | `vendor/quotecard/fonts/card/librebaskerville-400.woff2` | Spine title (available; not used by default) |
 | Cormorant Garamond 300 | `vendor/quotecard/fonts/card/cormorant-300.woff2` | Spine title (available; not used by default) |
