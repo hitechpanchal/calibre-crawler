@@ -3,6 +3,13 @@
 All notable features of Calibre Crawler, newest first. The full build history
 is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
+## 2026-12-26
+
+### Fixed
+
+- **Genre spine font quoting (Phase 284).** Fixed the inline
+  `style` attribute so the genre fonts now apply to spines.
+
 ## 2026-12-25
 
 ### Changed

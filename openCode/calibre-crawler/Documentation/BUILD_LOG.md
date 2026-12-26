@@ -4106,3 +4106,9 @@ combination nor a fixed key`; restoring it passes.
 - **The change.** `index.html`: moved the `.spinesup` rule out of the `.spinetitle` rule so it is a valid separate rule. Verified in a browser that `.spinesup` computes to 8.99 px font size, `vertical-align: super` and `line-height: 0` inside the rotated spine. `sw.js` cache v364 -> v365.
 - **Cache and backup.** `sw.js` `cc-shell-v364` -> `cc-shell-v365`.
 - **Checks.** Inline library scripts and `sw.js` pass `node --check`; `python tools/check_fonts.py` and `python tools/check_help.py` passed. Verified in a browser (computed style + screenshot).
+
+## Phase 284 - fix genre spine font quoting (2026-12-26)
+
+- **What I found.** The genre font inline style used double quotes inside a double-quoted `style` attribute (`style="font-family:"Oswald", ..."`). The HTML broke, so the inline font was dropped and every spine fell back to Roboto Condensed. The genre fonts were never visible.
+- **The change.** `index.html`: the `titleFontStyle` and `authorFontStyle` attributes now use single quotes. `fitSpines()` now measures trademark symbols at 0.62em, matching the `<sup>` size. `sw.js` cache v365 -> v366.
+- **Checks.** Inline library scripts and `sw.js` pass `node --check`; `check_fonts.py` and `check_help.py` passed. In a browser after clearing the service worker cache: 19 spines use Oswald, 12 Barlow Condensed, 10 EB Garamond, 12 Cinzel; the SPIN® spine uses Barlow Condensed and its `<sup>` is 8.99px with `vertical-align: super`.

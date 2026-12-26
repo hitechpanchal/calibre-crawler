@@ -3054,8 +3054,18 @@ const APP_THEMES = {
         (shorty ? "Cinzel" : "'Roboto Condensed'");
       const authorFontFamily = (author && author.style.fontFamily || "").trim() || "Inter";
       const sizeAt = (px) => {
-        m.font = `400 ${px}px ${titleFontFamily}`;
-        const tw = m.measureText(t).width;
+        // Measure the title part by part: the trademark symbols render in a
+        // 0.62em <sup>, so they take less width than the main text.
+        let tw = 0;
+        for (const part of t.split(/([\u00ae\u2122\u00a9])/)) {
+          if (!part) continue;
+          if (/^[\u00ae\u2122\u00a9]$/.test(part)) {
+            m.font = `400 ${(px * 0.62).toFixed(2)}px ${titleFontFamily}`;
+          } else {
+            m.font = `400 ${px}px ${titleFontFamily}`;
+          }
+          tw += m.measureText(part).width;
+        }
         let aw = 0;
         if (a) {
           m.font = `400 ${(px * 0.66).toFixed(2)}px ${authorFontFamily}`;
@@ -3175,8 +3185,8 @@ const APP_THEMES = {
     }
     const shortName = (displayTitle.replace(/\u2026$/, "").length <= 14) &&
       (!titleFont || titleFont.includes("Cinzel"));
-    const titleFontStyle = titleFont ? ` style="font-family:${titleFont}"` : "";
-    const authorFontStyle = authorFont ? ` style="font-family:${authorFont}"` : "";
+    const titleFontStyle = titleFont ? ` style='font-family:${titleFont}'` : "";
+    const authorFontStyle = authorFont ? ` style='font-family:${authorFont}'` : "";
     const authorFull = (b.authors || [])[0] || "";
     // Just the author's surname, right below the title, in a smaller face.
     const authorRaw = authorFull.trim().split(/\s+/).slice(-1)[0] || "";
