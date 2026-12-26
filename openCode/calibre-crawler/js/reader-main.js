@@ -218,7 +218,7 @@
       if (idx < 2500) return 2;
       return 3;
     }
-    return 4; // unknown word: treat as upper-intermediate
+    return 3; // unknown word: treat as B1 (only Heavy breezes)
   }
   const TTS_VOICES = {
     edge: [
