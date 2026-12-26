@@ -53,6 +53,12 @@ Second release. Changes since v1.0.0.
 - Genre spine fonts now show on spines (inline style quoting fixed).
 - Superscript style for trademark symbols is now a valid CSS rule.
 
+## Install
+
+Download the release zip, unzip it, then double-click `install.bat` on
+Windows. See `SHIP-README.txt` in the zip, or `README.md` in the repository.
+The zip includes all fonts.
+
 ## Notes
 
 - The app reads `metadata.db` in read-only mode.
