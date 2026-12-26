@@ -67,3 +67,6 @@ lands.
   5000-word common list; underlines hard words with hover definitions; adds a
   Light/Medium/Heavy level in Text settings; wind SVG button that follows the
   theme; short help note. Cache bumped cc-shell-v380 -> cc-shell-v381.
+
+- **Breeze Reading CEFR levels (Phase 302).** Light/Medium/Heavy now use
+  CEFR word levels (A1-C2). Cache bumped cc-shell-v381 -> cc-shell-v382.

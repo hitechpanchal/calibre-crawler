@@ -199,16 +199,22 @@
   }
   function breezeOn() { try { return !!(prefs().breeze); } catch (e) { return false; } }
   function breezeLevel() { try { return Number(prefs().breezeLevel) || 2; } catch (e) { return 2; } }
-  function breezeCommonCount() {
+  // CEFR levels: 1=A1 .. 6=C2. Light breezes only C2, Medium C1-C2,
+  // Heavy B2-C2. Lower levels are treated as common words.
+  function breezeCommonMaxLevel() {
     const lvl = breezeLevel();
-    if (lvl === 1) return 5000;
-    if (lvl === 3) return 500;
-    return 2000;
+    if (lvl === 1) return 5; // common through C1
+    if (lvl === 3) return 3; // common through B1
+    return 4; // common through B2
   }
   function breezeCommonSet() {
-    const n = Math.min((window.__EN_FREQ || []).length, breezeCommonCount());
-    return new Set((window.__EN_FREQ || []).slice(0, n)
-      .map((w) => String(w).toLowerCase()));
+    const maxCommon = breezeCommonMaxLevel();
+    const levels = window.__CEFR_LEVEL || {};
+    const set = new Set();
+    for (const w in levels) {
+      if (levels[w] <= maxCommon) set.add(w);
+    }
+    return set;
   }
   const TTS_VOICES = {
     edge: [
@@ -1521,7 +1527,8 @@
       const word = m[1];
       const lower = word.toLowerCase();
       if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-      if (common.has(lower)) {
+      const cefr = (window.__CEFR_LEVEL || {})[lower];
+      if (!cefr || common.has(lower)) {
         frag.appendChild(document.createTextNode(m[0]));
       } else {
         changed = true;

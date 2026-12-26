@@ -357,4 +357,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
   level in Text settings; wind SVG button that follows the theme; short help note.
   Cache bumped cc-shell-v380 -> cc-shell-v381.
 
+## 2026-12-26
+
+### Changed
+
+- Breeze Reading (Phase 302). Uses CEFR word levels (A1-C2) to tune
+  Light/Medium/Heavy: Light breezes C2 words, Medium C1-C2, Heavy B2-C2.
+  Cache bumped cc-shell-v381 -> cc-shell-v382.
+
 See `BUILD_LOG.md` for all earlier phases.

@@ -4225,3 +4225,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Skip capitalized words; use a larger common-word list; add a short help note; replace button text with the wind SVG that follows the theme; fix that it seemed to do nothing; alter line spacing; add a level setting for how many words are breezed; underline hard words instead of increasing spacing.
 - **Change.** `js/reader-main.js`: regex now matches only all-lowercase words of 4+ letters; common set built from the first N words of the 5000-word list based on `prefs().breezeLevel` (Light 5000, Medium 2000, Heavy 500); hints now use `span.breeze-w` with underlines and hover titles instead of ruby; added `#breezeLevel` control in Text settings. `js/english-frequency.js` now holds 5000 words. `reader.html`: button uses a wind SVG with `currentColor`; help note added; `span.breeze-w` underline CSS. Cache bumped cc-shell-v380 -> cc-shell-v381.
 - **Checked.** `node --check js/reader-main.js`, `python -m py_compile server.py`, `tools/check_help.py`.
+
+## Phase 302 - CEFR levels for Breeze Reading (2026-12-26)
+
+- **Request.** Use word levels from Cambridge/Oxford (CEFR) to tune Breeze Reading, for Light and all settings.
+- **Change.** Added `js/cefr-levels.js` with 8607 words mapped to CEFR levels A1-C2. `breezeCommonSet()` now uses CEFR levels: Light breezes only C2, Medium C1-C2, Heavy B2-C2. Added script include in `reader.html`. Cache bumped cc-shell-v381 -> cc-shell-v382.
+- **Checked.** `node --check`, `python -m py_compile`, `tools/check_help.py`.
