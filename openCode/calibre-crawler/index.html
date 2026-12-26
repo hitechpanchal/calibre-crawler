@@ -1214,6 +1214,32 @@
   #updateDlg button.ghost{background:var(--panel2);color:var(--text);border-color:var(--line)}
   #updateDlg button.ghost:hover{background:var(--hover)}
   #updateDlg a{color:var(--link);font-size:12.5px;word-break:break-all}
+  #metaDlg{position:fixed;inset:0;background:var(--overlay);display:grid;place-items:center;z-index:70}
+  #metaDlg .card{width:min(700px,94vw);max-height:90vh;overflow:auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:24px;
+    box-shadow:0 24px 60px rgba(0,0,0,.4)}
+  #metaDlg h2{font:400 20px var(--serif);margin:0 0 4px}
+  #metaDlg .metasub{color:var(--muted);font-size:12.5px;margin:0 0 14px;line-height:1.5}
+  #metaDlg .metagrid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
+  #metaDlg .mrow{display:flex;flex-direction:column;gap:4px}
+  #metaDlg .mrow.full{grid-column:1/-1}
+  #metaDlg label{font-size:11px;text-transform:uppercase;letter-spacing:.05em;
+    color:var(--muted);font-weight:600}
+  #metaDlg input,#metaDlg textarea{width:100%;padding:8px 10px;border-radius:8px;
+    background:var(--panel2);border:1px solid var(--line);color:var(--text);
+    font:inherit;font-size:13px;outline:none;box-sizing:border-box}
+  #metaDlg input:focus,#metaDlg textarea:focus{border-color:var(--accent)}
+  #metaDlg textarea{min-height:110px;resize:vertical;line-height:1.5}
+  #metaDlg .metanote{color:var(--muted);font-size:12px;line-height:1.55;margin:12px 0 0}
+  #metaDlg .card-actions{display:flex;gap:8px;justify-content:flex-end;
+    flex-wrap:wrap;margin-top:16px}
+  #metaDlg button{padding:9px 16px;border-radius:8px;background:var(--btn-bg);
+    color:var(--btn-ink);font-weight:600;font-size:13px;border:1px solid var(--btn-line)}
+  #metaDlg button:hover{background:var(--btn-hover)}
+  #metaDlg button:disabled{opacity:.55;cursor:default}
+  #metaDlg button.ghost{background:var(--panel2);color:var(--text);border-color:var(--line)}
+  #metaDlg button.ghost:hover{background:var(--hover)}
+  @media (max-width:560px){#metaDlg .metagrid{grid-template-columns:1fr}}
 
   @media (max-width:1180px){
     #detail{position:fixed;right:0;top:0;bottom:0;width:min(440px,94vw);max-width:94vw;
@@ -1737,6 +1763,49 @@
     <div class="card-actions">
       <button type="button" class="ghost" id="updateAgain">Check again</button>
       <button type="button" id="updateClose">Close</button>
+    </div>
+  </div>
+</div>
+<div id="metaDlg" style="display:none" role="dialog" aria-modal="true"
+     aria-labelledby="metaTitle">
+  <div class="card">
+    <h2 id="metaTitle">Edit metadata</h2>
+    <div class="metasub" id="metaSub"></div>
+    <div class="metagrid">
+      <div class="mrow full"><label for="mTitle">Title</label>
+        <input id="mTitle" maxlength="1000" autocomplete="off"></div>
+      <div class="mrow"><label for="mTitleSort">Title sort</label>
+        <input id="mTitleSort" maxlength="1000" autocomplete="off"></div>
+      <div class="mrow"><label for="mAuthors">Authors (use &amp; between names)</label>
+        <input id="mAuthors" maxlength="1000" autocomplete="off"></div>
+      <div class="mrow"><label for="mAuthorSort">Author sort</label>
+        <input id="mAuthorSort" maxlength="1000" autocomplete="off"></div>
+      <div class="mrow"><label for="mSeries">Series</label>
+        <input id="mSeries" maxlength="500" autocomplete="off"></div>
+      <div class="mrow"><label for="mSeriesIndex">Series number</label>
+        <input id="mSeriesIndex" type="number" min="0" step="0.1" autocomplete="off"></div>
+      <div class="mrow"><label for="mTags">Tags (comma separated)</label>
+        <input id="mTags" maxlength="4000" autocomplete="off"></div>
+      <div class="mrow"><label for="mPublisher">Publisher</label>
+        <input id="mPublisher" maxlength="500" autocomplete="off"></div>
+      <div class="mrow"><label for="mLanguages">Languages (codes, e.g. eng, hin)</label>
+        <input id="mLanguages" maxlength="500" autocomplete="off"></div>
+      <div class="mrow"><label for="mPubdate">Published</label>
+        <input id="mPubdate" type="date"></div>
+      <div class="mrow"><label for="mRating">Rating (0 to 5 stars)</label>
+        <input id="mRating" type="number" min="0" max="5" step="1" autocomplete="off"></div>
+      <div class="mrow"><label for="mIds">Identifiers (type:value, comma separated)</label>
+        <input id="mIds" maxlength="4000" placeholder="isbn:978..., goodreads:123" autocomplete="off"></div>
+      <div class="mrow full"><label for="mComments">Description</label>
+        <textarea id="mComments" maxlength="200000"></textarea></div>
+    </div>
+    <p class="metanote">Saves with Calibre's own tool, then writes the metadata into the
+      book files (EPUB and others) so other readers show it too. A copy of
+      metadata.db goes to backups first. If Calibre is open, it closes before
+      the save.</p>
+    <div class="card-actions">
+      <button type="button" class="ghost" id="metaCancel">Cancel</button>
+      <button type="button" id="metaSave">Save metadata</button>
     </div>
   </div>
 </div>
@@ -3673,7 +3742,10 @@ const APP_THEMES = {
     }
   }
 
+  let shownBook = null;
+
   function renderDetail(b) {
+    shownBook = b;
     const files = b.files.length
       ? b.files.map((f) => `<button class="fmtbtn" data-open="viewer" data-fmt="${esc(f.format)}"
             title="Open ${esc(f.format)} in ${esc(viewerName(f.format))}">${esc(f.format)}
@@ -3744,6 +3816,8 @@ const APP_THEMES = {
                 title="Open with… (Enter)">Read</button>
         <button data-open="editor" data-fmts="${esc(b.files.map((f) => f.format).join("|"))}"
                 class="ghost" title="Edit with… (E)">Edit book</button>
+        <button data-editmeta="1" class="ghost"
+                title="Edit metadata across libraries; writes it into the book file too">Edit metadata</button>
         <button data-open="folder" class="ghost">Folder</button>
       </div>
       <div class="d-body">
@@ -3792,6 +3866,124 @@ const APP_THEMES = {
     }
     placeResizeHandle();
   }
+
+  // ---------------- metadata editor ----------------
+  let metaBook = null;
+  let metaSortAuto = false, metaAuthorSortAuto = false;
+
+  function titleSortOf(t) {
+    return String(t || "").trim().replace(/\s+/g, " ");
+  }
+
+  function authorSortOf(a) {
+    return String(a || "").split("&").map((s) => s.trim()).filter(Boolean)
+      .map((n) => {
+        if (n.includes(",")) return n;
+        const w = n.split(/\s+/);
+        return w.length > 1 ? w[w.length - 1] + ", " + w.slice(0, -1).join(" ") : n;
+      }).join(" & ");
+  }
+
+  function openMetaEditor(b) {
+    if (!b) return;
+    metaBook = b;
+    $("metaSub").textContent = `${b.title} · ${b.libname || ""} · book #${b.id}`;
+    $("mTitle").value = b.title || "";
+    $("mTitleSort").value = b.sort || b.title || "";
+    $("mAuthors").value = (b.authors || []).join(" & ");
+    $("mAuthorSort").value = b.author_sort || authorSortOf((b.authors || []).join(" & "));
+    metaSortAuto = !b.sort || b.sort === b.title;
+    metaAuthorSortAuto = !b.author_sort
+      || b.author_sort === authorSortOf((b.authors || []).join(" & "));
+    $("mSeries").value = b.series || "";
+    $("mSeriesIndex").value = b.series ? (b.series_index ?? 1) : "";
+    $("mTags").value = (b.tags || []).join(", ");
+    $("mPublisher").value = b.publisher || "";
+    $("mLanguages").value = (b.languages || []).join(", ");
+    $("mPubdate").value = (b.pubdate || "").slice(0, 10);
+    $("mRating").value = b.rating ? String(Math.round(b.rating / 2)) : "0";
+    $("mIds").value = Object.entries(b.identifiers || {})
+      .map(([k, v]) => `${k}:${v}`).join(", ");
+    $("mComments").value = b.description || "";
+    $("metaDlg").style.display = "grid";
+    $("mTitle").focus();
+  }
+
+  function closeMetaEditor() {
+    $("metaDlg").style.display = "none";
+    metaBook = null;
+  }
+
+  $("mTitle").addEventListener("input", () => {
+    if (metaSortAuto) $("mTitleSort").value = titleSortOf($("mTitle").value);
+  });
+  $("mTitleSort").addEventListener("input", () => { metaSortAuto = false; });
+  $("mAuthors").addEventListener("input", () => {
+    if (metaAuthorSortAuto) $("mAuthorSort").value = authorSortOf($("mAuthors").value);
+  });
+  $("mAuthorSort").addEventListener("input", () => { metaAuthorSortAuto = false; });
+
+  async function saveMeta() {
+    if (!metaBook) return;
+    const key = metaBook.key;
+    const fields = {
+      title: $("mTitle").value.trim(),
+      sort: $("mTitleSort").value.trim(),
+      authors: $("mAuthors").value.trim(),
+      author_sort: $("mAuthorSort").value.trim(),
+      series: $("mSeries").value.trim(),
+      series_index: $("mSeriesIndex").value.trim(),
+      tags: $("mTags").value.trim(),
+      publisher: $("mPublisher").value.trim(),
+      languages: $("mLanguages").value.trim(),
+      pubdate: $("mPubdate").value.trim(),
+      rating: $("mRating").value.trim(),
+      identifiers: $("mIds").value.trim(),
+      comments: $("mComments").value,
+    };
+    if (!fields.title) { toast("A title is required.", true); $("mTitle").focus(); return; }
+    if (!fields.authors) { toast("An author is required.", true); $("mAuthors").focus(); return; }
+    const btn = $("metaSave");
+    btn.disabled = true;
+    btn.textContent = "Saving…";
+    try {
+      const st = await api("/api/metadata/status");
+      if (!st.calibredb) {
+        throw new Error("calibredb was not found. Install Calibre first.");
+      }
+      if (st.calibre_running) {
+        const ok = confirm("Calibre is open. Saving will close Calibre first.\n\n"
+          + "Unsaved changes in Calibre will be lost. Continue?");
+        if (!ok) return;
+        btn.textContent = "Closing Calibre…";
+      }
+      btn.textContent = "Saving…";
+      const res = await post("/api/metadata/edit", { key, fields });
+      closeMetaEditor();
+      toast("Metadata saved"
+        + (res.embedded ? " and written into the book file"
+                        : " (book file not updated: " + (res.embed_error || "unknown") + ")")
+        + (res.closed_calibre ? " · Calibre closed" : ""), !res.embedded);
+      await loadShelf();
+      await runSearch(true);
+      if (state.shelfView) await enterShelfView(state.shelfView);
+      if (state.selected === key) selectBook(key);
+    } catch (e) {
+      toast(e.message || "Could not save metadata.", true);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Save metadata";
+    }
+  }
+
+  $("metaCancel").addEventListener("click", closeMetaEditor);
+  $("metaSave").addEventListener("click", saveMeta);
+  $("metaDlg").addEventListener("mousedown", (e) => {
+    if (e.target === $("metaDlg")) closeMetaEditor();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("metaDlg").style.display === "grid") closeMetaEditor();
+  });
 
   // ---------------- actions ----------------
   async function openBook(key, target, fmt) {
@@ -4596,7 +4788,7 @@ const APP_THEMES = {
       $("recordMenu").hidden = true;
     }
     if (!e.target.closest("#openMenu") && !e.target.closest("[data-open]")) closeOpenMenu();
-    const t = e.target.closest("[data-open],[data-reader],[data-notebook],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-recent],[data-recentdel],[data-unread],[data-unread-all],[data-status],[data-shelf],[data-select],[data-strip-toggle],#recentClear");
+    const t = e.target.closest("[data-open],[data-editmeta],[data-reader],[data-notebook],[data-pick],[data-facet],[data-rm],[data-expand],[data-key],[data-load],[data-del],[data-recent],[data-recentdel],[data-unread],[data-unread-all],[data-status],[data-shelf],[data-select],[data-strip-toggle],#recentClear");
     if (!t) return;
     // Declared before any branch that needs it: a const further down would be
     // unreachable from here (and took the Reader button down with it).
@@ -4634,6 +4826,12 @@ const APP_THEMES = {
       const job = openMenuFor;
       closeOpenMenu();
       if (job) applyPick(job, t.dataset.pick);
+      return;
+    }
+    if (t.dataset.editmeta !== undefined) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (shownBook) openMetaEditor(shownBook);
       return;
     }
     if (t.dataset.open) {

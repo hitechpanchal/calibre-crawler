@@ -851,6 +851,7 @@ def db_uri(library: str) -> str:
 TOOL_NAMES = {
     "viewer": ["ebook-viewer", "zen-ebook-viewer-portable", "ebook-viewer-portable"],
     "editor": ["ebook-edit", "zen-ebook-edit-portable", "ebook-edit-portable"],
+    "calibredb": ["calibredb"],
 }
 
 
@@ -2527,6 +2528,247 @@ def book_detail(lib: dict, book_id: int) -> dict | None:
 
 
 # --------------------------------------------------------------------------
+# metadata editing through Calibre's own tool (calibredb)
+# --------------------------------------------------------------------------
+# The app itself still reads metadata.db in read-only mode. A metadata edit
+# goes through "calibredb", so Calibre keeps its link tables, sort fields,
+# search index and covers in step. The desktop app locks every library while
+# it runs (and caches the database in memory), so Calibre is closed first.
+# After the database edit, "calibredb embed_metadata" writes the same metadata
+# into the book files (the EPUB OPF), so other readers see the new values too.
+
+METADATA_LOCK = threading.Lock()
+
+
+def calibre_running() -> bool:
+    """True when the Calibre desktop app is running."""
+    if os.name == "nt":
+        try:
+            out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq calibre.exe", "/NH"],
+                                 capture_output=True, timeout=10).stdout
+        except Exception:
+            return False
+        return b"calibre.exe" in out.lower()
+    try:
+        return subprocess.run(["pgrep", "-x", "calibre"], capture_output=True,
+                              timeout=5).returncode == 0
+    except Exception:
+        return False
+
+
+def close_calibre() -> dict:
+    """Close Calibre before a metadata edit. Try a normal close, then force it."""
+    before = calibre_running()
+    if not before:
+        return {"running_before": False, "running": False, "forced": False}
+    forced = False
+    try:
+        if os.name == "nt":
+            # WM_CLOSE first: Calibre flushes its database on a normal close.
+            subprocess.run(["taskkill", "/IM", "calibre.exe", "/T"],
+                           capture_output=True, timeout=15)
+            end = time.time() + 4
+            while time.time() < end and calibre_running():
+                time.sleep(0.3)
+            if calibre_running():
+                forced = True
+                subprocess.run(["taskkill", "/IM", "calibre.exe", "/T", "/F"],
+                               capture_output=True, timeout=15)
+        else:
+            forced = True
+            subprocess.run(["pkill", "-x", "calibre"], capture_output=True, timeout=10)
+        end = time.time() + 6
+        while time.time() < end and calibre_running():
+            time.sleep(0.3)
+    except Exception:
+        pass
+    return {"running_before": True, "running": calibre_running(), "forced": forced}
+
+
+def metadata_status(library: str) -> dict:
+    exe = find_tool("calibredb", load_config().get("calibredb") or None, library)
+    return {"calibredb": exe, "calibre_running": calibre_running()}
+
+
+def _run_calibredb(exe: str, args: list[str], timeout: int = 180) -> tuple[int, str]:
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    try:
+        proc = subprocess.run([exe] + args, capture_output=True, timeout=timeout,
+                              creationflags=flags)
+    except subprocess.TimeoutExpired:
+        return 1, "calibredb took too long and was stopped"
+    except OSError as exc:
+        return 1, str(exc)
+    raw = (proc.stdout or b"") + b"\n" + (proc.stderr or b"")
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("mbcs", errors="replace") if os.name == "nt" \
+            else raw.decode("utf-8", errors="replace")
+    return proc.returncode, text.strip()
+
+
+def _backup_library_db(lib: dict) -> str:
+    """A consistent copy of metadata.db in backups/ before a metadata edit."""
+    try:
+        stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+        folder = HERE / "backups" / f"metadata-edit-{stamp}-{lib['key']}"
+        folder.mkdir(parents=True, exist_ok=True)
+        dest_path = folder / "metadata.db"
+        src = sqlite3.connect(f"file:{db_uri(lib['path'])}?mode=ro", uri=True, timeout=5)
+        dst = sqlite3.connect(str(dest_path))
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+        return str(dest_path)
+    except Exception:
+        return ""
+
+
+def _split_authors(value: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\s*&\s*", value or "") if p.strip()]
+
+
+def _author_sort_default(authors: list[str]) -> str:
+    out = []
+    for name in authors:
+        if "," in name:
+            out.append(name.strip())
+            continue
+        parts = name.split()
+        out.append(parts[-1] + ", " + " ".join(parts[:-1]) if len(parts) > 1 else name)
+    return " & ".join(out)
+
+
+def _text_to_html(value: str) -> str:
+    """Plain text from the editor to the simple HTML Calibre keeps in comments."""
+    text = (value or "").replace("\r\n", "\n").replace("\r", "\n").strip()
+    if not text:
+        return ""
+    out = []
+    for para in re.split(r"\n\s*\n", text):
+        lines = [html_mod.escape(x.strip()) for x in para.split("\n") if x.strip()]
+        if lines:
+            out.append("<p>" + "<br>".join(lines) + "</p>")
+    return "".join(out)
+
+
+def metadata_fields(raw) -> dict[str, str]:
+    """Check the editor values and return the calibredb --field name/value map."""
+    if not isinstance(raw, dict):
+        raise ValueError("bad metadata")
+
+    def txt(key: str, limit: int) -> str:
+        return str(raw.get(key) or "").replace("\x00", "").strip()[:limit]
+
+    title = " ".join(txt("title", 1000).split())
+    if not title:
+        raise ValueError("A title is required.")
+    authors = _split_authors(txt("authors", 1000))
+    if not authors:
+        raise ValueError("An author is required.")
+    sort = " ".join(txt("sort", 1000).split()) or title
+    author_sort = " ".join(txt("author_sort", 1000).split()) or _author_sort_default(authors)
+    series = txt("series", 500)
+    tags = list(dict.fromkeys(t.strip() for t in re.split(r"[,;]", txt("tags", 4000)) if t.strip()))
+    langs = list(dict.fromkeys(t.strip().lower()
+                               for t in re.split(r"[,;\s]+", txt("languages", 500)) if t.strip()))
+    fields = {
+        "title": title,
+        "sort": sort,
+        "authors": " & ".join(authors),
+        "author_sort": author_sort,
+        "series": series,
+        "publisher": txt("publisher", 500),
+        "tags": ", ".join(tags),
+        "languages": ", ".join(langs),
+        "comments": _text_to_html(txt("comments", 200000)),
+    }
+    if series:
+        idx_raw = txt("series_index", 30) or "1"
+        try:
+            idx = float(idx_raw)
+        except ValueError:
+            raise ValueError("Series number must be a number.")
+        if idx < 0 or idx > 100000:
+            raise ValueError("Series number is out of range.")
+        fields["series_index"] = ("%g" % idx)
+    else:
+        fields["series_index"] = "1"
+    rating_raw = txt("rating", 10)
+    if rating_raw:
+        try:
+            rating = float(rating_raw)
+        except ValueError:
+            raise ValueError("Rating must be a number from 0 to 5.")
+        if rating < 0 or rating > 5:
+            raise ValueError("Rating must be a number from 0 to 5.")
+        fields["rating"] = str(int(round(rating)))
+    else:
+        fields["rating"] = "0"
+    ids = []
+    for part in re.split(r"[,;\n]", txt("identifiers", 4000)):
+        part = part.strip()
+        if not part:
+            continue
+        if ":" not in part:
+            raise ValueError("Identifiers look like isbn:978..., goodreads:123")
+        key, val = part.split(":", 1)
+        key, val = key.strip().lower(), val.strip()
+        if not key or not val or not re.match(r"^[a-z0-9_.-]+$", key):
+            raise ValueError("Bad identifier: " + part)
+        ids.append(f"{key}:{val}")
+    fields["identifiers"] = ", ".join(ids)
+    pub = txt("pubdate", 40)
+    if pub:
+        m = re.match(r"^(\d{4})-(\d{2})-(\d{2})", pub)
+        if not m:
+            raise ValueError("Published date must be YYYY-MM-DD.")
+        try:
+            dt.date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+        except ValueError:
+            raise ValueError("Published date is not a valid date.")
+        # Noon UTC keeps the day from moving in local time zones.
+        fields["pubdate"] = f"{m.group(1)}-{m.group(2)}-{m.group(3)}T12:00:00+00:00"
+    return fields
+
+
+def edit_metadata(lib: dict, book_id: int, raw_fields) -> dict:
+    fields = metadata_fields(raw_fields)
+    lib_path = lib["path"]
+    exe = find_tool("calibredb", load_config().get("calibredb") or None, lib_path)
+    if not exe:
+        raise RuntimeError("calibredb was not found. Install Calibre first.")
+    with METADATA_LOCK:
+        closed = close_calibre()
+        if closed.get("running"):
+            raise RuntimeError("Calibre is still running. Close it by hand and try again.")
+        backup = _backup_library_db(lib)
+        args = ["set_metadata", "--library-path", lib_path]
+        for name, value in fields.items():
+            args += ["--field", f"{name}:{value}"]
+        args.append(str(book_id))
+        code, out = _run_calibredb(exe, args)
+        if code != 0:
+            low = out.lower()
+            if "running" in low or "lock" in low:
+                raise RuntimeError("Calibre is still open and locks the library. Close it and try again.")
+            raise RuntimeError("Calibre could not save the metadata: "
+                               + (out[-600:] or "unknown error"))
+        # Write the same metadata into the book files (EPUB OPF and others).
+        code2, out2 = _run_calibredb(
+            exe, ["embed_metadata", "--library-path", lib_path, str(book_id)])
+        book = book_detail(lib, book_id)
+        return {"ok": True, "book": book, "backup": backup,
+                "closed_calibre": bool(closed.get("running_before")),
+                "forced_close": bool(closed.get("forced")),
+                "embedded": code2 == 0,
+                "embed_error": "" if code2 == 0 else (out2[-400:] or "unknown error")}
+
+
+# --------------------------------------------------------------------------
 # library at a glance: read-only aggregate counts
 # --------------------------------------------------------------------------
 
@@ -2905,6 +3147,9 @@ class Handler(BaseHTTPRequestHandler):
             if not page.is_file():
                 return self._error(404, "reader page missing")
             return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
+        if path == "/api/metadata/status":
+            libs = active_libraries()
+            return self._json(metadata_status(libs[0]["path"] if libs else str(HERE)))
         if path.startswith("/api/book/"):
             return self._detail(urllib.parse.unquote(path[len("/api/book/"):]))
         if path.startswith("/cover/"):
@@ -2978,6 +3223,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(400, "unknown target")
             return self._json(launch(str(payload.get("key", "")), target,
                                      str(payload.get("format", ""))))
+        if path == "/api/metadata/edit":
+            return self._metadata_edit(payload)
         if path == "/api/settings":
             return self._set_settings(payload)
         if path == "/api/active":
@@ -3055,6 +3302,27 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/choose-browser":
             return self._choose_browser()
         return self._error(404, "not found")
+
+    # -- metadata editing ------------------------------------------------
+    def _metadata_edit(self, payload: dict):
+        key = str(payload.get("key", ""))
+        lib, book_id = parse_key(key)
+        if not lib:
+            return self._error(404, "unknown library")
+        con = connect(lib["path"])
+        try:
+            found = con.execute("SELECT 1 FROM books WHERE id=?", (book_id,)).fetchone()
+        finally:
+            con.close()
+        if not found:
+            return self._error(404, "book not found")
+        try:
+            result = edit_metadata(lib, book_id, payload.get("fields"))
+        except ValueError as exc:
+            return self._error(400, str(exc))
+        except RuntimeError as exc:
+            return self._error(500, str(exc))
+        return self._json(result)
 
     # -- state -----------------------------------------------------------
     def _state(self):

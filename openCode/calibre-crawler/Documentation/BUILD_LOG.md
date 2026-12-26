@@ -4136,3 +4136,11 @@ combination nor a fixed key`; restoring it passes.
 - Formatted `releases/v1.1.0-mobileread.txt` with basic HTML tags (b, br, ul, ol, li, a).
 
 - Formatted `releases/v1.1.0-mobileread.txt` with MobileRead forum BBCode (b, size, list, *, url), checked from https://www.mobileread.com/forums/misc.php?do=bbcode.
+
+## Phase 289 - metadata editor (2026-12-26)
+
+- **What it does.** The book-information panel has an **Edit metadata** button. The dialog edits title, title sort, authors (with `&`), author sort, series and number, tags, publisher, languages, published date, rating, identifiers and description. It uses the book key, so it works from the All libraries view without switching libraries.
+- **Server.** New `calibre_running()`, `close_calibre()` (normal close first, then force), `metadata_fields()` (checks values, derives sort fields, builds HTML comments, noon UTC dates), `edit_metadata()` (backs up `metadata.db` to `backups/metadata-edit-<stamp>-<key>/`, runs `calibredb set_metadata`, then `calibredb embed_metadata`) and routes GET `/api/metadata/status`, POST `/api/metadata/edit`. A lock serialises edits. Calibre is closed before the edit; the app never writes to `metadata.db` itself.
+- **Frontend.** The dialog has theme-coloured controls, auto title sort and author sort while untouched, and a confirm step when Calibre is open. After save it reloads the list, shelves and the selected book.
+- **Checks.** `python -m py_compile server.py`; inline script syntax check with Node; backend test on a temp library: set fields, clear fields, bad input rejected, EPUB OPF had the new title, authors, publisher, series, tags, ISBN and description; GET `/api/metadata/status` found `calibredb`; browser check: opened the dialog from a selected book, fields filled, no console errors. Not tested: closing a live Calibre window and a save on a real library.
+- Added `[data-editmeta]` to the delegated click handler (the technical button in the book panel). `sw.js` cache `cc-shell-v367` -> `cc-shell-v368`. Docs and the ship README now say reads stay read-only and edits go through `calibredb`.

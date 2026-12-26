@@ -5,6 +5,17 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ## 2026-12-26
 
+### Added
+
+- **Metadata editor (Phase 289).** The book panel has an **Edit metadata**
+  button. It edits title, title sort, authors, author sort, series and number,
+  tags, publisher, languages, published date, rating, identifiers and
+  description, in any library from the All libraries view. Saves use
+  Calibre's own `calibredb` tool: if Calibre is open it closes first, a copy
+  of `metadata.db` goes to `backups/`, and `calibredb embed_metadata` writes
+  the same metadata into the book files (EPUB OPF and others). New endpoints:
+  GET `/api/metadata/status`, POST `/api/metadata/edit`.
+
 ### Changed
 
 - **Crime/suspense priority and monospace computer spines (Phase 285).**

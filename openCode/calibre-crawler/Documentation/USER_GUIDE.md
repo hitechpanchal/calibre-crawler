@@ -117,6 +117,14 @@ an **Update ready — Reload** prompt.
   description, formats and actions.
 - Open the book in the reader, edit it in Calibre, show its folder, or open
   it with the external viewer set for that format.
+- **Edit metadata** changes title, title sort, authors, author sort, series
+  and number, tags, publisher, languages, published date, rating, identifiers
+  and description. It works in the All libraries view, so you do not switch
+  libraries. The save uses Calibre's own `calibredb` tool. If Calibre is open,
+  it closes first (save your work there before you press Save metadata). A
+  copy of `metadata.db` goes to `backups/` first. The same metadata is then
+  written into the book files (EPUB and other formats) so other readers show
+  it too.
 - **Open from disk** opens an EPUB, MOBI, AZW3 or PDF file outside the
   library. A copy is kept in the app cache with an `ext:` key, so marks and
   progress still work.

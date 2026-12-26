@@ -106,7 +106,9 @@ or WebP.
   word of four or more letters is corrected and the search retried.
 - **Views and lists.** List, Covers, Mosaic and Spines views; a Reading view;
   Favorites
-  and To be read shelves; unread marks; **Reading status** (Reading, Complete,
+  and To be read shelves; unread marks; **Edit metadata** in the book panel
+  (uses Calibre's `calibredb`, works across libraries, and embeds the metadata
+  into the EPUB and other book files); **Reading status** (Reading, Complete,
   Abandoned); and a Continue reading strip.
 - **Book details.** Cover, metadata, identifiers, description, formats, and
   actions to read in the browser, edit in Calibre, open the folder, or use an
@@ -233,7 +235,8 @@ settings and press **Rescan**.
   browser cache; the `CACHE` name is bumped on every HTML, JS or CSS change.
 - **Plain JSON files** hold state (`user/reader-state.json`, `unread.json`,
   `status.json`, `shelves.json`, `searches.json`). Calibre's database is
-  opened read-only.
+  read in read-only mode; metadata edits save through Calibre's own
+  `calibredb` tool.
 - **Small vendored libraries** (MIT or similar): PDF.js, the quote-card maker
   and qrcode-generator, and the reading fonts.
 

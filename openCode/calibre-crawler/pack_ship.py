@@ -258,8 +258,10 @@ Doing it by hand instead
 
 Notes
 -----
-- The app only ever reads metadata.db in read-only mode; it never writes to
-  your Calibre libraries.
+- The app reads metadata.db in read-only mode. The optional Edit metadata
+  button saves through Calibre's own calibredb tool (it closes Calibre
+  first), backs up metadata.db to backups/, and embeds the metadata into
+  the book files.
 - Reader state (highlights, notes, bookmarks, reading position) is stored in
   user/reader-state.json; custom theme images live in user/theme-images/.
   The user/ folder is created on first run.

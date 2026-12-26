@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc 3.12.1" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>Calibre Crawler Overview</title>
+  <title>OVERVIEW</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -247,9 +247,6 @@
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">Calibre Crawler Overview</h1>
-</header>
 <h1 id="calibre-crawler-application-overview">Calibre Crawler —
 Application Overview</h1>
 <blockquote>
@@ -271,9 +268,12 @@ typography, themes, highlights, notes, flashcards, vocabulary, focus
 mode, read-aloud, a speed reader and a real PDF page view.</li>
 </ol>
 <p>Everything stays on your machine. There is no account, no cloud
-service and no telemetry. The Calibre libraries are read-only, and the
-app writes only its own state and copies of files you open from outside
-the libraries.</p>
+service and no telemetry. The Calibre libraries are read in read-only
+mode. The optional metadata editor is the one exception: it uses
+Calibre’s own <code>calibredb</code> tool to save metadata (after
+closing Calibre) and embeds it into the book files. Otherwise the app
+writes only its own state and copies of files you open from outside the
+libraries.</p>
 <h3 id="at-a-glance">At a glance</h3>
 <ul>
 <li><strong>Search first.</strong> Faceted search and a small query
@@ -951,9 +951,14 @@ busy, walks upward to the first free one so the app still starts. It
 refuses to share a port with another instance and is not designed to be
 exposed to a network.</li>
 <li><strong>Read-only libraries.</strong> <code>metadata.db</code> is
-opened read-only and book folders are never written. Reader state and
-copied theme images live in <code>user/</code>; state is written with a
-temp-file replace so a crash cannot leave half a JSON file.</li>
+opened read-only for reading. A metadata edit (POST
+<code>/api/metadata/edit</code>) closes Calibre first, backs up
+<code>metadata.db</code> to <code>backups/</code>, saves through
+<code>calibredb set_metadata</code>, and runs
+<code>calibredb embed_metadata</code> to write the values into the book
+files. Reader state and copied theme images live in <code>user/</code>;
+state is written with a temp-file replace so a crash cannot leave half a
+JSON file.</li>
 <li><strong>Borrowed book files.</strong> The reader closes its handle
 when the page goes away so Calibre can still edit a book that was just
 read.</li>

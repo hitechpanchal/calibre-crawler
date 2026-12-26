@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="generator" content="pandoc 3.12.1" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
-  <title>Calibre Crawler User Guide</title>
+  <title>USER_GUIDE</title>
   <style>
     /* Default styles provided by pandoc.
     ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
@@ -182,9 +182,6 @@
   </style>
 </head>
 <body>
-<header id="title-block-header">
-<h1 class="title">Calibre Crawler User Guide</h1>
-</header>
 <h1 id="calibre-crawler-user-guide">Calibre Crawler — User Guide</h1>
 <p>This guide teaches you how to use Calibre Crawler. It starts with
 opening the app and moves through the library, the reader, study tools,
@@ -309,6 +306,15 @@ Calibre.</li>
 identifiers, description, formats and actions.</li>
 <li>Open the book in the reader, edit it in Calibre, show its folder, or
 open it with the external viewer set for that format.</li>
+<li><strong>Edit metadata</strong> changes title, title sort, authors,
+author sort, series and number, tags, publisher, languages, published
+date, rating, identifiers and description. It works in the All libraries
+view, so you do not switch libraries. The save uses Calibre’s own
+<code>calibredb</code> tool. If Calibre is open, it closes first (save
+your work there before you press Save metadata). A copy of
+<code>metadata.db</code> goes to <code>backups/</code> first. The same
+metadata is then written into the book files (EPUB and other formats) so
+other readers show it too.</li>
 <li><strong>Open from disk</strong> opens an EPUB, MOBI, AZW3 or PDF
 file outside the library. A copy is kept in the app cache with an
 <code>ext:</code> key, so marks and progress still work.</li>

@@ -20,9 +20,11 @@ browser. It has two parts:
     read-aloud, a speed reader and a real PDF page view.
 
 Everything stays on your machine. There is no account, no cloud service
-and no telemetry. The Calibre libraries are read-only, and the app writes
-only its own state and copies of files you open from outside the
-libraries.
+and no telemetry. The Calibre libraries are read in read-only mode. The
+optional metadata editor is the one exception: it uses Calibre's own
+`calibredb` tool to save metadata (after closing Calibre) and embeds it into
+the book files. Otherwise the app writes only its own state and copies of
+files you open from outside the libraries.
 
 ### At a glance
 
@@ -656,8 +658,11 @@ EPUB passes its format).
   by default) and, when that port is busy, walks upward to the first free one
   so the app still starts. It refuses to share a port with another instance
   and is not designed to be exposed to a network.
-- **Read-only libraries.** `metadata.db` is opened read-only and book
-  folders are never written. Reader state and copied theme images live in
+- **Read-only libraries.** `metadata.db` is opened read-only for reading.
+  A metadata edit (POST `/api/metadata/edit`) closes Calibre first, backs up
+  `metadata.db` to `backups/`, saves through `calibredb set_metadata`, and
+  runs `calibredb embed_metadata` to write the values into the book files.
+  Reader state and copied theme images live in
   `user/`; state is written with a temp-file replace so a crash cannot
   leave half a JSON file.
 - **Borrowed book files.** The reader closes its handle when the page

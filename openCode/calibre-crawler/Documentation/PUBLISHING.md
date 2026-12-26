@@ -90,8 +90,9 @@ WHAT IT IS
 - Python 3 only for the app itself. Read aloud works at once with the browser
   voice; an optional `install-tts.bat` adds online Edge and local Piper voices
   (needs the internet once).
-- It only ever reads your libraries' metadata.db in read-only mode. It never
-  writes to your Calibre folders.
+- It reads your libraries' metadata.db in read-only mode. The optional
+  metadata editor saves through Calibre's own `calibredb` tool (Calibre is
+  closed first) and writes the metadata into the book files.
 
 LIBRARY
 - Faceted search across one library or all of them: author, series, tag,
@@ -215,7 +216,7 @@ quotes, Moon+ sync and offline reading.]
 
 What it is not: no account, no cloud, no sync, no telemetry. One Python process
 on your machine, Python 3 only (browser read-aloud built in), libraries opened
-read-only.
+read-only; metadata edits go through `calibredb`.
 
 Windows: unzip, install Python 3 once, double-click install.bat. It finds your
 Calibre libraries and puts a shortcut on the desktop.
