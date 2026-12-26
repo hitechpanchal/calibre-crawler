@@ -208,9 +208,10 @@
     return 3; // common through B1
   }
   // Level of one word: CEFR first, then frequency rank, then rare.
+  function wordInfo(w) { return (window.__WORD_INFO || {})[w]; }
   function wordLevel(w) {
-    const cefr = (window.__WORD_LEVEL || {})[w];
-    if (cefr) return cefr;
+    const info = wordInfo(w);
+    if (info && info[0]) return info[0];
     const freq = window.__EN_FREQ || [];
     const idx = freq.indexOf(w);
     if (idx >= 0) {
@@ -1569,10 +1570,22 @@
       if (frag) n.parentNode.replaceChild(frag, n);
     }
     if (rare.size) fetchBreezeDefs([...rare]);
+    // Apply any definitions already stored in the word map.
+    for (const w of rare) {
+      const info = wordInfo(w);
+      const def = info && info[1];
+      if (def) {
+        const short = String(def).split(/[;,.]/)[0].trim().slice(0, 48);
+        document.querySelectorAll('span.breeze-w[data-w="' + w + '"]')
+          .forEach((span) => { span.title = short; span.dataset.state = "ready"; });
+      }
+    }
   }
 
   async function fetchBreezeDefs(words) {
     if (!words || !words.length || !breezeOn()) return;
+    words = words.filter((w) => !(wordInfo(w) && wordInfo(w)[1]));
+    if (!words.length) return;
     const chunkSize = 40;
     for (let i = 0; i < words.length; i += chunkSize) {
       if (!breezeOn()) return;
