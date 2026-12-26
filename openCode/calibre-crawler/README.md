@@ -307,7 +307,7 @@ checks, small missing-feature reports with a screenshot, and tests in
 
 ## Credits and license
 
-Built by [@hitechpanchal](https://hitechpanchal.github.io/Profile/).
+Built by [@hitechpanchal](https://linktr.ee/hitechpanchal).
 
 Calibre Crawler is given away for free. It is released under the
 [MIT License](LICENSE), so you can use, copy, share and change it. Bundled

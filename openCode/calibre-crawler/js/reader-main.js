@@ -12684,7 +12684,7 @@
         <span class="msg" id="importmsg"></span>
       </div>
       <p><a href="/">Back to the library</a> · built by
-        <a href="https://hitechpanchal.github.io/Profile/" target="_blank"
+        <a href="https://linktr.ee/hitechpanchal" target="_blank"
            rel="noopener noreferrer">@hitechpanchal</a></p>
     </div>`;
     $("extopen").onclick = openExtPath;

@@ -4201,3 +4201,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Add a note that the app is free to use and given away for free.
 - **Change.** `README.md` intro and Credits and license, `Documentation/USER_GUIDE.md` intro and `Documentation/OVERVIEW.md` intro now say Calibre Crawler is free, with no paid version, and free to use and share under the MIT License. USER_GUIDE.html and OVERVIEW.html rebuilt with pandoc. No app HTML, JS or CSS changed, so the `sw.js` cache stays at `cc-shell-v377`.
 - **Checked.** Docs read back; HTML rebuilt.
+
+## Phase 298 - author link points to Linktree (2026-12-26)
+
+- **Request.** Point every link to the author info at https://linktr.ee/hitechpanchal.
+- **Change.** Replaced `https://hitechpanchal.github.io/Profile/` with `https://linktr.ee/hitechpanchal` in `index.html` footer, `reader.html` footer, `js/reader-main.js` About panel and `README.md`. Cache bumped `cc-shell-v377` -> `cc-shell-v378`. README link also updated.
+- **Checked.** grep confirms no old profile URL remains in app files; `node --check js/reader-main.js`.
