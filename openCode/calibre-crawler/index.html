@@ -3915,7 +3915,7 @@ const APP_THEMES = {
           <div class="d-sec">
             <div class="d-sec-h"><span>Data files</span><i></i></div>
             <div class="datafiles">${b.data_files.map((f) => `<a class="datafile"
-               href="/data/${encodeURIComponent(b.key)}/${f.path.split("/").map(encodeURIComponent).join("/")}"
+               href="${f.renderable ? "/data-view/" : "/data/"}${encodeURIComponent(b.key)}/${f.path.split("/").map(encodeURIComponent).join("/")}"
                target="_blank" rel="noopener" title="${esc(f.path)} · ${bytes(f.size)}">${esc(f.path)}<span>${bytes(f.size)}</span></a>`).join("")}</div>
           </div>` : ""}
       </div>`;

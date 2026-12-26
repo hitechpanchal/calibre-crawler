@@ -7428,8 +7428,29 @@
   // in, so both places read the same. The plain text is the first paint and
   // the fallback while the request is in flight; the answers are kept until a
   // summary changes.
-  let sumHtml = { sig: "", summary: null };
+  let sumHtml = { sig: "", summary: null, dataFiles: null };
   let sumToken = 0;
+
+  function renderSummaryDataFiles(files) {
+    const box = $("sumdatafiles");
+    if (!box) return;
+    const list = (files || []).filter((f) => f && (f.kind === "chapter_summarizer" || f.renderable));
+    if (!list.length) {
+      box.innerHTML = "";
+      return;
+    }
+    const items = list.map((f) => {
+      const base = f.renderable ? "/data-view/" : "/data/";
+      const href = base + ENC + "/" + String(f.path || "").split("/").map(encodeURIComponent).join("/");
+      const badge = f.kind === "chapter_summarizer" ? "Chapter Summarizer · " : "";
+      const kb = f.size ? (f.size >= 1024 ? Math.round(f.size / 1024) + " KB" : f.size + " B") : "";
+      return `<div class="markcard">` +
+        `<div class="head"><a href="${esc(href)}" target="_blank" rel="noopener" title="${esc(f.path)}"><b>${esc(f.name || f.path)}</b></a></div>` +
+        `<div class="foot"><span>${esc(badge + kb)}</span><span><a href="${esc(href)}" target="_blank" rel="noopener">open ↗</a></span></div>` +
+        `</div>`;
+    }).join("");
+    box.innerHTML = '<div class="sidehead"><span>Book data files</span></div>' + items;
+  }
 
   function sumSignature(sm) {
     return JSON.stringify([sm.overview || "",
@@ -7456,24 +7477,28 @@
 
   async function fillSummaryHtml() {
     const sm = (st && st.summary) || { overview: "", chapters: [] };
-    if (!sm.overview && !(sm.chapters || []).length) return;
     const sig = sumSignature(sm);
-    if (sumHtml.sig === sig && sumHtml.summary) {
-      paintSummaryHtml(sumHtml.summary);
+    if (sumHtml.sig === sig && sumHtml.dataFiles !== null) {
+      if (sumHtml.summary) paintSummaryHtml(sumHtml.summary);
+      renderSummaryDataFiles(sumHtml.dataFiles);
       return;
     }
     const token = ++sumToken;
     let data = null;
+    let dataFiles = [];
     try {
       const res = await fetch("/api/reader/notebook?key=" + ENC);
       const got = await res.json().catch(() => ({}));
-      if (res.ok) data = got.summary || null;
+      if (res.ok) {
+        data = got.summary || null;
+        dataFiles = got.data_files || [];
+      }
     } catch (e) { data = null; }
-    if (!data || token !== sumToken) return;
-    // A save may have landed while this request was in flight.
-    if (!st || !st.summary || sumSignature(st.summary) !== sig) return;
-    sumHtml = { sig: sig, summary: data };
-    paintSummaryHtml(data);
+    if (token !== sumToken) return;
+    if (st && st.summary && sumSignature(st.summary) !== sig) return;
+    sumHtml = { sig: sig, summary: data, dataFiles: dataFiles };
+    if (data) paintSummaryHtml(data);
+    renderSummaryDataFiles(dataFiles);
   }
 
   // One dialog for a paste and its chapter, so the summary lands in book order

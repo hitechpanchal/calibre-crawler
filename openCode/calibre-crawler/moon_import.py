@@ -343,6 +343,12 @@ def find_words(chapters: list[dict], words: str):
 # -- Dropbox ----------------------------------------------------------------
 
 def _dropbox_exe() -> Path | None:
+    if sys.platform == "darwin":
+        for app in (Path("/Applications/Dropbox.app"),
+                    Path.home() / "Applications" / "Dropbox.app"):
+            if app.exists():
+                return app
+        return None
     for base in (os.environ.get("ProgramFiles(x86)"),
                  os.environ.get("ProgramFiles"),
                  os.environ.get("LOCALAPPDATA")):
@@ -376,11 +382,18 @@ def force_dropbox_sync(moon_dir: Path, wait: int = 20) -> bool:
         return False
     before = _moon_stamp(moon_dir)
     print("Restarting Dropbox to check for new Moon+ marks...")
-    subprocess.run(["taskkill", "/IM", "Dropbox.exe", "/F"],
-                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    time.sleep(2)
-    subprocess.Popen([str(exe)], stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
+    if sys.platform == "darwin":
+        subprocess.run(["osascript", "-e", 'tell application "Dropbox" to quit'],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(2)
+        subprocess.Popen(["open", "-a", str(exe)], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    else:
+        subprocess.run(["taskkill", "/IM", "Dropbox.exe", "/F"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(2)
+        subprocess.Popen([str(exe)], stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
     end = time.time() + wait
     while time.time() < end:
         time.sleep(1)
