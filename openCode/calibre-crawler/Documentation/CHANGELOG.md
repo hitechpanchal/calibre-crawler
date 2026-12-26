@@ -374,4 +374,12 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
   panel under the Breeze icon; the button now opens that panel. Cache bumped
   cc-shell-v382 -> cc-shell-v383.
 
+## 2026-12-26
+
+### Changed
+
+- Combined word levels (Phase 304). One map (`js/word-levels.js`) replaces the
+  separate CEFR and frequency lists. Unknown words tuned to level 4. Fixed the
+  Breeze icon panel so it opens. Cache bumped cc-shell-v383 -> cc-shell-v384.
+
 See `BUILD_LOG.md` for all earlier phases.

@@ -73,3 +73,6 @@ lands.
 
 - **Breeze Reading panel and working hints (Phase 303).** Level setting moved
   under the Breeze icon; missing hints fixed. Cache bumped cc-shell-v382 -> cc-shell-v383.
+
+- **Combined word levels and Breeze icon fix (Phase 304).** One level map;
+  unknown words tuned; panel now opens. Cache bumped cc-shell-v383 -> cc-shell-v384.

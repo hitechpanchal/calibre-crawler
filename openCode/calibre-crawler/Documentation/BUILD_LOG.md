@@ -4237,3 +4237,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Breeze Reading not happening; move Breeze setting from Text panel to its own panel under the Breeze icon.
 - **Change.** `js/reader-main.js`: `wordLevel()` now falls back from CEFR to frequency rank, then treats unknown words as advanced; thresholds shifted so more words get hints. Added `#breezemenu` panel with an enable checkbox and level select; binding moved out of Text settings; button now opens the panel. `reader.html`: added `#breezeset` / `#breezemenu` and CSS. Removed Breeze level row from Text settings. Cache bumped cc-shell-v382 -> cc-shell-v383.
 - **Checked.** `node --check`, `python -m py_compile`, `tools/check_help.py`.
+
+## Phase 304 - Combined levels and Breeze icon fix (2026-12-26)
+
+- **Request.** Combine CEFR and frequency word lists into one smaller level map; tune fallback; Breeze icon disabled.
+- **Change.** Replaced `js/cefr-levels.js` and `js/english-frequency.js` with `js/word-levels.js` (one combined map plus `__EN_FREQ`). Unknown words now level 4. Fixed `closeOtherPanels("#breezeset")` so the panel stays open. Cache bumped cc-shell-v383 -> cc-shell-v384.
+- **Checked.** `node --check`, `python -m py_compile`, `tools/check_help.py`.

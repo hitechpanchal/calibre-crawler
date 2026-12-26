@@ -209,7 +209,7 @@
   }
   // Level of one word: CEFR first, then frequency rank, then rare.
   function wordLevel(w) {
-    const cefr = (window.__CEFR_LEVEL || {})[w];
+    const cefr = (window.__WORD_LEVEL || {})[w];
     if (cefr) return cefr;
     const freq = window.__EN_FREQ || [];
     const idx = freq.indexOf(w);
@@ -218,7 +218,7 @@
       if (idx < 2500) return 2;
       return 3;
     }
-    return 5; // unknown word: treat as advanced
+    return 4; // unknown word: treat as upper-intermediate
   }
   const TTS_VOICES = {
     edge: [
@@ -14416,7 +14416,7 @@
         e.stopPropagation();
         breezemenu.hidden = !breezemenu.hidden;
         breezeBtn.setAttribute("aria-expanded", String(!breezemenu.hidden));
-        if (!breezemenu.hidden) closeOtherPanels("#breeze");
+        if (!breezemenu.hidden) closeOtherPanels("#breezeset");
       });
     }
     syncBreezeBtn();
