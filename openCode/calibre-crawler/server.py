@@ -1040,11 +1040,14 @@ def launch(key: str, target: str, fmt: str = "") -> dict:
             return {"ok": True, "opened": path.name, "tool": label}
         return None
 
-    if target == "folder":
-        if not book_dir.is_dir():
-            return {"ok": False, "error": "book folder is missing"}
-        _spawn_dir(book_dir)
-        return {"ok": True, "opened": str(book_dir)}
+    if target in ("folder", "datafolder"):
+        folder = book_dir / "data" if target == "datafolder" else book_dir
+        if not folder.is_dir():
+            return {"ok": False,
+                    "error": "this book has no data folder" if target == "datafolder"
+                             else "book folder is missing"}
+        _spawn_dir(folder)
+        return {"ok": True, "opened": str(folder)}
 
     overrides = cfg.get("viewer_paths") or {}
 
@@ -1203,7 +1206,7 @@ DATE_COLUMNS = {"pubdate": "b.pubdate", "timestamp": "b.timestamp"}
 _TERM_RE = re.compile(
     r'(?P<or>OR\b|\|)'
     r'|(?P<sign>[-+])?'
-    r'(?:(?P<field>[A-Za-z_]\w*):)?'
+    r'(?:(?P<field>#?[A-Za-z_]\w*):)?'
     r'(?P<exact>=)?'
     r'(?:"(?P<quoted>[^"]*)"|(?P<bare>\S+))'
 )
@@ -1228,7 +1231,8 @@ def tokenize(query: str) -> list[tuple[str, str, bool, bool, bool]]:
                 continue  # every term is ANDed already
             # a dangling operator: a lone sign, or "field:" with nothing after
             if value in ("-", "+") or (value.endswith(":")
-                                        and value[:-1].lower() in FIELD_ALIASES):
+                                        and (value[:-1].lower() in FIELD_ALIASES
+                                             or value.startswith("#"))):
                 continue
         out.append((field, value, m.group("sign") == "-",
                     m.group("exact") is not None, False))
@@ -1310,8 +1314,167 @@ def _match_conditions(conds: list[str], value: str, exact: bool) -> tuple[str, l
             [match] * sum(c.count("?") for c in conds))
 
 
-def word_clause(field: str, value: str, exact: bool = False) -> tuple[str, list] | None:
-    """One search term -> SQL fragment, or None for an unknown field."""
+# Custom columns and Calibre's grouped search terms are per library: the
+# lookup names ("#edition"), the column ids/table layout and the grouped
+# terms all live in that library's metadata.db. Read them once per change.
+CCACHE: dict[str, tuple[float, list[dict], dict[str, list[str]]]] = {}
+
+
+def _library_custom_defs(lib: dict | None) -> tuple[list[dict], dict[str, list[str]]]:
+    """(custom column defs, grouped search terms) for one library."""
+    if not lib:
+        return [], {}
+    path = str(lib.get("path") or "")
+    try:
+        stamp = (Path(path) / "metadata.db").stat().st_mtime
+    except OSError:
+        return [], {}
+    hit = CCACHE.get(path)
+    if hit and hit[0] == stamp:
+        return hit[1], hit[2]
+    cols: list[dict] = []
+    groups: dict[str, list[str]] = {}
+    try:
+        con = connect(path)
+    except sqlite3.Error:
+        return [], {}
+    try:
+        has_annot = con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='annotations'"
+        ).fetchone() is not None
+        for r in con.execute("SELECT id, label, datatype, is_multiple, display "
+                             "FROM custom_columns ORDER BY id"):
+            cid = int(r["id"])
+            table = f"custom_column_{cid}"
+            link = f"books_custom_column_{cid}_link"
+            try:
+                info = {row[1] for row in con.execute(f"PRAGMA table_info({table})")}
+            except sqlite3.Error:
+                info = set()
+            direct = "book" in info
+            has_link = False
+            if not direct:
+                has_link = con.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                    (link,)).fetchone() is not None
+            display = {}
+            try:
+                display = json.loads(r["display"] or "{}")
+                if not isinstance(display, dict):
+                    display = {}
+            except ValueError:
+                pass
+            cols.append({
+                "id": cid, "label": (r["label"] or "").lower(),
+                "datatype": (r["datatype"] or "").lower(),
+                "multiple": bool(r["is_multiple"]),
+                "direct": direct, "linked": has_link,
+                "table": table, "link": link, "display": display,
+                "annotations": has_annot,
+            })
+        try:
+            raw = read_pref(con, "grouped_search_terms")
+            data = json.loads(raw) if raw else {}
+        except (ValueError, sqlite3.Error):
+            data = {}
+        if isinstance(data, dict):
+            for name, val in data.items():
+                if isinstance(val, str):
+                    parts = [x.strip() for x in val.split(",") if x.strip()]
+                elif isinstance(val, (list, tuple)):
+                    parts = [str(x).strip() for x in val if str(x).strip()]
+                else:
+                    parts = []
+                if parts:
+                    groups[str(name).strip().lower()] = parts
+    except sqlite3.Error:
+        pass
+    finally:
+        con.close()
+    CCACHE[path] = (stamp, cols, groups)
+    return cols, groups
+
+
+def _custom_column_clause(cols: list[dict], label: str, value: str,
+                          exact: bool) -> tuple[str, list]:
+    """#label:value for one library's custom column, as an id subquery."""
+    col = next((c for c in cols if c["label"] == label), None)
+    if not col:
+        return "0=1", []
+    dt = col["datatype"]
+    raw = (value or "").strip()
+    low = raw.lower()
+    if dt == "composite":
+        tpl = str((col.get("display") or {}).get("composite_template") or "")
+        tpl_norm = re.sub(r"\s+", "", tpl).lower()
+        # Program column: annotation_count() returns '' for zero, else the count
+        # (the same query Calibre uses in annotation_count_for_book).
+        if (tpl_norm in ("program:annotation_count()", "program:annotation_count")
+                and col.get("annotations")):
+            expr = ("(SELECT COUNT(*) FROM annotations a WHERE a.book=b.id "
+                    "AND json_extract(a.annot_data, '$.removed') IS NULL)")
+            if low in ("true", "yes"):
+                return f"{expr} > 0", []
+            if low in ("false", "no"):
+                return f"{expr} = 0", []
+            m = re.fullmatch(r"(>=|<=|>|<|=)?\s*(\d+)", raw)
+            if m:
+                return f"{expr} {m.group(1) or '='} ?", [int(m.group(2))]
+        return "0=1", []
+    if col["direct"]:
+        table = col["table"]
+        val = "value"
+        def exists(cond: str, params: list) -> tuple[str, list]:
+            return (f"b.id IN (SELECT book FROM {table} WHERE book IS NOT NULL AND {cond})",
+                    params)
+        def missing(cond: str, params: list) -> tuple[str, list]:
+            return (f"b.id NOT IN (SELECT book FROM {table} WHERE book IS NOT NULL AND {cond})",
+                    params)
+    elif col["linked"]:
+        table, link = col["table"], col["link"]
+        val = "c.value"
+        def exists(cond: str, params: list) -> tuple[str, list]:
+            return (f"b.id IN (SELECT l.book FROM {link} l JOIN {table} c "
+                    f"ON c.id=l.value WHERE {cond})", params)
+        def missing(cond: str, params: list) -> tuple[str, list]:
+            return (f"b.id NOT IN (SELECT l.book FROM {link} l JOIN {table} c "
+                    f"ON c.id=l.value WHERE {cond})", params)
+    else:
+        return "0=1", []
+    non_empty = f"TRIM(COALESCE({val}, '')) != ''"
+    if dt == "bool":
+        yes = f"{val} = 1"
+        if low in ("true", "yes", "1"):
+            return exists(yes, [])
+        if low in ("false", "no", "0"):
+            return missing(yes, [])
+        return "0=1", []
+    if low in ("true", "yes"):
+        return exists(non_empty, [])
+    if low in ("false", "no"):
+        return missing(non_empty, [])
+    if dt in ("int", "float", "rating"):
+        m = re.fullmatch(r"(>=|<=|>|<|=)?\s*(-?\d+(?:\.\d+)?)", raw)
+        if not m:
+            return "0=1", []
+        op = m.group(1) or "="
+        num = float(m.group(2))
+        if dt == "rating":
+            num *= 2  # custom ratings are stored as stars x 2, as in Calibre
+        return exists(f"CAST({val} AS REAL) {op} ?", [num])
+    if dt == "datetime":
+        bounds = date_bounds(raw)
+        if bounds:
+            return exists(f"substr({val}, 1, 10) >= ? AND substr({val}, 1, 10) < ?",
+                          [bounds[0], bounds[1]])
+        return exists(f"{val} LIKE ?", [f"%{raw}%"])
+    # text, comments, enumeration, series, long text
+    if exact:
+        return exists(f"{val} = ? COLLATE NOCASE", [raw])
+    return exists(f"{val} LIKE ?", [f"%{raw}%"])
+
+
+def _builtin_clause(field: str, value: str, exact: bool = False) -> tuple[str, list] | None:
     field = FIELD_ALIASES.get(field, field)
     if field in DATE_COLUMNS:
         col = DATE_COLUMNS[field]
@@ -1328,6 +1491,35 @@ def word_clause(field: str, value: str, exact: bool = False) -> tuple[str, list]
     return _match_conditions(conds, value, exact)
 
 
+def _lookup_clause(field: str, value: str, exact: bool, lib: dict | None,
+                   seen: set[str]) -> tuple[str, list] | None:
+    low = (field or "").lower()
+    built = _builtin_clause(low, value, exact)
+    if built:
+        return built
+    if not lib:
+        return None
+    cols, groups = _library_custom_defs(lib)
+    if not low.startswith("#") and low in groups and low not in seen:
+        parts: list[str] = []
+        params: list = []
+        for member in groups[low]:
+            got = _lookup_clause(member, value, exact, lib, seen | {low})
+            if got:
+                parts.append("(" + got[0] + ")")
+                params.extend(got[1])
+        return ("(" + " OR ".join(parts) + ")", params) if parts else ("0=1", [])
+    if low.startswith("#"):
+        return _custom_column_clause(cols, low[1:], value, exact)
+    return None
+
+
+def word_clause(field: str, value: str, exact: bool = False,
+                lib: dict | None = None) -> tuple[str, list] | None:
+    """One search term -> SQL fragment, or None for an unknown field."""
+    return _lookup_clause(field, value, exact, lib, set())
+
+
 def any_field_clause(value: str, exact: bool = False) -> tuple[str, list]:
     """A bare word: match it anywhere in the bibliographic record."""
     conds, params = [], []
@@ -1342,12 +1534,13 @@ def word_where(f: dict) -> tuple[str, list]:
     """The free-text query: ANDed terms, OR alternatives, + / - operators."""
     parts: list[str] = []
     params: list = []
+    lib = f.get("_lib")
     for group in query_groups(f["q"]):
         clauses: list[str] = []
         group_params: list = []
         for field, value, negated, exact in group:
             # an unknown field:value falls back to searching the value anywhere
-            built = word_clause(field, value, exact) if field else None
+            built = word_clause(field, value, exact, lib) if field else None
             clause, p = built or any_field_clause(value, exact)
             clauses.append(f"NOT ({clause})" if negated else clause)
             group_params.extend(p)
@@ -1377,13 +1570,13 @@ CALIBRE_FIELDS = {
 
 _CALIBRE_TERM = re.compile(
     r'(?P<group>[()])'
-    r'|(?:(?P<field>[A-Za-z_]\w*):)?(?:"(?P<quoted>[^"]*)"|(?P<bare>[^\s"]+))'
+    r'|(?:(?P<field>#?[A-Za-z_]\w*):)?(?:"(?P<quoted>[^"]*)"|(?P<bare>[^\s"]+))'
 )
 
 VLIB_CACHE: dict[str, tuple[float, dict]] = {}
 
 
-def translate_calibre_query(expr: str) -> str | None:
+def translate_calibre_query(expr: str, lib: dict | None = None) -> str | None:
     """Calibre's search syntax -> this app's, or None when it is too fancy.
 
     Calibre writes an exact match inside the quotes (authors:"=Isaac Asimov"),
@@ -1423,9 +1616,17 @@ def translate_calibre_query(expr: str) -> str | None:
         if not value or '"' in value:
             return None
         if field:
-            name = CALIBRE_FIELDS.get(field.lower())
-            if not name:
-                return None
+            fl = field.lower()
+            if fl.startswith("#"):
+                name = fl  # a Calibre custom column stays as its lookup name
+            else:
+                name = CALIBRE_FIELDS.get(fl)
+                if not name and lib:
+                    _, groups = _library_custom_defs(lib)
+                    if fl in groups:
+                        name = fl
+                if not name:
+                    return None
             term = f'{name}:{"=" if exact else ""}"{value}"'
         else:
             term = f'"{value}"'
@@ -1469,7 +1670,7 @@ def calibre_virtual_libraries(lib: dict) -> dict[str, str | None]:
         data = {}
     if isinstance(data, dict):
         for name, expr in data.items():
-            found[str(name)] = translate_calibre_query(str(expr))
+            found[str(name)] = translate_calibre_query(str(expr), lib)
     VLIB_CACHE[path] = (stamp, found)
     return found
 
@@ -1493,7 +1694,8 @@ def lib_filters(f: dict, lib: dict) -> dict | None:
     marks = unread_ids(lib)
     if marks:
         local = dict(local, unread=marks)
-    return local
+    # custom columns and grouped search terms are looked up per library
+    return dict(local, _lib=lib)
 
 
 # --------------------------------------------------------------------------
@@ -2506,6 +2708,28 @@ def book_detail(lib: dict, book_id: int) -> dict | None:
             book["files"].append({"format": r["format"], "size": r["uncompressed_size"],
                                   "exists": path.is_file()})
         book["folder_exists"] = book_dir.is_dir()
+        # Extra data files from Calibre's "data" folder inside the book folder
+        book["data_files"] = []
+        data_dir = (book_dir / "data").resolve()
+        if data_dir.is_dir():
+            try:
+                found = []
+                for p in data_dir.rglob("*"):
+                    if not p.is_file():
+                        continue
+                    rp = p.resolve()
+                    if rp == data_dir or data_dir not in rp.parents:
+                        continue
+                    rel = rp.relative_to(data_dir)
+                    if any(part.startswith(".") for part in rel.parts):
+                        continue
+                    found.append((rel.as_posix(), p.stat().st_size))
+                found.sort(key=lambda x: x[0].lower())
+                book["data_files"] = [
+                    {"path": rel, "name": rel.rsplit("/", 1)[-1], "size": size}
+                    for rel, size in found[:200]]
+            except OSError:
+                pass
         book["unread"] = book_id in set(unread_ids(lib))
         book["status"] = load_status().get(f"{lib['key']}:{book_id}", "")
         book["progress"], book["lastread"] = (
@@ -3154,6 +3378,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._detail(urllib.parse.unquote(path[len("/api/book/"):]))
         if path.startswith("/cover/"):
             return self._cover(urllib.parse.unquote(path[len("/cover/"):]))
+        if path.startswith("/data/"):
+            return self._data_file(urllib.parse.unquote(path[len("/data/"):]))
         if path in ("/manifest.webmanifest", "/manifest.json"):
             f = HERE / "manifest.webmanifest"
             if f.is_file():
@@ -3219,7 +3445,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._theme_image_delete(payload)
         if path == "/api/open":
             target = str(payload.get("target", "viewer"))
-            if target not in ("viewer", "editor", "folder"):
+            if target not in ("viewer", "editor", "folder", "datafolder"):
                 return self._error(400, "unknown target")
             return self._json(launch(str(payload.get("key", "")), target,
                                      str(payload.get("format", ""))))
@@ -4408,6 +4634,39 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"facets": facets_only(f)})
         except sqlite3.Error as exc:
             return self._error(500, f"database error: {exc}")
+
+    def _data_file(self, rest):
+        """Serve one file from a book's Calibre data folder (read only)."""
+        if "/" not in rest:
+            return self._error(404, "no file")
+        key, rel = rest.split("/", 1)
+        lib, book_id = parse_key(key)
+        if not lib or not rel:
+            return self._error(404, "no file")
+        con = connect(lib["path"])
+        try:
+            row = con.execute("SELECT path FROM books WHERE id=?", (book_id,)).fetchone()
+        finally:
+            con.close()
+        if not row:
+            return self._error(404, "book not found")
+        data_dir = (safe_book_dir(lib["path"], row["path"]) / "data").resolve()
+        target = (data_dir / rel).resolve()
+        if data_dir not in target.parents or not target.is_file():
+            return self._error(404, "no file")
+        # Never serve active web content from the app's own origin; show it as text.
+        import mimetypes
+        ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+        if ctype in ("text/html", "application/xhtml+xml", "image/svg+xml",
+                     "text/javascript", "application/javascript"):
+            ctype = "text/plain"
+        if ctype.startswith("text/") or ctype in ("application/json", "application/xml"):
+            ctype += "; charset=utf-8"
+        try:
+            body = target.read_bytes()
+        except OSError:
+            return self._error(404, "no file")
+        return self._send(200, body, ctype, cache="no-cache")
 
     def _detail(self, key):
         lib, book_id = parse_key(key)

@@ -251,6 +251,14 @@ the corrected words.</li>
 <li>Filter chips under the search box filter by author, series, tag,
 publisher, language, format and date. Combine chips with the search
 text.</li>
+<li>Calibre custom columns are searched with their lookup name:
+<code>#edition:3</code>, <code>#epubcheck_result:true</code>,
+<code>#edition:false</code>. <code>true</code> matches books that have a
+value and <code>false</code> matches books without one. Calibre grouped
+search terms also work: <code>ac:true</code> searches every column in
+the <code>ac</code> group. Program columns with
+<code>program: annotation_count()</code> count the book’s Calibre
+annotations.</li>
 <li><strong>Saved</strong> stores a search with a name. The same menu
 lists recent queries (the last eight). Click one to run it again, remove
 it, or press <strong>Clear</strong>.</li>
@@ -315,6 +323,10 @@ your work there before you press Save metadata). A copy of
 <code>metadata.db</code> goes to <code>backups/</code> first. The same
 metadata is then written into the book files (EPUB and other formats) so
 other readers show it too.</li>
+<li><strong>Data files</strong> lists the files in the book’s Calibre
+<code>data</code> folder (for example saved summaries) with links that
+open them in the browser. The <strong>Data folder</strong> button opens
+the folder on this computer.</li>
 <li><strong>Open from disk</strong> opens an EPUB, MOBI, AZW3 or PDF
 file outside the library. A copy is kept in the app cache with an
 <code>ext:</code> key, so marks and progress still work.</li>

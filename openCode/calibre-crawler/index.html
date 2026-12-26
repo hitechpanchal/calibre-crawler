@@ -1149,6 +1149,12 @@
     margin:0 4px 4px 0}
   .fmtbtn span{color:var(--dim);font-size:10px}
   .fmtbtn:hover{border-color:var(--accent);color:var(--accent)}
+  .datafiles{display:flex;flex-direction:column;gap:4px;margin-top:4px}
+  .datafile{display:block;color:var(--link);font-size:12.5px;line-height:1.5;
+    text-decoration:none;word-break:break-all;padding:3px 7px;border:1px solid var(--line);
+    border-radius:6px;background:var(--panel2)}
+  .datafile:hover{border-color:var(--accent);color:var(--accent)}
+  .datafile span{color:var(--dim);font-size:10.5px;margin-left:6px}
   #toast.on{opacity:1;transform:translate(-50%,0)}
   #toast.err{border-color:var(--err-text);color:var(--err-text)}
   #setup{position:fixed;inset:0;background:var(--overlay);display:grid;place-items:center;
@@ -3819,6 +3825,8 @@ const APP_THEMES = {
         <button data-editmeta="1" class="ghost"
                 title="Edit metadata across libraries; writes it into the book file too">Edit metadata</button>
         <button data-open="folder" class="ghost">Folder</button>
+        ${(b.data_files || []).length ? `<button data-open="datafolder" class="ghost"
+                title="Open this book's Calibre data folder">Data folder</button>` : ""}
       </div>
       <div class="d-body">
         <dl class="kv">
@@ -3847,6 +3855,13 @@ const APP_THEMES = {
             <div class="desc clip" id="desc">${descHtml || paras.map((p) => `<p>${esc(p)}</p>`).join("")}</div>
             <button class="desc-more" id="desctog" aria-expanded="false">
               <span>Show more</span><i class="chev"></i></button>
+          </div>` : ""}
+        ${(b.data_files || []).length ? `
+          <div class="d-sec">
+            <div class="d-sec-h"><span>Data files</span><i></i></div>
+            <div class="datafiles">${b.data_files.map((f) => `<a class="datafile"
+               href="/data/${encodeURIComponent(b.key)}/${f.path.split("/").map(encodeURIComponent).join("/")}"
+               target="_blank" rel="noopener" title="${esc(f.path)} · ${bytes(f.size)}">${esc(f.path)}<span>${bytes(f.size)}</span></a>`).join("")}</div>
           </div>` : ""}
       </div>`;
     const tog = $("desctog");

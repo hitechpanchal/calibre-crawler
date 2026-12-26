@@ -102,13 +102,17 @@ or WebP.
   found and can be searched alone or all together.
 - **Faceted search.** Title, author, series, tag, publisher, language, format
   and date filters, field words (`author:`, `tag:`, `pub:1960-1980`, …),
-  `+`/`-`, phrases, `OR`, saved searches and recent queries. A small typo in a
-  word of four or more letters is corrected and the search retried.
+  `+`/`-`, phrases, `OR`, saved searches and recent queries. Calibre custom
+  columns (`#edition:3`, `#epubcheck_result:true`) and grouped search terms
+  (`mygroup:value`) work too. A small typo in a word of four or more letters
+  is corrected and the search retried.
 - **Views and lists.** List, Covers, Mosaic and Spines views; a Reading view;
   Favorites
   and To be read shelves; unread marks; **Edit metadata** in the book panel
   (uses Calibre's `calibredb`, works across libraries, and embeds the metadata
-  into the EPUB and other book files); **Reading status** (Reading, Complete,
+  into the EPUB and other book files); data files from the book's Calibre
+  `data` folder (listed and opened from the book panel; **Data folder** opens
+  the folder); **Reading status** (Reading, Complete,
   Abandoned); and a Continue reading strip.
 - **Book details.** Cover, metadata, identifiers, description, formats, and
   actions to read in the browser, edit in Calibre, open the folder, or use an

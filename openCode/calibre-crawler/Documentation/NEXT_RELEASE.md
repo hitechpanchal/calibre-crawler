@@ -6,6 +6,18 @@ lands.
 
 ## Added
 
+- **Custom column search and grouped search terms (Phase 291).** Search by a
+  Calibre custom column with `#label:value`, for example
+  `#epubcheck_result:true` or `#edition:3`. Bool, text, comments, numbers,
+  ratings, dates, series and enumeration columns work. `true`/`false` find
+  books with or without a value. Calibre grouped search terms from the
+  library's own settings also work (`mygroup:value`). Program columns using
+  `program: annotation_count()` are evaluated from Calibre's annotations.
+- **Data folder support (Phase 291).** The book panel lists the files in the
+  book's Calibre `data` folder (for example saved summaries) with links to
+  open them in the browser, and adds a **Data folder** button that opens the
+  folder on this computer.
+
 - **Metadata editor (Phase 289).** The book panel has an **Edit metadata**
   button. It edits title, title sort, authors, author sort, series and number,
   tags, publisher, languages, published date, rating, identifiers and

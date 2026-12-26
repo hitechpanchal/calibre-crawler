@@ -4148,3 +4148,13 @@ combination nor a fixed key`; restoring it passes.
 ## Phase 290 - next release notes tracker (2026-12-26)
 
 - Added `Documentation/NEXT_RELEASE.md` to collect features after v1.1.0 for the next release log. First entry: metadata editor (Phase 289).
+
+## Phase 291 - custom columns, grouped search terms and data files (2026-12-26)
+
+- **Custom columns.** `#label:value` now searches a library's custom columns: bool, text, comments, int, float, rating, datetime, series/enumeration (linked tables) and `true`/`false` (has value / no value). Column layout is read from `custom_columns` and `PRAGMA table_info`, cached by `metadata.db` mtime. A library without that column contributes no matches.
+- **Grouped search terms.** `grouped_search_terms` from each library's `preferences` table is read; `group:value` becomes an OR over its member fields (builtin or `#custom`).
+- **Program columns.** `program: annotation_count()` is computed with Calibre's own query on the `annotations` table (`json_extract(annot_data,'$.removed') IS NULL`), so `#ac:true` works. Other program templates are not evaluated yet.
+- **Virtual libraries.** `translate_calibre_query` now passes `#label` and grouped names through for that library.
+- **Data folder.** `book_detail` returns `data_files` from `<book>/data` (max 200, hidden files skipped). New GET `/data/<key>/<relative path>` serves them read-only; HTML/SVG/JS are served as plain text to stay safe on the app origin. New open target `datafolder`; the book panel shows a Data files list and a Data folder button.
+- **Checked.** `py_compile`; JS syntax check; backend tests against IT and Default libraries (counts matched direct SQL for `#edition:true`, `#edition:3`, `#edition:=3`, `#edition:false`, `#epubcheck_result:true/false/yes`); temp copy of IT with a synthetic composite column `program: annotation_count()` and grouped terms `ac`/`alled` (`#ac:true/false/>=2`, `ac:true/false` matched); data file for Default book 27451 listed and served (204,244 bytes, application/json), path traversal returned 404; live server search `#epubcheck_result:true` returned 2 books across active libraries; browser check showed the Data files section and Data folder button for book 27451. Not tested: a real composite program template other than annotation_count().
+- `sw.js` cache `cc-shell-v368` -> `cc-shell-v369`. Server restarted on 8765 with the new code.

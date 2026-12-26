@@ -70,6 +70,12 @@ an **Update ready — Reload** prompt.
   `no exact match, showing “…”` with the corrected words.
 - Filter chips under the search box filter by author, series, tag, publisher,
   language, format and date. Combine chips with the search text.
+- Calibre custom columns are searched with their lookup name: `#edition:3`,
+  `#epubcheck_result:true`, `#edition:false`. `true` matches books that have
+  a value and `false` matches books without one. Calibre grouped search terms
+  also work: `ac:true` searches every column in the `ac` group. Program
+  columns with `program: annotation_count()` count the book's Calibre
+  annotations.
 - **Saved** stores a search with a name. The same menu lists recent queries
   (the last eight). Click one to run it again, remove it, or press **Clear**.
 - If you have more than one library, pick one library or **All libraries**.
@@ -125,6 +131,9 @@ an **Update ready — Reload** prompt.
   copy of `metadata.db` goes to `backups/` first. The same metadata is then
   written into the book files (EPUB and other formats) so other readers show
   it too.
+- **Data files** lists the files in the book's Calibre `data` folder (for
+  example saved summaries) with links that open them in the browser. The
+  **Data folder** button opens the folder on this computer.
 - **Open from disk** opens an EPUB, MOBI, AZW3 or PDF file outside the
   library. A copy is kept in the app cache with an `ext:` key, so marks and
   progress still work.

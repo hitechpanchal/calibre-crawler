@@ -7,6 +7,15 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Added
 
+- **Custom column search, grouped search terms and data files (Phase 291).**
+  Queries can use Calibre custom columns (`#edition:3`,
+  `#epubcheck_result:true`, `#edition:false`) and the library's grouped search
+  terms (`mygroup:value`). Bool, text, comments, number, rating, date, series
+  and enumeration columns are read from `metadata.db`; program columns with
+  `program: annotation_count()` count the book's Calibre annotations. The book
+  panel lists the book's `data` folder files as links and has a **Data folder**
+  button. New route: GET `/data/<key>/<file>`.
+
 - **Metadata editor (Phase 289).** The book panel has an **Edit metadata**
   button. It edits title, title sort, authors, author sort, series and number,
   tags, publisher, languages, published date, rating, identifiers and
