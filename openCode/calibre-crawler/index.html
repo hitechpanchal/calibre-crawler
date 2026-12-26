@@ -5727,6 +5727,44 @@ const APP_THEMES = {
     renderShelfCats();
   }
 
+  // A reader opens in its own window. When it closes it tells this page, and
+  // the shelf reloads so the progress and the book list are current at once.
+  let shelfRefreshTimer = null;
+  let shelfRefreshAgain = null;
+  function readingSignature() {
+    return (state.readingBooks || []).map((b) =>
+      b.key + ":" + Math.round((b.percent || 0) * 1000)).join("|");
+  }
+  function scheduleShelfRefresh(delay) {
+    clearTimeout(shelfRefreshTimer);
+    shelfRefreshTimer = setTimeout(async () => {
+      const before = readingSignature();
+      await loadShelf();
+      if (state.shelfView === "reading" && readingSignature() !== before) {
+        await enterShelfView("reading");
+      }
+    }, typeof delay === "number" ? delay : 300);
+  }
+  // The reader saves its last place while it closes, so reload twice: once
+  // quickly and once after the close request has reached the server.
+  function refreshAfterReader() {
+    scheduleShelfRefresh(350);
+    clearTimeout(shelfRefreshAgain);
+    shelfRefreshAgain = setTimeout(() => scheduleShelfRefresh(0), 1400);
+  }
+  try {
+    if (typeof BroadcastChannel === "function") {
+      const readingCh = new BroadcastChannel("crawler-reading");
+      readingCh.addEventListener("message", (ev) => {
+        if (ev.data && ev.data.type === "reader-closed") refreshAfterReader();
+      });
+    }
+  } catch (e) { /* focus refresh below still works */ }
+  window.addEventListener("focus", refreshAfterReader);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) refreshAfterReader();
+  });
+
   function readingStripCapacity() {
     const w = (window.innerWidth || document.documentElement.clientWidth || 1024);
     // roughly one card (cover + title block) plus its gap

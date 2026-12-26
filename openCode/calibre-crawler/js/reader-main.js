@@ -8811,7 +8811,21 @@
     else recTick = Date.now();
   });
 
-  window.addEventListener("beforeunload", () => { recFlush(true); savePosition(true); });
+  // Tell the library page that this reader window is going away, so it
+  // reloads the Continue reading shelf. Safe to call more than once.
+  function tellLibraryClosed() {
+    try {
+      if (typeof BroadcastChannel === "function") {
+        const ch = new BroadcastChannel("crawler-reading");
+        ch.postMessage({ type: "reader-closed", key: KEY });
+        ch.close();
+      }
+    } catch (e) {}
+  }
+
+  window.addEventListener("beforeunload", () => {
+    recFlush(true); savePosition(true); tellLibraryClosed();
+  });
 
   // Let the book file go when this page goes: a held EPUB cannot be edited or
   // replaced in Calibre until this process closes it.
@@ -8838,6 +8852,7 @@
         body: JSON.stringify(body),
       });
     } catch (e) {}
+    tellLibraryClosed();
   });
 
   /* ------------------------------ auto-hide cursor ---------------------- */

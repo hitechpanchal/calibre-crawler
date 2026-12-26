@@ -37,6 +37,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Fixed
 
+- **Continue reading shelf updates when the reader closes (Phase 296).** The reader page sends a message to the library page when it closes (`pagehide`, channel `crawler-reading`). The library page also reloads the shelf when it gets focus again. The Continue reading strip and, when it is open, the Continue reading shelf list now show the new progress and the newest book at once, without a page reload.
+
 - **External books in Continue reading (Phase 295).** Books opened from a folder outside the library now show in the Continue reading shelf list (`/api/books?keys=` includes `ext:` keys), open a small detail panel, and can be marked unread there. POST `/api/reading` accepts `ext:` keys for unread and status, and **mark all unread** includes them.
 
 - **Identifiers with invisible bidi marks (Phase 292).** The metadata editor strips invisible bidi marks (U+200B-U+200F, U+202A-U+202E, U+2060-U+2069, U+FEFF, U+00AD) from identifier keys and values. A book whose identifier was `asin ‏: ‎B07X39GYZV` now saves and becomes `asin:B07X39GYZV`.

@@ -253,7 +253,9 @@ goals here are:
   with low contrast.
 - **Continue reading shelf.** The books you have open in the reader sit in
   a strip above the grid with their cover, author, progress bar and chapter,
-  newest first; each card opens the reader where you left off.
+  newest first; each card opens the reader where you left off. The strip and
+  the Continue reading shelf list reload by themselves when a reader window
+  closes, so the progress and the list are current at once.
 - **Favorites and To be read.** Two shelves above the grid keep the books
   you mark with ★ or TBR on any row, or from the details panel. Each shelf
   draws its own cards and a ✕ takes a book back out; the keys live in

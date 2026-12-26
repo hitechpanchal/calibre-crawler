@@ -41,6 +41,10 @@ lands.
 
 ## Fixed
 
+- **Continue reading shelf updates when the reader closes (Phase 296).**
+  When you close a book in the reader, the Continue reading strip and the
+  Continue reading shelf list reload by themselves. The new progress and the
+  newest book show at once, without a page reload.
 - **External books in Continue reading (Phase 295).** Books opened from a
   folder outside the library now show in the Continue reading shelf list as
   well as in the top strip. They can be marked unread there and from their

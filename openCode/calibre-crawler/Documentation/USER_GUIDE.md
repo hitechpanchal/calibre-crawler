@@ -116,7 +116,8 @@ an **Update ready — Reload** prompt.
 - **Unread marks** hide a book from the Continue reading strip and the Reading
   list. The marks live in `unread.json`, not in Calibre. Books opened from a
   folder outside the library also show in the Continue reading shelf list and
-  can be marked unread there.
+  can be marked unread there. The Continue reading strip and shelf list update
+  by themselves when you close the opened book.
 - **Reading status**: select a book and use the **Status** row in its details
   to mark it **Reading**, **Complete** or **Abandoned**. Press the lit button
   again to clear the status. Status is saved in `status.json`, not in Calibre.
