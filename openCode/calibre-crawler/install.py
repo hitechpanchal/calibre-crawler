@@ -79,6 +79,18 @@ REQUIRED = (
     "js/user-fonts.js",
     "vendor/quotecard/cardmaker.css", "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js", "vendor/quotecard/cardfonts.js",
+    "vendor/quotecard/fonts/card/inter-400.woff2",
+    "vendor/quotecard/fonts/card/oswald-400.woff2",
+    "vendor/quotecard/fonts/card/montserrat-400.woff2",
+    "vendor/quotecard/fonts/card/ebgaramond-400.woff2",
+    "vendor/quotecard/fonts/card/jetbrainsmono-400.woff2",
+    "vendor/reader-fonts/roboto-condensed-400.woff2",
+    "vendor/reader-fonts/cinzel-400.woff2",
+    "vendor/reader-fonts/barlow-condensed-400.woff2",
+    "vendor/reader-fonts/open-sans-400.woff2",
+    "vendor/reader-fonts/source-sans-3-400.woff2",
+    "vendor/reader-fonts/lato-400.woff2",
+    "vendor/reader-fonts/bebas-neue-400.woff2",
 )
 
 # No fixed library folder: the app reads Calibre's own library list first, so a

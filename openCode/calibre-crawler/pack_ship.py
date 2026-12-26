@@ -95,6 +95,18 @@ REQUIRED = (
     "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js",
     "vendor/quotecard/cardfonts.js",
+    "vendor/quotecard/fonts/card/inter-400.woff2",
+    "vendor/quotecard/fonts/card/oswald-400.woff2",
+    "vendor/quotecard/fonts/card/montserrat-400.woff2",
+    "vendor/quotecard/fonts/card/ebgaramond-400.woff2",
+    "vendor/quotecard/fonts/card/jetbrainsmono-400.woff2",
+    "vendor/reader-fonts/roboto-condensed-400.woff2",
+    "vendor/reader-fonts/cinzel-400.woff2",
+    "vendor/reader-fonts/barlow-condensed-400.woff2",
+    "vendor/reader-fonts/open-sans-400.woff2",
+    "vendor/reader-fonts/source-sans-3-400.woff2",
+    "vendor/reader-fonts/lato-400.woff2",
+    "vendor/reader-fonts/bebas-neue-400.woff2",
 )
 
 DEFAULT_CONFIG = {
@@ -143,13 +155,18 @@ What it does
 Library page:
 - Search one or all your Calibre libraries at once: title, author, series,
   tag, publisher, language, format, dates, saved searches and recent queries.
-- List, Covers and Mosaic book views; a book details panel with full
-  metadata, a formatted description, formats and actions.
+- List, Covers, Mosaic and Spines book views; a book details panel with
+  full metadata, a formatted description, formats and actions.
+- Spines view: books on a shelf with cover-derived colours, wood shelves,
+  a face-out newest book, hover covers, genre-based spine fonts and
+  superscript trademark symbols.
 - Continue reading, Favorites and To be read shelves; read and unread marks.
 - Review view (metadata gaps, missing files, possible duplicates) and a
   Statistics view (totals, formats, ratings, decades, per library).
 - 67 app themes checked for readable contrast, a theme maker, and a reading
   record of minutes read and pages turned.
+- Import your own fonts (TTF, OTF, WOFF, WOFF2) in the Theme maker and the
+  reader. All shipped and imported fonts work offline.
 - "Check for updates" compares this copy with GitHub only when pressed.
 - Settings menu: export or import all your data as one zip file.
 
@@ -177,6 +194,10 @@ Reader page:
 - Summary notebook per book with Markdown/HTML/EPUB export.
 - Translate the page in view; dictionary lookup cached for offline use;
   translate a selection; quote card image maker.
+- Reading presets (Fiction, Memoir, Technical, Self-Help, Spiritual)
+  with categories, labels, filters, exports and a custom preset editor.
+- Zettelkasten notes across all books, with tags, links, backlinks and
+  export to Markdown, JSON or CSV.
 - Profiles, per-book settings, side panel on left or right, themes and
   custom reader themes, Moon+ Reader sync, keyboard shortcuts and Help.
 - Offline reading: opened chapters, the manifest and the stylesheet are

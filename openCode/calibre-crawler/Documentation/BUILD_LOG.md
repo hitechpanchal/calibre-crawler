@@ -4121,3 +4121,8 @@ combination nor a fixed key`; restoring it passes.
 ## Phase 286 - release notes for v1.1.0 (2026-12-26)
 
 - **The change.** Added `Documentation/RELEASE_NOTES_v1.1.0.md` with the changes since the v1.0.0 tag (Phases 219-285).
+
+## Phase 287 - verify pack_ship fonts and setup README (2026-12-26)
+
+- **Checked.** `pack_ship.py` and `install.py` ship the whole `vendor/` and `js/` folders. A test run packed 279 files, including all 65 font files and `js/user-fonts.js`, with no user data, docs or tools. Every `sw.js` SHELL file is in the zip.
+- **The change.** Added the main spine font files to `REQUIRED` in `pack_ship.py` and `install.py`, so a missing font stops the pack or install with a clear message. Updated the setup README in `pack_ship.py` to list Spines view, imported fonts, reading presets and Zettelkasten.
