@@ -678,6 +678,9 @@ def calibre_config_dir() -> Path | None:
         base = os.environ.get("APPDATA")
         if base:
             candidates.append(Path(base) / "calibre")
+    elif sys.platform == "darwin":
+        candidates.append(Path.home() / "Library" / "Preferences" / "calibre")
+        candidates.append(Path.home() / ".config" / "calibre")
     else:
         candidates.append(Path.home() / ".config" / "calibre")
     for p in candidates:
@@ -900,9 +903,18 @@ TOOL_NAMES = {
 
 
 def _tool_dirs(library: str) -> list[Path]:
-    dirs = [Path(os.environ[v]) for v in ("PROGRAMFILES", "PROGRAMFILES(X86)",
-                                          "PROGRAMW6432") if os.environ.get(v)]
-    dirs += [Path("C:/Program Files"), Path("C:/Program Files (x86)")]
+    dirs: list[Path] = []
+    if os.name == "nt":
+        dirs += [Path(os.environ[v]) for v in ("PROGRAMFILES", "PROGRAMFILES(X86)",
+                                               "PROGRAMW6432") if os.environ.get(v)]
+        dirs += [Path("C:/Program Files"), Path("C:/Program Files (x86)")]
+    elif sys.platform == "darwin":
+        dirs += [
+            Path("/Applications/calibre.app/Contents/MacOS"),
+            Path.home() / "Applications" / "calibre.app" / "Contents" / "MacOS",
+            Path("/opt/homebrew/bin"),
+            Path("/usr/local/bin"),
+        ]
     # a portable install sitting next to (or above) the library
     here = Path(library or HERE)
     for parent in [here] + list(here.parents)[:4]:
@@ -920,7 +932,12 @@ def find_tool(kind: str, explicit: str | None, library: str) -> str:
             return found
     for name in TOOL_NAMES[kind]:
         for d in _tool_dirs(library):
-            for candidate in (d / f"{name}.exe", d / "Calibre2" / f"{name}.exe"):
+            candidates = (
+                (d / f"{name}.exe", d / "Calibre2" / f"{name}.exe")
+                if os.name == "nt"
+                else (d / name, d / f"{name}.exe")
+            )
+            for candidate in candidates:
                 if candidate.is_file():
                     return str(candidate)
     return ""
@@ -985,16 +1002,21 @@ VIEWER_CACHE: dict[str, str] = {}
 
 
 def _viewer_roots() -> list[str]:
-    roots = []
-    for env in ("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
-                "LOCALAPPDATA", "APPDATA"):
-        if os.environ.get(env):
-            roots.append(os.environ[env])
-    local = os.environ.get("LOCALAPPDATA")
-    if local:
-        roots.append(os.path.join(local, "Programs"))
-    roots += ["C:\\Program Files", "C:\\Program Files (x86)", str(HERE),
-              "C:\\", "D:\\", "E:\\"]
+    roots: list[str] = []
+    if os.name == "nt":
+        for env in ("PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
+                    "LOCALAPPDATA", "APPDATA"):
+            if os.environ.get(env):
+                roots.append(os.environ[env])
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            roots.append(os.path.join(local, "Programs"))
+        roots += ["C:\\Program Files", "C:\\Program Files (x86)", str(HERE),
+                  "C:\\", "D:\\", "E:\\"]
+    elif sys.platform == "darwin":
+        roots += ["/Applications", str(Path.home() / "Applications"), str(HERE)]
+    else:
+        roots += [str(HERE)]
     out = []
     for r in roots:
         if r and os.path.isdir(r) and r not in out:
@@ -1002,17 +1024,26 @@ def _viewer_roots() -> list[str]:
     return out
 
 
+MAC_APP_PATTERNS = {
+    "acrobat": ["Adobe Acrobat*.app", "Adobe Reader*.app"],
+    "sigil": ["Sigil.app"],
+    "yacreader": ["YACReader.app"],
+    "okular": ["Okular.app", "okular.app"],
+}
+
+
 def find_app(key: str, explicit: str = "") -> str:
     """Locate a third-party reader/editor; empty string when not installed."""
-    if explicit and Path(explicit).is_file():
+    if explicit and (Path(explicit).is_file() or (sys.platform == "darwin" and Path(explicit).is_dir() and explicit.endswith(".app"))):
         return str(Path(explicit))
     if key in VIEWER_CACHE:
         return VIEWER_CACHE[key]
     found = ""
+    patterns = MAC_APP_PATTERNS.get(key, []) if sys.platform == "darwin" else VIEWER_PATTERNS.get(key, [])
     for root in _viewer_roots():
-        for pattern in VIEWER_PATTERNS.get(key, []):
+        for pattern in patterns:
             for match in glob.glob(os.path.join(root, pattern)):
-                if os.path.isfile(match):
+                if os.path.isfile(match) or (sys.platform == "darwin" and os.path.isdir(match) and match.endswith(".app")):
                     found = os.path.normpath(match)
                     break
             if found:
@@ -1080,7 +1111,10 @@ def launch(key: str, target: str, fmt: str = "") -> dict:
             return None
         path = book_dir / f"{by_fmt[name]}.{name.lower()}"
         if path.is_file():
-            _spawn([exe, str(path)])
+            if sys.platform == "darwin" and exe.endswith(".app"):
+                _spawn(["open", "-a", exe, str(path)])
+            else:
+                _spawn([exe, str(path)])
             return {"ok": True, "opened": path.name, "tool": label}
         return None
 
@@ -1175,6 +1209,8 @@ def _spawn(argv: list[str]) -> None:
 def _spawn_dir(path: Path) -> None:
     if os.name == "nt":
         os.startfile(str(path))  # noqa: S606 - opens Explorer
+    elif sys.platform == "darwin":
+        _spawn(["open", str(path)])
     else:
         _spawn(["xdg-open", str(path)])
 
@@ -2730,6 +2766,84 @@ def html_to_text(value: str | None) -> str:
     return re.sub(r"\n{3,}", "\n\n", text).strip()
 
 
+RENDERABLE_DATA_EXTS = {".html", ".htm", ".md", ".markdown", ".txt"}
+_SCRIPT_TAG_RE = re.compile(r"<\s*(script|iframe|object|embed)\b[^>]*>.*?<\s*/\s*\1\s*>", re.I | re.S)
+_SCRIPT_SELF_RE = re.compile(r"<\s*(script|iframe|object|embed)\b[^>]*/?\s*>", re.I)
+_EVENT_ATTR_RE = re.compile(r"""\s+on[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", re.I)
+
+
+def _list_book_data_files(book_dir: Path | None) -> list[dict]:
+    """List extra files inside Calibre's book 'data' folder, flagging Chapter Summarizer summaries."""
+    if not book_dir:
+        return []
+    data_dir = (Path(book_dir) / "data").resolve()
+    if not data_dir.is_dir():
+        return []
+    try:
+        found = []
+        for p in data_dir.rglob("*"):
+            if not p.is_file():
+                continue
+            rp = p.resolve()
+            if rp == data_dir or data_dir not in rp.parents:
+                continue
+            rel = rp.relative_to(data_dir)
+            if any(part.startswith(".") for part in rel.parts):
+                continue
+            rel_posix = rel.as_posix()
+            low = rel_posix.lower()
+            ext = p.suffix.lower()
+            is_cs = (
+                low.startswith("chapter_summarizer/")
+                or (ext in RENDERABLE_DATA_EXTS and "summary" in p.name.lower())
+            )
+            found.append((0 if is_cs else 1, rel_posix.lower(), rel_posix,
+                          p.name, p.stat().st_size,
+                          "chapter_summarizer" if is_cs else "",
+                          ext in RENDERABLE_DATA_EXTS))
+        found.sort(key=lambda x: (x[0], x[1]))
+        return [
+            {"path": rel_posix, "name": name, "size": size,
+             "kind": kind, "renderable": renderable}
+            for _pri, _lk, rel_posix, name, size, kind, renderable in found[:200]
+        ]
+    except OSError:
+        return []
+
+
+def _sanitize_data_html(raw: str) -> str:
+    """Strip active elements and event handlers before serving HTML under a sandboxed CSP."""
+    cleaned = _SCRIPT_TAG_RE.sub("", raw or "")
+    cleaned = _SCRIPT_SELF_RE.sub("", cleaned)
+    cleaned = _EVENT_ATTR_RE.sub("", cleaned)
+    return cleaned
+
+
+def _wrap_rendered_data_doc(title: str, body_html: str) -> str:
+    """Wrap rendered Markdown or text from a book's data folder in a clean light/dark page."""
+    esc_title = html_mod.escape(title or "Data file")
+    return (
+        "<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
+        "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
+        f"<title>{esc_title}</title>"
+        "<style>"
+        ":root{color-scheme:light dark;}"
+        "body{margin:0;padding:24px 20px;font:15px/1.65 -apple-system,BlinkMacSystemFont,"
+        "'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:#f7f6f2;color:#1f2328;}"
+        "@media (prefers-color-scheme:dark){body{background:#151821;color:#d7e1ec;}"
+        "code,pre{background:#1f2430;border-color:#324356;}blockquote{border-color:#4c6486;color:#b8c7d9;}}"
+        "main{max-width:860px;margin:0 auto;}"
+        "h1,h2,h3{line-height:1.3;margin-top:1.4em;}h1{margin-top:0;}"
+        "pre{white-space:pre-wrap;word-wrap:break-word;padding:12px 14px;border-radius:8px;"
+        "border:1px solid #d0d7de;background:#f0efe9;}"
+        "code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;}"
+        "blockquote{margin:1em 0;padding:.2em 1em;border-left:3px solid #9aa7b8;color:#525e6d;}"
+        "</style></head><body><main>"
+        f"{body_html}"
+        "</main></body></html>"
+    )
+
+
 def book_detail(lib: dict, book_id: int) -> dict | None:
     con = connect(lib["path"])
     try:
@@ -2753,27 +2867,7 @@ def book_detail(lib: dict, book_id: int) -> dict | None:
                                   "exists": path.is_file()})
         book["folder_exists"] = book_dir.is_dir()
         # Extra data files from Calibre's "data" folder inside the book folder
-        book["data_files"] = []
-        data_dir = (book_dir / "data").resolve()
-        if data_dir.is_dir():
-            try:
-                found = []
-                for p in data_dir.rglob("*"):
-                    if not p.is_file():
-                        continue
-                    rp = p.resolve()
-                    if rp == data_dir or data_dir not in rp.parents:
-                        continue
-                    rel = rp.relative_to(data_dir)
-                    if any(part.startswith(".") for part in rel.parts):
-                        continue
-                    found.append((rel.as_posix(), p.stat().st_size))
-                found.sort(key=lambda x: x[0].lower())
-                book["data_files"] = [
-                    {"path": rel, "name": rel.rsplit("/", 1)[-1], "size": size}
-                    for rel, size in found[:200]]
-            except OSError:
-                pass
+        book["data_files"] = _list_book_data_files(book_dir)
         book["unread"] = book_id in set(unread_ids(lib))
         book["status"] = load_status().get(f"{lib['key']}:{book_id}", "")
         book["progress"], book["lastread"] = (
@@ -2842,6 +2936,15 @@ def close_calibre() -> dict:
                 forced = True
                 subprocess.run(["taskkill", "/IM", "calibre.exe", "/T", "/F"],
                                capture_output=True, timeout=15)
+        elif sys.platform == "darwin":
+            subprocess.run(["osascript", "-e", 'tell application "calibre" to quit'],
+                           capture_output=True, timeout=10)
+            end = time.time() + 4
+            while time.time() < end and calibre_running():
+                time.sleep(0.3)
+            if calibre_running():
+                forced = True
+                subprocess.run(["pkill", "-x", "calibre"], capture_output=True, timeout=10)
         else:
             forced = True
             subprocess.run(["pkill", "-x", "calibre"], capture_output=True, timeout=10)
@@ -3306,11 +3409,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # quiet
         pass
 
-    def _send(self, status: int, body: bytes, ctype: str, cache: str = "no-store"):
+    def _send(self, status: int, body: bytes, ctype: str, cache: str = "no-store",
+              extra_headers: dict[str, str] | None = None):
         self.send_response(status)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", cache)
+        if extra_headers:
+            for hk, hv in extra_headers.items():
+                self.send_header(hk, hv)
         self.end_headers()
         try:
             self.wfile.write(body)
@@ -3483,6 +3590,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._cover(urllib.parse.unquote(path[len("/cover/"):]))
         if path.startswith("/data/"):
             return self._data_file(urllib.parse.unquote(path[len("/data/"):]))
+        if path.startswith("/data-view/"):
+            return self._data_file_view(urllib.parse.unquote(path[len("/data-view/"):]))
         if path in ("/manifest.webmanifest", "/manifest.json"):
             f = HERE / "manifest.webmanifest"
             if f.is_file():
@@ -3963,9 +4072,11 @@ class Handler(BaseHTTPRequestHandler):
             summary["overview_html"] = book_reader.md_to_html(summary["overview"])
             for item in summary["chapters"]:
                 item["html"] = book_reader.md_to_html(item["text"])
+            data_files = _list_book_data_files(target.get("book_dir")) if target.get("book_dir") else []
             return self._json({"key": key, "title": target["title"],
                                "authors": target["authors"],
-                               "chapters": chapters, "summary": summary})
+                               "chapters": chapters, "summary": summary,
+                               "data_files": data_files})
         if what == "export":
             fmt = (qs.get("fmt") or ["md"])[0]
             if fmt in ("quotes-md", "quotes-html", "quotes-epub"):
@@ -4608,6 +4719,19 @@ class Handler(BaseHTTPRequestHandler):
                     return p
             except Exception:
                 pass
+        # 3) macOS fallback: native Finder file picker via AppleScript.
+        if sys.platform == "darwin":
+            try:
+                out = subprocess.run(
+                    ["osascript", "-e",
+                     'POSIX path of (choose file with prompt "Open a book" '
+                     'of type {"epub", "mobi", "azw3", "pdf"})'],
+                    capture_output=True, text=True, timeout=120)
+                p = (out.stdout or "").strip()
+                if p and Path(p).is_file():
+                    return p
+            except Exception:
+                pass
         return None
 
     def _user_data_import(self):
@@ -4789,6 +4913,49 @@ class Handler(BaseHTTPRequestHandler):
         except OSError:
             return self._error(404, "no file")
         return self._send(200, body, ctype, cache="no-cache")
+
+    def _data_file_view(self, rest: str):
+        """Render HTML, Markdown, or text data files safely in a sandboxed CSP view."""
+        if "/" not in rest:
+            return self._error(404, "no file")
+        key, rel = rest.split("/", 1)
+        lib, book_id = parse_key(key)
+        if not lib or not rel:
+            return self._error(404, "no file")
+        con = connect(lib["path"])
+        try:
+            row = con.execute("SELECT path FROM books WHERE id=?", (book_id,)).fetchone()
+        finally:
+            con.close()
+        if not row:
+            return self._error(404, "book not found")
+        data_dir = (safe_book_dir(lib["path"], row["path"]) / "data").resolve()
+        target = (data_dir / rel).resolve()
+        if data_dir not in target.parents or not target.is_file():
+            return self._error(404, "no file")
+        ext = target.suffix.lower()
+        if ext not in RENDERABLE_DATA_EXTS:
+            return self._data_file(rest)
+        try:
+            text = target.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            return self._error(404, "no file")
+        if ext in (".html", ".htm"):
+            html_doc = _sanitize_data_html(text)
+        elif ext in (".md", ".markdown"):
+            body_html = book_reader.md_to_html(text)
+            html_doc = _wrap_rendered_data_doc(target.name, body_html)
+        else:
+            body_html = "<pre>" + html_mod.escape(text) + "</pre>"
+            html_doc = _wrap_rendered_data_doc(target.name, body_html)
+        return self._send(
+            200, html_doc.encode("utf-8"), "text/html; charset=utf-8",
+            cache="no-cache",
+            extra_headers={
+                "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     def _detail(self, key):
         if key.startswith("ext:"):
@@ -5595,6 +5762,7 @@ def reader_target(lib: dict, book_id: int) -> dict | None:
             paths[fmt] = candidate
     fmt, path = book_reader.pick_file(lib["path"], row["path"], files)
     return {"title": row["title"], "authors": authors, "library": lib["name"],
+            "book_dir": safe_book_dir(lib["path"], row["path"]),
             "fmt": fmt, "path": path, "paths": paths,
             "readable": list(paths), "formats": list(paths)}
 
@@ -6085,6 +6253,9 @@ def open_browser(url: str) -> None:
     flags = os.environ.get("PREVIEW_BROWSER_FLAGS", "").strip()
     if exe:
         try:
+            if sys.platform == "darwin" and exe.endswith(".app"):
+                subprocess.Popen(["open", "-a", exe, url])
+                return
             if flags:
                 # one string, not a list: Windows keeps the quotes inside it
                 # as typed, and the flags may hold a quoted profile path.

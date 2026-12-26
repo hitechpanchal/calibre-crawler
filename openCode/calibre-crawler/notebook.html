@@ -180,6 +180,10 @@
       <span class="muted" style="font-size:12px">opening the reader</span></div>
     <div id="chapmatches"></div>
   </div>
+  <div class="sec" id="datafilessec" hidden>
+    <div class="head"><h2>Book data files</h2></div>
+    <div id="datafileslist"></div>
+  </div>
   <div class="sec">
     <div class="head"><h2>Chapter summaries <span id="count"></span></h2>
       <input id="find" type="search" placeholder="Find a chapter or a word"
@@ -310,6 +314,24 @@
           '”.</div>'
         : '<div class="empty">No chapter summaries yet. Paste one from your AI chat.</div>');
     renderChapterMatches(q);
+    var dfSec = $("datafilessec");
+    var dfList = $("datafileslist");
+    if (dfSec && dfList) {
+      var dfs = (data.data_files || []).filter(function (f) {
+        return f && (f.kind === "chapter_summarizer" || f.renderable);
+      });
+      dfSec.hidden = !dfs.length;
+      dfList.innerHTML = dfs.map(function (f) {
+        var base = f.renderable ? "/data-view/" : "/data/";
+        var href = base + encodeURIComponent(KEY) + "/" +
+          String(f.path || "").split("/").map(encodeURIComponent).join("/");
+        var label = f.kind === "chapter_summarizer" ? "Chapter Summarizer" : "Data file";
+        return '<div class="card"><b>' + esc(f.name || f.path) + '</b>' +
+          '<div class="foot"><span>' + esc(label + " · " + f.path) + '</span>' +
+          '<span><a class="open" href="' + esc(href) +
+          '" target="_blank" rel="noopener">open ↗</a></span></div></div>';
+      }).join("");
+    }
     $("dl").href = "/api/reader/export?key=" + encodeURIComponent(KEY) + "&fmt=summary";
   }
 
