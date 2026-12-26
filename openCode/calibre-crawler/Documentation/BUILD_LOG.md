@@ -4207,3 +4207,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Point every link to the author info at https://linktr.ee/hitechpanchal.
 - **Change.** Replaced `https://hitechpanchal.github.io/Profile/` with `https://linktr.ee/hitechpanchal` in `index.html` footer, `reader.html` footer, `js/reader-main.js` About panel and `README.md`. Cache bumped `cc-shell-v377` -> `cc-shell-v378`. README link also updated.
 - **Checked.** grep confirms no old profile URL remains in app files; `node --check js/reader-main.js`.
+
+## Phase 299 - merge PR #1 and harden viewer (2026-12-26)
+
+- **Request.** Review the pull request safe rendered viewer and HTML sanitizer for security gaps, then merge.
+- **Change.** Merged PR #1 (macOS support + safe rendered viewer for book data files). Hardened `_sanitize_data_html` in `server.py`: removes applet, base and meta-refresh tags; strips target and rel attributes; neutralises javascript:/vbscript: URLs; adds rel="noopener noreferrer" to links. Cache bumped cc-shell-v378 -> cc-shell-v379.
+- **Checked.** py_compile, node --check, check_help.py, sanitizer sample tests.

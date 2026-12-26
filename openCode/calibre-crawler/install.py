@@ -42,6 +42,8 @@ def default_dir() -> Path:
     """Where a per-user install belongs on this platform."""
     if os.name == "nt":
         return Path(os.environ.get("LOCALAPPDATA") or Path.home()) / APP_NAME
+    if sys.platform == "darwin":
+        return Path.home() / "Library" / "Application Support" / APP_NAME
     data = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
     return Path(data) / APP_NAME
 
@@ -56,6 +58,7 @@ COPY_FILES = {
     "notebook.html", "header-text.svg",
     "favicon.svg", "cc.ico", "CC.bat", "Moon-Sync.bat", "open-browser.bat",
     "choose-browser.bat", "install.bat", "install.py", "install-tts.bat", "run.sh",
+    "Calibre Crawler.command",
     "SHIP-README.txt", "config.example.json", "manifest.webmanifest",
     "sw.js", "offline.html", "favicon.png",
 }
@@ -73,7 +76,7 @@ REQUIRED = (
     "reader.html", "index.html",
     "notebook.html", "header-text.svg", "favicon.svg",
     "CC.bat", "Moon-Sync.bat", "open-browser.bat", "choose-browser.bat",
-    "install-tts.bat", "run.sh",
+    "install-tts.bat", "run.sh", "Calibre Crawler.command",
     "manifest.webmanifest", "sw.js", "offline.html", "favicon.png",
     "js/reader-main.js",
     "js/user-fonts.js",
@@ -420,7 +423,7 @@ def make_menu_entry(target: Path) -> list[str]:
     if res.returncode != 0:
         return []
     return [ln.strip() for ln in res.stdout.splitlines()
-            if ln.strip().endswith(".desktop")]
+            if ln.strip().endswith((".desktop", ".app"))]
 
 
 def launch(target: Path) -> None:
@@ -439,7 +442,8 @@ def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(add_help=True, description="Set up Calibre Crawler.")
     ap.add_argument("--dir", default="",
                     help="install folder (default: %%LOCALAPPDATA%%\\Calibre Crawler"
-                         " on Windows, ~/.local/share/Calibre Crawler on Linux)")
+                         " on Windows, ~/Library/Application Support/Calibre Crawler"
+                         " on macOS, ~/.local/share/Calibre Crawler on Linux)")
     ap.add_argument("--roots", default="",
                     help="library folder(s) to scan, separated by ;")
     ap.add_argument("--ask", action="store_true",

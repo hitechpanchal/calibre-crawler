@@ -30,6 +30,7 @@ import posixpath
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import urllib.parse
@@ -4113,6 +4114,14 @@ def find_ebook_convert() -> str:
     found = shutil.which("ebook-convert")
     if found:
         return found
+    if sys.platform == "darwin":
+        for app in (Path("/Applications/calibre.app/Contents/MacOS/ebook-convert"),
+                    Path.home() / "Applications" / "calibre.app" / "Contents" / "MacOS" / "ebook-convert",
+                    Path("/opt/homebrew/bin/ebook-convert"),
+                    Path("/usr/local/bin/ebook-convert")):
+            if app.is_file():
+                return str(app)
+        return ""
     roots = [os.environ.get(v) for v in ("ProgramFiles", "ProgramW6432", "ProgramFiles(x86)")]
     roots += ["C:/Program Files", "C:/Program Files (x86)"]
     for base in roots:
