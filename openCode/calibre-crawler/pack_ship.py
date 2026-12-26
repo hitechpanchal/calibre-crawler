@@ -20,7 +20,6 @@ config.json and fill in their own library paths.
 
 from __future__ import annotations
 
-import datetime
 import json
 import os
 import sys
@@ -28,7 +27,8 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-OUT = HERE.parent / ("calibre-crawler-ship-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S") + ".zip")
+VERSION = "v1.1.0"
+OUT = HERE / "releases" / ("calibre-crawler-" + VERSION + ".zip")
 
 # The whole application: these files at the top level...
 INCLUDE_FILES = {
@@ -299,6 +299,7 @@ def walk_dirs(rel_dir: str) -> list[str]:
 
 
 def main() -> None:
+    OUT.parent.mkdir(parents=True, exist_ok=True)
     if OUT.exists():
         OUT.unlink()
 

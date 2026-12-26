@@ -4126,3 +4126,7 @@ combination nor a fixed key`; restoring it passes.
 
 - **Checked.** `pack_ship.py` and `install.py` ship the whole `vendor/` and `js/` folders. A test run packed 279 files, including all 65 font files and `js/user-fonts.js`, with no user data, docs or tools. Every `sw.js` SHELL file is in the zip.
 - **The change.** Added the main spine font files to `REQUIRED` in `pack_ship.py` and `install.py`, so a missing font stops the pack or install with a clear message. Updated the setup README in `pack_ship.py` to list Spines view, imported fonts, reading presets and Zettelkasten.
+
+## Phase 288 - releases folder with v1.1.0 package (2026-12-26)
+
+- **The change.** `pack_ship.py` now writes the ship zip to `releases/calibre-crawler-<VERSION>.zip` (constant `VERSION = "v1.1.0"`). Added `releases/calibre-crawler-v1.1.0.zip` and `releases/v1.1.0.md` with release info, SHA-256 and notes.
