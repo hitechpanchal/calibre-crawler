@@ -7,6 +7,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Added
 
+- **List view columns (Phase 294).** In List view a small menu beside the view switch sets 1, 2 or 3 columns of book rows. The choice is saved in `crawlerListCols` and in the app state.
+
 - **Metadata suggestions (Phase 293).** The metadata editor shows suggestions from your libraries while you type in Authors, Series, Tags, Publisher, Languages and Identifiers (type names). Pick with click, arrow keys and Enter, or Escape to close. New endpoint: GET `/api/metadata/suggest`.
 
 - **Custom column search, grouped search terms and data files (Phase 291).**

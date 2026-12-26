@@ -324,6 +324,7 @@
     background:var(--panel2);color:var(--bar-dim,var(--muted));font-size:12.5px;display:flex;
     align-items:center;gap:6px;white-space:nowrap;
   }
+  .pill-toggle[hidden]{display:none}
   .pill-toggle:hover{color:var(--text);border-color:var(--dim)}
   .pill-toggle[aria-pressed=true]{background:var(--press-bg);border-color:var(--accent-line);
     color:var(--press-text)}
@@ -483,6 +484,17 @@
   #rows.view-grid,#rows.view-mosaic{display:grid;gap:14px;align-items:start}
   #rows.view-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
   #rows.view-mosaic{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:11px}
+  #rows.view-list.lcols-2,#rows.view-list.lcols-3{display:grid;gap:10px 12px;align-items:start}
+  #rows.view-list.lcols-2{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #rows.view-list.lcols-3{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #rows.view-list.lcols-2 .empty,#rows.view-list.lcols-3 .empty{grid-column:1/-1}
+  #rows.view-list.lcols-2 .row,#rows.view-list.lcols-3 .row{
+    grid-template-columns:40px minmax(0,1fr);align-items:start;padding:8px}
+  #rows.view-list.lcols-2 .thumb,#rows.view-list.lcols-3 .thumb{width:40px;height:56px}
+  #rows.view-list.lcols-2 .row>div:last-child,#rows.view-list.lcols-3 .row>div:last-child{grid-column:2}
+  #rows.view-list.lcols-2 .row .when,#rows.view-list.lcols-3 .row .when{text-align:left;margin-top:4px}
+  #rows.view-list.lcols-2 .row .acts,#rows.view-list.lcols-3 .row .acts{
+    flex-wrap:wrap;justify-content:flex-start}
   .covercard{cursor:pointer;border:1px solid transparent;border-radius:9px;padding:7px 7px 7px 11px;
     min-width:0;color:var(--list-text,var(--text))}
   .covercard:hover{background:var(--hover)}
@@ -1392,7 +1404,7 @@
         chosen library come back on a reload; a link with its own search wins.</div>
       <div class="menu-title" style="margin-top:10px;border-top:1px solid var(--line);padding-top:9px">Book views (List, Covers, Mosaic, Spines)</div>
       <div class="cheat-note">The view switch in the filter bar changes how
-        books are drawn. <b>List</b> shows rows with details. <b>Covers</b> shows
+        books are drawn. <b>List</b> shows rows with details; a small menu beside the view switch sets 1, 2 or 3 columns in the list. <b>Covers</b> shows
         a grid of covers with title, author and reading progress.
         <b>Mosaic</b> shows a dense wall of covers only. <b>Spines</b> shows
         books as spines standing on a shelf. Each spine takes a two-colour
@@ -1571,6 +1583,12 @@
     <button class="pill-toggle" type="button" data-booksview="spines" aria-pressed="false"
             title="Books as spines standing on a shelf">▥ Spines</button>
   </div>
+  <select id="listCols" class="pill-toggle" hidden
+          title="Columns in List view" aria-label="List columns">
+    <option value="1">List: 1 column</option>
+    <option value="2">List: 2 columns</option>
+    <option value="3">List: 3 columns</option>
+  </select>
   <select id="shelfWood" class="pill-toggle" hidden
           title="Wood for the shelf in Spines view" aria-label="Shelf wood">
     <option value="theme">Shelf: theme</option>
@@ -1849,6 +1867,10 @@
     booksView: (() => {
       const v = localStorage.getItem("crawlerBooksView");
       return v === "grid" || v === "mosaic" || v === "spines" ? v : "list";
+    })(),
+    listCols: (() => {
+      const v = parseInt(localStorage.getItem("crawlerListCols"), 10);
+      return v === 2 || v === 3 ? v : 1;
     })(),
     shelfWood: (() => {
       const v = localStorage.getItem("crawlerShelfWood");
@@ -2655,6 +2677,7 @@ const APP_THEMES = {
       stripsView: state.stripsView,
       booksView: state.booksView,
       shelfWood: state.shelfWood,
+      listCols: state.listCols,
     };
     UI_FILTERS.forEach((k) => { out[k] = state[k].slice(); });
     return out;
@@ -2712,6 +2735,10 @@ const APP_THEMES = {
       state.booksView = s.booksView;
       try { localStorage.setItem("crawlerBooksView", s.booksView); } catch (e) {}
       syncBooksViewButtons();
+    }
+    if (s.listCols === 1 || s.listCols === 2 || s.listCols === 3) {
+      state.listCols = s.listCols;
+      try { localStorage.setItem("crawlerListCols", String(s.listCols)); } catch (e) {}
     }
     if (s.shelfWood && (s.shelfWood === "theme" ||
         ["oak", "maple", "birch", "cedar", "walnut"].includes(s.shelfWood))) {
@@ -3327,9 +3354,17 @@ const APP_THEMES = {
     const holder = $("rows");
     const view = (state.booksView === "grid" || state.booksView === "mosaic" ||
       state.booksView === "spines") ? state.booksView : "list";
+    holder.classList.toggle("view-list", view === "list");
     holder.classList.toggle("view-grid", view === "grid");
     holder.classList.toggle("view-mosaic", view === "mosaic");
     holder.classList.toggle("view-spines", view === "spines");
+    holder.classList.toggle("lcols-2", view === "list" && state.listCols === 2);
+    holder.classList.toggle("lcols-3", view === "list" && state.listCols === 3);
+    const colsSel = $("listCols");
+    if (colsSel) {
+      colsSel.hidden = view !== "list";
+      colsSel.value = String(state.listCols);
+    }
     ["wood-oak", "wood-maple", "wood-birch", "wood-cedar", "wood-walnut"]
       .forEach((c) => holder.classList.remove(c));
     if (view === "spines" && state.shelfWood !== "theme")
@@ -3341,7 +3376,8 @@ const APP_THEMES = {
     }
     if (reset) {
       if (!books.length) {
-        holder.classList.remove("view-grid", "view-mosaic", "view-spines");
+        holder.classList.remove("view-grid", "view-mosaic", "view-spines",
+          "view-list", "lcols-2", "lcols-3");
         holder.innerHTML = `<div class="empty"><h2>Nothing matches</h2>
           Try fewer filters, or search with <code>author:</code>
           <code>tag:</code> <code>pub:1990-2000</code>.</div>`;
@@ -4823,6 +4859,18 @@ const APP_THEMES = {
 
   document.querySelectorAll("[data-booksview]").forEach((btn) => {
     btn.addEventListener("click", () => setBooksView(btn.dataset.booksview));
+  });
+  const listColsSel = $("listCols");
+  if (listColsSel) listColsSel.addEventListener("change", () => {
+    const v = parseInt(listColsSel.value, 10);
+    state.listCols = v === 2 || v === 3 ? v : 1;
+    try { localStorage.setItem("crawlerListCols", String(state.listCols)); } catch (e) {}
+    const h = $("rows");
+    h.classList.toggle("lcols-2", state.booksView === "list" && state.listCols === 2);
+    h.classList.toggle("lcols-3", state.booksView === "list" && state.listCols === 3);
+    listColsSel.value = String(state.listCols);
+    saveUiSoon();
+    toast(state.listCols === 1 ? "List: 1 column" : "List: " + state.listCols + " columns");
   });
   const shelfWoodSel = $("shelfWood");
   if (shelfWoodSel) shelfWoodSel.addEventListener("change", () => {

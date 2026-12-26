@@ -82,7 +82,9 @@ an **Update ready — Reload** prompt.
 
 ### Views and lists
 
-- **List / Covers / Mosaic / Spines** switches how books are drawn. **Spines**
+- **List / Covers / Mosaic / Spines** switches how books are drawn. In **List**
+  view a small menu beside the switch sets **1**, **2** or **3** columns of
+  book rows; the choice is remembered. **Spines**
   stands the books on a shelf as book spines, with the title and author read
   top to bottom with the author's surname and the reading progress at the
   foot. Each spine takes a two-colour gradient from the left edge of the

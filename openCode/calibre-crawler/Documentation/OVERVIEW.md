@@ -95,7 +95,8 @@ goals here are:
   their own tab — with scripts, inline styling and images stripped out first.
   The panel is resizable.
 - **Book views (List, Covers, Mosaic, Spines).** A switch in the filter bar
-  changes how books are drawn: **List** (rows with details), **Covers** (a
+  changes how books are drawn: **List** (rows with details; a small menu
+  beside the switch sets 1, 2 or 3 columns of rows), **Covers** (a
   grid of covers with title, author and reading progress), **Mosaic** (a
   dense wall of covers only) and **Spines** (optional: books standing on a
   shelf, each spine shown as a two-colour gradient from the left edge of

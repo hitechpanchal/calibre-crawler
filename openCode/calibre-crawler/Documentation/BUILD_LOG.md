@@ -4171,3 +4171,12 @@ combination nor a fixed key`; restoring it passes.
 - **Dialog.** A suggestion list opens under Authors, Series, Tags, Publisher, Languages and Identifiers while typing or on focus (first 12 matches, prefix matches first). Authors (`&`), Tags/Languages (`,`) and Identifiers (`,`) replace the current part, then add the separator; Identifiers suggest type names and add `:`. Arrow keys move, Enter picks, Escape closes the list, click works. The list uses fixed position so the scrolling dialog does not cut it. Suggestions are cached for the page and reloaded after a save.
 - **Checked.** `py_compile`; JS syntax check; `curl` endpoint (10,501 authors, 568 series, 4,546 tags, 2,973 publishers, 11 languages, 97 identifier types; 0.12 s). Browser check in the editor: Authors "Suren" listed Surender Mohan Pathak, picked it (author sort updated to "Pathak, Surender Mohan"); Publisher "Peng" listed and picked Penguin; Series "Three" picked The Three Investigators with Enter; Tags "Fic" listed Fiction; Identifiers "as" listed asin and picked `asin:`. Not checked: the dropdown position on a small screen.
 - `sw.js` cache `cc-shell-v370` -> `cc-shell-v371`. Server restarted on 8765. Docs: README not changed; USER_GUIDE and its HTML updated.
+
+## Phase 294 - list view columns (2026-12-26)
+
+- **Request.** In List view, an option to show the list in 1, 2 or 3 columns.
+- **UI.** New `#listCols` select next to the view switch (List: 1 column / 2 columns / 3 columns), shown only in List view. `state.listCols` starts from `localStorage` `crawlerListCols`, is saved in `crawlerListCols` and in `/api/ui` (`listCols`).
+- **CSS.** `#rows.view-list.lcols-2` and `lcols-3` use a 2- or 3-column grid. In those modes the row is a 40px thumbnail plus text; the date and action buttons go under the text and the buttons wrap. Empty-state box spans all columns. 1 column is unchanged.
+- **Help.** Book views block in the help menu names the column menu.
+- **Checked.** `node --check sw.js`; inline library script syntax check; `tools/check_help.py`; browser check of 2 and 3 columns, switching views hides/shows the menu, reload keeps the choice. Not viewed: small screen widths.
+- `sw.js` cache `cc-shell-v371` -> `cc-shell-v373` (v372 added the select; v373 added `.pill-toggle[hidden]{display:none}` so the column menu and the Shelf menu hide on other views); docs USER_GUIDE, OVERVIEW and HTML rebuilt.
