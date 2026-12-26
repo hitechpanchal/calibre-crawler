@@ -4144,3 +4144,7 @@ combination nor a fixed key`; restoring it passes.
 - **Frontend.** The dialog has theme-coloured controls, auto title sort and author sort while untouched, and a confirm step when Calibre is open. After save it reloads the list, shelves and the selected book.
 - **Checks.** `python -m py_compile server.py`; inline script syntax check with Node; backend test on a temp library: set fields, clear fields, bad input rejected, EPUB OPF had the new title, authors, publisher, series, tags, ISBN and description; GET `/api/metadata/status` found `calibredb`; browser check: opened the dialog from a selected book, fields filled, no console errors. Not tested: closing a live Calibre window and a save on a real library.
 - Added `[data-editmeta]` to the delegated click handler (the technical button in the book panel). `sw.js` cache `cc-shell-v367` -> `cc-shell-v368`. Docs and the ship README now say reads stay read-only and edits go through `calibredb`.
+
+## Phase 290 - next release notes tracker (2026-12-26)
+
+- Added `Documentation/NEXT_RELEASE.md` to collect features after v1.1.0 for the next release log. First entry: metadata editor (Phase 289).
