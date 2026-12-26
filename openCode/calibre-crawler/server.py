@@ -2932,15 +2932,18 @@ def metadata_fields(raw) -> dict[str, str]:
         fields["rating"] = str(int(round(rating)))
     else:
         fields["rating"] = "0"
+    # Identifiers copied from shops often carry invisible bidi marks, for
+    # example "asin \u200f: \u200eB07X39GYZV". Strip them before checking.
+    invis = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]")
     ids = []
     for part in re.split(r"[,;\n]", txt("identifiers", 4000)):
-        part = part.strip()
+        part = invis.sub("", part).strip()
         if not part:
             continue
         if ":" not in part:
             raise ValueError("Identifiers look like isbn:978..., goodreads:123")
         key, val = part.split(":", 1)
-        key, val = key.strip().lower(), val.strip()
+        key, val = invis.sub("", key).strip().lower(), invis.sub("", val).strip()
         if not key or not val or not re.match(r"^[a-z0-9_.-]+$", key):
             raise ValueError("Bad identifier: " + part)
         ids.append(f"{key}:{val}")

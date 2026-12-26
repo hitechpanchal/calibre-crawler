@@ -3917,8 +3917,10 @@ const APP_THEMES = {
     $("mLanguages").value = (b.languages || []).join(", ");
     $("mPubdate").value = (b.pubdate || "").slice(0, 10);
     $("mRating").value = b.rating ? String(Math.round(b.rating / 2)) : "0";
+    const noInvis = (s) => String(s)
+      .replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]/g, "").trim();
     $("mIds").value = Object.entries(b.identifiers || {})
-      .map(([k, v]) => `${k}:${v}`).join(", ");
+      .map(([k, v]) => `${noInvis(k)}:${noInvis(v)}`).join(", ");
     $("mComments").value = b.description || "";
     $("metaDlg").style.display = "grid";
     $("mTitle").focus();

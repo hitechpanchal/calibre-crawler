@@ -34,4 +34,7 @@ lands.
 
 ## Fixed
 
-- (none yet)
+- **Identifiers with invisible marks (Phase 292).** Identifiers copied from a
+  shop can hold invisible bidi marks, such as `asin ‏: ‎B07X39GYZV`. The
+  metadata editor now strips these marks, so a book like Maut Ka Khel saves
+  without "Bad identifier" and its identifier becomes `asin:B07X39GYZV`.
