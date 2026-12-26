@@ -348,4 +348,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
   notebook, translation, vocabulary review, software profiles and
   rebindable shortcuts.
 
+## 2026-12-26
+
+### Changed
+
+- Breeze Reading (Phase 301). Skips capitalized words; uses a 5000-word common
+  list; underlines hard words with hover definitions; adds a Light/Medium/Heavy
+  level in Text settings; wind SVG button that follows the theme; short help note.
+  Cache bumped cc-shell-v380 -> cc-shell-v381.
+
 See `BUILD_LOG.md` for all earlier phases.

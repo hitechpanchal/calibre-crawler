@@ -62,3 +62,8 @@ lands.
   shop can hold invisible bidi marks, such as `asin ‏: ‎B07X39GYZV`. The
   metadata editor now strips these marks, so a book like Maut Ka Khel saves
   without "Bad identifier" and its identifier becomes `asin:B07X39GYZV`.
+
+- **Breeze Reading improvements (Phase 301).** Skips capitalized words; uses a
+  5000-word common list; underlines hard words with hover definitions; adds a
+  Light/Medium/Heavy level in Text settings; wind SVG button that follows the
+  theme; short help note. Cache bumped cc-shell-v380 -> cc-shell-v381.

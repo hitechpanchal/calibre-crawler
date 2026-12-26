@@ -4219,3 +4219,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Add a Word Wise-like feature ("Breeze Reading") that shows simple definitions above hard words in any book, on demand.
 - **Change.** Toolbar toggle `#breezeBtn` in `reader.html`; common-word set from `js/english-frequency.js`; `applyBreeze()` wraps rare words (4+ letters not in the common set) in ruby with a hint; `fetchBreezeDefs()` gets short senses from new `POST /api/dict/batch` (server `dict_batch` / `dict_short`, using the existing dictionary cache). Runs in `openChapter` paint before highlights. Cache bumped cc-shell-v379 -> cc-shell-v380.
 - **Checked.** `python -m py_compile server.py`, `node --check js/reader-main.js`, `tools/check_help.py`, batch endpoint smoke test.
+
+## Phase 301 - Breeze Reading improvements (2026-12-26)
+
+- **Request.** Skip capitalized words; use a larger common-word list; add a short help note; replace button text with the wind SVG that follows the theme; fix that it seemed to do nothing; alter line spacing; add a level setting for how many words are breezed; underline hard words instead of increasing spacing.
+- **Change.** `js/reader-main.js`: regex now matches only all-lowercase words of 4+ letters; common set built from the first N words of the 5000-word list based on `prefs().breezeLevel` (Light 5000, Medium 2000, Heavy 500); hints now use `span.breeze-w` with underlines and hover titles instead of ruby; added `#breezeLevel` control in Text settings. `js/english-frequency.js` now holds 5000 words. `reader.html`: button uses a wind SVG with `currentColor`; help note added; `span.breeze-w` underline CSS. Cache bumped cc-shell-v380 -> cc-shell-v381.
+- **Checked.** `node --check js/reader-main.js`, `python -m py_compile server.py`, `tools/check_help.py`.

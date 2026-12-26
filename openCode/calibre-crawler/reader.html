@@ -1516,11 +1516,8 @@
   .markcard .ctx{margin-top:6px;font-size:12px;color:var(--muted);font-style:italic;
     line-height:1.5;border-left:2px solid var(--accent-line);padding-left:8px}
   /* ---- Breeze Reading hints ---- */
-  ruby.breeze-w{ruby-position:over;white-space:normal}
-  ruby.breeze-w rt.breeze-hint{font-size:.55em;font-style:italic;
-    color:var(--muted);line-height:1;white-space:nowrap}
-  ruby.breeze-w rt.breeze-hint[data-state="loading"]{opacity:.45}
-  ruby.breeze-w rt.breeze-hint[data-state="none"]{opacity:.35}
+  span.breeze-w{text-decoration:underline dotted var(--link);
+    text-underline-offset:2px;cursor:help}
   /* ---- dictionary ---- */
   #dict{
     position:fixed;right:16px;top:70px;bottom:16px;width:360px;max-width:calc(100vw - 32px);
@@ -2468,7 +2465,13 @@
     </div>
     <div id="breezewrap">
       <button id="breezeBtn" class="ibtn" title="Breeze Reading: simple hints above hard words"
-              aria-pressed="false">Breeze</button>
+              aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M5 8h8.5a2.5 2.5 0 1 0 -2.34 -3.24"/>
+          <path d="M3 12h15.5a2.5 2.5 0 1 1 -2.34 3.24"/>
+          <path d="M4 16h5.5a2.5 2.5 0 1 1 -2.34 3.24"/>
+        </svg>
+      </button>
     </div>
     <div id="textset">
       <button id="textbtn" class="ibtn" title="Text settings"
@@ -3319,6 +3322,8 @@
             <li><b>⏱</b>: Calibrate reading speed. Read a sample passage to
               find your words per minute.</li>
             <li><b>文A</b>: Translate the text on this page.</li>
+            <li><b>Wind</b>: Breeze Reading. Underlines hard words; hover for a
+              short definition. Level in Text settings.</li>
             <li><b>Palette</b>: Theme. Feel, page colour, background and My
               themes.</li>
             <li><b>Four squares</b>: UI theme. Top bar, panels and buttons.</li>
