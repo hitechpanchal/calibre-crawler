@@ -130,7 +130,9 @@ an **Update ready — Reload** prompt.
   it closes first (save your work there before you press Save metadata). A
   copy of `metadata.db` goes to `backups/` first. The same metadata is then
   written into the book files (EPUB and other formats) so other readers show
-  it too.
+  it too. Authors, Series, Tags, Publisher, Languages and Identifiers suggest
+  values already used in your libraries as you type; use the arrow keys and
+  Enter or click a suggestion.
 - **Data files** lists the files in the book's Calibre `data` folder (for
   example saved summaries) with links that open them in the browser. The
   **Data folder** button opens the folder on this computer.

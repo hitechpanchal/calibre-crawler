@@ -1237,6 +1237,12 @@
   #metaDlg input:focus,#metaDlg textarea:focus{border-color:var(--accent)}
   #metaDlg textarea{min-height:110px;resize:vertical;line-height:1.5}
   #metaDlg .metanote{color:var(--muted);font-size:12px;line-height:1.55;margin:12px 0 0}
+  #metaDlg .suglist{position:fixed;z-index:60;background:var(--panel);border:1px solid var(--line);
+    border-radius:8px;box-shadow:0 12px 28px rgba(0,0,0,.4);max-height:220px;overflow:auto;padding:4px}
+  #metaDlg .suglist button{display:block;width:100%;text-align:left;padding:6px 8px;border:0;
+    border-radius:6px;background:transparent;color:var(--text);font:inherit;font-size:13px;
+    font-weight:400;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #metaDlg .suglist button:hover,#metaDlg .suglist button.on{background:var(--hover)}
   #metaDlg .card-actions{display:flex;gap:8px;justify-content:flex-end;
     flex-wrap:wrap;margin-top:16px}
   #metaDlg button{padding:9px 16px;border-radius:8px;background:var(--btn-bg);
@@ -1814,6 +1820,7 @@
       <button type="button" id="metaSave">Save metadata</button>
     </div>
   </div>
+  <div id="sugList" class="suglist" role="listbox" hidden></div>
 </div>
 
 <script src="/js/user-fonts.js"></script>
@@ -3923,13 +3930,169 @@ const APP_THEMES = {
       .map(([k, v]) => `${noInvis(k)}:${noInvis(v)}`).join(", ");
     $("mComments").value = b.description || "";
     $("metaDlg").style.display = "grid";
+    hideSuggest();
+    loadSuggest();
     $("mTitle").focus();
   }
 
   function closeMetaEditor() {
+    hideSuggest();
     $("metaDlg").style.display = "none";
     metaBook = null;
   }
+
+  // ---------------- metadata suggestions ----------------
+  const SUGGEST_FIELDS = {
+    mAuthors: { key: "authors", sep: "&" },
+    mSeries: { key: "series" },
+    mTags: { key: "tags", sep: "," },
+    mPublisher: { key: "publishers" },
+    mLanguages: { key: "languages", sep: "," },
+    mIds: { key: "identifiers", sep: ",", colon: true },
+  };
+  const suggest = { data: null, input: null, items: [], index: -1, cfg: null };
+
+  async function loadSuggest(force) {
+    if (force) suggest.data = null;
+    if (suggest.data) return suggest.data;
+    try { suggest.data = await api("/api/metadata/suggest"); }
+    catch (e) { suggest.data = {}; }
+    return suggest.data;
+  }
+
+  function hideSuggest() {
+    $("sugList").hidden = true;
+    if (suggest.input) suggest.input.setAttribute("aria-expanded", "false");
+    suggest.input = null;
+    suggest.items = [];
+    suggest.index = -1;
+  }
+
+  function suggestContext(input, cfg) {
+    const val = input.value;
+    const pos = input.selectionStart ?? val.length;
+    const before = val.slice(0, pos);
+    const start = cfg.sep ? before.lastIndexOf(cfg.sep) + 1 : 0;
+    const seg = before.slice(start);
+    const q = seg.trim();
+    if (cfg.colon && q.includes(":")) return null;
+    const lead = seg.length - seg.trimStart().length;
+    return { start: start + lead, end: pos, q, val };
+  }
+
+  function pickSuggest(item) {
+    const input = suggest.input, cfg = suggest.cfg;
+    const ctx = input && cfg ? suggestContext(input, cfg) : null;
+    if (!ctx) { hideSuggest(); return; }
+    let ins = item + (cfg.colon ? ":" : "");
+    const rest = ctx.val.slice(ctx.end);
+    if (!cfg.colon && cfg.sep) {
+      const after = rest.replace(/^\s+/, "");
+      ins += after.startsWith(cfg.sep) ? " " : (cfg.sep === "&" ? " & " : ", ");
+    }
+    input.value = ctx.val.slice(0, ctx.start) + ins + rest;
+    const caret = ctx.start + ins.length;
+    try { input.setSelectionRange(caret, caret); } catch (e) { /* ok */ }
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    hideSuggest();
+    input.focus();
+  }
+
+  function placeSuggest() {
+    const input = suggest.input, list = $("sugList");
+    if (!input || list.hidden) return;
+    const r = input.getBoundingClientRect();
+    list.style.width = Math.min(Math.max(r.width, 200), innerWidth - 16) + "px";
+    list.style.left = Math.max(8, Math.min(r.left, innerWidth - list.offsetWidth - 8)) + "px";
+    const h = list.offsetHeight;
+    let top = r.bottom + 4;
+    if (top + h > innerHeight - 8 && r.top - h - 4 > 8) top = r.top - h - 4;
+    list.style.top = top + "px";
+  }
+
+  function renderSuggest() {
+    const input = suggest.input, data = suggest.data || {}, cfg = suggest.cfg;
+    const list = $("sugList");
+    if (!input || !cfg) return;
+    const ctx = suggestContext(input, cfg);
+    if (!ctx) { hideSuggest(); return; }
+    const q = ctx.q.toLowerCase();
+    const all = Array.isArray(data[cfg.key]) ? data[cfg.key] : [];
+    const hits = [];
+    for (const v of all) {
+      const lv = String(v).toLowerCase();
+      if ((!q || lv.includes(q)) && lv !== q) hits.push(String(v));
+    }
+    hits.sort((a, b) => {
+      const ap = q && a.toLowerCase().startsWith(q) ? 0 : 1;
+      const bp = q && b.toLowerCase().startsWith(q) ? 0 : 1;
+      return ap - bp;
+    });
+    suggest.items = hits.slice(0, 12);
+    suggest.index = -1;
+    if (!suggest.items.length) { list.hidden = true; input.setAttribute("aria-expanded", "false"); return; }
+    list.innerHTML = suggest.items.map((v, i) =>
+      `<button type="button" role="option" data-sug="${i}">${esc(v)}</button>`).join("");
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    placeSuggest();
+  }
+
+  function showSuggestFor(input) {
+    const cfg = SUGGEST_FIELDS[input.id];
+    if (!cfg || $("metaDlg").style.display !== "grid") return;
+    suggest.input = input;
+    suggest.cfg = cfg;
+    if (!suggest.data) {
+      loadSuggest().then(() => { if (suggest.input === input) renderSuggest(); });
+      return;
+    }
+    renderSuggest();
+  }
+
+  function moveSuggest(step) {
+    const list = $("sugList");
+    if (list.hidden || !suggest.items.length) { if (step < 0) return; showSuggestFor(suggest.input || document.activeElement); return; }
+    suggest.index = (suggest.index + step + suggest.items.length) % suggest.items.length;
+    [...list.children].forEach((el, i) => el.classList.toggle("on", i === suggest.index));
+    const on = list.children[suggest.index];
+    if (on) on.scrollIntoView({ block: "nearest" });
+  }
+
+  $("sugList").addEventListener("mousedown", (e) => {
+    const btn = e.target.closest("button[data-sug]");
+    if (!btn) return;
+    e.preventDefault();
+    pickSuggest(suggest.items[Number(btn.dataset.sug)]);
+  });
+
+  for (const id of Object.keys(SUGGEST_FIELDS)) {
+    const input = $(id);
+    if (!input) continue;
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    input.addEventListener("focus", () => showSuggestFor(input));
+    input.addEventListener("click", () => showSuggestFor(input));
+    input.addEventListener("input", () => showSuggestFor(input));
+    input.addEventListener("blur", () => setTimeout(() => {
+      if (document.activeElement !== input && !$("sugList").contains(document.activeElement)) hideSuggest();
+    }, 150));
+    input.addEventListener("keydown", (e) => {
+      const list = $("sugList");
+      if (e.key === "ArrowDown") { e.preventDefault(); moveSuggest(1); }
+      else if (e.key === "ArrowUp") { e.preventDefault(); moveSuggest(-1); }
+      else if (e.key === "Enter" && !list.hidden && suggest.index >= 0) {
+        e.preventDefault(); pickSuggest(suggest.items[suggest.index]);
+      }
+      else if (e.key === "Escape" && !list.hidden) {
+        e.preventDefault(); e.stopPropagation(); hideSuggest();
+      }
+      else if (e.key === "Tab") hideSuggest();
+    });
+  }
+  window.addEventListener("resize", placeSuggest);
+  $("metaDlg").addEventListener("scroll", placeSuggest, true);
 
   $("mTitle").addEventListener("input", () => {
     if (metaSortAuto) $("mTitleSort").value = titleSortOf($("mTitle").value);
@@ -3977,6 +4140,7 @@ const APP_THEMES = {
       btn.textContent = "Saving…";
       const res = await post("/api/metadata/edit", { key, fields });
       closeMetaEditor();
+      suggest.data = null;
       toast("Metadata saved"
         + (res.embedded ? " and written into the book file"
                         : " (book file not updated: " + (res.embed_error || "unknown") + ")")

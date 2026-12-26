@@ -2814,6 +2814,60 @@ def metadata_status(library: str) -> dict:
     return {"calibredb": exe, "calibre_running": calibre_running()}
 
 
+SUGGEST_QUERIES = {
+    "authors": "SELECT a.name AS v, COUNT(*) AS n FROM books_authors_link l "
+               "JOIN authors a ON a.id=l.author GROUP BY a.id "
+               "ORDER BY n DESC, a.name COLLATE NOCASE LIMIT ?",
+    "series": "SELECT s.name AS v, COUNT(*) AS n FROM books_series_link l "
+              "JOIN series s ON s.id=l.series GROUP BY s.id "
+              "ORDER BY n DESC, s.name COLLATE NOCASE LIMIT ?",
+    "tags": "SELECT t.name AS v, COUNT(*) AS n FROM books_tags_link l "
+            "JOIN tags t ON t.id=l.tag GROUP BY t.id "
+            "ORDER BY n DESC, t.name COLLATE NOCASE LIMIT ?",
+    "publishers": "SELECT p.name AS v, COUNT(*) AS n FROM books_publishers_link l "
+                  "JOIN publishers p ON p.id=l.publisher GROUP BY p.id "
+                  "ORDER BY n DESC, p.name COLLATE NOCASE LIMIT ?",
+    "languages": "SELECT lg.lang_code AS v, COUNT(*) AS n FROM books_languages_link l "
+                 "JOIN languages lg ON lg.id=l.lang_code GROUP BY lg.id "
+                 "ORDER BY n DESC LIMIT ?",
+    "identifiers": "SELECT type AS v, COUNT(*) AS n FROM identifiers "
+                   "GROUP BY type ORDER BY n DESC, type COLLATE NOCASE LIMIT ?",
+}
+
+
+def metadata_suggest(limit: int = 20000) -> dict:
+    """Values already used in the active libraries, for the metadata form."""
+    out = {name: [] for name in SUGGEST_QUERIES}
+    seen = {name: set() for name in SUGGEST_QUERIES}
+    invis = re.compile(r"[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff\u00ad]")
+    for lib in active_libraries():
+        try:
+            con = connect(lib["path"])
+        except Exception:
+            continue
+        try:
+            for name, sql in SUGGEST_QUERIES.items():
+                try:
+                    rows = con.execute(sql, (limit,)).fetchall()
+                except sqlite3.Error:
+                    rows = []
+                for r in rows:
+                    if len(out[name]) >= limit:
+                        break
+                    value = invis.sub("", str(r["v"] or "")).strip()
+                    if not value or value.lower() in seen[name]:
+                        continue
+                    seen[name].add(value.lower())
+                    out[name].append(value)
+        finally:
+            con.close()
+    for kind in ("isbn", "asin", "goodreads", "amazon", "doi", "google",
+                 "mobi-asin", "url"):
+        if kind not in seen["identifiers"]:
+            out["identifiers"].append(kind)
+    return out
+
+
 def _run_calibredb(exe: str, args: list[str], timeout: int = 180) -> tuple[int, str]:
     flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     try:
@@ -3377,6 +3431,8 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/metadata/status":
             libs = active_libraries()
             return self._json(metadata_status(libs[0]["path"] if libs else str(HERE)))
+        if path == "/api/metadata/suggest":
+            return self._json(metadata_suggest())
         if path.startswith("/api/book/"):
             return self._detail(urllib.parse.unquote(path[len("/api/book/"):]))
         if path.startswith("/cover/"):

@@ -17,6 +17,10 @@ lands.
   book's Calibre `data` folder (for example saved summaries) with links to
   open them in the browser, and adds a **Data folder** button that opens the
   folder on this computer.
+- **Metadata suggestions (Phase 293).** The metadata editor suggests values
+  already used in your libraries while you type: authors, series, tags,
+  publishers, languages and identifier types. Use the arrow keys and Enter,
+  or click a suggestion. A multi-value field replaces the part you are typing.
 
 - **Metadata editor (Phase 289).** The book panel has an **Edit metadata**
   button. It edits title, title sort, authors, author sort, series and number,

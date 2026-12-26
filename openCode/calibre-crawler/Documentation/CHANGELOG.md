@@ -7,6 +7,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Added
 
+- **Metadata suggestions (Phase 293).** The metadata editor shows suggestions from your libraries while you type in Authors, Series, Tags, Publisher, Languages and Identifiers (type names). Pick with click, arrow keys and Enter, or Escape to close. New endpoint: GET `/api/metadata/suggest`.
+
 - **Custom column search, grouped search terms and data files (Phase 291).**
   Queries can use Calibre custom columns (`#edition:3`,
   `#epubcheck_result:true`, `#edition:false`) and the library's grouped search
