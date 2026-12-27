@@ -3727,23 +3727,32 @@
 
   function flashFold(f) {
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
-    const a = f && f.anchor;
-    if (!a || !Array.isArray(a.path) || !a.path.length) return;
-    const node = nodeAt(a.path);
-    if (!node || node.nodeType !== 3) return;
-    const start = Math.max(0, Math.min(Number(a.offset) || 0, node.data.length));
-    // The same 5-6 words the panel prints for this fold, so the flash marks
-    // exactly what the entry names.
-    const rest = node.data.slice(start);
-    const m = rest.match(/^(?:\s*\S+){1,6}/);
-    let end = start + (m ? m[0].length : Math.min(32, rest.length));
-    if (end <= start) end = Math.min(node.data.length, start + 1);
-    let range;
-    try {
-      range = document.createRange();
-      range.setStart(node, start);
-      range.setEnd(node, end);
-    } catch (e) { return; }
+    // With Breeze on, hint spans split the page text into new nodes, so the
+    // saved node path may no longer point at the fold's words. Match the
+    // preview words on the page first; fall back to the saved path.
+    let range = null;
+    const words = previewOf(f);
+    if (words) {
+      try { range = rangeForQuote(words); } catch (e) { range = null; }
+    }
+    if (!range) {
+      const a = f && f.anchor;
+      if (!a || !Array.isArray(a.path) || !a.path.length) return;
+      const node = nodeAt(a.path);
+      if (!node || node.nodeType !== 3) return;
+      const start = Math.max(0, Math.min(Number(a.offset) || 0, node.data.length));
+      // The same 5-6 words the panel prints for this fold, so the flash marks
+      // exactly what the entry names.
+      const rest = node.data.slice(start);
+      const m = rest.match(/^(?:\s*\S+){1,6}/);
+      let end = start + (m ? m[0].length : Math.min(32, rest.length));
+      if (end <= start) end = Math.min(node.data.length, start + 1);
+      try {
+        range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, end);
+      } catch (e) { return; }
+    }
     blinkRange(range, foldColor(f && f.color));
   }
 
@@ -6877,7 +6886,9 @@
     live = [];
     st.annotations.forEach((a) => {
       if (a.kind !== "highlight" || a.chapter !== cur) return;
-      let range = (preferQuote && a.quote) ? rangeForQuote(a.quote) : null;
+      // Breeze hint spans change the text nodes, so old paths can point at
+      // other words. While Breeze is on, find highlights by their quote.
+      let range = ((preferQuote || breezeOn()) && a.quote) ? rangeForQuote(a.quote) : null;
       if ((!range || range.collapsed) && a.start && a.end) {
         range = resolveRange(a.start, a.end);
       }
@@ -8234,9 +8245,9 @@
   // card beside the words where they now sit.
   function jumpToAnn(ann) {
     let tries = 0;
-    const align = (item) => {
+    const align = (range) => {
       const pane = scroller.getBoundingClientRect();
-      const rect = item.range.getBoundingClientRect();
+      const rect = range.getBoundingClientRect();
       if (spread) {
         const g = colGeom();
         const k = Math.max(0, Math.floor((rect.left - pane.left + scroller.scrollLeft -
@@ -8254,14 +8265,19 @@
         setTimeout(go, 100);
         return;
       }
-      align(item);
+      // Use the quote's current place on the page; this stays right when
+      // Breeze hint spans change the text nodes.
+      let range = null;
+      if (ann.quote) { try { range = rangeForQuote(ann.quote); } catch (e) { range = null; } }
+      if (!range) range = item.range;
+      align(range);
       setTimeout(() => {
-        align(item);
-        const now = item.range.getBoundingClientRect();
+        align(range);
+        const now = range.getBoundingClientRect();
         showAnnPop(item, Math.min(window.innerWidth - 40, now.left + 60),
           Math.max(120, now.top));
         // The words blink in their own highlight colour, as a fold's do.
-        blinkRange(item.range, hlColor(ann.color));
+        blinkRange(range, hlColor(ann.color));
       }, 320);
     };
     go();

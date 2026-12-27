@@ -17,6 +17,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Fixed
 
+- **Fold and highlight blink with Breeze on (Phase 317).** With Breeze Reading on, choosing a fold or highlight in the side panel now blinks the right words again. Breeze hint spans split the page text, so old node paths could point at other text. Highlight ranges are now found by their quote while Breeze is on; fold blink uses the entry's preview words on the page first, with the saved path as fallback; highlight jump also uses the quote's current position. Cache bumped `cc-shell-v396` -> `cc-shell-v397`.
+
 - **Breeze level change no longer scrolls the page (Phase 313).** Changing the Breeze level or turning Breeze on or off now updates the hints in place on the open page. The reader no longer loads the chapter again or restores an old saved position, so the scroll position stays exact. Cache bumped `cc-shell-v392` -> `cc-shell-v393`.
 
 - **Common-word Breeze meanings (Phase 312).** Reviewed the short meanings in `js/cefr-words.json` for common A1 and A2 words. Fixed wrong senses (for example `kite`, `everyone`, `worker`, `smith`, `piano`, `toilet`), vague or technical text, and every cut-off definition. The file format and rebuild script are unchanged. Cache bumped `cc-shell-v391` -> `cc-shell-v392`.
