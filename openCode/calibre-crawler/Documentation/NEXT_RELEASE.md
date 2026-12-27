@@ -18,6 +18,8 @@ lands.
 
 - **Local Open English WordNet 2026 thesaurus data (Phase 319).** A compact base thesaurus now ships in `thesaurus/` with first-letter chunks, an index, irregular forms, and the required Open English WordNet and Princeton WordNet licence and credit files. The local server serves the folder at `/thesaurus/`.
 
+- **Auto-save looked-up words is now off by default (Phase 322).** Looked-up words are no longer saved to Vocabulary unless you turn **Auto-save looked-up words** on in reader settings. Manual save still works. Cache bumped `cc-shell-v400` -> `cc-shell-v401`.
+
 - **WordNet as offline base in the Dictionary panel (Phase 321).** The Dictionary panel now shows the local WordNet data first: part of speech, definitions, examples, synonyms and opposites. The cached dictionary and web cards remain as extra information. When there is no cached entry, the WordNet section still shows. Cache bumped `cc-shell-v399` -> `cc-shell-v400`.
 
 - **Dandelion thesaurus popup (Phase 320).** Hover a word in the reader for about 0.4 seconds to open a dandelion popup: the word sits in the centre and up to 10 alternative words appear as tips around it, from the local WordNet data without changing the book text. Tips are picked round-robin across senses, each tip shows once and is coloured by its sense. The popup also shows the first sense definition, a "More words" list grouped by sense, and a separate "Opposites" list. Clicking a tip or chip copies that word. Touch long-press opens a bottom sheet. Keyboard: Alt+T opens the popup for the hovered or selected word, Esc closes. The popup closes on scroll, page turn, chapter change and outside clicks. Cache bumped `cc-shell-v398` -> `cc-shell-v399`.

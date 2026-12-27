@@ -4342,3 +4342,10 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Use the local WordNet thesaurus data as an offline base in the reader's Dictionary panel, showing part of speech, definitions, examples, synonyms and opposites, while keeping the existing dictionary cache and translation as extra information.
 - **Change.** `js/reader-main.js`: `lookup()` now calls `thesLookup()` and renders a WordNet section first via `renderWordNetSection()` (pos, definition, example, synonyms, opposites). Existing cached dictionary entries render after it under a "Dictionary (cached)" heading. When no cached entry exists but WordNet data exists, the WordNet section still shows. `reader.html`: added CSS for `.wn*`. `sw.js`: cache `cc-shell-v399` -> `cc-shell-v400`.
 - **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed. Backup: `backups/dict-wordnet-20261227-151029/`.
+
+
+## Phase 322 - Auto-save looked-up words off by default (2026-12-27)
+
+- **Request.** Make auto-save of looked-up words off by default.
+- **Change.** `js/reader-main.js`: changed the default for `autoSaveVocab` from on to off in the settings checkbox, the lookup save condition, and the command palette. `sw.js`: cache `cc-shell-v400` -> `cc-shell-v401`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed.

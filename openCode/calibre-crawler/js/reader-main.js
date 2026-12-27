@@ -2375,7 +2375,7 @@
     chk("dialogue", p.dialogue === true);
     set("dialoguestyle", ["bg", "color", "bold"].includes(p.dialogueStyle)
       ? p.dialogueStyle : "bg");
-    chk("autosavevocab", p.autoSaveVocab !== false);
+    chk("autosavevocab", p.autoSaveVocab === true);
     set("websearches", String(p.webSearches || ""));
     chk("einkmode", p.eink === true);
     set("width", p.width === "fill" ? "fill" : p.width === "comfort"
@@ -8258,7 +8258,7 @@
     dictSaveButton(clean, meaning, { pos: pos, phonetic: phon, sentence: ctx });
     // Auto-save (item 57): every lookup goes to Vocabulary with its sentence
     // unless the reader turned the switch off.
-    if (meaning && prefs().autoSaveVocab !== false) {
+    if (meaning && prefs().autoSaveVocab === true) {
       saveVocab({ word: clean, meaning: meaning, kind: "definition",
         pos: pos || "", phonetic: phon || "", sentence: ctx });
     }
@@ -15122,10 +15122,10 @@
         cmdSet("ruler", on);
         toast(on ? "Reading ruler on" : "Reading ruler off");
       });
-    add("Setting", p.autoSaveVocab === false
-      ? "Turn on auto-save looked-up words" : "Turn off auto-save looked-up words",
+    add("Setting", p.autoSaveVocab === true
+      ? "Turn off auto-save looked-up words" : "Turn on auto-save looked-up words",
       "Save each lookup to Vocabulary with its sentence", () => {
-        const on = prefs().autoSaveVocab === false;
+        const on = prefs().autoSaveVocab !== true;
         cmdSet("autoSaveVocab", on);
         toast(on ? "Looked-up words will be saved" : "Looked-up words will not be saved");
       });
