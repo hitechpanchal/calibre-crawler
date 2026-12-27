@@ -52,6 +52,8 @@ lands.
 
 ## Fixed
 
+- **Progress markers and Breeze panel (Phase 311).** Markers on the progress bar use exact linear positions (no collision shift), Breeze dropdown text is black on white, and the Breeze panel closes after a choice or outside click. Cache bumped `cc-shell-v390` -> `cc-shell-v391`.
+
 - **Breeze errors from Phases 300-309 (Phase 310).** The failed partial definition job and old word map are gone. `sw.js` no longer lists the deleted `js/english-frequency.js`, and the CEFR JSON is in the offline shell, installer and ship check. Breeze help and docs now match the real CEFR levels.
 
 - **Continue reading shelf updates when the reader closes (Phase 296).**

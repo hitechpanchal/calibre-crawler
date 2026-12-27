@@ -341,6 +341,7 @@ above or C2 only. Words at or above the chosen level get a dotted underline;
 hover one for a short meaning. Capitalized words, words below the level and
 words not in the local CEFR list stay plain. The list is stored on this
 computer and works offline. Breeze works on HTML books (EPUB, MOBI, AZW3).
+The Breeze panel closes after you make a choice or click outside it.
 
 ### Translate the page
 

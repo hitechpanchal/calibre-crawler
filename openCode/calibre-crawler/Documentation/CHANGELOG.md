@@ -11,6 +11,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Fixed
 
+- **Progress markers and Breeze panel (Phase 311).** Progress-bar markers now sit at their exact linear book position instead of being shifted apart by a collision rule, so folds and highlights line up with the fill bar and the position text. Breeze dropdown options now use black text on white, and the Breeze panel closes after a choice or an outside click. Removed the duplicate Breeze checkbox handler. Cache bumped `cc-shell-v390` -> `cc-shell-v391`.
+
 - **Breeze errors from Phases 300-309 (Phase 310).** Removed the failed partial definition job and its old word map. Fixed `sw.js`, which listed a deleted `js/english-frequency.js` in its offline shell, and added the CEFR JSON to the offline shell, installer and ship check. Updated the Breeze help text and docs to match the real CEFR levels. Common function words and homographs now have plain learner meanings instead of wrong dictionary senses.
 
 ## 2026-12-26

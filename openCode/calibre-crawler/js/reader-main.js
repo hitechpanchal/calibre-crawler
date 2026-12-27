@@ -1999,6 +1999,14 @@
     });
   }
 
+  function closeBreezePanel() {
+    const box = $("breezemenu");
+    if (!box || box.hidden) return;
+    box.hidden = true;
+    const btn = $("breezeBtn");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
   function syncSetPanel(p) {
     const live = (id) => $(id) && document.activeElement !== $(id);
     const set = (id, value) => { if (live(id)) $(id).value = value; };
@@ -4848,19 +4856,26 @@
 
   // How far through the whole book, not through the chapter and not per page.
   // Every chapter is weighted by its own size, so the 5% a title page takes up
-  // is 5% of a title page and not 5% of the book.
-  function bookPct(c, r) {
+  // is 5% of a title page and not 5% of the book. The exact value keeps the
+  // progress markers linear; bookPct() rounds it for the text and fill bar.
+  function bookPctExact(c, r) {
     const ch = (M && M.chapters) || [];
     if (!ch.length) return 0;
-    const curCh = (c == null ? cur : c);
-    const ratio = (r == null ? scrollRatio() : r);
+    const curCh = Number(c == null ? cur : c) || 1;
+    const raw = (r == null ? scrollRatio() : Number(r));
+    const ratio = Math.min(1, Math.max(0, Number.isFinite(raw) ? raw : 0));
     const sizes = ch.map((cc) => Number(cc.chars) || 0);
     const all = sizes.reduce((a, b) => a + b, 0);
-    if (!all) return Math.round(((curCh - 1 + ratio) / ch.length) * 100);
+    if (!all) return Math.min(100, Math.max(0,
+      ((curCh - 1 + ratio) / ch.length) * 100));
     let before = 0;
     for (let i = 0; i < curCh - 1 && i < sizes.length; i++) before += sizes[i];
     const here = sizes[curCh - 1] || 0;
-    return Math.min(100, Math.round(((before + here * ratio) / all) * 100));
+    return Math.min(100, Math.max(0,
+      ((before + here * ratio) / all) * 100));
+  }
+  function bookPct(c, r) {
+    return Math.round(bookPctExact(c, r));
   }
 
   const annRatioCache = new Map();
@@ -4943,35 +4958,22 @@
     box.innerHTML = "";
     const ch = (M && M.chapters) || [];
     if (!ch.length) return;
-    const usedPct = [];
-    const placePct = (pct) => {
-      const base = Math.min(100, Math.max(0, pct));
-      const free = (x) => !usedPct.some((u) => Math.abs(u - x) < 0.6);
-      let p = base;
-      if (!free(p)) {
-        let right = base;
-        let left = base;
-        let found = null;
-        for (let i = 0; i < 400 && found === null; i++) {
-          right = Math.min(100, right + 0.6);
-          if (free(right)) { found = right; break; }
-          left = Math.max(0, left - 0.6);
-          if (free(left)) { found = left; break; }
-        }
-        p = found === null ? base : found;
-      }
-      usedPct.push(p);
-      return p;
+    // Exact positions on the bar: no collision shift, so a marker stays on the
+    // same linear scale as the fill bar and the position text.
+    const markPct = (raw) => Math.min(100, Math.max(0, Number(raw) || 0));
+    const pctText = (pct) => {
+      const n = Math.round(pct * 10) / 10;
+      return (Number.isInteger(n) ? String(n) : n.toFixed(1)) + "%";
     };
     // Folds first.
     const folds = (typeof loadFolds === "function") ? loadFolds() : [];
     folds.forEach((f) => {
-      const pct = placePct(bookPct(f.c, f.r));
+      const pct = markPct(bookPctExact(f.c, f.r));
       const d = document.createElement("span");
       d.className = "pm";
       d.style.left = pct + "%";
       d.style.background = (typeof foldColor === "function") ? foldColor(f.color) : "var(--accent)";
-      d.title = "Fold · " + pct + "%";
+      d.title = "Fold · " + pctText(pct);
       d.addEventListener("click", (e) => { e.stopPropagation(); if (typeof gotoFold === "function") gotoFold(Number(f.id)); });
       box.appendChild(d);
     });
@@ -4983,13 +4985,13 @@
         if (a.kind !== "highlight") return;
         const page = Number(a.page) || Number(a.chapter) || 0;
         if (!page || page < 1 || page > total) return;
-        const pct = placePct(Math.min(100, Math.max(0, Math.round((page / total) * 100))));
+        const pct = markPct((page / total) * 100);
         const d = document.createElement("span");
         d.className = "pm";
         d.style.left = pct + "%";
         if (a.color && typeof isHex === "function" && isHex(a.color)) d.style.background = a.color;
         else d.style.background = "var(--accent)";
-        d.title = (a.quote || "Highlight") + " · " + pct + "%";
+        d.title = (a.quote || "Highlight") + " · " + pctText(pct);
         d.addEventListener("click", (e) => {
           e.stopPropagation();
           if (typeof pdfGoto === "function") pdfGoto(page);
@@ -5002,13 +5004,13 @@
         const c = Number(a.chapter);
         if (!c || c < 1 || c > ch.length) return;
         const rr = epubAnnRatio(a, c);
-        const pct = placePct(bookPct(c, rr));
+        const pct = markPct(bookPctExact(c, rr));
         const d = document.createElement("span");
         d.className = "pm";
         d.style.left = pct + "%";
         if (a.color && typeof isHex === "function" && isHex(a.color)) d.style.background = a.color;
         else d.style.background = "var(--accent)";
-        d.title = (a.quote || "Highlight") + " · " + pct + "%";
+        d.title = (a.quote || "Highlight") + " · " + pctText(pct);
         d.addEventListener("click", async (e) => {
           e.stopPropagation();
           if (c !== cur && typeof openChapter === "function") await openChapter(c, false);
@@ -14316,17 +14318,7 @@
         q.breezeLevel = breezeLevelEl.value;
         savePrefs(q);
         applyPrefs();
-        if (M && cur) openChapter(cur, { restore: true });
-      });
-    }
-    const breezeToggleEl = $("breezeToggle");
-    if (breezeToggleEl) {
-      breezeToggleEl.checked = !!prefs().breeze;
-      breezeToggleEl.addEventListener("change", () => {
-        const q = prefs();
-        q.breeze = !!breezeToggleEl.checked;
-        savePrefs(q);
-        syncBreezeBtn();
+        closeBreezePanel();
         if (M && cur) openChapter(cur, { restore: true });
       });
     }
@@ -14448,6 +14440,7 @@
         p.breeze = !!breezeToggle.checked;
         savePrefs(p);
         syncBreezeBtn();
+        closeBreezePanel();
         if (M && cur) openChapter(cur, { restore: true });
       });
     }
@@ -14457,6 +14450,9 @@
         breezemenu.hidden = !breezemenu.hidden;
         breezeBtn.setAttribute("aria-expanded", String(!breezemenu.hidden));
         if (!breezemenu.hidden) closeOtherPanels("#breezeset");
+      });
+      document.addEventListener("mousedown", (e) => {
+        if (!e.target.closest("#breezeset")) closeBreezePanel();
       });
     }
     syncBreezeBtn();
