@@ -2512,8 +2512,15 @@
           <span>Breeze Reading</span>
           <input type="checkbox" id="breezeToggle" title="Turn Breeze Reading on or off">
         </label>
+        <label class="setrow" title="Choose CEFR levels or IELTS band labels">
+          <span>Word levels</span>
+          <select id="breezeScale" title="Choose CEFR levels or IELTS band labels">
+            <option value="cefr" selected>CEFR</option>
+            <option value="ielts">IELTS</option>
+          </select>
+        </label>
         <label class="setrow" title="Choose which CEFR word levels get a hint">
-          <span>Hints for CEFR</span>
+          <span id="breezeLevelLabel">Hints for CEFR</span>
           <select id="breezeLevel" title="Choose which CEFR word levels get a hint">
             <option value="B1">B1 and above (more hints)</option>
             <option value="B2" selected>B2 and above</option>
@@ -2521,7 +2528,7 @@
             <option value="C2">C2 only</option>
           </select>
         </label>
-        <div class="setnote">Uses the local CEFR and frequency word lists plus base forms. Unlisted rare words get a fetched meaning. Words below the chosen level stay plain.</div>
+        <div class="setnote" id="breezeNote">Uses the local CEFR and frequency word lists plus base forms. Unlisted rare words get a fetched meaning. Words below the chosen level stay plain.</div>
       </div>
     </div>
     <div id="textset">
@@ -3424,7 +3431,8 @@
             <li><b>文A</b>: Translate the text on this page.</li>
             <li><b>Wind</b>: Breeze Reading. Underlines hard words from the
               local CEFR and frequency lists; inflected forms use their base
-              word. Hover for a short definition. Level in the Breeze panel.</li>
+              word. Hover for a short definition. In the Breeze panel, choose
+              CEFR levels or approximate IELTS band labels.</li>
             <li><b>Palette</b>: Theme. Feel, page colour, background and My
               themes.</li>
             <li><b>Four squares</b>: UI theme. Top bar, panels and buttons.</li>

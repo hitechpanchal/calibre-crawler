@@ -336,9 +336,14 @@ where you stopped.
 ### Breeze Reading
 
 Click the **wind** button in the top bar and tick **Breeze Reading**. Open the
-same panel and choose **Hints for CEFR**: B1 and above, B2 and above, C1 and
-above or C2 only. Words at or above the chosen level get a dotted underline;
-hover one for a short meaning. Breeze uses the local CEFR list and a local
+same panel and choose **Word levels**: **CEFR** or **IELTS**. For CEFR, choose
+hints for B1 and above, B2 and above, C1 and above or C2 only. For IELTS,
+choose hints for Band 5 and above, Band 6 and above, Band 7 and above or
+Band 8.5 and above. The IELTS bands are an approximate mapping from the same
+CEFR word levels (Band 5+ ≈ B1+, Band 6+ ≈ B2+, Band 7+ ≈ C1+, Band 8.5+ ≈
+C2 only). IELTS has no official word list. Words at or above the chosen level
+get a dotted underline; hover one for a short meaning. Breeze uses the local
+CEFR list and a local
 frequency list, so common words stay plain and harder words get a hint. An
 inflected form such as `sighed` uses the meaning of its base word `sigh`. A
 rare word in neither list gets a short meaning from the dictionary cache; the

@@ -601,9 +601,10 @@ EPUB passes its format).
   A1-C2 list with frequency-based levels for 60,000+ more words (Shiberu
   frequency list, CC BY-SA 4.0). Inflected forms such as `sighed` use their
   base word (`sigh`). An unlisted rare word gets a short meaning from the
-  dictionary cache (first use needs the internet). Choose B1 and above, B2
-  and above, C1 and above or C2 only in the Breeze panel. Words below the
-  level, capitalized words and contractions stay plain.
+  dictionary cache (first use needs the internet). In the Breeze panel,
+  choose **Word levels**: **CEFR** (B1+, B2+, C1+, C2) or **IELTS** (Band 5+,
+  6+, 7+, 8.5+, an approximate CEFR mapping). Words below the level,
+  capitalized words and contractions stay plain.
 - **Active mode icons:** when Breeze Reading, Focus mode, auto-scroll, read
   aloud, auto page turn or the perception expander (guide lines) is on, a
   pulsing, theme-coloured icon shows in the lower-left corner. Hover an icon

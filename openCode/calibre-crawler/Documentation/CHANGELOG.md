@@ -7,6 +7,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Added
 
+- **CEFR or IELTS word levels in Breeze (Phase 316).** The Breeze panel now has a **Word levels** choice: CEFR or IELTS. CEFR keeps the B1+, B2+, C1+ and C2 choices. IELTS shows the same local word levels as Band 5+, Band 6+, Band 7+ and Band 8.5+. The panel note says this is an approximate mapping from CEFR and that IELTS has no official word list. The word matcher also skips every word next to any apostrophe (straight, curly or modifier), so contractions like `didn't` never get a hint. Cache bumped `cc-shell-v395` -> `cc-shell-v396`.
+
 - **Active reading-mode icons (Phase 315).** When Breeze Reading, Focus mode, auto-scroll, read aloud, auto page turn or the perception expander (guide lines) is on, a pulsing, theme-coloured icon shows in the lower-left corner of the reader. Hover an icon to see the mode name; click it to turn that mode off. In Focus mode the icons sit above the Focus controls, and PDFs hide the strip. Cache bumped `cc-shell-v394` -> `cc-shell-v395`.
 
 - **Better Breeze hints for hard words and inflected forms (Phase 314).** Breeze now uses a frequency-based fallback list (Shiberu, CC BY-SA 4.0) to give levels to 60,600 more words beyond the CEFR list (69,542 words total), so words like `monumental` get a hint with a short meaning. Inflected forms (`sighed`, `whispered`, `glanced`, `children`, `went`) use their base word. An unlisted rare word gets a short meaning from the dictionary cache (first use needs the internet). Contractions stay plain and words with no meaning are not underlined. The server now picks the best dictionary sense for a short meaning. Cache bumped `cc-shell-v393` -> `cc-shell-v394`.

@@ -383,6 +383,62 @@
   function breezeMinLevel() {
     return CEFR_LEVEL[breezeLevelName()] || 4;
   }
+  // Word levels stay the same (B1/B2/C1/C2). IELTS labels are an approximate
+  // mapping from CEFR: Band 5+ = B1+, Band 6+ = B2+, Band 7+ = C1+,
+  // Band 8.5+ = C2 only.
+  const BREEZE_SCALE_TEXT = {
+    cefr: {
+      label: "Hints for CEFR",
+      title: "Choose which CEFR word levels get a hint",
+      levels: {
+        B1: "B1 and above (more hints)",
+        B2: "B2 and above",
+        C1: "C1 and above (fewer hints)",
+        C2: "C2 only",
+      },
+      note: "Uses the local CEFR and frequency word lists plus base forms. " +
+        "Unlisted rare words get a fetched meaning. Words below the chosen " +
+        "level stay plain.",
+    },
+    ielts: {
+      label: "Hints for IELTS band",
+      title: "Choose which IELTS band levels get a hint",
+      levels: {
+        B1: "Band 5 and above (more hints)",
+        B2: "Band 6 and above",
+        C1: "Band 7 and above",
+        C2: "Band 8.5 and above (fewest hints)",
+      },
+      note: "IELTS bands are an approximate mapping from the CEFR levels " +
+        "used by the word lists: Band 5+ ≈ B1+, Band 6+ ≈ B2+, Band 7+ ≈ " +
+        "C1+, Band 8.5+ ≈ C2 only. IELTS has no official word list. Uses the " +
+        "local word lists plus base forms; words below the chosen band stay " +
+        "plain.",
+    },
+  };
+  function breezeScale() {
+    try { return prefs().breezeScale === "ielts" ? "ielts" : "cefr"; }
+    catch (e) { return "cefr"; }
+  }
+  function syncBreezeScaleUI() {
+    const mode = breezeScale();
+    const cfg = BREEZE_SCALE_TEXT[mode];
+    const scaleSel = $("breezeScale");
+    if (scaleSel && document.activeElement !== scaleSel) scaleSel.value = mode;
+    const levelSel = $("breezeLevel");
+    if (levelSel) {
+      levelSel.querySelectorAll("option").forEach((o) => {
+        if (cfg.levels[o.value]) o.textContent = cfg.levels[o.value];
+      });
+      levelSel.title = cfg.title;
+    }
+    const label = $("breezeLevelLabel");
+    if (label) label.textContent = cfg.label;
+    const note = $("breezeNote");
+    if (note) note.textContent = cfg.note;
+    const row = label && label.closest("label");
+    if (row) row.title = cfg.title;
+  }
   const TTS_VOICES = {
     edge: [
       ["en-US-AriaNeural", "Aria (Female)", "en-US"],
@@ -1687,8 +1743,9 @@
   function breezeTransformText(textNode, rare) {
     const text = textNode.data;
     // Skip capitalized words: only all-lowercase words of 4+ letters qualify.
-    // A word that is part of a contraction (wasn't, couldn't) is skipped too.
-    const re = /\b([a-z]{4,})\b(?![\u2019'])/g;
+    // A word next to an apostrophe (didn't, wasn't, rock'n'roll, O'Brien) is
+    // skipped, so a contraction is never cut into a marked word part.
+    const re = /(?<![A-Za-z'\u2018\u2019\u02bc\u2032\u00b4])([a-z]{4,})(?![A-Za-z'\u2018\u2019\u02bc\u2032\u00b4])/g;
     let m, last = 0, changed = false;
     const frag = document.createDocumentFragment();
     const minLevel = breezeMinLevel();
@@ -1823,6 +1880,7 @@
     const p = prefs();
     const breezeSel = $("breezeLevel");
     if (breezeSel) breezeSel.value = breezeLevelName();
+    try { syncBreezeScaleUI(); } catch (e) {}
     // Curl is written as an explicit choice, so "has the reader picked a turn
     // style?" is true and reduced motion no longer skips the flip by default.
          if (!("anim" in p)) { p.anim = "off"; savePrefs(p); }
@@ -14501,6 +14559,17 @@
 
   /* ------------------------------ chrome ----------------------------- */
     buildSettings();
+    const breezeScaleEl = $("breezeScale");
+    if (breezeScaleEl) {
+      breezeScaleEl.value = breezeScale();
+      breezeScaleEl.addEventListener("change", () => {
+        const q = prefs();
+        q.breezeScale = breezeScaleEl.value === "ielts" ? "ielts" : "cefr";
+        savePrefs(q);
+        applyPrefs();
+        closeBreezePanel();
+      });
+    }
     const breezeLevelEl = $("breezeLevel");
     if (breezeLevelEl) {
       breezeLevelEl.value = breezeLevelName();
