@@ -333,6 +333,15 @@ held still. Use the **WPM** slider (150–700), **Play / Pause** and
 per book, rare words stay a little longer and the reader resumes at the word
 where you stopped.
 
+### Breeze Reading
+
+Click the **wind** button in the top bar and tick **Breeze Reading**. Open the
+same panel and choose **Hints for CEFR**: B1 and above, B2 and above, C1 and
+above or C2 only. Words at or above the chosen level get a dotted underline;
+hover one for a short meaning. Capitalized words, words below the level and
+words not in the local CEFR list stay plain. The list is stored on this
+computer and works offline. Breeze works on HTML books (EPUB, MOBI, AZW3).
+
 ### Translate the page
 
 Open the **Translate** band from the top bar. Pick the target language.
@@ -599,6 +608,7 @@ to open the book.
 | Footnote popup | Click a footnote link in the page |
 | Read aloud, sleep timer, jump keys | Top bar **Speaker** |
 | Speed reader | Top bar **▶▶** |
+| Breeze Reading (CEFR word hints) | Top bar **wind** button |
 | Focus mode | `F` or the focus button |
 | Auto-scroll | `A` or the circle-arrow button |
 | Translate page / Bilingual | Top bar **Translate** |

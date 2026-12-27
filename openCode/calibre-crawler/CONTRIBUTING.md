@@ -29,7 +29,7 @@ For Read aloud on the server, run `install-tts.bat` (Windows) or
 | `index.html` | Library page |
 | `reader.html` | Reader shell, styles and the in-app Help overlay |
 | `js/reader-main.js` | Main reader logic: layout, marks, study tools, read aloud, translation, footnotes |
-| `js/english-frequency.js` | Bundled word-frequency list for the speed reader |
+| `js/cefr-words.json` | Local CEFR A1-C2 word list with short meanings; used by Breeze Reading and speed reader timing |
 | `notebook.html` | Standalone summary notebook view |
 | `sw.js` | Service worker and offline cache (`CACHE` name) |
 | `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js`, backups; `shoot_readme.cjs` refreshes the README screenshots in `Documentation/screenshots/git/` |

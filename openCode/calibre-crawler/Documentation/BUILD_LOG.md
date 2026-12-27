@@ -4243,3 +4243,31 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Combine CEFR and frequency word lists into one smaller level map; tune fallback; Breeze icon disabled.
 - **Change.** Replaced `js/cefr-levels.js` and `js/english-frequency.js` with `js/word-levels.js` (one combined map plus `__EN_FREQ`). Unknown words now level 4. Fixed `closeOtherPanels("#breezeset")` so the panel stays open. Cache bumped cc-shell-v383 -> cc-shell-v384.
 - **Checked.** `node --check`, `python -m py_compile`, `tools/check_help.py`.
+
+## Phase 305 - Breeze fallback tune (2026-12-26)
+
+- **Change.** Tuned Breeze fallback so unknown words use level 3. Cache bumped cc-shell-v384 -> cc-shell-v385.
+- **Checked.** `node --check`, `python -m py_compile`.
+
+## Phase 306 - Breeze menu colours (2026-12-26)
+
+- **Change.** Fixed the Breeze panel colours to follow the reader theme. Cache bumped cc-shell-v385 -> cc-shell-v386.
+
+## Phase 307 - Word map with short meanings (2026-12-26)
+
+- **Change.** Added short meanings to the word map for Breeze hover hints. Cache bumped cc-shell-v386 -> cc-shell-v387.
+
+## Phase 308 - Breeze dropdown contrast (2026-12-26)
+
+- **Change.** Fixed the Breeze level dropdown text contrast. Cache bumped cc-shell-v387 -> cc-shell-v388.
+
+## Phase 309 - EVP-based word map (2026-12-26)
+
+- **Change.** Built the word map from an EVP-style list with levels and short meanings. Cache bumped cc-shell-v388 -> cc-shell-v389.
+- **Note.** A background definition job stopped after 40 of 1,641 words and left the map uncommitted and incomplete. Phase 310 replaces it.
+
+## Phase 310 - Local CEFR word JSON and clear Breeze levels (2026-12-27)
+
+- **Request.** Correct the Breeze errors first. Build one local word JSON from the CEFR CSV with a short meaning per word, the easiest level for duplicates and all spelling variants. Make Breeze read from that file and show clear CEFR levels in its panel.
+- **Change.** Added `tools/build_cefr_words.py` and `js/cefr-words.json`: 8,845 words at A1-C2, 8,845 meanings. Duplicate words take the easiest level. Forms split by `/` (for example behavior/behaviour) are all included. Meanings reuse the old list and fill gaps from the local cache, Datamuse and dictionaryapi.dev; common function words and homographs have plain learner overrides. `js/reader-main.js` loads the JSON once (`loadCefrWords()`), uses it for Breeze, keeps unknown words plain, and sets the speed reader common list from A1-B1 words. `reader.html` Breeze panel now offers B1 and above, B2 and above, C1 and above, and C2 only, with a note. Removed `js/word-info.js`, the old `tools/fill_defs.py` job and its logs. Fixed `sw.js` SHELL (removed the deleted `js/english-frequency.js`, added `/js/cefr-words.json`), and added the JSON to `install.py` and `pack_ship.py` required lists. Updated overview, user guide, contributing and Help text. Cache bumped cc-shell-v389 -> cc-shell-v390.
+- **Checked.** `python tools/build_cefr_words.py` reports 8,845/8,845 words with meaning; `node --check js/reader-main.js`; `python -m py_compile server.py install.py pack_ship.py tools/build_cefr_words.py`; `tools/check_help.py`; JSON level/duplicate/variant checks; `sw.js` SHELL file check. Reader UI not viewed.

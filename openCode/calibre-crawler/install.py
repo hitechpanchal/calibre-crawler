@@ -80,6 +80,7 @@ REQUIRED = (
     "manifest.webmanifest", "sw.js", "offline.html", "favicon.png",
     "js/reader-main.js",
     "js/user-fonts.js",
+    "js/cefr-words.json",
     "vendor/quotecard/cardmaker.css", "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js", "vendor/quotecard/cardfonts.js",
     "vendor/quotecard/fonts/card/inter-400.woff2",

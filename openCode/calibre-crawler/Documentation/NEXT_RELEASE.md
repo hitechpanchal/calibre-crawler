@@ -6,6 +6,8 @@ lands.
 
 ## Added
 
+- **Local CEFR word JSON and clear Breeze levels (Phase 310).** Breeze Reading reads `js/cefr-words.json` locally: 8,845 A1-C2 words, each with a short meaning. Duplicates use the easiest level and spelling variants are included. The Breeze panel offers B1 and above, B2 and above, C1 and above, or C2 only.
+
 - **Breeze Reading (Phase 300).** A toolbar toggle in the reader shows short definitions above hard words in HTML books. Definitions come from the existing dictionary cache.
 
 - **List view columns (Phase 294).** In List view a small menu beside the
@@ -49,6 +51,8 @@ lands.
   the only write path, and it goes through `calibredb`.
 
 ## Fixed
+
+- **Breeze errors from Phases 300-309 (Phase 310).** The failed partial definition job and old word map are gone. `sw.js` no longer lists the deleted `js/english-frequency.js`, and the CEFR JSON is in the offline shell, installer and ship check. Breeze help and docs now match the real CEFR levels.
 
 - **Continue reading shelf updates when the reader closes (Phase 296).**
   When you close a book in the reader, the Continue reading strip and the

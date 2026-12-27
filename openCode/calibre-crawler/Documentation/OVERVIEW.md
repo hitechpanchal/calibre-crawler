@@ -595,10 +595,15 @@ EPUB passes its format).
 - Dictionary lookups go through the server, which caches every answer in
   `user/dict-cache.json`: the first lookup of a word is the only one that
   leaves the machine, and repeat lookups work offline.
+- **Breeze Reading:** the wind button underlines CEFR words above the chosen
+  level in HTML books (EPUB, MOBI, AZW3). Hover a word for a short meaning
+  from the local CEFR word list `js/cefr-words.json`. Choose B1 and above, B2
+  and above, C1 and above or C2 only in the Breeze panel. Words below the
+  level, capitalized words and words not in the list stay plain.
 - Speed reader pace is stored per book, and the dwell time follows the words:
   a word met for the first time in a chapter is held longer than one the text
-  repeats. A bundled English word-frequency list gives common words less
-  time and rare words more. The speed reader also resumes at the saved word
+  repeats. The local CEFR list gives common A1-B1 words less time and rarer
+  words more. The speed reader also resumes at the saved word
   index in each chapter, and **Restart** clears that place. A button in
   the top bar (⏱) calibrates your words-per-minute pace from a sample
   passage.
@@ -637,8 +642,8 @@ EPUB passes its format).
     index.html         library UI (all CSS and JS inline)
     reader.html        reader UI and CSS; its script is js/reader-main.js
     js/reader-main.js  the reader's logic, served as one file (tools/split_reader.py)
-    js/english-frequency.js  common English words in frequency order, used
-                       by the speed reader timing
+    js/cefr-words.json CEFR A1-C2 word list with one short meaning per word;
+                       used by Breeze Reading and speed reader timing
     user/              user data (created on first run)
     user/reader-state.json  per-book annotations, notes, cards, vocabulary,
                        position, progress and reader preferences; an older

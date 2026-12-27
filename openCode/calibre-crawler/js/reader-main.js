@@ -198,28 +198,57 @@
     try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { return {}; }
   }
   function breezeOn() { try { return !!(prefs().breeze); } catch (e) { return false; } }
-  function breezeLevel() { try { return Number(prefs().breezeLevel) || 2; } catch (e) { return 2; } }
-  // CEFR levels: 1=A1 .. 6=C2. Light breezes only C2, Medium C1-C2,
-  // Heavy B2-C2. Lower levels are treated as common words.
-  function breezeCommonMaxLevel() {
-    const lvl = breezeLevel();
-    if (lvl === 1) return 4; // common through B2
-    if (lvl === 3) return 2; // common through A2
-    return 3; // common through B1
+  const CEFR_LEVEL = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
+  let cefrWords = {};
+  let cefrLoad = null;
+  // Load the local CEFR word list once. Levels go from A1 (easiest) to C2.
+  function loadCefrWords() {
+    if (cefrLoad) return cefrLoad;
+    cefrLoad = fetch("/js/cefr-words.json")
+      .then((res) => {
+        if (!res.ok) throw new Error("CEFR word list");
+        return res.json();
+      })
+      .then((data) => {
+        const map = {};
+        const common = [];
+        const levels = (data && data.levels) || {};
+        Object.keys(CEFR_LEVEL).forEach((name) => {
+          const group = levels[name] || {};
+          Object.keys(group).forEach((w) => {
+            const key = String(w).toLowerCase();
+            map[key] = [CEFR_LEVEL[name], String(group[w] || "")];
+            if (CEFR_LEVEL[name] <= 3) common.push(key);
+          });
+        });
+        cefrWords = map;
+        window.__EN_FREQ = common;
+        return map;
+      })
+      .catch(() => cefrWords);
+    return cefrLoad;
   }
-  // Level of one word: CEFR first, then frequency rank, then rare.
-  function wordInfo(w) { return (window.__WORD_INFO || {})[w]; }
-  function wordLevel(w) {
-    const info = wordInfo(w);
-    if (info && info[0]) return info[0];
-    const freq = window.__EN_FREQ || [];
-    const idx = freq.indexOf(w);
-    if (idx >= 0) {
-      if (idx < 1000) return 1;
-      if (idx < 2500) return 2;
-      return 3;
+  function wordInfo(w) { return cefrWords[w]; }
+  // The panel saves B1/B2/C1/C2. Older saves used 1 (Light), 2 (Medium),
+  // 3 (Heavy); map them to C1, B2 and B1.
+  function breezeLevelName() {
+    let raw;
+    try { raw = prefs().breezeLevel; } catch (e) { raw = ""; }
+    if (typeof raw === "string") {
+      const up = raw.toUpperCase();
+      if (CEFR_LEVEL[up]) return up;
     }
-    return 3; // unknown word: treat as B1 (only Heavy breezes)
+    const n = Number(raw);
+    if (n === 1) return "C1";
+    if (n === 2) return "B2";
+    if (n === 3) return "B1";
+    if (n === 4) return "B2";
+    if (n === 5) return "C1";
+    if (n === 6) return "C2";
+    return "B2";
+  }
+  function breezeMinLevel() {
+    return CEFR_LEVEL[breezeLevelName()] || 4;
   }
   const TTS_VOICES = {
     edge: [
@@ -1527,21 +1556,25 @@
     const re = /\b([a-z]{4,})\b/g;
     let m, last = 0, changed = false;
     const frag = document.createDocumentFragment();
-    const maxCommon = breezeCommonMaxLevel();
+    const minLevel = breezeMinLevel();
     while ((m = re.exec(text)) !== null) {
       const word = m[1];
       const lower = word.toLowerCase();
       if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-      if (wordLevel(lower) <= maxCommon) {
+      const info = wordInfo(lower);
+      // Unknown words are not in the CEFR list, so they stay plain.
+      if (!info || info[0] < minLevel) {
         frag.appendChild(document.createTextNode(m[0]));
       } else {
         changed = true;
-        rare.add(lower);
+        const def = info[1] || "";
+        if (!def) rare.add(lower);
         const span = document.createElement("span");
         span.className = "breeze-w";
         span.dataset.w = lower;
         span.textContent = word;
-        span.title = "…";
+        span.title = def || "…";
+        span.dataset.state = def ? "ready" : "pending";
         frag.appendChild(span);
       }
       last = m.index + m[0].length;
@@ -1570,16 +1603,6 @@
       if (frag) n.parentNode.replaceChild(frag, n);
     }
     if (rare.size) fetchBreezeDefs([...rare]);
-    // Apply any definitions already stored in the word map.
-    for (const w of rare) {
-      const info = wordInfo(w);
-      const def = info && info[1];
-      if (def) {
-        const short = String(def).split(/[;,.]/)[0].trim().slice(0, 48);
-        document.querySelectorAll('span.breeze-w[data-w="' + w + '"]')
-          .forEach((span) => { span.title = short; span.dataset.state = "ready"; });
-      }
-    }
   }
 
   async function fetchBreezeDefs(words) {
@@ -1600,7 +1623,8 @@
         const defs = (data && data.defs) || {};
         for (const w of chunk) {
           const def = defs[w];
-          const short = def ? String(def).split(/[;,.]/)[0].trim().slice(0, 48) : "";
+          const short = def ? String(def).trim() : "";
+          if (short && wordInfo(w)) wordInfo(w)[1] = short;
           document.querySelectorAll('span.breeze-w[data-w="' + w + '"]')
             .forEach((span) => {
               span.title = short || "";
@@ -1613,6 +1637,8 @@
 
   function applyPrefs() {
     const p = prefs();
+    const breezeSel = $("breezeLevel");
+    if (breezeSel) breezeSel.value = breezeLevelName();
     // Curl is written as an explicit choice, so "has the reader picked a turn
     // style?" is true and reduced motion no longer skips the flip by default.
          if (!("anim" in p)) { p.anim = "off"; savePrefs(p); }
@@ -14141,6 +14167,7 @@
   })();
 
     async function start() {
+    await loadCefrWords();
     await loadPresets();
     adoptCustomAppThemes();
     applyPrefs();
@@ -14283,10 +14310,10 @@
     buildSettings();
     const breezeLevelEl = $("breezeLevel");
     if (breezeLevelEl) {
-      breezeLevelEl.value = String(prefs().breezeLevel || 2);
+      breezeLevelEl.value = breezeLevelName();
       breezeLevelEl.addEventListener("change", () => {
         const q = prefs();
-        q.breezeLevel = Number(breezeLevelEl.value);
+        q.breezeLevel = breezeLevelEl.value;
         savePrefs(q);
         applyPrefs();
         if (M && cur) openChapter(cur, { restore: true });
@@ -14989,7 +15016,7 @@
       (Number($("spritzwpm").value) || 300) + " wpm";
   }
 
-  // Bundled English frequency rank (js/english-frequency.js); built once.
+  // Common-word rank from js/cefr-words.json (A1-B1 words); built once.
   let enFreqMap = null;
   function enFreqRank(word) {
     if (!enFreqMap) {

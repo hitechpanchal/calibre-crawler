@@ -3,6 +3,16 @@
 All notable features of Calibre Crawler, newest first. The full build history
 is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
+## 2026-12-27
+
+### Added
+
+- **Local CEFR word file and clear Breeze levels (Phase 310).** Breeze Reading now reads one local JSON file, `js/cefr-words.json`, built from `myResources/Vocab/ENGLISH_CERF_WORDS.csv`. It has 8,845 words at A1-C2, with the easiest level for duplicates, spelling variants split from forms like `behavior/behaviour`, and one short meaning per word. The Breeze panel now uses clear CEFR choices: B1 and above, B2 and above, C1 and above, or C2 only. Unknown words and words below the chosen level stay plain. The speed reader uses the A1-B1 part of the same file for common-word timing.
+
+### Fixed
+
+- **Breeze errors from Phases 300-309 (Phase 310).** Removed the failed partial definition job and its old word map. Fixed `sw.js`, which listed a deleted `js/english-frequency.js` in its offline shell, and added the CEFR JSON to the offline shell, installer and ship check. Updated the Breeze help text and docs to match the real CEFR levels. Common function words and homographs now have plain learner meanings instead of wrong dictionary senses.
+
 ## 2026-12-26
 
 ### Added

@@ -2015,6 +2015,7 @@
   #breezemenu,#breezemenu *{color:var(--text)}
   #breezemenu select{background:#fff;color:#000;border:1px solid var(--line);color-scheme:light}
   #breezemenu input{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+  #breezemenu .setnote{font-size:11px;line-height:1.35;color:var(--dim);padding:6px 10px 8px}
   #textsetmenu .sizerow{display:flex;justify-content:flex-end;gap:6px;padding:0 8px 6px}
   #textsetmenu .sizebtn{min-width:40px;height:26px;padding:0 8px;font-size:12.5px;
     border-radius:7px;background:var(--panel2);border:1px solid var(--line);
@@ -2488,14 +2489,16 @@
           <span>Breeze Reading</span>
           <input type="checkbox" id="breezeToggle" title="Turn Breeze Reading on or off">
         </label>
-        <label class="setrow" title="How many words get a hint">
-          <span>Breeze level</span>
-          <select id="breezeLevel" title="How many words get a hint">
-            <option value="1">Light (fewer hints)</option>
-            <option value="2" selected>Medium</option>
-            <option value="3">Heavy (more hints)</option>
+        <label class="setrow" title="Choose which CEFR word levels get a hint">
+          <span>Hints for CEFR</span>
+          <select id="breezeLevel" title="Choose which CEFR word levels get a hint">
+            <option value="B1">B1 and above (more hints)</option>
+            <option value="B2" selected>B2 and above</option>
+            <option value="C1">C1 and above (fewer hints)</option>
+            <option value="C2">C2 only</option>
           </select>
         </label>
+        <div class="setnote">Only words in the local CEFR list are marked. Words below the chosen level stay plain.</div>
       </div>
     </div>
     <div id="textset">
@@ -3347,8 +3350,9 @@
             <li><b>⏱</b>: Calibrate reading speed. Read a sample passage to
               find your words per minute.</li>
             <li><b>文A</b>: Translate the text on this page.</li>
-            <li><b>Wind</b>: Breeze Reading. Underlines hard words; hover for a
-              short definition. Level in Text settings.</li>
+            <li><b>Wind</b>: Breeze Reading. Underlines hard words from the
+              local CEFR list; hover for a short definition. CEFR level in the
+              Breeze panel.</li>
             <li><b>Palette</b>: Theme. Feel, page colour, background and My
               themes.</li>
             <li><b>Four squares</b>: UI theme. Top bar, panels and buttons.</li>
@@ -4000,7 +4004,6 @@
 <script src="/vendor/quotecard/cardfonts.js"></script>
 <script src="/vendor/quotecard/cardengine.js"></script>
 <script src="/vendor/quotecard/cardmaker.js"></script>
- <script src="/js/word-info.js"></script>
 <script src="/js/user-fonts.js"></script>
 <script src="/js/reader-main.js"></script>
 <script>
