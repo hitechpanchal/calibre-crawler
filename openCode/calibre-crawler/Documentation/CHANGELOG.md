@@ -9,6 +9,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 - **Auto-save looked-up words is now off by default (Phase 322).** Looked-up words are no longer saved to Vocabulary unless you turn **Auto-save looked-up words** on in reader settings. Manual save still works. Cache bumped `cc-shell-v400` -> `cc-shell-v401`.
 
+- **Creative Reading toggle for the dandelion popup (Phase 323).** The dandelion thesaurus popup is now off by default. Turn it on with the new **Creative Reading** checkbox in the Breeze Reading panel. When off, hover, touch and Alt+T no longer open the popup. Cache bumped `cc-shell-v401` -> `cc-shell-v402`.
+
 ### Added
 
 - **WordNet as offline base in the Dictionary panel (Phase 321).** The Dictionary panel now shows the local WordNet data first: part of speech, definitions, examples, synonyms and opposites. The existing cached dictionary and web cards remain as extra information. When there is no cached dictionary entry, the WordNet section still shows. Cache bumped `cc-shell-v399` -> `cc-shell-v400`.

@@ -198,6 +198,7 @@
     try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { return {}; }
   }
   function breezeOn() { try { return !!(prefs().breeze); } catch (e) { return false; } }
+  function creativeReadingOn() { try { return !!(prefs().creativeReading); } catch (e) { return false; } }
 
   /* ------------------------ active reading mode badges -----------------
      Small pulsing icons in the lower-left corner show each mode that is
@@ -14795,6 +14796,17 @@
         if (M && cur) refreshBreeze();
       });
     }
+    const creativeReadingToggle = $("creativeReadingToggle");
+    if (creativeReadingToggle) {
+      creativeReadingToggle.checked = creativeReadingOn();
+      creativeReadingToggle.addEventListener("change", () => {
+        const p = prefs();
+        p.creativeReading = !!creativeReadingToggle.checked;
+        savePrefs(p);
+        if (!p.creativeReading) closeDandelion();
+        closeBreezePanel();
+      });
+    }
     if (breezeBtn && breezemenu) {
       breezeBtn.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -15932,6 +15944,7 @@
     dandHoverWord = null;
   }
   document.addEventListener("mousemove", (e) => {
+    if (!creativeReadingOn()) return;
     if (dandOpen) return;
     const info = wordAtPoint(e.clientX, e.clientY);
     if (!info) { cancelDandHover(); return; }
@@ -15949,6 +15962,7 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && dandOpen) { closeDandelion(); e.preventDefault(); return; }
     if (e.altKey && (e.key === "t" || e.key === "T")) {
+      if (!creativeReadingOn()) return;
       // open for last hover word or selection
       e.preventDefault();
       let w = dandHoverWord || dandLastWord;
@@ -15971,6 +15985,7 @@
   // touch long-press
   let touchTimer = null;
   document.addEventListener("touchstart", (e) => {
+    if (!creativeReadingOn()) return;
     const t = e.touches && e.touches[0];
     if (!t) return;
     const info = wordAtPoint(t.clientX, t.clientY);

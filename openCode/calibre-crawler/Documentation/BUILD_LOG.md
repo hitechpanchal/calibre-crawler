@@ -4349,3 +4349,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Make auto-save of looked-up words off by default.
 - **Change.** `js/reader-main.js`: changed the default for `autoSaveVocab` from on to off in the settings checkbox, the lookup save condition, and the command palette. `sw.js`: cache `cc-shell-v400` -> `cc-shell-v401`.
 - **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed.
+
+## Phase 323 - Creative Reading toggle for the dandelion popup (2026-12-27)
+
+- **Request.** Add an enable/disable control for the dandelion thesaurus popup under the Breeze Reading panel, named "Creative Reading", off by default.
+- **Change.** `reader.html`: added a "Creative Reading" checkbox (`#creativeReadingToggle`) to the Breeze Reading panel. `js/reader-main.js`: added `creativeReadingOn()` (reads `prefs().creativeReading`), wired the checkbox to save the preference and close the popup when turned off, and gated the hover, touch and Alt+T handlers on it. `sw.js`: cache `cc-shell-v401` -> `cc-shell-v402`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed. Backup: `backups/creative-reading-toggle-20261227-153452/`.
