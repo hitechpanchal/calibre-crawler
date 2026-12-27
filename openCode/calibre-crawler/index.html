@@ -556,7 +556,7 @@
 
   /* ---------- spines view: books standing on a shelf ---------- */
   #rows.view-spines{display:flex;flex-wrap:wrap;gap:22px 0;align-items:flex-end;
-    padding:22px 60px 12px}
+    padding:22px 8px 12px}
   .spinecard{cursor:pointer;padding:0 1px 0;min-width:0;position:relative;
     border-bottom:7px solid var(--shelf-plank,var(--panel2))}
   .spinecard::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:7px;
@@ -646,6 +646,7 @@
     opacity:1;pointer-events:auto;
     transition:transform .22s ease .03s,opacity .1s ease .03s}
   .spinecard:hover{z-index:9}
+  .spinecard:hover .spineface{position:fixed !important}
   .spineprog{position:absolute;left:0;right:0;bottom:0;height:4px;
     background:rgba(0,0,0,.3)}
   .spineprog i{display:block;height:100%;background:var(--accent)}
@@ -2739,6 +2740,40 @@ const APP_THEMES = {
       state.booksView = s.booksView;
       try { localStorage.setItem("crawlerBooksView", s.booksView); } catch (e) {}
       syncBooksViewButtons();
+  // Keep the spine hover cover from being clipped by the scroll container:
+  // position it fixed and flip it inward near the window edges.
+  (function () {
+    const rows = $("rows");
+    if (!rows) return;
+    rows.addEventListener("mouseenter", (e) => {
+      const card = e.target && e.target.closest ? e.target.closest(".spinecard") : null;
+      if (!card) return;
+      const face = card.querySelector(".spineface");
+      const spine = card.querySelector(".spine");
+      if (!face || !spine) return;
+      const sh = parseFloat(getComputedStyle(spine).getPropertyValue("--sh")) || 190;
+      const coverH = Math.round(sh * 1.35);
+      const coverW = Math.round(coverH * 2 / 3);
+      const r = card.getBoundingClientRect();
+      let left = r.left + r.width / 2 - coverW / 2;
+      if (left < 8) left = 8;
+      if (left + coverW > window.innerWidth - 8) left = window.innerWidth - coverW - 8;
+      const top = r.bottom - coverH;
+      let left = r.left + r.width / 2;
+      if (left - coverW / 2 < 8) left = 8 + coverW / 2;
+      if (left + coverW / 2 > window.innerWidth - 8) left = window.innerWidth - 8 - coverW / 2;
+      face.style.left = left + "px";
+      face.style.top = (r.bottom - coverH) + "px";
+
+    }, true);
+    rows.addEventListener("mouseleave", (e) => {
+      const card = e.target && e.target.closest ? e.target.closest(".spinecard") : null;
+      if (!card) return;
+      const face = card.querySelector(".spineface");
+      if (face) { face.style.left = ""; face.style.top = ""; face.style.width = ""; face.style.height = ""; }
+
+    }, true);
+  })();
     }
     if (s.listCols === 1 || s.listCols === 2 || s.listCols === 3) {
       state.listCols = s.listCols;

@@ -27,7 +27,7 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-VERSION = "v1.1.2"
+VERSION = "v1.1.3"
 OUT = HERE / "releases" / ("calibre-crawler-" + VERSION + ".zip")
 
 # The whole application: these files at the top level...

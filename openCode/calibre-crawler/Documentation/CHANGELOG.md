@@ -19,6 +19,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 - **Spine hover cover no longer clipped at edges (Phase 327).** In Spines view, books on the left or right edge (and on the bottom shelf) now have room for the animated hover cover, so it is not cut off. Added horizontal padding to the spines shelf. Cache bumped `cc-shell-v405` -> `cc-shell-v406`.
 
+- **Spine hover cover uses fixed positioning (Phase 328).** The hover cover now escapes the scroll container via fixed positioning and flips inward near the window edges, so it is never clipped. The temporary shelf padding was removed. Cache bumped `cc-shell-v406` -> `cc-shell-v407`.
+
 ### Added
 
 - **WordNet as offline base in the Dictionary panel (Phase 321).** The Dictionary panel now shows the local WordNet data first: part of speech, definitions, examples, synonyms and opposites. The existing cached dictionary and web cards remain as extra information. When there is no cached dictionary entry, the WordNet section still shows. Cache bumped `cc-shell-v399` -> `cc-shell-v400`.

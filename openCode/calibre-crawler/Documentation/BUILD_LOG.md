@@ -4379,3 +4379,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** In Spines view, the animated hover cover for books on the edges (and on the bottom shelf) was cut off.
 - **Change.** `index.html`: `#rows.view-spines` horizontal padding 8 px -> 60 px, giving the hover cover room at the left and right edges. `sw.js`: cache `cc-shell-v405` -> `cc-shell-v406`.
 - **Checked.** `node --check sw.js` passed.
+
+## Phase 328 - Spine hover cover fixed positioning (2026-12-27)
+
+- **Request.** Avoid padding the shelf; make the popped cover escape the clipping container instead.
+- **Change.** `index.html`: reverted the shelf horizontal padding to 8 px; the hover cover now uses `position: fixed` (set on hover) with left/top computed in JS, flipping inward near window edges. Removed the temporary padding approach. `sw.js`: cache `cc-shell-v406` -> `cc-shell-v407`.
+- **Checked.** `node --check sw.js` passed.
