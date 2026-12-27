@@ -3642,6 +3642,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, f.read_bytes(),
                               "application/javascript; charset=utf-8",
                               cache="no-cache")
+        if path.startswith("/thesaurus/"):
+            root = (HERE / "thesaurus").resolve()
+            f = (root / urllib.parse.unquote(path[len("/thesaurus/"):])).resolve()
+            if root not in f.parents or not f.is_file():
+                return self._error(404, "no thesaurus file")
+            ctype = "application/json; charset=utf-8"
+            if f.suffix.lower() == ".md":
+                ctype = "text/markdown; charset=utf-8"
+            elif f.suffix.lower() == ".txt":
+                ctype = "text/plain; charset=utf-8"
+            return self._send(200, f.read_bytes(), ctype, cache="no-cache")
         if path.startswith("/vendor/"):
             return self._vendor(urllib.parse.unquote(path[len("/vendor/"):]))
         return self._error(404, "not found")

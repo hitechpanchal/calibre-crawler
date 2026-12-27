@@ -59,7 +59,7 @@ INCLUDE_FILES = {
 INCLUDE_FILES |= {"moon_import.py", "tts_reader.py"}
 # ...and these folders, whole. vendor/ is the quote-card maker plus the fonts its
 # cards are drawn in, so every file under it is needed.
-INCLUDE_DIRS = {"vendor", "js"}
+INCLUDE_DIRS = {"vendor", "js", "thesaurus"}
 # Never worth shipping even inside an included folder.
 SKIP_DIRS = {"__pycache__", ".freebuff", ".reader-cache"}
 SKIP_SUFFIXES = (".pyc", ".log", ".lnk")
@@ -92,6 +92,12 @@ REQUIRED = (
     "js/reader-main.js",
     "js/user-fonts.js",
     "js/cefr-words.json",
+    "thesaurus/index.json",
+    "thesaurus/chunks/a.json",
+    "thesaurus/irregular-forms.json",
+    "thesaurus/LICENSE.md",
+    "thesaurus/WNDB_License.txt",
+    "thesaurus/CREDITS.md",
     "vendor/quotecard/cardmaker.css",
     "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js",

@@ -1,0 +1,156 @@
+{
+  "format": "calibre-crawler-thesaurus-1",
+  "edition": "Open English WordNet 2026 (base edition)",
+  "language": "en",
+  "source": {
+    "name": "Open English WordNet",
+    "page": "https://en-word.net/",
+    "zipUrl": "https://en-word.net/static/english-wordnet-2026-json.zip",
+    "zipSha256": "126d271824ccfb57a991bbdfdf4d73b2662bda54b461a010b1aed83eb2a04597",
+    "releaseTag": "2026-edition"
+  },
+  "license": "CC BY 4.0 (Open English WordNet) + WordNet License (Princeton University)",
+  "files": {
+    "chunks": "chunks/<letter>.json",
+    "irregularForms": "irregular-forms.json",
+    "license": "LICENSE.md",
+    "wndbLicense": "WNDB_License.txt",
+    "credits": "CREDITS.md"
+  },
+  "schema": {
+    "words": "lower-case headword -> record",
+    "record": {
+      "s": "senses: [partOfSpeech, definition, members, example?]",
+      "a": "optional list of antonyms"
+    },
+    "irregularForms": "lower-case form -> base word, or sorted list of base words",
+    "lookup": "Check an exact headword first, then an irregular form. All lookups use lower case.",
+    "synsetMembers": "Words in the same meaning group, including the headword. The book word is never changed."
+  },
+  "stats": {
+    "exactHeadwords": 128063,
+    "words": 127365,
+    "synsets": 107535,
+    "sourceSenses": 185181,
+    "senses": 185133,
+    "mergedCaseDuplicateSenses": 48,
+    "antonymWords": 6625,
+    "irregularForms": 4396,
+    "irregularFormCollisions": 52,
+    "chunks": 27
+  },
+  "chunks": {
+    "a": {
+      "file": "chunks/a.json",
+      "words": 8867
+    },
+    "b": {
+      "file": "chunks/b.json",
+      "words": 7750
+    },
+    "c": {
+      "file": "chunks/c.json",
+      "words": 12733
+    },
+    "d": {
+      "file": "chunks/d.json",
+      "words": 6390
+    },
+    "e": {
+      "file": "chunks/e.json",
+      "words": 4684
+    },
+    "f": {
+      "file": "chunks/f.json",
+      "words": 5361
+    },
+    "g": {
+      "file": "chunks/g.json",
+      "words": 4397
+    },
+    "h": {
+      "file": "chunks/h.json",
+      "words": 5070
+    },
+    "i": {
+      "file": "chunks/i.json",
+      "words": 4281
+    },
+    "j": {
+      "file": "chunks/j.json",
+      "words": 1067
+    },
+    "k": {
+      "file": "chunks/k.json",
+      "words": 1251
+    },
+    "l": {
+      "file": "chunks/l.json",
+      "words": 4820
+    },
+    "m": {
+      "file": "chunks/m.json",
+      "words": 7076
+    },
+    "n": {
+      "file": "chunks/n.json",
+      "words": 3111
+    },
+    "o": {
+      "file": "chunks/o.json",
+      "words": 3083
+    },
+    "p": {
+      "file": "chunks/p.json",
+      "words": 10405
+    },
+    "q": {
+      "file": "chunks/q.json",
+      "words": 541
+    },
+    "r": {
+      "file": "chunks/r.json",
+      "words": 5520
+    },
+    "s": {
+      "file": "chunks/s.json",
+      "words": 14394
+    },
+    "t": {
+      "file": "chunks/t.json",
+      "words": 6628
+    },
+    "u": {
+      "file": "chunks/u.json",
+      "words": 3176
+    },
+    "v": {
+      "file": "chunks/v.json",
+      "words": 2100
+    },
+    "w": {
+      "file": "chunks/w.json",
+      "words": 3403
+    },
+    "x": {
+      "file": "chunks/x.json",
+      "words": 163
+    },
+    "y": {
+      "file": "chunks/y.json",
+      "words": 457
+    },
+    "z": {
+      "file": "chunks/z.json",
+      "words": 327
+    },
+    "other": {
+      "file": "chunks/other.json",
+      "words": 310
+    }
+  },
+  "irregularForms": {
+    "file": "irregular-forms.json",
+    "forms": 4396
+  }
+}

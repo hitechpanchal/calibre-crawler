@@ -1,6 +1,6 @@
 # Calibre Crawler — Application Overview
 
-> Last updated: 2026-12-25
+> Last updated: 2026-12-27
 
 ## What Calibre Crawler is
 
@@ -641,6 +641,25 @@ EPUB passes its format).
   page and web links open in a new tab.
 - **Per-book export** of every mark, note, card and word, with the extra
   formats listed above.
+
+### Local thesaurus data
+
+`thesaurus/` holds a compact copy of the base Open English WordNet 2026
+edition, ready for word help and offline use:
+
+- `index.json`: source, licence, counts, record shape and the chunk list.
+- `chunks/a.json` to `z.json` plus `other.json`: words split by first
+  letter, with lower-case headwords and senses `[part of speech,
+  definition, synset words, example?]` plus optional antonyms.
+- `irregular-forms.json`: irregular forms such as `ran` -> `run`, and
+  shared forms such as `axes` -> `ax, axis`.
+- `LICENSE.md`, `WNDB_License.txt` and `CREDITS.md`: the required Open
+  English WordNet (CC BY 4.0) and Princeton WordNet licence notices and
+  credit.
+
+The local server serves this folder read-only at `/thesaurus/`. The data
+is present only; the hover word helper is not added yet. Rebuild it with
+`python tools/build_thesaurus.py`.
 
 ## Architecture
 

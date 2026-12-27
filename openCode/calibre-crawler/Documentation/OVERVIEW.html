@@ -250,7 +250,7 @@
 <h1 id="calibre-crawler-application-overview">Calibre Crawler —
 Application Overview</h1>
 <blockquote>
-<p>Last updated: 2026-12-25</p>
+<p>Last updated: 2026-12-27</p>
 </blockquote>
 <h2 id="what-calibre-crawler-is">What Calibre Crawler is</h2>
 <p><strong>Calibre Crawler is your own reading room for a Calibre
@@ -939,6 +939,28 @@ tab.</li>
 <li><strong>Per-book export</strong> of every mark, note, card and word,
 with the extra formats listed above.</li>
 </ul>
+<h3 id="local-thesaurus-data">Local thesaurus data</h3>
+<p><code>thesaurus/</code> holds a compact copy of the base Open English
+WordNet 2026 edition, ready for word help and offline use:</p>
+<ul>
+<li><code>index.json</code>: source, licence, counts, record shape and
+the chunk list.</li>
+<li><code>chunks/a.json</code> to <code>z.json</code> plus
+<code>other.json</code>: words split by first letter, with lower-case
+headwords and senses
+<code>[part of speech, definition, synset words, example?]</code> plus
+optional antonyms.</li>
+<li><code>irregular-forms.json</code>: irregular forms such as
+<code>ran</code> -&gt; <code>run</code>, and shared forms such as
+<code>axes</code> -&gt; <code>ax, axis</code>.</li>
+<li><code>LICENSE.md</code>, <code>WNDB_License.txt</code> and
+<code>CREDITS.md</code>: the required Open English WordNet (CC BY 4.0)
+and Princeton WordNet licence notices and credit.</li>
+</ul>
+<p>The local server serves this folder read-only at
+<code>/thesaurus/</code>. The data is present only; the hover word
+helper is not added yet. Rebuild it with
+<code>python tools/build_thesaurus.py</code>.</p>
 <h2 id="architecture">Architecture</h2>
 <pre><code>server.py          HTTP server, routing, Calibre DB queries, reader APIs,
                    static files, PDF byte ranges, PWA endpoints

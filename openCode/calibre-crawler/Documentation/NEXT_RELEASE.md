@@ -16,6 +16,8 @@ lands.
 
 ## Added
 
+- **Local Open English WordNet 2026 thesaurus data (Phase 319).** A compact base thesaurus now ships in `thesaurus/` with first-letter chunks, an index, irregular forms, and the required Open English WordNet and Princeton WordNet licence and credit files. The local server serves the folder at `/thesaurus/`. This adds the data only; the hover word helper is not added yet.
+
 - **CEFR or IELTS word levels in Breeze (Phase 316).** A **Word levels** choice in the Breeze panel switches between CEFR labels (B1+, B2+, C1+, C2) and approximate IELTS band labels (Band 5+, 6+, 7+, 8.5+) over the same local word levels. The note explains the approximate CEFR mapping and that IELTS has no official word list. Contractions such as `didn't` stay plain, including curly and modifier apostrophes. Cache bumped `cc-shell-v395` -> `cc-shell-v396`.
 
 - **Active reading-mode icons (Phase 315).** A pulsing, theme-coloured icon in the lower-left corner shows each active reading mode: Breeze Reading, Focus mode, auto-scroll, read aloud, auto page turn and guide lines. Hover for the name; click to turn the mode off. Focus mode lifts the icons above its controls. Cache bumped `cc-shell-v394` -> `cc-shell-v395`.
