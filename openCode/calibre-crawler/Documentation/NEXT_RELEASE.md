@@ -6,6 +6,8 @@ lands.
 
 ## Fixed
 
+- **Breeze panel fits its controls (Phase 318).** The Breeze panel is wider and its level select stays inside the panel for both CEFR and IELTS. On narrow screens the panel stays inside the viewport below the header. Cache bumped `cc-shell-v397` -> `cc-shell-v398`.
+
 - **Fold and highlight blink with Breeze on (Phase 317).** When Breeze Reading is on, choosing a fold or highlight in the side panel blinks the correct words again. Highlights and fold flashes now use the entry's words on the page instead of old text-node paths, because Breeze hint spans split the text. Cache bumped `cc-shell-v396` -> `cc-shell-v397`.
 
 - **Breeze level change keeps scroll position (Phase 313).** Changing the Breeze level or toggle updates hints in place without reloading the chapter or restoring an old position. Cache bumped `cc-shell-v392` -> `cc-shell-v393`.

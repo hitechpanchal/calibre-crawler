@@ -401,7 +401,7 @@
         "level stay plain.",
     },
     ielts: {
-      label: "Hints for IELTS band",
+      label: "Hints for IELTS",
       title: "Choose which IELTS band levels get a hint",
       levels: {
         B1: "Band 5 and above (more hints)",
@@ -2248,6 +2248,37 @@
     box.hidden = true;
     const btn = $("breezeBtn");
     if (btn) btn.setAttribute("aria-expanded", "false");
+  }
+
+  // Keep the Breeze panel on screen. On a narrow window its 340px width would
+  // run past the left edge under the toolbar button, so pin it inside the
+  // viewport and just below the header.
+  function placeBreezeMenu() {
+    const box = $("breezemenu");
+    const btn = $("breezeBtn");
+    if (!box || box.hidden || !btn) return;
+    box.style.position = "";
+    box.style.left = "";
+    box.style.right = "";
+    box.style.top = "";
+    const vw = document.documentElement.clientWidth || window.innerWidth || 0;
+    const r = btn.getBoundingClientRect();
+    const w = box.getBoundingClientRect().width || 340;
+    let left = r.right - w;
+    if (left < 8) left = r.left;
+    if (left < 8 || left + w > vw - 8) left = Math.max(8, Math.round((vw - w) / 2));
+    if (left + w > vw - 8) left = Math.max(8, vw - 8 - w);
+    const narrow = vw <= 600;
+    const moved = Math.abs(left - (r.right - w)) > 1;
+    if (narrow || moved) {
+      const head = document.querySelector("header");
+      const hb = head ? head.getBoundingClientRect().bottom : r.bottom;
+      const top = Math.max(r.bottom, hb) + 6;
+      box.style.position = "fixed";
+      box.style.left = Math.round(left) + "px";
+      box.style.right = "auto";
+      box.style.top = Math.round(top) + "px";
+    }
   }
 
   function syncSetPanel(p) {
@@ -14725,10 +14756,16 @@
         e.stopPropagation();
         breezemenu.hidden = !breezemenu.hidden;
         breezeBtn.setAttribute("aria-expanded", String(!breezemenu.hidden));
-        if (!breezemenu.hidden) closeOtherPanels("#breezeset");
+        if (!breezemenu.hidden) {
+          closeOtherPanels("#breezeset");
+          placeBreezeMenu();
+        }
+      });
+      window.addEventListener("resize", () => {
+        if (!breezemenu.hidden) placeBreezeMenu();
       });
       document.addEventListener("mousedown", (e) => {
-        if (!e.target.closest("#breezeset")) closeBreezePanel();
+        if (!e.target.closest("#breezeset") && !e.target.closest("#breezemenu")) closeBreezePanel();
       });
     }
     syncBreezeBtn();

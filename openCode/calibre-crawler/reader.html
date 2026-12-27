@@ -2029,12 +2029,16 @@
   #textsetmenu[hidden]{display:none}
   /* ---- breeze settings dropdown ---- */
   #breezeset{position:relative;display:inline-block}
-  #breezemenu{position:absolute;right:0;top:38px;width:260px;max-width:calc(100vw - 24px);
+  #breezemenu{position:absolute;right:0;top:38px;width:340px;max-width:calc(100vw - 24px);
+    max-height:calc(100vh - 90px);overflow-y:auto;
     background:var(--panel);border:1px solid var(--line);border-radius:10px;
     box-shadow:var(--shadow);padding:8px 6px 10px;z-index:40;text-align:left;
     font-family:var(--ui)}
   #breezemenu[hidden]{display:none}
   #breezemenu,#breezemenu *{color:var(--text)}
+  #breezemenu .setrow{gap:8px;min-width:0}
+  #breezemenu .setrow > span{flex:1 1 auto;min-width:0}
+  #breezemenu .setrow select{flex:0 1 auto;width:auto;min-width:0;max-width:196px}
   #breezemenu select{background:#fff;color:#000;border:1px solid var(--line);color-scheme:light}
   #breezemenu select option{background:#fff;color:#000}
   #breezemenu input{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
