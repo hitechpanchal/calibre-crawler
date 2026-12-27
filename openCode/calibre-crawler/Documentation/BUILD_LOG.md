@@ -4355,3 +4355,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Add an enable/disable control for the dandelion thesaurus popup under the Breeze Reading panel, named "Creative Reading", off by default.
 - **Change.** `reader.html`: added a "Creative Reading" checkbox (`#creativeReadingToggle`) to the Breeze Reading panel. `js/reader-main.js`: added `creativeReadingOn()` (reads `prefs().creativeReading`), wired the checkbox to save the preference and close the popup when turned off, and gated the hover, touch and Alt+T handlers on it. `sw.js`: cache `cc-shell-v401` -> `cc-shell-v402`.
 - **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed. Backup: `backups/creative-reading-toggle-20261227-153452/`.
+
+## Phase 324 - Slower dandelion popup and close on move away (2026-12-27)
+
+- **Request.** Increase the popup open delay (too instant) and close the popup when the mouse moves a considerable distance away.
+- **Change.** `js/reader-main.js`: hover dwell 400 ms -> 900 ms; touch long-press 500 ms -> 700 ms; mousemove handler now closes the open popup when the pointer is more than 220 px from the popup centre. `sw.js`: cache `cc-shell-v402` -> `cc-shell-v403`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed.

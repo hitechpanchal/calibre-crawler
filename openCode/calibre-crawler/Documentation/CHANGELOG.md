@@ -11,6 +11,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 - **Creative Reading toggle for the dandelion popup (Phase 323).** The dandelion thesaurus popup is now off by default. Turn it on with the new **Creative Reading** checkbox in the Breeze Reading panel. When off, hover, touch and Alt+T no longer open the popup. Cache bumped `cc-shell-v401` -> `cc-shell-v402`.
 
+- **Slower dandelion popup open and close-on-move-away (Phase 324).** The hover dwell is now 0.9 seconds (was 0.4) and the touch long-press is 0.7 seconds (was 0.5). The popup now closes when the pointer moves more than about 220 pixels from the popup centre. Cache bumped `cc-shell-v402` -> `cc-shell-v403`.
+
 ### Added
 
 - **WordNet as offline base in the Dictionary panel (Phase 321).** The Dictionary panel now shows the local WordNet data first: part of speech, definitions, examples, synonyms and opposites. The existing cached dictionary and web cards remain as extra information. When there is no cached dictionary entry, the WordNet section still shows. Cache bumped `cc-shell-v399` -> `cc-shell-v400`.

@@ -15945,7 +15945,18 @@
   }
   document.addEventListener("mousemove", (e) => {
     if (!creativeReadingOn()) return;
-    if (dandOpen) return;
+    if (dandOpen) {
+      const pel = $("dandpop");
+      if (pel) {
+        const r = pel.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        if (Math.hypot(e.clientX - cx, e.clientY - cy) > 220) {
+          closeDandelion(); cancelDandHover();
+        }
+      }
+      return;
+    }
     const info = wordAtPoint(e.clientX, e.clientY);
     if (!info) { cancelDandHover(); return; }
     if (info.word === dandHoverWord) return;
@@ -15954,7 +15965,7 @@
     dandHoverTimer = setTimeout(() => {
       const r = info.rect;
       openDandelion(info.word, r);
-    }, 400);
+    }, 900);
   }, { passive: true });
 
   // close triggers
@@ -15993,7 +16004,7 @@
     if (touchTimer) clearTimeout(touchTimer);
     touchTimer = setTimeout(() => {
       openDandelion(info.word, info.rect);
-    }, 500);
+    }, 700);
   }, { passive: true });
   document.addEventListener("touchend", () => { if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; } }, { passive: true });
   document.addEventListener("touchmove", () => { if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; } }, { passive: true });
