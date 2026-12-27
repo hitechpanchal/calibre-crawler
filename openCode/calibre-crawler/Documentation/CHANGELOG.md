@@ -17,6 +17,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 - **Popup close uses popup edges (Phase 326).** The dandelion popup now closes only when the pointer moves more than 80 pixels outside the popup's edges, instead of using the popup centre. This stops it closing while you move across the popup. Cache bumped `cc-shell-v404` -> `cc-shell-v405`.
 
+- **Spine hover cover no longer clipped at edges (Phase 327).** In Spines view, books on the left or right edge (and on the bottom shelf) now have room for the animated hover cover, so it is not cut off. Added horizontal padding to the spines shelf. Cache bumped `cc-shell-v405` -> `cc-shell-v406`.
+
 ### Added
 
 - **WordNet as offline base in the Dictionary panel (Phase 321).** The Dictionary panel now shows the local WordNet data first: part of speech, definitions, examples, synonyms and opposites. The existing cached dictionary and web cards remain as extra information. When there is no cached dictionary entry, the WordNet section still shows. Cache bumped `cc-shell-v399` -> `cc-shell-v400`.

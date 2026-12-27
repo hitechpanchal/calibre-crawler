@@ -4373,3 +4373,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** The popup closed too quickly on mouse move; use the popup edges as reference instead of its centre.
 - **Change.** `js/reader-main.js`: mousemove close test now checks whether the pointer is more than 80 px outside the popup's bounding box (edges), not distance from centre. `sw.js`: cache `cc-shell-v404` -> `cc-shell-v405`.
 - **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed.
+
+## Phase 327 - Spine hover cover not clipped at edges (2026-12-27)
+
+- **Request.** In Spines view, the animated hover cover for books on the edges (and on the bottom shelf) was cut off.
+- **Change.** `index.html`: `#rows.view-spines` horizontal padding 8 px -> 60 px, giving the hover cover room at the left and right edges. `sw.js`: cache `cc-shell-v405` -> `cc-shell-v406`.
+- **Checked.** `node --check sw.js` passed.
