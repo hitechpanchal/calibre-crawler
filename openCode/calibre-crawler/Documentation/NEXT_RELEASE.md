@@ -4,6 +4,10 @@ Features and fixes after v1.1.0. Copy the entries you need into the release
 notes when the next release is made. Add a new entry here as each feature
 lands.
 
+## Fixed
+
+- **Common-word Breeze meanings (Phase 312).** Reviewed the A1 and A2 short meanings in `js/cefr-words.json`; fixed wrong senses, vague text and cut-off definitions. Cache bumped `cc-shell-v391` -> `cc-shell-v392`.
+
 ## Added
 
 - **Local CEFR word JSON and clear Breeze levels (Phase 310).** Breeze Reading reads `js/cefr-words.json` locally: 8,845 A1-C2 words, each with a short meaning. Duplicates use the easiest level and spelling variants are included. The Breeze panel offers B1 and above, B2 and above, C1 and above, or C2 only.
