@@ -230,6 +230,10 @@
           if (c) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }
           else { const p = prefs(); p.guideLines = false; savePrefs(p);
             try { placeGuides(); } catch (err) {} }
+        } else if (mode === "creative") {
+          const t = $("creativeReadingToggle");
+          if (t) { t.checked = false; t.dispatchEvent(new Event("change", { bubbles: true })); }
+          else { const p = prefs(); p.creativeReading = false; savePrefs(p); closeDandelion(); }
         }
         syncModeBadge();
       });
@@ -243,6 +247,7 @@
       tts: !pdf && document.body.classList.contains("tts-on"),
       autoturn: !pdf && (Number(prefs().autoTurn) || 0) > 0,
       guides: !pdf && !!prefs().guideLines,
+      creative: !pdf && creativeReadingOn(),
     };
     let any = false;
     box.querySelectorAll(".mbadge").forEach((b) => {
@@ -14805,8 +14810,10 @@
         savePrefs(p);
         if (!p.creativeReading) closeDandelion();
         closeBreezePanel();
+        try { syncModeBadge(); } catch (e) {}
       });
     }
+    try { syncModeBadge(); } catch (e) {}
     if (breezeBtn && breezemenu) {
       breezeBtn.addEventListener("click", (e) => {
         e.stopPropagation();

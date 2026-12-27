@@ -4361,3 +4361,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Increase the popup open delay (too instant) and close the popup when the mouse moves a considerable distance away.
 - **Change.** `js/reader-main.js`: hover dwell 400 ms -> 900 ms; touch long-press 500 ms -> 700 ms; mousemove handler now closes the open popup when the pointer is more than 220 px from the popup centre. `sw.js`: cache `cc-shell-v402` -> `cc-shell-v403`.
 - **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed.
+
+## Phase 325 - Creative Reading mode icon (2026-12-27)
+
+- **Request.** Add a lower-left active-mode icon for Creative Reading, like the Breeze icon, using the dandelion flower SVG from svgrepo.
+- **Change.** `reader.html`: added a `data-mode="creative"` button to `#modebadge` with the dandelion flower SVG (viewBox 0 0 512 512, fill currentColor). `js/reader-main.js`: `syncModeBadge()` now shows it when `creativeReadingOn()` and turns Creative Reading off on click; initial sync added after the toggle wiring. `sw.js`: cache `cc-shell-v403` -> `cc-shell-v404`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed.

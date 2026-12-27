@@ -13,6 +13,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 - **Slower dandelion popup open and close-on-move-away (Phase 324).** The hover dwell is now 0.9 seconds (was 0.4) and the touch long-press is 0.7 seconds (was 0.5). The popup now closes when the pointer moves more than about 220 pixels from the popup centre. Cache bumped `cc-shell-v402` -> `cc-shell-v403`.
 
+- **Creative Reading mode icon (Phase 325).** When Creative Reading is on, a dandelion icon now shows in the lower-left active-modes strip, matching the Breeze Reading icon. Clicking it turns Creative Reading off. Uses the dandelion flower SVG from svgrepo. Cache bumped `cc-shell-v403` -> `cc-shell-v404`.
+
 ### Added
 
 - **WordNet as offline base in the Dictionary panel (Phase 321).** The Dictionary panel now shows the local WordNet data first: part of speech, definitions, examples, synonyms and opposites. The existing cached dictionary and web cards remain as extra information. When there is no cached dictionary entry, the WordNet section still shows. Cache bumped `cc-shell-v399` -> `cc-shell-v400`.
