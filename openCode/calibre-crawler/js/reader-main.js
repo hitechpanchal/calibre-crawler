@@ -1605,6 +1605,37 @@
     if (rare.size) fetchBreezeDefs([...rare]);
   }
 
+  // Remove the hint spans but keep the text as it was. Used when the Breeze
+  // level or toggle changes, so the page does not have to be loaded again.
+  function unwrapBreeze() {
+    if (!page) return;
+    const spans = [...page.querySelectorAll("span.breeze-w")];
+    const parents = new Set();
+    spans.forEach((span) => {
+      const parent = span.parentNode;
+      if (!parent) return;
+      while (span.firstChild) parent.insertBefore(span.firstChild, span);
+      parent.removeChild(span);
+      parents.add(parent);
+    });
+    parents.forEach((p) => { try { p.normalize(); } catch (e) {} });
+  }
+
+  // Update Breeze hints on the page that is already open. Keep the scroll
+  // position exact: a level change must not reload the chapter or restore an
+  // old saved place.
+  function refreshBreeze() {
+    if (!page || PDF) return;
+    const top = scroller ? scroller.scrollTop : 0;
+    const left = scroller ? scroller.scrollLeft : 0;
+    unwrapBreeze();
+    if (breezeOn()) applyBreeze();
+    try { applyHighlights(true); } catch (e) {}
+    if (scroller) scroller.scrollTo({ top, left, behavior: "instant" });
+    updatePos();
+    savePosition(true);
+  }
+
   async function fetchBreezeDefs(words) {
     if (!words || !words.length || !breezeOn()) return;
     words = words.filter((w) => !(wordInfo(w) && wordInfo(w)[1]));
@@ -6627,14 +6658,17 @@
     return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
   }
   let hlCustomUsed = [];
-  function applyHighlights() {
+  function applyHighlights(preferQuote) {
     // PDF page highlights do not use CSS ::highlight ranges; they are boxes
     // painted over each page, so they are refreshed here as well.
     pdfPaintHighlights();
     live = [];
     st.annotations.forEach((a) => {
       if (a.kind !== "highlight" || a.chapter !== cur) return;
-      let range = (a.start && a.end) ? resolveRange(a.start, a.end) : null;
+      let range = (preferQuote && a.quote) ? rangeForQuote(a.quote) : null;
+      if ((!range || range.collapsed) && a.start && a.end) {
+        range = resolveRange(a.start, a.end);
+      }
       if (!range || range.collapsed) range = rangeForQuote(a.quote);
       if (!range || range.collapsed) return;
       live.push({ ann: a, range: range });
@@ -14319,7 +14353,7 @@
         savePrefs(q);
         applyPrefs();
         closeBreezePanel();
-        if (M && cur) openChapter(cur, { restore: true });
+        if (M && cur) refreshBreeze();
       });
     }
     buildAppThemePanel();
@@ -14441,7 +14475,7 @@
         savePrefs(p);
         syncBreezeBtn();
         closeBreezePanel();
-        if (M && cur) openChapter(cur, { restore: true });
+        if (M && cur) refreshBreeze();
       });
     }
     if (breezeBtn && breezemenu) {

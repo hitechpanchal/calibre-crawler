@@ -4283,3 +4283,10 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Review the short meanings in `js/cefr-words.json` for common words and tighten bad, wrong-sense or cut-off definitions. Keep the file format and rebuild script the same, then update the JSON.
 - **Change.** Reviewed all A1 and A2 entries and added learner overrides to `OVERRIDES` in `tools/build_cefr_words.py`; 1,809 A1/A2 meanings changed (693 A1, 1,116 A2) for wrong senses (for example kite, everyone, worker, smith, cd, mum, pants, piano, toilet, tomato), vague or technical dictionary text, and cut-off definitions. Rebuilt `js/cefr-words.json` with the same `{source, levels}` format and the same builder. A1 and A2 now have zero cut-off meanings (448 remain in B1-C2). `sw.js` cache bumped cc-shell-v391 -> cc-shell-v392.
 - **Checked.** `python tools/build_cefr_words.py` reports 8,845/8,845 words with meaning; `python -m py_compile tools/build_cefr_words.py`; JSON key/level counts unchanged; spot checks of fixed A1/A2 words; `git diff --check`. No UI change; no browser check.
+
+## Phase 313 - Breeze level change keeps scroll position (2026-12-27)
+
+- **Request.** Changing the Breeze level scrolled the page to an arbitrary place.
+- **Cause.** The level and toggle handlers called `openChapter(cur, { restore: true })`, which loaded the chapter again and restored `st.last`, an old saved position with a text path that could not match after the hint spans changed.
+- **Change.** `js/reader-main.js`: added `unwrapBreeze()` and `refreshBreeze()`. Level and toggle changes now remove the hint spans, re-apply Breeze on the open page, refresh CSS highlights from quotes (`applyHighlights(true)`), restore the exact scroll position and save it. No chapter load, no saved-position restore. `sw.js` cache bumped cc-shell-v392 -> cc-shell-v393.
+- **Checked.** `node --check js/reader-main.js`. In an incognito reader tab on `b0c11b:1360` chapter 8: B2 showed 90 hints, C1 18, B1 224; `scrollTop` stayed 8 and the URL/chapter did not change; toggle off removed all hints and kept scroll; no console errors.

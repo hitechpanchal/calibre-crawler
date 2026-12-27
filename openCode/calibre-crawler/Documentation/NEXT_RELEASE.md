@@ -6,6 +6,8 @@ lands.
 
 ## Fixed
 
+- **Breeze level change keeps scroll position (Phase 313).** Changing the Breeze level or toggle updates hints in place without reloading the chapter or restoring an old position. Cache bumped `cc-shell-v392` -> `cc-shell-v393`.
+
 - **Common-word Breeze meanings (Phase 312).** Reviewed the A1 and A2 short meanings in `js/cefr-words.json`; fixed wrong senses, vague text and cut-off definitions. Cache bumped `cc-shell-v391` -> `cc-shell-v392`.
 
 ## Added

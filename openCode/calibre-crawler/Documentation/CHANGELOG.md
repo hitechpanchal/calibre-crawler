@@ -11,6 +11,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Fixed
 
+- **Breeze level change no longer scrolls the page (Phase 313).** Changing the Breeze level or turning Breeze on or off now updates the hints in place on the open page. The reader no longer loads the chapter again or restores an old saved position, so the scroll position stays exact. Cache bumped `cc-shell-v392` -> `cc-shell-v393`.
+
 - **Common-word Breeze meanings (Phase 312).** Reviewed the short meanings in `js/cefr-words.json` for common A1 and A2 words. Fixed wrong senses (for example `kite`, `everyone`, `worker`, `smith`, `piano`, `toilet`), vague or technical text, and every cut-off definition. The file format and rebuild script are unchanged. Cache bumped `cc-shell-v391` -> `cc-shell-v392`.
 
 - **Progress markers and Breeze panel (Phase 311).** Progress-bar markers now sit at their exact linear book position instead of being shifted apart by a collision rule, so folds and highlights line up with the fill bar and the position text. Breeze dropdown options now use black text on white, and the Breeze panel closes after a choice or an outside click. Removed the duplicate Breeze checkbox handler. Cache bumped `cc-shell-v390` -> `cc-shell-v391`.
