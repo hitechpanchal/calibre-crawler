@@ -15,6 +15,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 - **Creative Reading mode icon (Phase 325).** When Creative Reading is on, a dandelion icon now shows in the lower-left active-modes strip, matching the Breeze Reading icon. Clicking it turns Creative Reading off. Uses the dandelion flower SVG from svgrepo. Cache bumped `cc-shell-v403` -> `cc-shell-v404`.
 
+- **Popup close uses popup edges (Phase 326).** The dandelion popup now closes only when the pointer moves more than 80 pixels outside the popup's edges, instead of using the popup centre. This stops it closing while you move across the popup. Cache bumped `cc-shell-v404` -> `cc-shell-v405`.
+
 ### Added
 
 - **WordNet as offline base in the Dictionary panel (Phase 321).** The Dictionary panel now shows the local WordNet data first: part of speech, definitions, examples, synonyms and opposites. The existing cached dictionary and web cards remain as extra information. When there is no cached dictionary entry, the WordNet section still shows. Cache bumped `cc-shell-v399` -> `cc-shell-v400`.

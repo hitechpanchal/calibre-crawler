@@ -4367,3 +4367,9 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Add a lower-left active-mode icon for Creative Reading, like the Breeze icon, using the dandelion flower SVG from svgrepo.
 - **Change.** `reader.html`: added a `data-mode="creative"` button to `#modebadge` with the dandelion flower SVG (viewBox 0 0 512 512, fill currentColor). `js/reader-main.js`: `syncModeBadge()` now shows it when `creativeReadingOn()` and turns Creative Reading off on click; initial sync added after the toggle wiring. `sw.js`: cache `cc-shell-v403` -> `cc-shell-v404`.
 - **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed.
+
+## Phase 326 - Popup close uses popup edges (2026-12-27)
+
+- **Request.** The popup closed too quickly on mouse move; use the popup edges as reference instead of its centre.
+- **Change.** `js/reader-main.js`: mousemove close test now checks whether the pointer is more than 80 px outside the popup's bounding box (edges), not distance from centre. `sw.js`: cache `cc-shell-v404` -> `cc-shell-v405`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js` passed.

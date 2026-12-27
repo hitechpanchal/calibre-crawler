@@ -15956,9 +15956,9 @@
       const pel = $("dandpop");
       if (pel) {
         const r = pel.getBoundingClientRect();
-        const cx = r.left + r.width / 2;
-        const cy = r.top + r.height / 2;
-        if (Math.hypot(e.clientX - cx, e.clientY - cy) > 220) {
+        const margin = 80;
+        if (e.clientX < r.left - margin || e.clientX > r.right + margin ||
+            e.clientY < r.top - margin || e.clientY > r.bottom + margin) {
           closeDandelion(); cancelDandHover();
         }
       }
