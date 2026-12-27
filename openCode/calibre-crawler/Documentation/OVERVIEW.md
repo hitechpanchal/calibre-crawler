@@ -658,11 +658,13 @@ edition, ready for word help and offline use:
   credit.
 
 The local server serves this folder read-only at `/thesaurus/`. The reader
-uses it for the dandelion hover popup: hover a word for about 0.4 seconds
-to see up to 10 alternative words as tips, the first sense definition, a
-grouped "More words" list and separate opposites; clicking a word copies
-it. Touch long-press opens a bottom sheet and Alt+T opens the popup from
-the keyboard. No book text is changed. Rebuild the data with
+uses it for two features: the dandelion hover popup (hover a word for about
+0.4 seconds to see up to 10 alternative words as tips, the first sense
+definition, a grouped "More words" list and separate opposites; clicking a
+word copies it; touch long-press opens a bottom sheet and Alt+T opens the
+popup from the keyboard; no book text is changed) and as the offline base
+in the Dictionary panel (part of speech, definitions, examples, synonyms and
+opposites, with the cached dictionary kept as extra). Rebuild the data with
 `python tools/build_thesaurus.py`.
 
 ## Architecture

@@ -8132,6 +8132,36 @@
     }
   }
 
+  function renderWordNetSection(clean, wnRes) {
+    if (!wnRes) return "";
+    const rec = wnRes.record || {};
+    const senses = Array.isArray(rec.s) ? rec.s : [];
+    const out = [];
+    out.push('<div class="wn">');
+    out.push('<div class="wn-title">WordNet (offline)</div>');
+    senses.forEach((sn, si) => {
+      const pos = sn[0] || "";
+      const def = sn[1] || "";
+      const members = Array.isArray(sn[2]) ? sn[2] : [];
+      const ex = sn[3];
+      const alts = [];
+      const seen = new Set();
+      for (const m of members) {
+        const k = String(m).toLowerCase();
+        if (k === wnRes.word || k === String(clean).toLowerCase()) continue;
+        if (seen.has(k)) continue; seen.add(k); alts.push(String(m));
+      }
+      out.push(`<div class="pos" style="color:${DAND_COLORS[si % DAND_COLORS.length]}">${esc(pos)}</div>`);
+      if (def) out.push(`<div class="wn-def">${esc(def)}</div>`);
+      if (ex) out.push(`<div class="eg">“${esc(ex)}”</div>`);
+      if (alts.length) out.push(`<div class="wn-syns"><b>Synonyms:</b> ${alts.map((a) => esc(a)).join(", ")}</div>`);
+    });
+    const ants = Array.isArray(rec.a) ? rec.a : [];
+    if (ants.length) out.push(`<div class="wn-ants"><b>Opposites:</b> ${ants.map((a) => esc(a)).join(", ")}</div>`);
+    out.push('</div>');
+    return out.join("");
+  }
+
   async function lookup(word, sentence) {
     const clean = String(word || "").replace(/^[^A-Za-z]+|[^A-Za-z'’-]+$/g, "")
       .replace(/[’]/g, "'").slice(0, 60);
@@ -8161,6 +8191,9 @@
 
     // The server keeps the only cache, on this machine, so a word looked up
     // once works offline and the browser never talks to a dictionary site.
+    // The local WordNet thesaurus is the offline base; the cached dictionary
+    // and translation stay as extra information.
+    const wnRes = await thesLookup(clean).catch(() => null);
     let entries = null;
     try {
       const res = await fetch("/api/dict?word=" + encodeURIComponent(clean));
@@ -8172,14 +8205,23 @@
     }
     const body = $("dbody");
     if (!body) return;
-    if (entries === null) {
+    const wnHtml = renderWordNetSection(clean, wnRes);
+    if (entries === null && !wnRes) {
       body.innerHTML = `<p class="msg">Could not reach the dictionary (no internet?).</p>
         <a class="wd" target="_blank" rel="noopener"
           href="https://en.wiktionary.org/wiki/${encodeURIComponent(clean)}">Look “${esc(clean)}” up on Wiktionary ↗</a>`;
       loadDictCards(clean);
       return;
     }
-    if (!entries.length) {
+    if (!entries || !entries.length) {
+      if (wnHtml) {
+        body.innerHTML = wnHtml +
+          `<p class="msg">No cached dictionary entry for “${esc(clean)}”.</p>` +
+          `<a class="wd" target="_blank" rel="noopener"
+          href="https://en.wiktionary.org/wiki/${encodeURIComponent(clean)}">Try Wiktionary ↗</a>`;
+        loadDictCards(clean);
+        return;
+      }
       body.innerHTML = `<p class="msg">No English entry for “${esc(clean)}”.</p>
         <a class="wd" target="_blank" rel="noopener"
           href="https://en.wiktionary.org/wiki/${encodeURIComponent(clean)}">Try Wiktionary ↗</a>`;
@@ -8188,6 +8230,8 @@
     }
     const first = entries[0] || {};
     const parts = [];
+    if (wnHtml) parts.push(wnHtml);
+    if (wnHtml && entries && entries.length) parts.push(`<div class="pos" style="margin-top:6px">Dictionary (cached)</div>`);
     const phon = first.phonetic || (first.phonetics || []).map((p) => p.text).filter(Boolean)[0] || "";
     if (phon) parts.push(`<div class="word">${esc(phon)}</div>`);
     let count = 0;
