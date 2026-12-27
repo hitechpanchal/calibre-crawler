@@ -7,6 +7,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Added
 
+- **Active reading-mode icons (Phase 315).** When Breeze Reading, Focus mode, auto-scroll, read aloud, auto page turn or the perception expander (guide lines) is on, a pulsing, theme-coloured icon shows in the lower-left corner of the reader. Hover an icon to see the mode name; click it to turn that mode off. In Focus mode the icons sit above the Focus controls, and PDFs hide the strip. Cache bumped `cc-shell-v394` -> `cc-shell-v395`.
+
 - **Better Breeze hints for hard words and inflected forms (Phase 314).** Breeze now uses a frequency-based fallback list (Shiberu, CC BY-SA 4.0) to give levels to 60,600 more words beyond the CEFR list (69,542 words total), so words like `monumental` get a hint with a short meaning. Inflected forms (`sighed`, `whispered`, `glanced`, `children`, `went`) use their base word. An unlisted rare word gets a short meaning from the dictionary cache (first use needs the internet). Contractions stay plain and words with no meaning are not underlined. The server now picks the best dictionary sense for a short meaning. Cache bumped `cc-shell-v393` -> `cc-shell-v394`.
 
 - **Local CEFR word file and clear Breeze levels (Phase 310).** Breeze Reading now reads one local JSON file, `js/cefr-words.json`, built from `myResources/Vocab/ENGLISH_CERF_WORDS.csv`. It has 8,845 words at A1-C2, with the easiest level for duplicates, spelling variants split from forms like `behavior/behaviour`, and one short meaning per word. The Breeze panel now uses clear CEFR choices: B1 and above, B2 and above, C1 and above, or C2 only. Unknown words and words below the chosen level stay plain. The speed reader uses the A1-B1 part of the same file for common-word timing.

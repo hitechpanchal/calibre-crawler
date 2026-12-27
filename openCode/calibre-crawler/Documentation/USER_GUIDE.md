@@ -346,6 +346,15 @@ first lookup needs the internet. Capitalized words, contractions and words
 below the level stay plain. Breeze works on HTML books (EPUB, MOBI, AZW3).
 The Breeze panel closes after you make a choice or click outside it.
 
+### Active reading-mode icons
+
+When a reading mode is on, a pulsing icon shows in the lower-left corner:
+Breeze Reading (wind), Focus mode (rings), auto-scroll (circle with arrow),
+read aloud (speaker), auto page turn (clock arrow) and perception expander
+(two guide lines). Hover an icon to see its name. Click an icon to turn that
+mode off. In Focus mode the icons sit above the Focus controls, and PDFs hide
+the strip.
+
 ### Translate the page
 
 Open the **Translate** band from the top bar. Pick the target language.

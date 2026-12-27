@@ -12,6 +12,8 @@ lands.
 
 ## Added
 
+- **Active reading-mode icons (Phase 315).** A pulsing, theme-coloured icon in the lower-left corner shows each active reading mode: Breeze Reading, Focus mode, auto-scroll, read aloud, auto page turn and guide lines. Hover for the name; click to turn the mode off. Focus mode lifts the icons above its controls. Cache bumped `cc-shell-v394` -> `cc-shell-v395`.
+
 - **Better Breeze hints for hard words and inflected forms (Phase 314).** Breeze now uses a frequency-based fallback list (Shiberu, CC BY-SA 4.0) for 60,600 more words beyond the CEFR list (69,542 words total). Words like `monumental` get a hint with a short meaning; inflected forms (`sighed`, `children`, `went`) use their base word. Unlisted rare words get a short meaning from the dictionary cache (first use needs the internet). Contractions stay plain and words with no meaning are not underlined. The server picks the best dictionary sense for short meanings. Cache bumped `cc-shell-v393` -> `cc-shell-v394`.
 
 - **Local CEFR word JSON and clear Breeze levels (Phase 310).** Breeze Reading reads `js/cefr-words.json` locally: 8,845 A1-C2 words, each with a short meaning. Duplicates use the easiest level and spelling variants are included. The Breeze panel offers B1 and above, B2 and above, C1 and above, or C2 only.

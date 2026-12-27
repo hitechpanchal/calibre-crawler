@@ -1706,6 +1706,28 @@
   body.auto-on #toast,body.tts-on #toast{bottom:80px}
   body.auto-on.tts-on #ttsbar{bottom:70px}
 
+  /* ---- active reading modes: pulsing icons in the lower-left corner ---- */
+  #modebadge{position:fixed;left:12px;bottom:38px;z-index:69;display:flex;
+    flex-direction:column-reverse;gap:7px;align-items:flex-start}
+  #modebadge[hidden]{display:none}
+  .mbadge{width:36px;height:36px;padding:0;display:flex;align-items:center;
+    justify-content:center;border-radius:50%;cursor:pointer;
+    background:var(--panel,#1b2027);color:var(--accent,#f2c14e);
+    border:1px solid var(--accent-line,var(--line,#3a414c));
+    box-shadow:var(--shadow,0 6px 18px rgba(0,0,0,.28));
+    animation:mbflash 2s ease-in-out infinite;
+    transition:transform .15s ease,background .15s ease}
+  .mbadge[hidden]{display:none}
+  .mbadge svg{width:19px;height:19px;display:block;fill:none;
+    stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .mbadge:hover,.mbadge:focus-visible{animation:none;opacity:1;transform:scale(1.08);
+    background:var(--panel2,var(--panel,#1b2027))}
+  @keyframes mbflash{0%,100%{opacity:.5;transform:scale(.96)}
+    50%{opacity:1;transform:scale(1)}}
+  html.focusmode #modebadge{bottom:298px;left:14px}
+  html.pdfmode #modebadge{display:none!important}
+  @media (prefers-reduced-motion:reduce){.mbadge{animation:none;opacity:1}}
+
   #toast{
     position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;
     background:#131921;color:#fff;padding:9px 16px;border-radius:10px;font-size:13px;
@@ -3266,6 +3288,55 @@
   <div class="abinfo"><b id="ttsstate">Read aloud</b><small id="ttsmeta">Edge TTS</small></div>
   <button id="ttsexit" type="button" title="Stop read aloud" aria-label="Stop read aloud">✕</button>
 </div>
+<div id="modebadge" role="group" aria-label="Active reading modes" hidden>
+  <button type="button" class="mbadge" data-mode="breeze" hidden
+          title="Breeze Reading is on · click to turn it off"
+          aria-label="Breeze Reading is on. Turn off">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M5 8h8.5a2.5 2.5 0 1 0 -2.34 -3.24"/>
+      <path d="M3 12h15.5a2.5 2.5 0 1 1 -2.34 3.24"/>
+      <path d="M4 16h5.5a2.5 2.5 0 1 1 -2.34 3.24"/>
+    </svg>
+  </button>
+  <button type="button" class="mbadge" data-mode="focus" hidden
+          title="Focus mode is on · click to exit"
+          aria-label="Focus mode is on. Turn off">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>
+    </svg>
+  </button>
+  <button type="button" class="mbadge" data-mode="autoscroll" hidden
+          title="Auto-scroll is on · click to stop"
+          aria-label="Auto-scroll is on. Turn off">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 8v7"/>
+      <path d="M9 12l3 3 3-3"/>
+    </svg>
+  </button>
+  <button type="button" class="mbadge" data-mode="tts" hidden
+          title="Read aloud is on · click to stop"
+          aria-label="Read aloud is on. Turn off">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 10v4h3l4 4V6L7 10H4z"/>
+      <path d="M15.5 9a4 4 0 010 6"/><path d="M18 6.5a8 8 0 010 11"/>
+    </svg>
+  </button>
+  <button type="button" class="mbadge" data-mode="autoturn" hidden
+          title="Auto page turn is on · click to turn it off"
+          aria-label="Auto page turn is on. Turn off">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/>
+      <path d="M12 8v5l3 2"/>
+    </svg>
+  </button>
+  <button type="button" class="mbadge" data-mode="guides" hidden
+          title="Perception expander (guide lines) is on · click to turn off"
+          aria-label="Perception expander is on. Turn off">
+    <svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 4v16M17 4v16"/><path d="M10 9h4M10 13h4M10 17h3"/>
+    </svg>
+  </button>
+</div>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="helpmodal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="helptitle">
   <div class="sheet help-sheet">
@@ -3361,6 +3432,10 @@
               fold colour, saved themes, keyboard and more.</li>
             <li><b>?</b>: this Help. <b>📌</b>: pin the top bar.</li>
           </ul>
+          <p><b>Active mode icons</b>: when Breeze Reading, Focus mode,
+            auto-scroll, read aloud, auto page turn or guide lines are on, a
+            pulsing icon shows in the lower-left corner. Click the icon to turn
+            that mode off.</p>
           <p><b>Side panel tabs</b> (the icon row on the panel edge): Contents,
             Search results, Marks and notes, Folds, Flashcards, Vocabulary,
             Summary notebook, Quotes and Zettelkasten (the <b>Z</b> icon).

@@ -198,6 +198,59 @@
     try { return JSON.parse(localStorage.getItem(PREFS)) || {}; } catch (e) { return {}; }
   }
   function breezeOn() { try { return !!(prefs().breeze); } catch (e) { return false; } }
+
+  /* ------------------------ active reading mode badges -----------------
+     Small pulsing icons in the lower-left corner show each mode that is
+     on. Click an icon to turn that mode off. */
+  let modeBadgeReady = false;
+  function syncModeBadge() {
+    const box = $("modebadge");
+    if (!box) return;
+    if (!modeBadgeReady) {
+      modeBadgeReady = true;
+      box.addEventListener("click", (e) => {
+        const b = e.target.closest(".mbadge");
+        if (!b) return;
+        const mode = b.dataset.mode;
+        if (mode === "breeze") {
+          const t = $("breezeToggle");
+          if (t) { t.checked = false; t.dispatchEvent(new Event("change", { bubbles: true })); }
+        } else if (mode === "focus") {
+          if (window.__toggleFocusMode) window.__toggleFocusMode(false);
+        } else if (mode === "autoscroll") {
+          try { setAuto(false); } catch (err) {}
+        } else if (mode === "tts") {
+          try { stopSpeak(); } catch (err) {}
+        } else if (mode === "autoturn") {
+          const p = prefs(); p.autoTurn = 0; savePrefs(p);
+          try { syncSetPanel(p); } catch (err) {}
+        } else if (mode === "guides") {
+          const c = $("guideLines");
+          if (c) { c.checked = false; c.dispatchEvent(new Event("change", { bubbles: true })); }
+          else { const p = prefs(); p.guideLines = false; savePrefs(p);
+            try { placeGuides(); } catch (err) {} }
+        }
+        syncModeBadge();
+      });
+    }
+    const pdf = document.documentElement.classList.contains("pdfmode");
+    const active = {
+      breeze: !pdf && breezeOn(),
+      focus: !pdf && (!!window.__focusModeOn ||
+        document.documentElement.classList.contains("focusmode")),
+      autoscroll: !pdf && document.body.classList.contains("auto-on"),
+      tts: !pdf && document.body.classList.contains("tts-on"),
+      autoturn: !pdf && (Number(prefs().autoTurn) || 0) > 0,
+      guides: !pdf && !!prefs().guideLines,
+    };
+    let any = false;
+    box.querySelectorAll(".mbadge").forEach((b) => {
+      const on = !!active[b.dataset.mode];
+      b.hidden = !on;
+      if (on) any = true;
+    });
+    box.hidden = !any;
+  }
   const CEFR_LEVEL = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
   let cefrWords = {};
   let cefrLoad = null;
@@ -1105,6 +1158,7 @@
   function savePrefs(p) {
     try { localStorage.setItem(PREFS, JSON.stringify(p)); } catch (e) {}
     scheduleBookPrefsSync(p);
+    try { syncModeBadge(); } catch (e) {}
   }
 
   /* ------------------------------ profiles ----------------------------
@@ -1839,6 +1893,7 @@
     // draw again. The text is cached, so this costs no network.
     if (window.__ptRefresh) window.__ptRefresh();
     if ($("scard") || $("vcard")) applyCardStyle();
+    try { syncModeBadge(); } catch (e) {}
   }
 
   /* ------------------------------ look: spacing, light, fold --------- */
@@ -10616,6 +10671,7 @@
       }
     }
     document.body.classList.toggle("tts-on", on);
+    try { syncModeBadge(); } catch (e) {}
     const go = $("ttsgo");
     if (go) go.textContent = on ? "Stop read aloud" : "Read aloud";
   }
@@ -11763,6 +11819,7 @@
       "Auto-scroll is on - Space pause, Esc exit",
       "Auto-scroll this page (A)");
     document.body.classList.toggle("auto-on", autoOn);
+    try { syncModeBadge(); } catch (e) {}
     if (!bar) return;
     bar.hidden = !autoOn;
     bar.classList.toggle("paused", autoOn && autoPaused);
@@ -13197,6 +13254,7 @@
     document.documentElement.classList.add("pdfmode");
     document.documentElement.classList.remove("pdfreflow");
     scroller.classList.add("pdfmode");
+    try { syncModeBadge(); } catch (e) {}
     $("pdfbar").hidden = false;
     $("pdfbar").classList.remove("reflowonly");
     $("pdfview").hidden = false;
