@@ -12,6 +12,8 @@ lands.
 
 ## Added
 
+- **Better Breeze hints for hard words and inflected forms (Phase 314).** Breeze now uses a frequency-based fallback list (Shiberu, CC BY-SA 4.0) for 60,600 more words beyond the CEFR list (69,542 words total). Words like `monumental` get a hint with a short meaning; inflected forms (`sighed`, `children`, `went`) use their base word. Unlisted rare words get a short meaning from the dictionary cache (first use needs the internet). Contractions stay plain and words with no meaning are not underlined. The server picks the best dictionary sense for short meanings. Cache bumped `cc-shell-v393` -> `cc-shell-v394`.
+
 - **Local CEFR word JSON and clear Breeze levels (Phase 310).** Breeze Reading reads `js/cefr-words.json` locally: 8,845 A1-C2 words, each with a short meaning. Duplicates use the easiest level and spelling variants are included. The Breeze panel offers B1 and above, B2 and above, C1 and above, or C2 only.
 
 - **Breeze Reading (Phase 300).** A toolbar toggle in the reader shows short definitions above hard words in HTML books. Definitions come from the existing dictionary cache.

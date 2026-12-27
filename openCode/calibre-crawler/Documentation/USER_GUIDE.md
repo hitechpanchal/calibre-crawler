@@ -338,9 +338,12 @@ where you stopped.
 Click the **wind** button in the top bar and tick **Breeze Reading**. Open the
 same panel and choose **Hints for CEFR**: B1 and above, B2 and above, C1 and
 above or C2 only. Words at or above the chosen level get a dotted underline;
-hover one for a short meaning. Capitalized words, words below the level and
-words not in the local CEFR list stay plain. The list is stored on this
-computer and works offline. Breeze works on HTML books (EPUB, MOBI, AZW3).
+hover one for a short meaning. Breeze uses the local CEFR list and a local
+frequency list, so common words stay plain and harder words get a hint. An
+inflected form such as `sighed` uses the meaning of its base word `sigh`. A
+rare word in neither list gets a short meaning from the dictionary cache; the
+first lookup needs the internet. Capitalized words, contractions and words
+below the level stay plain. Breeze works on HTML books (EPUB, MOBI, AZW3).
 The Breeze panel closes after you make a choice or click outside it.
 
 ### Translate the page

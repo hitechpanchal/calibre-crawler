@@ -229,6 +229,86 @@
     return cefrLoad;
   }
   function wordInfo(w) { return cefrWords[w]; }
+  // Irregular base forms (went -> go, children -> child) and the common regular
+  // endings, so an inflected word finds the level and meaning of its base.
+  const IRREGULAR_BASE = {
+    was: "be", were: "be", been: "be", is: "be", are: "be", am: "be",
+    went: "go", gone: "go", goes: "go", said: "say", made: "make",
+    took: "take", taken: "take", came: "come", saw: "see", seen: "see",
+    knew: "know", known: "know", thought: "think", found: "find",
+    told: "tell", became: "become", left: "leave", felt: "feel",
+    brought: "bring", began: "begin", begun: "begin", kept: "keep",
+    held: "hold", wrote: "write", written: "write", stood: "stand",
+    heard: "hear", meant: "mean", met: "meet", ran: "run", paid: "pay",
+    sat: "sit", spoke: "speak", spoken: "speak", led: "lead",
+    grew: "grow", grown: "grow", lost: "lose", fell: "fall",
+    fallen: "fall", sent: "send", built: "build", understood: "understand",
+    drew: "draw", drawn: "draw", broke: "break", broken: "break",
+    spent: "spend", rose: "rise", risen: "rise", drove: "drive",
+    driven: "drive", bought: "buy", wore: "wear", worn: "wear",
+    chose: "choose", chosen: "choose", sought: "seek", threw: "throw",
+    thrown: "throw", caught: "catch", dealt: "deal", won: "win",
+    forgot: "forget", forgotten: "forget", sold: "sell", fought: "fight",
+    taught: "teach", ate: "eat", eaten: "eat", drank: "drink",
+    drunk: "drink", sang: "sing", sung: "sing", swam: "swim", swum: "swim",
+    gave: "give", given: "give", men: "man", women: "woman",
+    children: "child", feet: "foot", teeth: "tooth", mice: "mouse",
+    geese: "goose", better: "good", best: "good", worse: "bad",
+    worst: "bad", further: "far", furthest: "far"
+  };
+  const baseInfoCache = new Map();
+  function baseCandidates(w) {
+    const out = [];
+    const add = (s) => {
+      if (s && s.length >= 3 && s !== w && !out.includes(s)) out.push(s);
+    };
+    const irr = IRREGULAR_BASE[w];
+    if (irr && irr !== w && !out.includes(irr)) out.push(irr);
+    if (w.endsWith("ies") && w.length > 4) add(w.slice(0, -3) + "y");
+    if (w.endsWith("ied") && w.length > 4) add(w.slice(0, -3) + "y");
+    if (w.endsWith("ily") && w.length > 5) add(w.slice(0, -3) + "y");
+    if (w.endsWith("ier") && w.length > 5) add(w.slice(0, -3) + "y");
+    if (w.endsWith("iest") && w.length > 6) add(w.slice(0, -4) + "y");
+    if (w.endsWith("es") && w.length > 4) {
+      add(w.slice(0, -2)); add(w.slice(0, -1));
+    } else if (w.endsWith("s") && w.length > 3) add(w.slice(0, -1));
+    if (w.endsWith("ed") && w.length > 4) {
+      const s = w.slice(0, -2); add(s); add(s + "e");
+      if (s.length > 3 && s[s.length - 1] === s[s.length - 2]) add(s.slice(0, -1));
+    }
+    if (w.endsWith("ing") && w.length > 5) {
+      const s = w.slice(0, -3); add(s); add(s + "e");
+      if (s.length > 3 && s[s.length - 1] === s[s.length - 2]) add(s.slice(0, -1));
+    }
+    if (w.endsWith("er") && w.length > 4) {
+      const s = w.slice(0, -2); add(s); add(s + "e");
+      if (s.length > 3 && s[s.length - 1] === s[s.length - 2]) add(s.slice(0, -1));
+    }
+    if (w.endsWith("est") && w.length > 5) {
+      const s = w.slice(0, -3); add(s); add(s + "e");
+      if (s.length > 3 && s[s.length - 1] === s[s.length - 2]) add(s.slice(0, -1));
+    }
+    if (w.endsWith("ly") && w.length > 5) {
+      const s = w.slice(0, -2); if (s.length >= 4) add(s);
+    }
+    if (w.endsWith("ness") && w.length > 6) {
+      const s = w.slice(0, -4); if (s.length >= 4) add(s);
+    }
+    return out;
+  }
+  function lookupWord(w) {
+    const hit = wordInfo(w);
+    if (hit && hit[1]) return hit;
+    if (baseInfoCache.has(w)) return baseInfoCache.get(w);
+    let found = hit || null;
+    for (const b of baseCandidates(w)) {
+      const info = wordInfo(b);
+      if (info && info[1]) { found = info; break; }
+      if (!found && info) found = info;
+    }
+    baseInfoCache.set(w, found);
+    return found;
+  }
   // The panel saves B1/B2/C1/C2. Older saves used 1 (Light), 2 (Medium),
   // 3 (Heavy); map them to C1, B2 and B1.
   function breezeLevelName() {
@@ -1553,7 +1633,8 @@
   function breezeTransformText(textNode, rare) {
     const text = textNode.data;
     // Skip capitalized words: only all-lowercase words of 4+ letters qualify.
-    const re = /\b([a-z]{4,})\b/g;
+    // A word that is part of a contraction (wasn't, couldn't) is skipped too.
+    const re = /\b([a-z]{4,})\b(?![\u2019'])/g;
     let m, last = 0, changed = false;
     const frag = document.createDocumentFragment();
     const minLevel = breezeMinLevel();
@@ -1561,9 +1642,10 @@
       const word = m[1];
       const lower = word.toLowerCase();
       if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
-      const info = wordInfo(lower);
-      // Unknown words are not in the CEFR list, so they stay plain.
-      if (!info || info[0] < minLevel) {
+      // Try the word, then its base form. A word that is in no list is rare:
+      // give it the top level and fetch a meaning when it is shown.
+      const info = lookupWord(lower) || [6, ""];
+      if (info[0] < minLevel) {
         frag.appendChild(document.createTextNode(m[0]));
       } else {
         changed = true;
@@ -1638,7 +1720,10 @@
 
   async function fetchBreezeDefs(words) {
     if (!words || !words.length || !breezeOn()) return;
-    words = words.filter((w) => !(wordInfo(w) && wordInfo(w)[1]));
+    words = words.filter((w) => {
+      const info = lookupWord(w);
+      return !(info && info[1]);
+    });
     if (!words.length) return;
     const chunkSize = 40;
     for (let i = 0; i < words.length; i += chunkSize) {
@@ -1655,7 +1740,21 @@
         for (const w of chunk) {
           const def = defs[w];
           const short = def ? String(def).trim() : "";
-          if (short && wordInfo(w)) wordInfo(w)[1] = short;
+          if (short) {
+            const info = wordInfo(w);
+            if (info) info[1] = short;
+            else cefrWords[w] = [6, short];
+          } else {
+            // No definition: do not leave an underline with an empty tooltip.
+            if (page) page.querySelectorAll('span.breeze-w[data-w="' + w + '"]')
+              .forEach((span) => {
+                const parent = span.parentNode;
+                if (!parent) return;
+                while (span.firstChild) parent.insertBefore(span.firstChild, span);
+                parent.removeChild(span);
+                try { parent.normalize(); } catch (e) {}
+              });
+          }
           document.querySelectorAll('span.breeze-w[data-w="' + w + '"]')
             .forEach((span) => {
               span.title = short || "";

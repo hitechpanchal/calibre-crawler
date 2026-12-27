@@ -28,6 +28,69 @@ CSV_PATH = ROOT / "myResources" / "Vocab" / "ENGLISH_CERF_WORDS.csv"
 OLD_JS = ROOT / "js" / "word-info.js"
 OUT = ROOT / "js" / "cefr-words.json"
 DICT_CACHE = ROOT / "user" / "dict-cache.json"
+FREQ_PATH = ROOT / "myResources" / "Vocab" / "en-frequency-2026.tsv"
+
+# Rank limits from the Shiberu frequency list (CC BY-SA 4.0) for lemmas that
+# are not in the CEFR CSV. The limits were fitted to the existing CEFR levels:
+# rank <= 500 is A1, <= 2000 is A2, <= 6000 is B1, <= 24000 is B2,
+# <= 60000 is C1, and rarer words are C2.
+FREQ_CUTS = (500, 2000, 6000, 24000, 60000)
+
+# Inflected forms keep the level and meaning of their base word at run time,
+# so do not add them again as separate frequency entries.
+IRREGULAR_BASE = {
+    "was": "be", "were": "be", "been": "be", "went": "go", "gone": "go",
+    "said": "say", "made": "make", "took": "take", "taken": "take",
+    "came": "come", "saw": "see", "seen": "see", "knew": "know",
+    "known": "know", "thought": "think", "told": "tell",
+    "became": "become", "left": "leave", "felt": "feel",
+    "brought": "bring", "began": "begin", "begun": "begin",
+    "kept": "keep", "held": "hold", "wrote": "write", "written": "write",
+    "stood": "stand", "heard": "hear", "meant": "mean", "met": "meet",
+    "ran": "run", "paid": "pay", "sat": "sit", "spoke": "speak",
+    "spoken": "speak", "led": "lead", "grew": "grow", "grown": "grow",
+    "lost": "lose", "fell": "fall", "fallen": "fall", "sent": "send",
+    "built": "build", "understood": "understand", "drew": "draw",
+    "drawn": "draw", "broke": "break", "broken": "break",
+    "spent": "spend", "rose": "rise", "risen": "rise", "drove": "drive",
+    "driven": "drive", "bought": "buy", "wore": "wear", "worn": "wear",
+    "chose": "choose", "chosen": "choose", "sought": "seek",
+    "threw": "throw", "thrown": "throw", "caught": "catch",
+    "dealt": "deal", "won": "win", "forgot": "forget",
+    "forgotten": "forget", "sold": "sell", "fought": "fight",
+    "taught": "teach", "ate": "eat", "eaten": "eat", "drank": "drink",
+    "drunk": "drink", "sang": "sing", "sung": "sing", "swam": "swim",
+    "swum": "swim", "gave": "give", "given": "give", "men": "man",
+    "women": "woman", "children": "child", "feet": "foot",
+    "teeth": "tooth", "mice": "mouse", "geese": "goose",
+}
+
+
+def inflection_bases(w):
+    """Likely base words of an inflected form (kept small and safe)."""
+    out = []
+    if w in IRREGULAR_BASE:
+        out.append(IRREGULAR_BASE[w])
+    if w.endswith("ies") and len(w) > 4:
+        out.append(w[:-3] + "y")
+    if w.endswith("ied") and len(w) > 4:
+        out.append(w[:-3] + "y")
+    if w.endswith("es") and len(w) > 4:
+        out.append(w[:-2])
+        out.append(w[:-1])
+    elif w.endswith("s") and len(w) > 3:
+        out.append(w[:-1])
+    if w.endswith("ed") and len(w) > 4:
+        s = w[:-2]
+        out.extend((s, s + "e"))
+        if len(s) > 3 and s[-1] == s[-2]:
+            out.append(s[:-1])
+    if w.endswith("ing") and len(w) > 5:
+        s = w[:-3]
+        out.extend((s, s + "e"))
+        if len(s) > 3 and s[-1] == s[-2]:
+            out.append(s[:-1])
+    return [b for b in out if b != w and (len(b) >= 3 or b in IRREGULAR_BASE.values())]
 
 LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"]
 LEVEL_NUM = {k: i + 1 for i, k in enumerate(LEVELS)}
@@ -2274,6 +2337,14 @@ OVERRIDES = {
     "zone": "An area with a special purpose or feature",
     "mail": "Letters and packages sent by post",
     "allow": "To let someone do something",
+    "absolutely": "Completely; totally",
+    "sigh": "To breathe out slowly because of sadness or tiredness",
+    "monumental": "Very great or impressive; extremely large",
+    "breathtaking": "Very beautiful or surprising",
+    "unputdownable": "So exciting that you cannot stop reading",
+    "whisper": "To speak very quietly",
+    "glance": "To look at something quickly; a quick look",
+    "child": "A young person; a son or daughter",
 }
 
 
@@ -2374,6 +2445,23 @@ def read_csv():
                 if p not in word_level or n < word_level[p]:
                     word_level[p] = n
     return groups, word_level
+
+
+def read_frequency():
+    """Lemma -> rank from the Shiberu frequency list. Empty if it is missing."""
+    ranks = {}
+    if not FREQ_PATH.exists():
+        return ranks
+    with FREQ_PATH.open(encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t"):
+            w = str(row.get("lemma") or "").strip().lower()
+            if not w or not re.fullmatch(r"[a-z][a-z'-]*", w):
+                continue
+            try:
+                ranks[w] = int(row.get("rank") or 0)
+            except ValueError:
+                continue
+    return ranks
 
 
 def strip_parens(text):
@@ -2488,6 +2576,7 @@ def base_forms(word):
 
 def main():
     groups, word_level = read_csv()
+    core_words = set(word_level)
     existing = read_existing_json()
     old = read_old_js()
     try:
@@ -2509,6 +2598,22 @@ def main():
         if m:
             meanings[w] = m
 
+    # Words that are not in the CEFR CSV still need a level. Use the frequency
+    # list for that, so common words stay plain and rarer words get a hint.
+    freq = read_frequency()
+    added = 0
+    for w, rank in freq.items():
+        if w in word_level:
+            continue
+        if any(b in core_words for b in inflection_bases(w)):
+            continue
+        lvl = 1
+        for cut in FREQ_CUTS:
+            if rank > cut:
+                lvl += 1
+        word_level[w] = lvl
+        added += 1
+
     for w, m in OVERRIDES.items():
         if w in word_level:
             meanings[w] = clean_meaning(m)
@@ -2520,9 +2625,10 @@ def main():
             for p in parts:
                 meanings.setdefault(p, found)
 
-    missing = sorted(w for w in word_level if not meanings.get(w))
-    print("words: %d, meanings before fetch: %d, missing: %d" % (
-        len(word_level), len(meanings), len(missing)), flush=True)
+    missing = sorted(w for w in core_words if not meanings.get(w))
+    print("words: %d (%d added from frequency), meanings before fetch: %d, "
+          "core missing: %d" % (len(word_level), added, len(meanings), len(missing)),
+          flush=True)
 
     if missing:
         done = 0
@@ -2541,7 +2647,7 @@ def main():
                     print("  datamuse %d/%d, got %d" % (
                         done, len(missing), sum(1 for x in missing if meanings.get(x))), flush=True)
 
-    left = sorted(w for w in word_level if not meanings.get(w))
+    left = sorted(w for w in core_words if not meanings.get(w))
     print("missing after datamuse: %d" % len(left), flush=True)
     if left:
         with ThreadPoolExecutor(max_workers=2) as ex:
@@ -2555,32 +2661,34 @@ def main():
                 if m:
                     meanings[w] = m
 
-    left = sorted(w for w in word_level if not meanings.get(w))
+    left = sorted(w for w in core_words if not meanings.get(w))
     for w in left:
         if EXTRA_MEANINGS.get(w):
             meanings[w] = EXTRA_MEANINGS[w]
 
-    left = sorted(w for w in word_level if not meanings.get(w))
+    left = sorted(w for w in core_words if not meanings.get(w))
     for w in left:
         for base in base_forms(w):
             if meanings.get(base):
                 meanings[w] = meanings[base]
                 break
 
-    left = sorted(w for w in word_level if not meanings.get(w))
+    left = sorted(w for w in core_words if not meanings.get(w))
     if left:
         print("still without a meaning: %d" % len(left), flush=True)
         print(", ".join(left[:80]), flush=True)
 
-    out = {"source": "myResources/Vocab/ENGLISH_CERF_WORDS.csv", "levels": {}}
+    out = {"source": "myResources/Vocab/ENGLISH_CERF_WORDS.csv; myResources/Vocab/en-frequency-2026.tsv (Shiberu, CC BY-SA 4.0)", "levels": {}}
     for level in LEVELS:
         words = sorted(w for w, n in word_level.items() if n == LEVEL_NUM[level])
         out["levels"][level] = {w: meanings.get(w, "") for w in words}
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     total = len(word_level)
     filled = sum(1 for w in word_level if meanings.get(w))
-    print("wrote %s: %d words, %d with meaning" % (OUT, total, filled), flush=True)
-    return 0 if filled == total else 1
+    core_missing = sorted(w for w in core_words if not meanings.get(w))
+    print("wrote %s: %d words (%d from frequency), %d with meaning, core missing: %d" % (
+        OUT, total, added, filled, len(core_missing)), flush=True)
+    return 0 if not core_missing else 1
 
 
 if __name__ == "__main__":

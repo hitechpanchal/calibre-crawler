@@ -5250,18 +5250,52 @@ def dict_lookup(word: str) -> dict:
     return {"word": w, "entries": entries, "cached": False}
 
 
+def _dict_score(txt: str, order: int) -> float:
+    """Lower is better. Prefer a plain learner sense over formulaic notes."""
+    low = txt.lower()
+    score = order * 0.05
+    if low.startswith(("in the manner of", "relating to", "of or relating to",
+                       "pertaining to", "characterized by")):
+        score += 12
+    if "obsolete" in low or "archaic" in low:
+        score += 100
+    if "alternative spelling" in low or "alternative form of" in low:
+        score += 25
+    if "nonstandard" in low or "slang" in low:
+        score += 8
+    if "(" in txt:
+        score += 4
+    if len(txt) > 80:
+        score += (len(txt) - 80) * 0.2
+    if len(txt) < 12:
+        score += 2
+    return score
+
+
 def dict_short(word: str) -> str | None:
     """One short sense for Breeze Reading, or None if there is none."""
     data = dict_lookup(word)
+    best = None
+    order = 0
     for entry in (data.get("entries") or []):
         for meaning in (entry.get("meanings") or []):
             for d in (meaning.get("definitions") or []):
                 txt = str(d.get("definition") or "").strip()
-                if txt:
-                    # Keep the first clause only; Word Wise shows a few words.
-                    txt = txt.split(";")[0].split(",")[0].strip()
-                    return txt[:70]
-    return None
+                if not txt:
+                    continue
+                score = _dict_score(txt, order)
+                order += 1
+                if best is None or score < best[0]:
+                    best = (score, txt)
+    if not best:
+        return None
+    txt = best[1].split(";")[0].strip()
+    if len(txt) > 72:
+        cut = txt[:71]
+        if " " in cut:
+            cut = cut.rsplit(" ", 1)[0]
+        txt = cut.rstrip(" ,;:") + "…"
+    return txt
 
 
 def dict_batch(words: list) -> dict:
