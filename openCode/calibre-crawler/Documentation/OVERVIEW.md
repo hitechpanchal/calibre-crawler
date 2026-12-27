@@ -657,8 +657,12 @@ edition, ready for word help and offline use:
   English WordNet (CC BY 4.0) and Princeton WordNet licence notices and
   credit.
 
-The local server serves this folder read-only at `/thesaurus/`. The data
-is present only; the hover word helper is not added yet. Rebuild it with
+The local server serves this folder read-only at `/thesaurus/`. The reader
+uses it for the dandelion hover popup: hover a word for about 0.4 seconds
+to see up to 10 alternative words as tips, the first sense definition, a
+grouped "More words" list and separate opposites; clicking a word copies
+it. Touch long-press opens a bottom sheet and Alt+T opens the popup from
+the keyboard. No book text is changed. Rebuild the data with
 `python tools/build_thesaurus.py`.
 
 ## Architecture

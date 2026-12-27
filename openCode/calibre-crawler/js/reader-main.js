@@ -15631,5 +15631,317 @@
     m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("on"); });
   });
 
+  /* ---- Dandelion thesaurus popup ---- */
+  const DAND_COLORS = ["#FF9900","#2F8A87","#7B4B94","#C8452F","#2F6FA5","#8F9A3F","#A05A8A","#3F7F5F"];
+  let dandOpen = false;
+  let dandLastWord = null;
+  let dandHoverTimer = null;
+  let dandHoverWord = null;
+  const thesCache = { index: null, forms: null, chunks: {} };
+
+  async function loadThesIndex() {
+    if (thesCache.index) return thesCache.index;
+    try { const r = await fetch("/thesaurus/index.json"); thesCache.index = await r.json(); } catch (e) { thesCache.index = null; }
+    return thesCache.index;
+  }
+  async function loadThesForms() {
+    if (thesCache.forms) return thesCache.forms;
+    try { const r = await fetch("/thesaurus/irregular-forms.json"); const d = await r.json(); thesCache.forms = (d && d.forms) || {}; }
+    catch (e) { thesCache.forms = {}; }
+    return thesCache.forms;
+  }
+  async function loadThesChunk(letter) {
+    if (thesCache.chunks[letter]) return thesCache.chunks[letter];
+    const key = (letter && /[a-z]/.test(letter)) ? letter : "other";
+    try { const r = await fetch("/thesaurus/chunks/" + key + ".json"); const d = await r.json(); thesCache.chunks[key] = (d && d.words) || {}; }
+    catch (e) { thesCache.chunks[key] = {}; }
+    return thesCache.chunks[key];
+  }
+  function chunkKeyFor(w) { const c = (w || "")[0]; return /[a-z]/.test(c) ? c : "other"; }
+
+  async function thesLookup(raw) {
+    const w = String(raw || "").toLowerCase().replace(/[^a-z'-]/g, "");
+    if (!w || w.length < 2) return null;
+    await loadThesIndex();
+    const forms = await loadThesForms();
+    const candidates = [w];
+    const irr = forms[w];
+    if (irr) {
+      if (Array.isArray(irr)) candidates.push(...irr);
+      else candidates.push(irr);
+    }
+    // existing base-form rules
+    try { candidates.push(...baseCandidates(w)); } catch (e) {}
+    const seenCand = new Set();
+    for (const cand of candidates) {
+      const c = String(cand).toLowerCase();
+      if (!c || seenCand.has(c)) continue;
+      seenCand.add(c);
+      const chunk = await loadThesChunk(chunkKeyFor(c));
+      if (chunk && chunk[c]) return { word: c, record: chunk[c], original: w };
+    }
+    return null;
+  }
+
+  function wordAtPoint(x, y) {
+    const spot = caretSpot(x, y);
+    if (!spot || !spot.node) return null;
+    let node = spot.node;
+    if (node.nodeType !== Node.TEXT_NODE) {
+      // try to find a text node inside
+      if (node.firstChild) {
+        const w = document.createTreeWalker(node, NodeFilter.SHOW_TEXT, null);
+        const t = w.nextNode();
+        if (t) node = t;
+        else return null;
+      } else return null;
+    }
+    if (!page || !page.contains(node)) return null;
+    const text = node.data || "";
+    let off = spot.off;
+    if (off > text.length) off = text.length;
+    const isWordChar = (ch) => /[A-Za-z'-]/.test(ch);
+    let start = off, end = off;
+    while (start > 0 && isWordChar(text[start - 1])) start--;
+    while (end < text.length && isWordChar(text[end])) end++;
+    const word = text.slice(start, end);
+    if (!word || !/[A-Za-z]/.test(word)) return null;
+    try {
+      const range = document.createRange();
+      range.setStart(node, start); range.setEnd(node, end);
+      const rect = range.getBoundingClientRect();
+      return { word, rect, node, start, end };
+    } catch (e) { return { word, rect: null, node, start, end }; }
+  }
+
+  function closeDandelion() {
+    const el = $("dandpop");
+    if (!el) return;
+    el.classList.remove("on");
+    el.hidden = true;
+    el.classList.remove("dand-sheet");
+    dandOpen = false;
+  }
+  function openDandelion(word, rect) {
+    thesLookup(word).then((res) => {
+      if (!res) return;
+      const rec = res.record || {};
+      const senses = Array.isArray(rec.s) ? rec.s : [];
+      // alternatives per sense
+      const senseAlts = senses.map((sn) => {
+        const members = Array.isArray(sn[2]) ? sn[2] : [];
+        const seen = new Set();
+        const uniq = [];
+        for (const m of members) {
+          const k = String(m).toLowerCase();
+          if (k === res.word || k === res.original) continue;
+          if (seen.has(k)) continue;
+          seen.add(k); uniq.push(String(m));
+        }
+        return uniq;
+      });
+      // round-robin pick up to 10
+      const tips = [];
+      const used = new Set();
+      let round = 0, progress = true;
+      while (tips.length < 10 && progress) {
+        progress = false;
+        for (let si = 0; si < senseAlts.length; si++) {
+          if (tips.length >= 10) break;
+          const list = senseAlts[si];
+          if (round < list.length) {
+            const cand = list[round];
+            const k = cand.toLowerCase();
+            if (!used.has(k)) { used.add(k); tips.push({ text: cand, sense: si }); progress = true; }
+          }
+        }
+        round++;
+        if (round > 50) break;
+      }
+      if (!tips.length && !(rec.a && rec.a.length)) return;
+
+      const el = $("dandpop");
+      if (!el) return;
+      $("dandWord").textContent = res.original || res.word;
+      dandLastWord = res.original || res.word;
+
+      // flower
+      const flower = $("dandFlower");
+      flower.innerHTML = "";
+      const core = document.createElement("div");
+      core.className = "dand-core";
+      core.textContent = res.word;
+      flower.appendChild(core);
+      const n = tips.length;
+      const R = 78;
+      const cx = 130, cy = 100;
+      tips.forEach((t, i) => {
+        const ang = (2 * Math.PI * i / Math.max(1, n)) - Math.PI / 2;
+        const x = cx + R * Math.cos(ang);
+        const y = cy + R * Math.sin(ang);
+        const btn = document.createElement("button");
+        btn.className = "dand-tip";
+        btn.textContent = t.text;
+        btn.style.left = (x - 40) + "px";
+        btn.style.top = (y - 12) + "px";
+        btn.style.borderColor = DAND_COLORS[t.sense % DAND_COLORS.length];
+        btn.style.color = DAND_COLORS[t.sense % DAND_COLORS.length];
+        btn.addEventListener("click", () => { copyAlt(t.text); });
+        btn.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copyAlt(t.text); }
+        });
+        flower.appendChild(btn);
+      });
+
+      // definition caption (first sense)
+      const defEl = $("dandDef");
+      defEl.innerHTML = "";
+      if (senses.length) {
+        const sn = senses[0];
+        const pos = sn[0] || "";
+        const definition = sn[1] || "";
+        const ex = sn[3];
+        defEl.innerHTML = "<b>" + escHtml(pos) + "</b> " + escHtml(definition) +
+          (ex ? " <i>\"" + escHtml(ex) + "\"</i>" : "");
+      }
+
+      // more words grouped by sense
+      const more = $("dandMore");
+      more.innerHTML = "";
+      if (senses.length > 1 || senses.some((s) => (s[2] || []).length > 2)) {
+        const h = document.createElement("div"); h.className = "dand-sec";
+        const hh = document.createElement("h4"); hh.textContent = "More words"; h.appendChild(hh);
+        senses.forEach((sn, si) => {
+          const members = Array.isArray(sn[2]) ? sn[2] : [];
+          const alts = members.filter((m) => String(m).toLowerCase() !== res.word && String(m).toLowerCase() !== res.original);
+          if (!alts.length) return;
+          const senseDiv = document.createElement("div"); senseDiv.className = "dand-sense";
+          const stitle = document.createElement("div"); stitle.className = "dand-stitle";
+          stitle.textContent = "Sense " + (si + 1) + " (" + (sn[0] || "") + "): " + (sn[1] || "");
+          stitle.style.color = DAND_COLORS[si % DAND_COLORS.length];
+          senseDiv.appendChild(stitle);
+          const chips = document.createElement("div"); chips.className = "dand-chips";
+          const seen = new Set();
+          for (const m of alts) {
+            const k = String(m).toLowerCase();
+            if (seen.has(k)) continue; seen.add(k);
+            const chip = document.createElement("button"); chip.className = "dand-chip"; chip.textContent = m;
+            chip.addEventListener("click", () => copyAlt(m));
+            chips.appendChild(chip);
+          }
+          senseDiv.appendChild(chips);
+          h.appendChild(senseDiv);
+        });
+        more.appendChild(h);
+      }
+
+      // antonyms
+      const antEl = $("dandAnt");
+      antEl.innerHTML = "";
+      const ants = Array.isArray(rec.a) ? rec.a : [];
+      if (ants.length) {
+        const h = document.createElement("div"); h.className = "dand-sec";
+        const hh = document.createElement("h4"); hh.textContent = "Opposites"; h.appendChild(hh);
+        const chips = document.createElement("div"); chips.className = "dand-chips";
+        for (const a of ants) {
+          const chip = document.createElement("button"); chip.className = "dand-chip"; chip.textContent = a;
+          chip.addEventListener("click", () => copyAlt(a));
+          chips.appendChild(chip);
+        }
+        h.appendChild(chips);
+        antEl.appendChild(h);
+      }
+
+      // position
+      el.hidden = false;
+      el.classList.add("on");
+      dandOpen = true;
+      // decide sheet mode for touch
+      const touch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+      if (touch) el.classList.add("dand-sheet");
+      else el.classList.remove("dand-sheet");
+
+      if (!touch && rect) {
+        const pw = el.offsetWidth, ph = el.offsetHeight;
+        let left = rect.right + 8;
+        let top = rect.top;
+        if (left + pw > window.innerWidth - 8) left = rect.left - pw - 8;
+        if (top + ph > window.innerHeight - 8) top = window.innerHeight - ph - 8;
+        if (top < 8) top = 8;
+        if (left < 8) left = 8;
+        el.style.left = left + "px";
+        el.style.top = top + "px";
+      } else if (!touch) {
+        el.style.left = "16px"; el.style.top = "16px";
+      }
+    }).catch(() => {});
+  }
+  function escHtml(s) { return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function copyAlt(text) {
+    try { navigator.clipboard.writeText(text); } catch (e) {}
+    toast("Copied \"" + text + "\"");
+  }
+
+  // hover dwell
+  function cancelDandHover() {
+    if (dandHoverTimer) { clearTimeout(dandHoverTimer); dandHoverTimer = null; }
+    dandHoverWord = null;
+  }
+  document.addEventListener("mousemove", (e) => {
+    if (dandOpen) return;
+    const info = wordAtPoint(e.clientX, e.clientY);
+    if (!info) { cancelDandHover(); return; }
+    if (info.word === dandHoverWord) return;
+    cancelDandHover();
+    dandHoverWord = info.word;
+    dandHoverTimer = setTimeout(() => {
+      const r = info.rect;
+      openDandelion(info.word, r);
+    }, 400);
+  }, { passive: true });
+
+  // close triggers
+  if (scroller) scroller.addEventListener("scroll", () => { closeDandelion(); cancelDandHover(); }, { passive: true });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && dandOpen) { closeDandelion(); e.preventDefault(); return; }
+    if (e.altKey && (e.key === "t" || e.key === "T")) {
+      // open for last hover word or selection
+      e.preventDefault();
+      let w = dandHoverWord || dandLastWord;
+      if (!w) {
+        const sel = (window.getSelection && window.getSelection().toString().trim()) || "";
+        if (sel) w = sel.split(/\s+/)[0];
+      }
+      if (w) openDandelion(w, null);
+    }
+  }, true);
+  if ($("dandClose")) $("dandClose").addEventListener("click", closeDandelion);
+  document.addEventListener("click", (e) => {
+    const el = $("dandpop");
+    if (!el || !dandOpen) return;
+    if (el.contains(e.target)) return;
+    if (e.target.closest && e.target.closest("#page")) return; // clicking text keeps? close on outside only
+    closeDandelion();
+  });
+
+  // touch long-press
+  let touchTimer = null;
+  document.addEventListener("touchstart", (e) => {
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    const info = wordAtPoint(t.clientX, t.clientY);
+    if (!info) return;
+    if (touchTimer) clearTimeout(touchTimer);
+    touchTimer = setTimeout(() => {
+      openDandelion(info.word, info.rect);
+    }, 500);
+  }, { passive: true });
+  document.addEventListener("touchend", () => { if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; } }, { passive: true });
+  document.addEventListener("touchmove", () => { if (touchTimer) { clearTimeout(touchTimer); touchTimer = null; } }, { passive: true });
+
+  // close on chapter/theme/font changes: hook into existing? We'll close on hash/popstate and beforeunload
+  window.addEventListener("hashchange", closeDandelion);
+  window.addEventListener("popstate", closeDandelion);
+
   start();
 })();

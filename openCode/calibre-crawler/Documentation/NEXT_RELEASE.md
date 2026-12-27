@@ -16,7 +16,9 @@ lands.
 
 ## Added
 
-- **Local Open English WordNet 2026 thesaurus data (Phase 319).** A compact base thesaurus now ships in `thesaurus/` with first-letter chunks, an index, irregular forms, and the required Open English WordNet and Princeton WordNet licence and credit files. The local server serves the folder at `/thesaurus/`. This adds the data only; the hover word helper is not added yet.
+- **Local Open English WordNet 2026 thesaurus data (Phase 319).** A compact base thesaurus now ships in `thesaurus/` with first-letter chunks, an index, irregular forms, and the required Open English WordNet and Princeton WordNet licence and credit files. The local server serves the folder at `/thesaurus/`.
+
+- **Dandelion thesaurus popup (Phase 320).** Hover a word in the reader for about 0.4 seconds to open a dandelion popup: the word sits in the centre and up to 10 alternative words appear as tips around it, from the local WordNet data without changing the book text. Tips are picked round-robin across senses, each tip shows once and is coloured by its sense. The popup also shows the first sense definition, a "More words" list grouped by sense, and a separate "Opposites" list. Clicking a tip or chip copies that word. Touch long-press opens a bottom sheet. Keyboard: Alt+T opens the popup for the hovered or selected word, Esc closes. The popup closes on scroll, page turn, chapter change and outside clicks. Cache bumped `cc-shell-v398` -> `cc-shell-v399`.
 
 - **CEFR or IELTS word levels in Breeze (Phase 316).** A **Word levels** choice in the Breeze panel switches between CEFR labels (B1+, B2+, C1+, C2) and approximate IELTS band labels (Band 5+, 6+, 7+, 8.5+) over the same local word levels. The note explains the approximate CEFR mapping and that IELTS has no official word list. Contractions such as `didn't` stay plain, including curly and modifier apostrophes. Cache bumped `cc-shell-v395` -> `cc-shell-v396`.
 

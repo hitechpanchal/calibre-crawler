@@ -189,7 +189,7 @@
   /* The app theme paints the chrome only. The reading pane (main, #scroller,
      #page, body) keeps the reading theme's own colours. */
   html[data-apptheme] :is(header, #pdfbar, #side, #status, #selbar, #annpop,
-    #fnpop, #linkpop, #dict, #modal, .overlay, #toast, #calibmodal) {
+    #fnpop, #linkpop, #dict, #dandpop, #modal, .overlay, #toast, #calibmodal) {
     --bg:var(--app-bg); --panel:var(--app-panel); --panel2:var(--app-panel2); --line:var(--app-line); --text:var(--app-text); --muted:var(--app-muted); --dim:var(--app-dim); --accent:var(--app-accent); --accent-soft:var(--app-accent-soft); --accent-line:var(--app-accent-line); --accent-ink:var(--app-accent-ink); --press-bg:var(--app-press-bg); --press-text:var(--app-press-text); --btn-bg:var(--app-btn-bg); --btn-ink:var(--app-btn-ink); --btn-hover:var(--app-btn-hover); --btn-line:var(--app-btn-line); --link:var(--app-link); --hover:var(--app-hover); --sel:var(--app-sel); --sel-line:var(--app-sel-line); --thumb:var(--app-thumb); --shadow:var(--app-shadow); --head-bg:var(--app-head-bg); --head-text:var(--app-head-text); --head-dim:var(--app-head-dim); --head-item:var(--app-head-item); --head-item-line:var(--app-head-item-line); --search-bg:var(--app-search-bg); --search-text:var(--app-search-text); --tag-bg:var(--app-tag-bg); --tag-text:var(--app-tag-text); --tag-line:var(--app-tag-line); --chip-bg:var(--app-chip-bg); --chip-text:var(--app-chip-text); --chip-line:var(--app-chip-line); --badge-bg:var(--app-badge-bg); --badge-text:var(--app-badge-text); --badge-line:var(--app-badge-line); --overlay:var(--app-overlay); --scroll:var(--app-scroll); --scroll-hover:var(--app-scroll-hover); --err-text:var(--app-err-text); --row-line:var(--app-row-line); --ui:var(--app-ui, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
   }
 
@@ -1395,6 +1395,36 @@
   }
   #selbar{display:none}
   #selbar.on,#annpop.on{display:flex}
+  /* ---- dandelion thesaurus popup ---- */
+  #dandpop{position:fixed;z-index:65;display:none;background:var(--panel);color:var(--text);
+    border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);
+    padding:10px 12px;min-width:220px;max-width:360px;font-family:var(--ui)}
+  #dandpop.on{display:block}
+  #dandpop.dand-sheet{left:0 !important;right:0 !important;bottom:0 !important;top:auto !important;
+    width:100%;max-width:100%;border-radius:14px 14px 0 0;max-height:60vh;overflow:auto}
+  #dandpop .dand-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+  #dandpop .dand-word{flex:1;min-width:0;font:600 15px/1.2 var(--serif);color:var(--accent)}
+  #dandpop .dand-close{font-size:20px;line-height:1;color:var(--muted);padding:0 4px;border:0;background:none;cursor:pointer}
+  #dandpop .dand-flower{position:relative;margin:6px auto;height:200px;width:260px}
+  #dandpop .dand-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    padding:6px 10px;border-radius:999px;background:var(--accent-soft);border:1px solid var(--accent-line);
+    color:var(--accent);font:600 13px/1.2 var(--ui);white-space:nowrap;max-width:120px;
+    overflow:hidden;text-overflow:ellipsis;text-align:center}
+  #dandpop .dand-tip{position:absolute;padding:4px 9px;border-radius:999px;font-size:12px;
+    border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;
+    white-space:nowrap;max-width:110px;overflow:hidden;text-overflow:ellipsis}
+  #dandpop .dand-tip:hover{background:var(--hover);border-color:var(--accent-line)}
+  #dandpop .dand-tip:focus{outline:2px solid var(--accent);outline-offset:1px}
+  #dandpop .dand-def{margin:8px 0 4px;font-size:12px;line-height:1.45;color:var(--muted);
+    border-top:1px solid var(--line);padding-top:6px}
+  #dandpop .dand-sec{margin-top:8px}
+  #dandpop .dand-sec h4{margin:0 0 4px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+  #dandpop .dand-chips{display:flex;flex-wrap:wrap;gap:4px}
+  #dandpop .dand-chip{padding:3px 8px;border-radius:999px;font-size:12px;border:1px solid var(--line);
+    background:var(--panel2);color:var(--text);cursor:pointer}
+  #dandpop .dand-chip:hover{background:var(--hover)}
+  #dandpop .dand-sense{margin-top:6px}
+  #dandpop .dand-sense .dand-stitle{font-size:11.5px;color:var(--muted);margin:2px 0}
   #selbar .dot{
     width:24px;height:24px;border-radius:50%;border:2px solid rgba(0,0,0,.15);
     cursor:pointer;padding:0;
@@ -3117,6 +3147,16 @@
 
 <div id="selbar"></div>
 <div id="annpop"></div>
+<div id="dandpop" class="dandpop" role="dialog" aria-label="Word alternatives" hidden>
+  <div class="dand-head">
+    <span class="dand-word" id="dandWord"></span>
+    <button class="dand-close" id="dandClose" title="Close (Esc)" aria-label="Close">×</button>
+  </div>
+  <div class="dand-flower" id="dandFlower"></div>
+  <div class="dand-def" id="dandDef"></div>
+  <div class="dand-more" id="dandMore"></div>
+  <div class="dand-ant" id="dandAnt"></div>
+</div>
 <div id="fnpop" role="dialog" aria-label="Footnote">
   <div class="fnhead"><span id="fntitle">Note</span>
     <button id="fnclose" title="Close (Esc)" aria-label="Close note">×</button></div>
