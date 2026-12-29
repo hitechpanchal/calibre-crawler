@@ -3726,6 +3726,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._reader_zettel(payload)
         if path == "/api/reader/note":
             return self._reader_note(payload)
+        if path == "/api/reader/mindmap":
+            return self._reader_mindmap(payload)
         if path == "/api/reader/summary":
             return self._reader_summary(payload)
         if path == "/api/reader/translate":
@@ -4107,6 +4109,20 @@ class Handler(BaseHTTPRequestHandler):
                                "authors": target["authors"],
                                "chapters": chapters, "summary": summary,
                                "data_files": data_files})
+        if what == "mindmap":
+            scope = (qs.get("scope") or ["book"])[0]
+            return self._json({"ok": True,
+                               "scope": book_reader._scope_name(scope),
+                               "mindmap": book_reader.mindmap(key, scope),
+                               "mindmaps": book_reader.mindmaps(key)})
+        if what == "export-mindmap":
+            fmt = (qs.get("fmt") or ["pdf"])[0].strip().lower()
+            if fmt != "pdf":
+                return self._error(400, "mind map export serves PDF here")
+            scope = (qs.get("scope") or ["book"])[0]
+            orient = (qs.get("orient") or ["landscape"])[0]
+            data, name = book_reader.export_mindmap_pdf(key, target, scope, orient)
+            return self._send_download(data, "application/pdf", name)
         if what == "export":
             fmt = (qs.get("fmt") or ["md"])[0]
             if fmt in ("quotes-md", "quotes-html", "quotes-epub"):
@@ -4480,6 +4496,31 @@ class Handler(BaseHTTPRequestHandler):
         except book_reader.Unsupported as exc:
             return self._error(400, str(exc))
         return self._json({"ok": True, "state": book_reader.book_state(key)})
+
+    def _reader_mindmap(self, payload):
+        """Save, delete or clear a mind map (reader-state.json, like notes)."""
+        key = str(payload.get("key", ""))
+        if not valid_key(key):
+            return self._error(404, "unknown book")
+        op = str(payload.get("op") or "save")
+        scope = str(payload.get("scope") or "book")
+        try:
+            if op == "save":
+                mp = book_reader.save_mindmap(key, payload.get("mindmap") or {}, scope)
+            elif op == "delete":
+                mp = book_reader.delete_mindmap_node(
+                    key, str(payload.get("id") or ""), scope)
+            elif op == "clear":
+                mp = book_reader.save_mindmap(key, {"nodes": []}, scope)
+            else:
+                return self._error(400, "unknown operation")
+        except book_reader.Unsupported as exc:
+            return self._error(400, str(exc))
+        return self._json({"ok": True,
+                           "scope": book_reader._scope_name(scope),
+                           "mindmap": mp,
+                           "mindmaps": book_reader.mindmaps(key),
+                           "state": book_reader.book_state(key)})
 
     def _reader_translate(self, payload):
         """Translate a passage. POST, so a whole page fits without a long URL."""

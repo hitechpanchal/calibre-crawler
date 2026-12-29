@@ -14,21 +14,30 @@ myResources folder, the packer itself. This is an allowlist rather than a list
 of exclusions, so a new notes file or build script cannot slip into a shipment
 by being forgotten.
 
+The same files are packed three ways in releases/: the Windows zip, a macOS
+tar.gz and a Linux tar.gz. run.sh and "Calibre Crawler.command" carry LF
+endings and mode 755 in all three, and .bat files carry CRLF.
+
 A clean config.example.json is added so the recipient can rename it to
 config.json and fill in their own library paths.
 """
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import sys
+import tarfile
+import time
 import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-VERSION = "v1.1.3"
+VERSION = "v1.1.4"
 OUT = HERE / "releases" / ("calibre-crawler-" + VERSION + ".zip")
+OUT_MAC = HERE / "releases" / ("calibre-crawler-" + VERSION + "-macos.tar.gz")
+OUT_LINUX = HERE / "releases" / ("calibre-crawler-" + VERSION + "-linux.tar.gz")
 
 # The whole application: these files at the top level...
 INCLUDE_FILES = {
@@ -48,6 +57,7 @@ INCLUDE_FILES = {
     "install.py",
     "install-tts.bat",
     "run.sh",
+    "Calibre Crawler.command",
     "manifest.webmanifest",
     "sw.js",
     "offline.html",
@@ -85,6 +95,7 @@ REQUIRED = (
     "install.py",
     "install-tts.bat",
     "run.sh",
+    "Calibre Crawler.command",
     "manifest.webmanifest",
     "sw.js",
     "offline.html",
@@ -199,6 +210,15 @@ Reader page:
 - Quotes collection ("best things said") with optional speaker line, master
   quote list, and Markdown/HTML/EPUB export.
 - Summary notebook per book with Markdown/HTML/EPUB export.
+- Mind map tab in the side panel: a map of the whole book or of each chapter,
+  8 Buzan-style templates, curved tapered branches, 34 colour shades, four
+  node shapes, branch collapse, drag, delete and reset, and PNG or PDF export
+  (one map or all maps of the book). Maps are saved on the server.
+- Breeze Reading: shows short definitions above hard words, with CEFR or
+  IELTS levels and word meanings from a local word file. Creative Reading
+  opens a dandelion thesaurus popup on a hovered word (off by default).
+- Local WordNet thesaurus in the Dictionary panel (part of speech,
+  definitions, examples, synonyms and opposites), cached offline.
 - Translate the page in view; dictionary lookup cached for offline use;
   translate a selection; quote card image maker.
 - Reading presets (Fiction, Memoir, Technical, Self-Help, Spiritual)
@@ -242,9 +262,29 @@ one, run this once; the answer is saved in browser.txt beside it:
 
     CC.bat --choose-browser
 
+macOS
+-----
+Unpack calibre-crawler-v1.1.4-macos.tar.gz, then from the calibre-crawler
+folder:
+
+    ./run.sh                     start it and open the page in the browser
+    ./run.sh --install-menu      add "Calibre Crawler" to ~/Applications
+    ./run.sh --remove-menu       take it out again
+
+You can also double-click "Calibre Crawler.command" in Finder. The first time,
+right-click it and choose Open (or allow it in System Settings > Privacy &
+Security). If Finder says it is not executable, run:  chmod +x run.sh
+"Calibre Crawler.command"
+
+python3 install.py does the same as install.bat: it copies the app to
+~/Library/Application Support/Calibre Crawler, adds the app and starts it.
+Python 3.8 or newer is needed (brew install python or from python.org).
+CC.bat and install.bat do nothing here.
+
 Linux
 -----
-Unzip it, then from the calibre-crawler folder:
+Unpack calibre-crawler-v1.1.4-linux.tar.gz, then from the calibre-crawler
+folder:
 
     ./run.sh                     start it and open the page in the browser
     ./run.sh --install-menu      add "Calibre Crawler" to the app menu
@@ -259,7 +299,8 @@ nothing here.
 Doing it by hand instead
 ------------------------
 - Rename config.example.json to config.json (optionally set "roots").
-- Double-click CC.bat (or run:  python server.py --open).
+- Double-click CC.bat on Windows (or run:  python server.py --open).
+- On macOS or Linux run:  ./run.sh
 - The page opens on the port the app prints (8765 when it is free, or
   the first free port above it).
 
@@ -329,39 +370,60 @@ def main() -> None:
 
     missing = [R for R in REQUIRED if R not in picked]
     if missing:
-        print("These files the app needs are missing, so no zip was written:")
+        print("These files the app needs are missing, so no archives were written:")
         for m in missing:
             print("  " + m)
         sys.exit(1)
 
+    parts: list[tuple[str, bytes, int]] = []
+    for rel in picked:
+        src = HERE / rel
+        low = rel.lower()
+        if low.endswith((".bat", ".cmd")):
+            # cmd.exe cannot find its own :labels in a batch file with Unix
+            # line endings, so every .bat ships as CRLF whatever the
+            # working copy happens to use.
+            body = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            parts.append(("calibre-crawler/" + rel, body.replace(b"\n", b"\r\n"), 0o644))
+        elif low.endswith((".sh", ".command")):
+            # The mirror image: bash reads a shebang ending in \r as
+            # "#!/usr/bin/env bash\r", so a shell script must ship as LF,
+            # and it needs its executable bit to be started from a
+            # .desktop entry (run.sh) or by double-click in Finder (.command).
+            body = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            parts.append(("calibre-crawler/" + rel, body, 0o755))
+        else:
+            parts.append(("calibre-crawler/" + rel, src.read_bytes(), 0o644))
+    parts.append(("calibre-crawler/config.example.json",
+                  (json.dumps(DEFAULT_CONFIG, indent=2) + "\n").encode("utf-8"), 0o644))
+    parts.append(("calibre-crawler/SHIP-README.txt", SHIP_README.encode("utf-8"), 0o644))
+
+    for archive in (OUT, OUT_MAC, OUT_LINUX):
+        if archive.exists():
+            archive.unlink()
+
     with zipfile.ZipFile(OUT, "w", zipfile.ZIP_DEFLATED) as z:
-        for rel in picked:
-            src = HERE / rel
-            if rel.lower().endswith((".bat", ".cmd")):
-                # cmd.exe cannot find its own :labels in a batch file with Unix
-                # line endings, so every .bat ships as CRLF whatever the
-                # working copy happens to use.
-                body = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-                z.writestr("calibre-crawler/" + rel, body.replace(b"\n", b"\r\n"))
-            elif rel.lower().endswith(".sh"):
-                # The mirror image: bash reads a shebang ending in \r as
-                # "#!/usr/bin/env bash\r", so a shell script must ship as LF,
-                # and it needs its executable bit to be started from a
-                # .desktop entry.
-                body = src.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
-                info = zipfile.ZipInfo("calibre-crawler/" + rel)
-                info.external_attr = 0o755 << 16
-                info.compress_type = zipfile.ZIP_DEFLATED
-                z.writestr(info, body)
-            else:
-                z.write(src, "calibre-crawler/" + rel)
-        z.writestr("calibre-crawler/config.example.json",
-                   json.dumps(DEFAULT_CONFIG, indent=2) + "\n")
-        z.writestr("calibre-crawler/SHIP-README.txt", SHIP_README)
+        for name, data, mode in parts:
+            info = zipfile.ZipInfo(name)
+            info.external_attr = mode << 16
+            info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, data)
+
+    stamp = int(time.time())
+    for archive in (OUT_MAC, OUT_LINUX):
+        with tarfile.open(archive, "w:gz") as t:
+            for name, data, mode in parts:
+                info = tarfile.TarInfo(name)
+                info.size = len(data)
+                info.mode = mode
+                info.mtime = stamp
+                t.addfile(info, io.BytesIO(data))
 
     skipped = sorted(p.name for p in HERE.iterdir()
                      if p.name not in INCLUDE_FILES and p.name not in INCLUDE_DIRS)
     print(f"Created: {OUT}")
+    print(f"Created: {OUT_MAC}")
+    print(f"Created: {OUT_LINUX}")
     print(f"Files packed: {len(picked)} (+ config.example.json, SHIP-README.txt)")
     print("Left out: " + ", ".join(skipped))
 

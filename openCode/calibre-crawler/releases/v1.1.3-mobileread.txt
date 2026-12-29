@@ -1,0 +1,55 @@
+[size=4][b]Calibre Crawler v1.1.3 - Update[/b][/size]
+Release date: 27 December 2026
+
+[b]Download:[/b] calibre-crawler-v1.1.3.zip (11.62 MB)
+[b]SHA-256:[/b] 8500c529abac3ef57625fe1f22709cea298dbe598c2494572c2a66f2d4d8b495
+[b]Project page:[/b] [url=https://github.com/hitechpanchal/calibre-crawler]https://github.com/hitechpanchal/calibre-crawler[/url]
+
+Calibre Crawler is a local reader and library app for Calibre libraries. It runs offline on Windows. It needs only Python, with no extra packages.
+
+[size=3][b]INSTALL[/b][/size]
+[list=1]
+[*]Unzip calibre-crawler-v1.1.3.zip.
+[*]Double-click install.bat.
+[*]Open the app from the shortcut or the start command in SHIP-README.txt.
+[/list]
+The zip includes all fonts. After the update, click the "Update ready - Reload" prompt to load the new offline cache.
+
+[size=3][b]NEW IN v1.1.3[/b][/size]
+[list]
+[*][b]Local WordNet thesaurus:[/b] the app ships a compact offline thesaurus built from Open English WordNet 2026 (127,365 lookup words).
+[*][b]Dandelion thesaurus popup:[/b] hover a word in the reader for about 0.9 seconds to open a dandelion popup with up to 10 alternative words grouped by sense. Touch long-press opens a bottom sheet. Alt+T opens the popup; Esc closes it. The popup does not change the book text.
+[*][b]WordNet in the Dictionary panel:[/b] part of speech, definitions, examples, synonyms and opposites show first; the cached dictionary and web cards remain as extra information.
+[*][b]Creative Reading toggle:[/b] the dandelion popup is off by default. Turn it on with the Creative Reading checkbox in the Breeze Reading panel. A dandelion icon shows in the lower-left active-modes strip when on.
+[*][b]CEFR or IELTS word levels in Breeze:[/b] choose CEFR or IELTS in the Breeze panel. IELTS shows Band 5+, 6+, 7+ and 8.5+.
+[*][b]Better Breeze hints:[/b] a frequency-based fallback list gives levels to 60,600 more words. Inflected forms use their base word.
+[*][b]Active reading-mode icons:[/b] pulsing theme-coloured icons in the lower-left corner for Breeze Reading, Focus mode, auto-scroll, read aloud, auto page turn and the perception expander.
+[*][b]Metadata editor:[/b] edit title, authors, series, tags, publisher, languages, published date, rating, identifiers and description from the All libraries view.
+[*][b]macOS support:[/b] macOS paths and launchers, plus a sandboxed viewer for HTML, Markdown and text files in a book's data folder.
+[/list]
+
+[size=3][b]CHANGED[/b][/size]
+[list]
+[*]Auto-save looked-up words is off by default. Manual save still works.
+[*]Breeze reads one local JSON file (js/cefr-words.json) with 8,845 words at A1-C2.
+[*]Spine text is fitted to the spine. Top-toolbar icons follow the theme.
+[*]The library loads the shipped Roboto and Noto Sans files for offline use.
+[/list]
+
+[size=3][b]FIXED[/b][/size]
+[list]
+[*]Spine text uses cream ink on dark spines.
+[*]Cached spine colours from older colour rules are dropped on load.
+[*]Genre spine fonts now show on spines.
+[*]Continue reading shelf updates when the reader closes.
+[*]External books in Continue reading.
+[*]Identifiers with invisible bidi marks.
+[/list]
+
+[size=3][b]NOTES[/b][/size]
+[list]
+[*]The app reads metadata.db in read-only mode.
+[*]Reader state is stored in user/reader-state.json.
+[*]No commercial font files ship with the app.
+[*]The app needs only the Python standard library.
+[/list]

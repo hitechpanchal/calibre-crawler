@@ -282,6 +282,10 @@
         });
         cefrWords = map;
         window.__EN_FREQ = common;
+        // Common words: never highlighted by Breeze Reading.
+        const commonSet = new Set();
+        (data && Array.isArray(data.common) ? data.common : common).forEach((w) => commonSet.add(String(w).toLowerCase()));
+        window.__BREEZE_COMMON = commonSet;
         return map;
       })
       .catch(() => cefrWords);
@@ -1748,10 +1752,11 @@
 
   function breezeTransformText(textNode, rare) {
     const text = textNode.data;
-    // Skip capitalized words: only all-lowercase words of 4+ letters qualify.
-    // A word next to an apostrophe (didn't, wasn't, rock'n'roll, O'Brien) is
-    // skipped, so a contraction is never cut into a marked word part.
-    const re = /(?<![A-Za-z'\u2018\u2019\u02bc\u2032\u00b4])([a-z]{4,})(?![A-Za-z'\u2018\u2019\u02bc\u2032\u00b4])/g;
+    // Words of 4+ letters. A capital first letter is allowed so that
+    // sentence-start words are not missed. A word next to an apostrophe
+    // (didn't, wasn't, rock'n'roll, O'Brien) is skipped, so a contraction
+    // is never cut into a marked word part.
+    const re = /(?<![A-Za-z'\u2018\u2019\u02bc\u2032\u00b4])([A-Za-z][a-z]{3,})(?![A-Za-z'\u2018\u2019\u02bc\u2032\u00b4])/g;
     let m, last = 0, changed = false;
     const frag = document.createDocumentFragment();
     const minLevel = breezeMinLevel();
@@ -1761,6 +1766,12 @@
       if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
       // Try the word, then its base form. A word that is in no list is rare:
       // give it the top level and fetch a meaning when it is shown.
+      // Skip common words entirely so only harder words get a hint.
+      if (window.__BREEZE_COMMON && window.__BREEZE_COMMON.has(lower)) {
+        frag.appendChild(document.createTextNode(m[0]));
+        last = m.index + m[0].length;
+        continue;
+      }
       const info = lookupWord(lower) || [6, ""];
       if (info[0] < minLevel) {
         frag.appendChild(document.createTextNode(m[0]));
@@ -1772,7 +1783,7 @@
         span.className = "breeze-w";
         span.dataset.w = lower;
         span.textContent = word;
-        span.title = def || "…";
+        span.title = def || "";
         span.dataset.state = def ? "ready" : "pending";
         frag.appendChild(span);
       }
@@ -1878,7 +1889,19 @@
               span.dataset.state = short ? "ready" : "none";
             });
         }
-      } catch (e) { /* offline: leave placeholders */ }
+      } catch (e) {
+        // Offline or failed: remove spans that still have no meaning.
+        for (const w of chunk) {
+          if (page) page.querySelectorAll('span.breeze-w[data-w="' + w + '"]')
+            .forEach((span) => {
+              const parent = span.parentNode;
+              if (!parent) return;
+              while (span.firstChild) parent.insertBefore(span.firstChild, span);
+              parent.removeChild(span);
+              try { parent.normalize(); } catch (e2) {}
+            });
+        }
+      }
     }
   }
 
@@ -5052,6 +5075,17 @@
     const data = got.data;
     const from = cur;
     cur = n;
+    if (cur !== from) {
+      // Keep a chapter-wise mind map in step with the page.
+      try {
+        const mpane = $("mindmappane");
+        const mscope = $("mindmapscope");
+        if (mpane && !mpane.hidden && mscope && mscope.value === "chapter") {
+          mindSel = "";
+          refreshMindMap();
+        }
+      } catch (e) {}
+    }
     const savedLast = restore && st.last && Number(st.last.chapter) === n &&
       Number(st.last.offset) > 0 ? st.last : null;
     const saved = savedLast ? Number(savedLast.offset) : 0;
@@ -8578,6 +8612,8 @@
       $("quotespane").hidden = tab.dataset.tab !== "quotes";
       $("zettelspane").hidden = tab.dataset.tab !== "zettel";
       if (tab.dataset.tab === "zettel") refreshZettels();
+      $("mindmappane").hidden = tab.dataset.tab !== "mindmap";
+      if (tab.dataset.tab === "mindmap") refreshMindMap();
       placeTabMark();
       return;
     }
@@ -9029,6 +9065,10 @@
   });
 
   document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("mindmapmodal").classList.contains("on")) {
+      collapseMindMap();
+      return;
+    }
     if (e.key === "Escape" && $("helpmodal").classList.contains("on")) {
       if (window.__helpClose) window.__helpClose();
       return;
@@ -9078,7 +9118,7 @@
     // reason this is explicit: it listens for Space to play and pause, and both
     // handlers sit on document, so without this the page turned underneath
     // first and Space did two things at once.
-    const overlay = ["spritzmodal", "moonmodal", "vstudy", "helpmodal"].some((id) => {
+    const overlay = ["spritzmodal", "moonmodal", "vstudy", "helpmodal", "mindmapmodal"].some((id) => {
       const el = $(id);
       return el && el.classList.contains("on");
     }) || !!document.querySelector(".qm:not([hidden])");
@@ -13044,6 +13084,1142 @@
     zettelsCache = await loadZettels();
     renderZettels();
   }
+  // --- Mind map (Tony Buzan style, saved on the server with the book) ---
+  const MM_W = 620, MM_H = 460;
+  // 34 crayon / sketchpen shades. The first eight are the old branch colours.
+  const MM_COLORS = [
+    "#d6453d", "#e07b1f", "#3d8f4a", "#2f6fb5", "#7a4fc4", "#1e8f8f", "#b03a78", "#6b7a1f",
+    "#e53935", "#fbc02d", "#8e24aa", "#00acc1", "#43a047", "#fb8c00", "#6d4c41", "#546e7a",
+    "#ec407a", "#26a69a", "#7cb342", "#5e35b1", "#ff7043", "#ad1457", "#00897b", "#fdd835",
+    "#a1887f", "#3949ab", "#ffb300", "#c0ca33", "#455a64", "#d81b60", "#039be5", "#ffa726",
+    "#8d6e63", "#000000",
+  ];
+  // Templates use Buzan's Basic Ordering Ideas: 5-7 main branches around a
+  // central topic, one keyword per branch, then sub-branches.
+  const MM_TEMPLATES = [
+    { id: "book", name: "Book overview", branches: [
+      { label: "CHARACTERS", children: ["Main", "Others"] },
+      { label: "THEMES", children: ["Main idea", "Symbols"] },
+      { label: "PLOT", children: ["Start", "Turn", "End"] },
+      { label: "IDEAS", children: [] },
+      { label: "QUESTIONS", children: [] },
+      { label: "QUOTES", children: [] },
+    ] },
+    { id: "chapter", name: "Chapter map", branches: [
+      { label: "KEY IDEAS", children: [] },
+      { label: "PEOPLE", children: [] },
+      { label: "EVENTS", children: [] },
+      { label: "EVIDENCE", children: [] },
+      { label: "LINKS", children: [] },
+      { label: "QUESTIONS", children: [] },
+    ] },
+    { id: "character", name: "Character study", branches: [
+      { label: "TRAITS", children: [] },
+      { label: "ACTIONS", children: [] },
+      { label: "RELATIONSHIPS", children: [] },
+      { label: "MOTIVES", children: [] },
+      { label: "CHANGE", children: [] },
+      { label: "QUOTES", children: [] },
+    ] },
+    { id: "theme", name: "Theme study", branches: [
+      { label: "MEANING", children: [] },
+      { label: "EXAMPLES", children: [] },
+      { label: "EVIDENCE", children: [] },
+      { label: "OPPOSITES", children: [] },
+      { label: "LINKS", children: [] },
+      { label: "QUESTIONS", children: [] },
+    ] },
+    { id: "problem", name: "Problem solving", branches: [
+      { label: "FACTS", children: [] },
+      { label: "IDEAS", children: [] },
+      { label: "PROS", children: [] },
+      { label: "CONS", children: [] },
+      { label: "SOLUTIONS", children: [] },
+      { label: "NEXT STEPS", children: [] },
+    ] },
+    { id: "event", name: "5W1H (event)", branches: [
+      { label: "WHO", children: [] },
+      { label: "WHAT", children: [] },
+      { label: "WHEN", children: [] },
+      { label: "WHERE", children: [] },
+      { label: "WHY", children: [] },
+      { label: "HOW", children: [] },
+    ] },
+    { id: "concept", name: "Word or concept", branches: [
+      { label: "MEANING", children: [] },
+      { label: "EXAMPLES", children: [] },
+      { label: "SYNONYMS", children: [] },
+      { label: "CONTRASTS", children: [] },
+      { label: "MEMORY HOOK", children: [] },
+      { label: "QUESTIONS", children: [] },
+    ] },
+    { id: "blank", name: "Blank map (centre only)", branches: [] },
+  ];
+  let mindMap = { nodes: [], template: "", title: "", updated: "" };
+  let mindSel = "";
+  let mindSaveTimer = 0;
+  let mindSaveSeq = 0;
+  let mindSavePending = Promise.resolve();
+
+  function mindScope() {
+    const sel = $("mindmapscope");
+    return sel && sel.value === "chapter" ? "c" + cur : "book";
+  }
+  function mindScopeTitle() {
+    const bookTitle = (typeof M !== "undefined" && M && M.title) ? String(M.title) : "";
+    if (mindScope() === "book") return bookTitle.slice(0, 200);
+    const chapTitle = (typeof currentTitle === "function" && currentTitle()) ? currentTitle() : "";
+    return ("Chapter " + cur + (chapTitle ? " · " + chapTitle : "")).slice(0, 200);
+  }
+  function mindMapKey(scope) {
+    const base = "mindmap:" + (typeof KEY !== "undefined" ? KEY : "book");
+    const sc = scope || mindScope();
+    return sc === "book" ? base : base + ":" + sc;
+  }
+  function normalizeMindMap(raw) {
+    if (Array.isArray(raw)) {
+      // Old basic map: a plain list. Keep every node, star-shaped around the first.
+      const list = raw.filter((n) => n && typeof n === "object").map((n, i) => ({
+        id: String(n.id || ("m" + i)), label: String(n.label || ""),
+        x: Number(n.x), y: Number(n.y) }));
+      const first = list[0] ? list[0].id : "";
+      raw = { nodes: list.map((n, i) => Object.assign({}, n, { parent: i ? first : "" })), template: "" };
+    }
+    raw = raw && typeof raw === "object" ? raw : {};
+    const nodes = (Array.isArray(raw.nodes) ? raw.nodes : []).map((n, i) => ({
+      id: String((n && n.id) || ("m" + i)),
+      label: String((n && n.label) || "").slice(0, 200),
+      x: Number.isFinite(Number(n && n.x)) ? Number(n.x) : MM_W / 2,
+      y: Number.isFinite(Number(n && n.y)) ? Number(n.y) : MM_H / 2,
+      parent: String((n && n.parent) || ""),
+      color: String((n && n.color) || ""),
+      shape: ([ "rect", "circle", "ellipse", "underline" ].includes(n && n.shape) ? n.shape : ""),
+      collapsed: !!(n && (n.collapsed === true || n.collapsed === 1)),
+    })).filter((n) => n.label);
+    const br = Number(raw.branch);
+    return { nodes: nodes, template: String(raw.template || ""),
+             branch: (Number.isFinite(br) && br > 0) ? Math.max(0.4, Math.min(2.4, br)) : 1,
+             title: String(raw.title || "").slice(0, 200),
+             updated: String(raw.updated || "") };
+  }
+  function readLocalMindMap(scope) {
+    try {
+      const sc = scope || mindScope();
+      return normalizeMindMap(JSON.parse(localStorage.getItem(mindMapKey(sc)) || "null"));
+    } catch (e) { return null; }
+  }
+  function cacheMindMap(scope) {
+    try { localStorage.setItem(mindMapKey(scope), JSON.stringify(mindMap)); } catch (e) {}
+  }
+  function mindNodeById(id) { return mindMap.nodes.find((n) => n.id === id) || null; }
+  function mindRoot() {
+    return mindMap.nodes.find((n) => !n.parent || !mindNodeById(n.parent)) || mindMap.nodes[0] || null;
+  }
+  function mindDepth(n) {
+    let d = 0, cur = n, guard = 0;
+    while (cur && cur.parent && guard++ < 40) {
+      const p = mindNodeById(cur.parent);
+      if (!p) break;
+      d += 1; cur = p;
+    }
+    return d;
+  }
+  function mindHasChildren(n) {
+    return !!(n && mindMap.nodes.some((x) => x.parent === n.id));
+  }
+  // Nodes below no folded branch. A folded node stays visible; its children
+  // and everything below them are hidden.
+  function mindVisibleNodes() {
+    const byId = {};
+    mindMap.nodes.forEach((n) => { byId[n.id] = n; });
+    const memo = {};
+    const shown = (n, guard) => {
+      if (memo[n.id] !== undefined) return memo[n.id];
+      let ok = true;
+      if (guard < 40 && n.parent && byId[n.parent]) {
+        const p = byId[n.parent];
+        ok = shown(p, guard + 1) && !p.collapsed;
+      }
+      memo[n.id] = ok;
+      return ok;
+    };
+    return mindMap.nodes.filter((n) => shown(n, 0));
+  }
+  function mindHiddenCount(id) {
+    return Math.max(0, mindSubtreeIds(id).size - 1);
+  }
+  function mindBadgePos(sz, shape) {
+    const half = sz.w / 2, hh = sz.h / 2;
+    if (shape === "circle") {
+      const r = Math.max(sz.w, sz.h) / 2 + 2;
+      return { x: r * 0.72, y: r * 0.72 };
+    }
+    if (shape === "ellipse") {
+      const rx = half + 6, ry = Math.max(hh + 5, 18);
+      return { x: rx * 0.72, y: ry * 0.72 };
+    }
+    if (shape === "underline") return { x: half + 6, y: hh + 3 };
+    return { x: half - 4, y: hh - 4 };
+  }
+  function mindBadgeSvg(count, x, y, font) {
+    const w = Math.max(18, 8 + String(count).length * 6.4);
+    return '<g transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')" pointer-events="none">' +
+      '<rect x="' + (-w / 2) + '" y="-9" width="' + w + '" height="18" rx="9" fill="#2f6fb5" stroke="#ffffff" stroke-width="1.5"/>' +
+      '<text x="0" y="0.5" text-anchor="middle" dominant-baseline="middle" font-family="' + font +
+      '" font-size="9.5" font-weight="700" fill="#ffffff">+' + count + '</text></g>';
+  }
+  function focusMindCanvas() {
+    const c = $("mindmapcanvas");
+    if (c && c.focus) {
+      try { c.focus({ preventScroll: true }); } catch (e) { c.focus(); }
+    }
+  }
+  function mindBranchColor(n) {
+    let cur = n, guard = 0;
+    while (cur && guard++ < 40) {
+      if (cur.color) return cur.color;
+      if (!cur.parent) break;
+      cur = mindNodeById(cur.parent);
+    }
+    return MM_COLORS[0];
+  }
+  function mindNextId() {
+    let id;
+    do { id = "m" + Date.now().toString(36) + Math.floor(Math.random() * 1000).toString(36); }
+    while (mindNodeById(id));
+    return id;
+  }
+  function serverMindMapFor(scope) {
+    const maps = (st && st.mindmaps && typeof st.mindmaps === "object") ? st.mindmaps : null;
+    if (maps && maps[scope]) return maps[scope];
+    if (scope === "book" && st && st.mindmap && typeof st.mindmap === "object") return st.mindmap;
+    return null;
+  }
+  function refreshMindMap() {
+    const sel = $("mindmaptemplate");
+    if (sel && sel.options.length <= 1) {
+      sel.innerHTML = '<option value="">Template…</option>' +
+        MM_TEMPLATES.map((t) => '<option value="' + esc(t.id) + '">' + esc(t.name) + '</option>').join("");
+    }
+    const scopeSel = $("mindmapscope");
+    if (scopeSel) {
+      const chOpt = scopeSel.querySelector('option[value="chapter"]');
+      if (chOpt) chOpt.textContent = "This chapter (" + cur + ")";
+    }
+    const scope = mindScope();
+    const srv = serverMindMapFor(scope);
+    const srvHas = !!(srv && ((srv.nodes && srv.nodes.length) || srv.updated || srv.template));
+    const local = readLocalMindMap(scope);
+    const localNewer = !!(local && local.nodes.length && local.updated &&
+      (!srvHas || local.updated > String((srv && srv.updated) || "")));
+    if (srvHas && !localNewer) {
+      mindMap = normalizeMindMap(srv);
+    } else if (local && local.nodes.length) {
+      // Move old localStorage nodes (or newer offline edits) onto the server.
+      mindMap = local;
+      saveMindMap(true);
+    } else {
+      mindMap = normalizeMindMap(srv || {});
+    }
+    if (mindSel && !mindNodeById(mindSel)) mindSel = "";
+    cacheMindMap(scope);
+    renderMindMap();
+  }
+  async function saveMindMap(silent) {
+    const scope = mindScope();
+    const seq = ++mindSaveSeq;
+    mindMap.title = mindScopeTitle();
+    mindMap.updated = new Date().toISOString().slice(0, 19);
+    cacheMindMap(scope);
+    const run = (async () => {
+      try {
+        const data = await api("/api/reader/mindmap", { key: KEY, op: "save", scope: scope, mindmap: mindMap });
+        // An older reply must never replace a newer map, or shapes and line
+        // widths would jump back to old values after a quick second change.
+        if (seq !== mindSaveSeq) return;
+        if (data && data.state) st = data.state;
+        if (mindScope() === scope) {
+          if (data && data.mindmap) mindMap = normalizeMindMap(data.mindmap);
+          cacheMindMap(scope);
+        }
+      } catch (e) {
+        if (seq === mindSaveSeq && !silent) toast("Mind map saved on this device only.");
+      }
+    })();
+    mindSavePending = run;
+    return run;
+  }
+  function mindShapeOf(n) {
+    const s = n && n.shape;
+    return [ "rect", "circle", "ellipse", "underline" ].includes(s) ? s : "rect";
+  }
+  function mindBranchScale(map) {
+    const v = Number(map && map.branch);
+    return Number.isFinite(v) && v > 0 ? Math.max(0.4, Math.min(2.4, v)) : 1;
+  }
+  function mindShapeSvg(shape, sz, fill, fillOp, stroke, sw, extra, lineCol) {
+    const half = sz.w / 2, hh = sz.h / 2;
+    if (shape === "underline") {
+      return '<line x1="' + (-half) + '" y1="' + (hh + 3) + '" x2="' + half + '" y2="' + (hh + 3) +
+        '" stroke="' + lineCol + '" stroke-width="4" stroke-linecap="round"/>';
+    }
+    const attrs = ' fill="' + fill + '" fill-opacity="' + fillOp + '" stroke="' + stroke +
+      '" stroke-width="' + sw + '"' + (extra || '');
+    if (shape === "circle") {
+      return '<circle cx="0" cy="0" r="' + (Math.max(sz.w, sz.h) / 2 + 2) + '"' + attrs + '/>';
+    }
+    if (shape === "ellipse") {
+      return '<ellipse cx="0" cy="0" rx="' + (half + 6) + '" ry="' + Math.max(hh + 5, 18) + '"' + attrs + '/>';
+    }
+    return '<rect x="' + (-half) + '" y="' + (-hh) + '" width="' + sz.w + '" height="' + sz.h +
+      '" rx="6"' + attrs + '/>';
+  }
+  // Black shapes for the branch mask. A branch is drawn along its full curve
+  // between the two node centres and then masked out inside every node shape,
+  // so it leaves the parent and meets the child exactly on the visible edge.
+  function mindShapeMask(n, sz, shape) {
+    const half = sz.w / 2, hh = sz.h / 2;
+    const open = '<g transform="translate(' + n.x + ',' + n.y + ')" fill="#000">';
+    if (shape === "circle") {
+      return open + '<circle r="' + (Math.max(sz.w, sz.h) / 2 + 2) + '"/></g>';
+    }
+    if (shape === "ellipse") {
+      return open + '<ellipse rx="' + (half + 6) + '" ry="' + Math.max(hh + 5, 18) + '"/></g>';
+    }
+    if (shape === "underline") {
+      // Underline has no box. The hole is the text column plus a slab over the
+      // whole underline bar (round caps included). Branches join the bar.
+      const gw = Math.max(sz.text.length * sz.size * 0.633 / 2 - 0.5, 4);
+      const gh = Math.max(3.5, sz.size * 0.4);
+      const barTop = hh + 0.5, barBottom = hh + 5.5;
+      return open +
+        '<rect x="' + (-gw) + '" y="' + (-gh) + '" width="' + (2 * gw) +
+        '" height="' + (barBottom + gh) + '"/>' +
+        '<rect x="' + (-(half + 2)) + '" y="' + barTop + '" width="' + (sz.w + 4) +
+        '" height="' + (barBottom - barTop) + '"/></g>';
+    }
+    return open + '<rect x="' + (-half) + '" y="' + (-hh) + '" width="' + sz.w +
+      '" height="' + sz.h + '" rx="6"/></g>';
+  }
+  // Where a branch joins a node. Filled shapes join at the centre; the mask
+  // then cuts the branch at the shape edge. Underline nodes join their
+  // underline bar: the branch ends on the bar end nearest the other node, or
+  // on the bar middle when the other node is straight above or below.
+  function mindJoinPoint(sz, shape, n, towardX, towardY) {
+    if (shape !== "underline") return { x: n.x, y: n.y };
+    const half = sz.w / 2, by = n.y + sz.h / 2 + 3;
+    const dx = towardX - n.x;
+    if (Math.abs(dx) < Math.max(14, half * 0.5)) return { x: n.x, y: by };
+    return { x: n.x + (dx < 0 ? -half : half), y: by };
+  }
+  function mindBranchJoins(p, n, pDepth, nDepth) {
+    const psz = mindNodeSize(p, pDepth), nsz = mindNodeSize(n, nDepth);
+    const s = mindJoinPoint(psz, mindShapeOf(p), p, n.x, n.y);
+    const e = mindJoinPoint(nsz, mindShapeOf(n), n, s.x, s.y);
+    return { s: s, e: e };
+  }
+  function setMindShape(which) {
+    const sel = $("mindmapshape");
+    const shape = sel && [ "rect", "circle", "ellipse", "underline" ].includes(sel.value) ? sel.value : "rect";
+    if (!mindMap.nodes.length) { toast("Add some nodes first."); return; }
+    if (which === "selected") {
+      const n = mindNodeById(mindSel);
+      if (!n) { toast("Select a node first."); return; }
+      n.shape = shape;
+    } else if (which === "centre") {
+      const root = mindRoot();
+      if (!root) return;
+      root.shape = shape;
+    } else {
+      mindMap.nodes.forEach((n) => { n.shape = shape; });
+    }
+    saveMindMap();
+    renderMindMap();
+  }
+  function setMindBranch(value) {
+    const v = Number(value);
+    if (!Number.isFinite(v)) return;
+    mindMap.branch = Math.round(Math.max(0.4, Math.min(2.4, v)) * 10) / 10;
+    renderMindMap();
+  }
+  function mindNodeSize(n, depth) {
+    const centre = depth === 0;
+    const size = centre ? 15 : (depth === 1 ? 12 : 11);
+    const ch = centre ? 9.5 : (depth === 1 ? 7.6 : 6.8);
+    let text = centre ? n.label : (depth === 1 ? n.label.toUpperCase() : n.label);
+    const maxCh = centre ? 24 : (depth === 1 ? 18 : 20);
+    if (text.length > maxCh) text = text.slice(0, maxCh - 1) + "…";
+    const maxW = centre ? 260 : 160;
+    const w = Math.max(centre ? 110 : 46, Math.min(maxW, text.length * ch + (centre ? 34 : 22)));
+    const h = centre ? 44 : (depth === 1 ? 28 : 24);
+    return { text: text, w: w, h: h, size: size, centre: centre };
+  }
+  function renderMindMap() {
+    const canvas = $("mindmapcanvas");
+    const list = $("mindmaplist");
+    const count = $("mindmapcount");
+    if (count) count.textContent = mindMap.nodes.length ? "(" + mindMap.nodes.length + ")" : "";
+    const shapeSel = $("mindmapshape");
+    const shapeNode = mindNodeById(mindSel);
+    if (shapeSel && shapeNode) shapeSel.value = mindShapeOf(shapeNode);
+    const branchIn = $("mindmapbranch");
+    const branchVal = $("mindmapbranchval");
+    if (branchIn) branchIn.value = String(mindBranchScale(mindMap));
+    if (branchVal) branchVal.textContent = mindBranchScale(mindMap).toFixed(1) + "×";
+    const foldBtn = $("mindmapfold");
+    if (foldBtn) {
+      const fs = mindNodeById(mindSel);
+      const fk = mindHasChildren(fs);
+      foldBtn.disabled = !fk;
+      foldBtn.textContent = (fs && fs.collapsed && fk) ? "Expand branch" : "Collapse branch";
+      foldBtn.title = fk
+        ? ((fs.collapsed ? "Show the hidden nodes below " : "Hide the nodes below ") +
+           '"' + String(fs.label || "").slice(0, 40) + '"')
+        : "Select a node that has child nodes";
+    }
+    const applyBtn = $("mindmapapply");
+    const tplSel = $("mindmaptemplate");
+    if (applyBtn) applyBtn.disabled = !tplSel || !tplSel.value;
+    const colorRow = $("mindmapcolors");
+    const colorIn = $("mindmapcolor");
+    const selNode = mindNodeById(mindSel);
+    if (colorRow) {
+      if (!colorRow.children.length) {
+        colorRow.innerHTML = MM_COLORS.map((c) =>
+          '<button type="button" class="mmsw" data-mmcolor="' + c + '" style="background:' + c +
+          '" title="Colour ' + c + '" aria-label="Colour ' + c + '"></button>').join("");
+      }
+      const cur = selNode ? mindBranchColor(selNode).toLowerCase() : "";
+      colorRow.querySelectorAll("[data-mmcolor]").forEach((b) => {
+        b.classList.toggle("on", b.dataset.mmcolor.toLowerCase() === cur);
+      });
+      colorRow.classList.toggle("off", !selNode);
+      if (colorIn) {
+        colorIn.disabled = !selNode;
+        colorIn.value = /^#[0-9a-f]{6}$/i.test(cur) ? cur : "#d6453d";
+      }
+    }
+    if (canvas) {
+      if (!mindMap.nodes.length) {
+        canvas.innerHTML = '<div class="mmempty">No mind map yet. Pick a template and press Apply, or press + Node to start with the book title.</div>';
+      } else {
+        const visible = mindVisibleNodes();
+        const visIds = new Set(visible.map((n) => n.id));
+        const parts = [], branchParts = [], nodeParts = [], maskParts = [];
+        parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + MM_W + '" height="' + MM_H + '" viewBox="0 0 ' + MM_W + ' ' + MM_H + '">');
+        // Branches first, under the nodes: Bezier limbs that start thick at
+        // the parent node and taper thin toward the child node (Buzan's tree
+        // branch rule). Each limb runs centre to centre and a mask cuts it off
+        // at the visible edge of both nodes, so both joints are fully closed.
+        visible.forEach((n) => {
+          const p = n.parent ? mindNodeById(n.parent) : null;
+          if (!p || !visIds.has(p.id)) return;
+          const depth = mindDepth(n);
+          const bw = mindBranchScale(mindMap);
+          const baseW = (depth === 1 ? 11 : (depth === 2 ? 6 : 3.6)) * bw;
+          const tipW = (depth === 1 ? 4 : (depth === 2 ? 2.4 : 1.4)) * bw;
+          const col = mindBranchColor(n);
+          const join = mindBranchJoins(p, n, mindDepth(p), depth);
+          const s = join.s, e = join.e;
+          const dx = e.x - s.x, dy = e.y - s.y;
+          const dist = Math.hypot(dx, dy) || 1;
+          const bow = Math.min(46, dist * 0.22) * (depth % 2 ? 1 : -1);
+          const nx = -dy / dist, ny = dx / dist;
+          const c1x = s.x + dx / 3 + nx * bow, c1y = s.y + dy / 3 + ny * bow;
+          const c2x = s.x + dx * 2 / 3 + nx * bow, c2y = s.y + dy * 2 / 3 + ny * bow;
+          const left = [], right = [], steps = 18;
+          for (let i = 0; i <= steps; i++) {
+            const t = i / steps, mt = 1 - t;
+            const x = mt * mt * mt * s.x + 3 * mt * mt * t * c1x + 3 * mt * t * t * c2x + t * t * t * e.x;
+            const y = mt * mt * mt * s.y + 3 * mt * mt * t * c1y + 3 * mt * t * t * c2y + t * t * t * e.y;
+            const tx = 3 * mt * mt * (c1x - s.x) + 6 * mt * t * (c2x - c1x) + 3 * t * t * (e.x - c2x);
+            const ty = 3 * mt * mt * (c1y - s.y) + 6 * mt * t * (c2y - c1y) + 3 * t * t * (e.y - c2y);
+            const tl = Math.hypot(tx, ty) || 1;
+            const half = (baseW + (tipW - baseW) * t) / 2;
+            const ox = -ty / tl * half, oy = tx / tl * half;
+            left.push((x + ox).toFixed(1) + "," + (y + oy).toFixed(1));
+            right.push((x - ox).toFixed(1) + "," + (y - oy).toFixed(1));
+          }
+          const d = "M" + left.join(" L") + " L" + right.reverse().join(" L") + " Z";
+          branchParts.push('<path d="' + d + '" fill="' + col + '" stroke="' + col +
+            '" stroke-width="0.6" stroke-linejoin="round" opacity="' + (depth === 1 ? "0.9" : "0.8") + '"/>');
+        });
+        visible.forEach((n) => {
+          const depth = mindDepth(n);
+          const sz = mindNodeSize(n, depth);
+          const col = mindBranchColor(n);
+          const selected = n.id === mindSel;
+          const shape = mindShapeOf(n);
+          const isUnder = shape === "underline";
+          const fill = sz.centre ? (n.color || "#2f6fb5") : col;
+          const fillOp = sz.centre ? "1" : (depth === 1 ? "0.9" : "0.16");
+          // The editor canvas is always white, so node text is fixed dark or white.
+          const ink = isUnder ? "#222222" : ((sz.centre || depth === 1) ? "#ffffff" : "#222222");
+          const stroke = sz.centre ? "none" : col;
+          const lineCol = (sz.centre && /^#[0-9a-f]{6}$/i.test(n.color || "")) ? n.color : (col);
+          const half = sz.w / 2, hh = sz.h / 2;
+          maskParts.push(mindShapeMask(n, sz, shape));
+          nodeParts.push('<g class="mmnode" data-mmid="' + esc(n.id) + '" transform="translate(' + n.x + ',' + n.y + ')" style="cursor:grab">');
+          nodeParts.push('<title>' + esc(n.label) + '</title>');
+          nodeParts.push(mindShapeSvg(shape, sz, fill, fillOp, stroke, (selected ? "3" : "1.5"),
+            (sz.centre ? '' : ' stroke-opacity="0.85"'), lineCol));
+          nodeParts.push('<text x="0" y="1" text-anchor="middle" dominant-baseline="middle" font-family="var(--ui)" font-size="' + sz.size +
+            '" font-weight="' + (depth === 0 ? "700" : "600") + '" fill="' + ink + '" pointer-events="none">' + esc(sz.text) + '</text>');
+          if (selected) {
+            if (shape === "circle") {
+              const r = Math.max(sz.w, sz.h) / 2 + 9;
+              nodeParts.push('<circle cx="0" cy="0" r="' + r +
+                '" fill="none" stroke="#2f6fb5" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>');
+            } else if (shape === "ellipse") {
+              nodeParts.push('<ellipse cx="0" cy="0" rx="' + (half + 13) + '" ry="' + (Math.max(hh + 5, 18) + 7) +
+                '" fill="none" stroke="#2f6fb5" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>');
+            } else {
+              nodeParts.push('<rect x="' + (-(half + 7)) + '" y="' + (-(hh + 7)) + '" width="' + (sz.w + 14) +
+                '" height="' + (sz.h + 14) + '" rx="10" fill="none" stroke="#2f6fb5" stroke-width="2" stroke-dasharray="5 4" pointer-events="none"/>');
+            }
+          }
+          if (n.collapsed) {
+            const hiddenN = mindHiddenCount(n.id);
+            if (hiddenN) {
+              const bp = mindBadgePos(sz, shape);
+              nodeParts.push(mindBadgeSvg(hiddenN, bp.x, bp.y, 'var(--ui)'));
+            }
+          }
+          nodeParts.push('</g>');
+        });
+        parts.push('<defs><mask id="mmcut" maskUnits="userSpaceOnUse" x="0" y="0" width="' + MM_W + '" height="' + MM_H + '">' +
+          '<rect x="0" y="0" width="' + MM_W + '" height="' + MM_H + '" fill="#fff"/>' +
+          maskParts.join("") + '</mask></defs>');
+        parts.push('<g mask="url(#mmcut)">' + branchParts.join("") + '</g>');
+        parts.push(nodeParts.join(""));
+        parts.push('</svg>');
+        canvas.innerHTML = parts.join("");
+        canvas.querySelectorAll(".mmnode").forEach((g) => {
+          g.addEventListener("pointerdown", (e) => startMindDrag(e, g.dataset.mmid));
+        });
+      }
+    }
+    if (list) {
+      if (!mindMap.nodes.length) {
+        list.innerHTML = "<div class='empty'>No nodes yet.</div>";
+      } else {
+        const rows = mindVisibleNodes().slice().sort((a, b) => mindDepth(a) - mindDepth(b));
+        list.innerHTML = rows.map((n) => {
+          const depth = mindDepth(n);
+          const col = mindBranchColor(n);
+          const fold = mindHasChildren(n)
+            ? '<button type="button" class="mmfold" data-mmfold="' + esc(n.id) + '" title="' +
+              (n.collapsed ? "Expand branch" : "Collapse branch") + '" aria-label="' +
+              (n.collapsed ? "Expand branch" : "Collapse branch") + '" aria-expanded="' +
+              (n.collapsed ? "false" : "true") + '">' + (n.collapsed ? "▸" : "▾") + '</button>'
+            : '<span class="mmfoldsp" aria-hidden="true"></span>';
+          return `<div class="mmrow${n.id === mindSel ? " sel" : ""}" data-mmsel="${esc(n.id)}" style="margin-left:${depth * 10}px">
+            ${fold}
+            <span class="mmdot" style="background:${col}"></span>
+            <span class="lbl">${esc(n.label)}</span>
+            <span class="mmacts">
+              <button type="button" data-mmedit="${esc(n.id)}" title="Change this word">Edit</button>
+              <button type="button" data-mmdel="${esc(n.id)}" title="Delete this node">Delete</button>
+            </span>
+          </div>`;
+        }).join("");
+      }
+    }
+  }
+  function startMindDrag(e, id) {
+    if (e.button !== undefined && e.button !== 0) return;
+    const n = mindNodeById(id);
+    const svg = e.target && e.target.closest ? e.target.closest("svg") : null;
+    if (!n || !svg) return;
+    e.preventDefault();
+    mindSel = id;
+    focusMindCanvas();
+    const g = Array.from(svg.querySelectorAll(".mmnode")).find((el) => el.dataset.mmid === id);
+    const rect = svg.getBoundingClientRect();
+    const scale = rect.width ? MM_W / rect.width : 1;
+    const sx = e.clientX, sy = e.clientY, ox = n.x, oy = n.y;
+    let moved = false;
+    function move(ev) {
+      const dx = (ev.clientX - sx) * scale, dy = (ev.clientY - sy) * scale;
+      if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+      if (!moved) return;
+      n.x = Math.max(24, Math.min(MM_W - 24, ox + dx));
+      n.y = Math.max(20, Math.min(MM_H - 20, oy + dy));
+      if (g) g.setAttribute("transform", "translate(" + n.x + "," + n.y + ")");
+    }
+    function up() {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      renderMindMap();
+      if (moved) saveMindMap();
+    }
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
+  }
+  function addMindBranchUnder(parent, root, promptText) {
+    const label = prompt(promptText || "Branch keyword (one word works best)");
+    if (!label || !label.trim()) return;
+    const depth = mindDepth(parent) + 1;
+    let angle;
+    if (parent === root) {
+      const mains = mindMap.nodes.filter((n) => n.parent === root.id).length;
+      angle = (-Math.PI / 2) + mains * (Math.PI * 2 / 6);
+    } else {
+      const base = Math.atan2(parent.y - root.y, parent.x - root.x);
+      const kids = mindMap.nodes.filter((n) => n.parent === parent.id).length;
+      angle = base + (kids % 2 === 0 ? 1 : -1) * (kids === 0 ? 0.35 : 0.55);
+    }
+    const radius = depth === 1 ? 165 : 88;
+    const mains = mindMap.nodes.filter((n) => n.parent === root.id).length;
+    const col = depth === 1 ? MM_COLORS[mains % MM_COLORS.length] : mindBranchColor(parent);
+    const id = mindNextId();
+    // A new child shows up even when its parent branch was folded.
+    parent.collapsed = false;
+    mindMap.nodes.push({
+      id: id, label: label.trim().slice(0, 200),
+      x: Math.max(30, Math.min(MM_W - 30, parent.x + Math.cos(angle) * radius)),
+      y: Math.max(26, Math.min(MM_H - 26, parent.y + Math.sin(angle) * radius)),
+      parent: parent.id, color: col,
+    });
+    mindSel = id;
+    saveMindMap();
+    renderMindMap();
+    focusMindCanvas();
+  }
+  function addMindNode() {
+    if (!mindMap.nodes.length) {
+      const label = prompt("Central topic", (typeof M !== "undefined" && M && M.title) ? M.title : "");
+      if (!label || !label.trim()) return;
+      const id = mindNextId();
+      mindMap = normalizeMindMap({ nodes: [{ id: id, label: label.trim().slice(0, 200),
+        x: MM_W / 2, y: MM_H / 2, parent: "", color: "" }], template: "" });
+      mindSel = id;
+      saveMindMap();
+      renderMindMap();
+      focusMindCanvas();
+      return;
+    }
+    const root = mindRoot();
+    const parent = mindNodeById(mindSel) || root;
+    if (!parent || !root) return;
+    addMindBranchUnder(parent, root, "Branch keyword (one word works best)");
+  }
+  // Enter: a sibling branch under the same parent, as in iMindMap 11.
+  function addMindSibling() {
+    if (!mindMap.nodes.length) { addMindNode(); return; }
+    const sel = mindNodeById(mindSel) || mindRoot();
+    const parent = sel && sel.parent ? mindNodeById(sel.parent) : null;
+    if (!sel || !parent) {
+      toast("Select a branch first. The central node has no siblings.");
+      return;
+    }
+    addMindBranchUnder(parent, mindRoot(), "Branch keyword (one word works best)");
+  }
+  function editMindNode(id) {
+    const n = mindNodeById(id);
+    if (!n) return;
+    const label = prompt("Branch keyword", n.label);
+    if (!label || !label.trim()) return;
+    n.label = label.trim().slice(0, 200);
+    saveMindMap();
+    renderMindMap();
+    focusMindCanvas();
+  }
+  // Hide or show every node below one node. The flag is saved with the map.
+  function toggleMindFold(id, force) {
+    const n = mindNodeById(id || mindSel);
+    if (!n) { toast("Select a node first."); return; }
+    if (!mindHasChildren(n)) {
+      if (force !== false) toast("This node has no branches to collapse.");
+      return;
+    }
+    const next = force === undefined ? !n.collapsed : !!force;
+    if (next === !!n.collapsed) return;
+    n.collapsed = next;
+    if (mindSel && !mindVisibleNodes().some((x) => x.id === mindSel)) mindSel = n.id;
+    saveMindMap();
+    renderMindMap();
+    focusMindCanvas();
+  }
+  function mindCollapseSelected() {
+    const n = mindNodeById(mindSel);
+    if (!n) { toast("Select a node first."); return; }
+    if (!mindHasChildren(n)) { toast("This node has no branches to collapse."); return; }
+    toggleMindFold(n.id, true);
+  }
+  function mindExpandSelected() {
+    const n = mindNodeById(mindSel);
+    if (n && n.collapsed) toggleMindFold(n.id, false);
+  }
+  function setMindColor(color) {
+    if (!/^#[0-9a-f]{6}$/i.test(String(color || ""))) return;
+    const n = mindNodeById(mindSel);
+    if (!n) { toast("Select a node first."); return; }
+    const old = mindBranchColor(n);
+    const stack = [n];
+    const seen = new Set();
+    while (stack.length) {
+      const cur = stack.pop();
+      if (seen.has(cur.id)) continue;
+      seen.add(cur.id);
+      if (cur === n || mindBranchColor(cur) === old) cur.color = color.toLowerCase();
+      mindMap.nodes.forEach((x) => { if (x.parent === cur.id) stack.push(x); });
+    }
+    saveMindMap();
+    renderMindMap();
+  }
+  // The node itself plus every node below it, at any depth.
+  function mindSubtreeIds(id) {
+    const ids = new Set([id]);
+    const stack = [id];
+    while (stack.length) {
+      const cur = stack.pop();
+      mindMap.nodes.forEach((x) => {
+        if (x.parent === cur && !ids.has(x.id)) { ids.add(x.id); stack.push(x.id); }
+      });
+    }
+    return ids;
+  }
+  function deleteMindNode(id) {
+    const n = mindNodeById(id);
+    if (!n) return;
+    const ids = mindSubtreeIds(id);
+    const attached = ids.size - 1;
+    const label = '"' + n.label.slice(0, 60) + '"';
+    const msg = attached
+      ? "Delete " + label + " and its " + attached + (attached === 1 ? " child node" : " child nodes") +
+        "? " + (attached === 1 ? "It" : "They") + " will be deleted too."
+      : "Delete " + label + "?";
+    if (!confirm(msg)) return;
+    const parent = mindNodeById(n.parent || "") ? (n.parent || "") : "";
+    mindMap.nodes = mindMap.nodes.filter((x) => !ids.has(x.id));
+    if (mindSel && ids.has(mindSel)) mindSel = parent;
+    saveMindMap();
+    renderMindMap();
+    focusMindCanvas();
+  }
+  function applyMindTemplate(tid) {
+    const tpl = MM_TEMPLATES.find((t) => t.id === tid);
+    if (!tpl) return;
+    if (mindMap.nodes.length && !confirm("Replace the current mind map with the “" + tpl.name + "” template?")) return;
+    const title = (typeof M !== "undefined" && M && M.title) ? String(M.title) : "Book";
+    const chapter = (typeof currentTitle === "function" && currentTitle()) ? currentTitle() : "";
+    const centre = (tpl.id === "chapter" && chapter) ? chapter : title;
+    const rootId = mindNextId();
+    const root = { id: rootId, label: centre.slice(0, 60), x: MM_W / 2, y: MM_H / 2, parent: "", color: "" };
+    const nodes = [root];
+    const n = tpl.branches.length;
+    tpl.branches.forEach((b, i) => {
+      const a = (-Math.PI / 2) + (n ? i * (Math.PI * 2 / n) : 0);
+      const col = MM_COLORS[i % MM_COLORS.length];
+      const bid = mindNextId();
+      const branch = {
+        id: bid, label: b.label, color: col, parent: rootId,
+        x: Math.max(50, Math.min(MM_W - 50, root.x + Math.cos(a) * 185)),
+        y: Math.max(30, Math.min(MM_H - 30, root.y + Math.sin(a) * 140)),
+      };
+      nodes.push(branch);
+      const kids = b.children || [];
+      kids.forEach((child, j) => {
+        const ca = a + (j - (kids.length - 1) / 2) * 0.42;
+        nodes.push({
+          id: mindNextId(), label: child, color: col, parent: bid,
+          x: Math.max(40, Math.min(MM_W - 40, branch.x + Math.cos(ca) * 84)),
+          y: Math.max(26, Math.min(MM_H - 26, branch.y + Math.sin(ca) * 84)),
+        });
+      });
+    });
+    mindMap = normalizeMindMap({ nodes: nodes, template: tpl.id });
+    mindSel = rootId;
+    saveMindMap();
+    renderMindMap();
+  }
+  function mindMapTint(hex, t) {
+    const m = /^#([0-9a-f]{6})$/i.exec(String(hex || ""));
+    if (!m) return "#eef1f5";
+    const num = parseInt(m[1], 16);
+    const rgb = [(num >> 16) & 255, (num >> 8) & 255, num & 255];
+    return "#" + rgb.map((v) => Math.round(v + (255 - v) * t).toString(16).padStart(2, "0")).join("");
+  }
+  function mindMapExportSvg(map, orient) {
+    const pageW = orient === "portrait" ? 877 : 1240;
+    const pageH = orient === "portrait" ? 1240 : 877;
+    const margin = 44;
+    const scale = Math.min((pageW - margin * 2) / MM_W, (pageH - margin * 2) / MM_H);
+    const ox = (pageW - MM_W * scale) / 2;
+    const oy = (pageH - MM_H * scale) / 2;
+    const nodes = map.nodes || [];
+    const byId = {};
+    nodes.forEach((n) => { byId[n.id] = n; });
+    const visible = (() => {
+      const memo = {};
+      const shown = (n, guard) => {
+        if (memo[n.id] !== undefined) return memo[n.id];
+        let ok = true;
+        if (guard < 40 && n.parent && byId[n.parent]) {
+          const p = byId[n.parent];
+          ok = shown(p, guard + 1) && !p.collapsed;
+        }
+        memo[n.id] = ok;
+        return ok;
+      };
+      return nodes.filter((n) => shown(n, 0));
+    })();
+    const visibleIds = new Set(visible.map((n) => n.id));
+    function hiddenBelow(id) {
+      const seen = new Set();
+      const stack = nodes.filter((x) => x.parent === id).map((x) => x.id);
+      while (stack.length) {
+        const cur = stack.pop();
+        if (seen.has(cur)) continue;
+        seen.add(cur);
+        nodes.forEach((x) => { if (x.parent === cur) stack.push(x.id); });
+      }
+      return seen.size;
+    }
+    function depthOf(n) {
+      let d = 0, c = n, g = 0;
+      while (c && c.parent && g++ < 40) {
+        const p = byId[c.parent];
+        if (!p) break;
+        d += 1; c = p;
+      }
+      return d;
+    }
+    function branchColor(n) {
+      let c = n, g = 0;
+      while (c && g++ < 40) {
+        if (c.color && /^#[0-9a-f]{6}$/i.test(c.color)) return c.color;
+        const p = c.parent ? byId[c.parent] : null;
+        if (!p) break;
+        c = p;
+      }
+      return MM_COLORS[0];
+    }
+    const font = "Arial, Helvetica, sans-serif";
+    const parts = [], branchParts = [], nodeParts = [], maskParts = [];
+    parts.push('<svg xmlns="http://www.w3.org/2000/svg" width="' + pageW + '" height="' + pageH +
+      '" viewBox="0 0 ' + pageW + ' ' + pageH + '">');
+    parts.push('<rect x="0" y="0" width="' + pageW + '" height="' + pageH + '" fill="#ffffff"/>');
+    parts.push('<g transform="translate(' + ox.toFixed(2) + ',' + oy.toFixed(2) + ') scale(' + scale.toFixed(4) + ')">');
+    visible.forEach((n) => {
+      const p = n.parent ? byId[n.parent] : null;
+      if (!p || !visibleIds.has(p.id)) return;
+      const depth = depthOf(n);
+      const bw = mindBranchScale(map);
+      const baseW = (depth === 1 ? 11 : (depth === 2 ? 6 : 3.6)) * bw;
+      const tipW = (depth === 1 ? 4 : (depth === 2 ? 2.4 : 1.4)) * bw;
+      const col = branchColor(n);
+      const join = mindBranchJoins(p, n, depthOf(p), depth);
+      const s = join.s, e = join.e;
+      const dx = e.x - s.x, dy = e.y - s.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const bow = Math.min(46, dist * 0.22) * (depth % 2 ? 1 : -1);
+      const nx = -dy / dist, ny = dx / dist;
+      const c1x = s.x + dx / 3 + nx * bow, c1y = s.y + dy / 3 + ny * bow;
+      const c2x = s.x + dx * 2 / 3 + nx * bow, c2y = s.y + dy * 2 / 3 + ny * bow;
+      const left = [], right = [], steps = 18;
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps, mt = 1 - t;
+        const x = mt * mt * mt * s.x + 3 * mt * mt * t * c1x + 3 * mt * t * t * c2x + t * t * t * e.x;
+        const y = mt * mt * mt * s.y + 3 * mt * mt * t * c1y + 3 * mt * t * t * c2y + t * t * t * e.y;
+        const tx = 3 * mt * mt * (c1x - s.x) + 6 * mt * t * (c2x - c1x) + 3 * t * t * (e.x - c2x);
+        const ty = 3 * mt * mt * (c1y - s.y) + 6 * mt * t * (c2y - c1y) + 3 * t * t * (e.y - c2y);
+        const tl = Math.hypot(tx, ty) || 1;
+        const half = (baseW + (tipW - baseW) * t) / 2;
+        const ex = -ty / tl * half, ey = tx / tl * half;
+        left.push((x + ex).toFixed(1) + "," + (y + ey).toFixed(1));
+        right.push((x - ex).toFixed(1) + "," + (y - ey).toFixed(1));
+      }
+      const d = "M" + left.join(" L") + " L" + right.reverse().join(" L") + " Z";
+      branchParts.push('<path d="' + d + '" fill="' + col + '" opacity="' + (depth === 1 ? "0.9" : "0.8") + '"/>');
+    });
+    visible.forEach((n) => {
+      const depth = depthOf(n);
+      const sz = mindNodeSize(n, depth);
+      const col = branchColor(n);
+      const isCentre = sz.centre;
+      const isMain = depth === 1;
+      const shape = mindShapeOf(n);
+      const isUnder = shape === "underline";
+      const fill = isCentre ? (n.color || "#2f6fb5") : (isMain ? col : mindMapTint(col, 0.84));
+      const fillOp = (isCentre || isMain) ? "1" : (isUnder ? "0" : "1");
+      const ink = isUnder ? "#222222" : ((isCentre || isMain) ? "#ffffff" : "#222222");
+      const stroke = isCentre ? "none" : col;
+      const lineCol = (isCentre && /^#[0-9a-f]{6}$/i.test(n.color || "")) ? n.color : col;
+      maskParts.push(mindShapeMask(n, sz, shape));
+      nodeParts.push('<g transform="translate(' + n.x + ',' + n.y + ')">');
+      nodeParts.push(mindShapeSvg(shape, sz, fill, fillOp, stroke, "1.5", "", lineCol));
+      nodeParts.push('<text x="0" y="1" text-anchor="middle" dominant-baseline="middle" font-family="' + font +
+        '" font-size="' + sz.size + '" font-weight="' + (isCentre ? "700" : "600") + '" fill="' + ink +
+        '">' + esc(sz.text) + '</text>');
+      if (n.collapsed) {
+        const hiddenN = hiddenBelow(n.id);
+        if (hiddenN) {
+          const bp = mindBadgePos(sz, shape);
+          nodeParts.push(mindBadgeSvg(hiddenN, bp.x, bp.y, font));
+        }
+      }
+      nodeParts.push('</g>');
+    });
+    parts.push('<defs><mask id="mmcutx" maskUnits="userSpaceOnUse" x="0" y="0" width="' + MM_W + '" height="' + MM_H + '">' +
+      '<rect x="0" y="0" width="' + MM_W + '" height="' + MM_H + '" fill="#fff"/>' +
+      maskParts.join("") + '</mask></defs>');
+    parts.push('<g mask="url(#mmcutx)">' + branchParts.join("") + '</g>');
+    parts.push(nodeParts.join(""));
+    parts.push('</g></svg>');
+    return parts.join("");
+  }
+  function mindMapExportName(map, ext, orient) {
+    const raw = (map.title || mindScopeTitle() || "mindmap") + "-" + orient;
+    const safe = raw.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70) || "mindmap";
+    return safe + "." + ext;
+  }
+  function downloadMindMapPng(map, orient) {
+    const pageW = orient === "portrait" ? 877 : 1240;
+    const pageH = orient === "portrait" ? 1240 : 877;
+    const svg = mindMapExportSvg(map, orient);
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml;charset=utf-8" }));
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const canvas = document.createElement("canvas");
+        canvas.width = pageW * 2;
+        canvas.height = pageH * 2;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob((out) => {
+          URL.revokeObjectURL(url);
+          if (!out) { toast("PNG export failed."); return; }
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(out);
+          a.download = mindMapExportName(map, "png", orient);
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+          toast("PNG saved.");
+        }, "image/png");
+      } catch (err) {
+        URL.revokeObjectURL(url);
+        toast("PNG export failed.");
+      }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast("PNG export failed."); };
+    img.src = url;
+  }
+  function downloadMindMapPdf(scope, orient) {
+    const a = document.createElement("a");
+    a.href = "/api/reader/export-mindmap?key=" + ENC + "&scope=" + encodeURIComponent(scope) +
+      "&fmt=pdf&orient=" + encodeURIComponent(orient);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+  function resetMindMap() {
+    if (!mindMap.nodes.length) { toast("This mind map is already empty."); return; }
+    const sc = mindScope();
+    const label = sc === "book" ? "the whole-book mind map" : "the mind map for chapter " + cur;
+    if (!confirm("Reset " + label + " to blank? This deletes every node in it.")) return;
+    if (!confirm("Are you sure? This cannot be undone. Press OK to delete every node in " +
+        label + ".")) return;
+    mindSel = "";
+    mindMap = normalizeMindMap({ nodes: [], template: "", title: mindScopeTitle() });
+    saveMindMap();
+    renderMindMap();
+  }
+  let mindPopOrigin = null;
+  function popOutMindMap() {
+    const modal = $("mindmapmodal");
+    const pane = $("mindmappane");
+    const slot = $("mindmap_pop_slot");
+    if (!modal || !pane || !slot) return;
+    if (!mindPopOrigin) {
+      mindPopOrigin = { parent: pane.parentNode, next: pane.nextSibling };
+    }
+    slot.appendChild(pane);
+    pane.hidden = false;
+    pane.classList.add("mm-popped");
+    modal.classList.add("on");
+    refreshMindMap();
+  }
+  function collapseMindMap() {
+    const modal = $("mindmapmodal");
+    const pane = $("mindmappane");
+    if (!modal || !pane) return;
+    pane.classList.remove("mm-popped");
+    if (mindPopOrigin && mindPopOrigin.parent) {
+      mindPopOrigin.parent.insertBefore(pane, mindPopOrigin.next);
+    }
+    modal.classList.remove("on");
+    pane.hidden = true;
+    renderMindMap();
+  }
+  document.addEventListener("click", (e) => {
+    if (!e.target || !e.target.closest) return;
+    const add = e.target.closest("#mindmapadd");
+    if (add) { e.preventDefault(); addMindNode(); return; }
+    const apply = e.target.closest("#mindmapapply");
+    if (apply) {
+      e.preventDefault();
+      const sel = $("mindmaptemplate");
+      if (sel && sel.value) applyMindTemplate(sel.value);
+      return;
+    }
+    if (e.target.closest("#mindmappopout")) { e.preventDefault(); popOutMindMap(); return; }
+    if (e.target.closest("#mindmapcollapse")) { e.preventDefault(); collapseMindMap(); return; }
+    if (e.target.closest("#mindmapfold")) {
+      e.preventDefault();
+      const fsn = mindNodeById(mindSel);
+      if (fsn && fsn.collapsed) mindExpandSelected(); else mindCollapseSelected();
+      return;
+    }
+    const foldHit = e.target.closest("[data-mmfold]");
+    if (foldHit) { e.preventDefault(); toggleMindFold(foldHit.dataset.mmfold); return; }
+    if (e.target.closest("#mindmapreset")) { e.preventDefault(); resetMindMap(); return; }
+    const shapeBtn = e.target.closest("#mindmapshapesel,#mindmapshapecentre,#mindmapshapeall");
+    if (shapeBtn) {
+      e.preventDefault();
+      setMindShape(shapeBtn.id === "mindmapshapesel" ? "selected" :
+        (shapeBtn.id === "mindmapshapecentre" ? "centre" : "all"));
+      return;
+    }
+    if (e.target.closest("#mindmapexport")) {
+      e.preventDefault();
+      if (!mindMap.nodes.length) { toast("Add some nodes before you export."); return; }
+      const fmtSel = $("mindmapexportfmt");
+      const orSel = $("mindmaporient");
+      const fmt = fmtSel ? fmtSel.value : "png";
+      const orient = orSel ? orSel.value : "landscape";
+      if (fmt === "pdf") {
+        // Let the last save finish first, so the PDF matches the map on screen.
+        const scope = mindScope();
+        mindSavePending.then(() => downloadMindMapPdf(scope, orient));
+      } else {
+        downloadMindMapPng(mindMap, orient);
+      }
+      return;
+    }
+    if (e.target.closest("#mindmapallpdf")) {
+      e.preventDefault();
+      const orSel = $("mindmaporient");
+      const orient = orSel ? orSel.value : "landscape";
+      mindSavePending.then(() => downloadMindMapPdf("all", orient));
+      return;
+    }
+    const sw = e.target.closest("[data-mmcolor]");
+    if (sw) { e.preventDefault(); setMindColor(sw.dataset.mmcolor); return; }
+    const del = e.target.closest("[data-mmdel]");
+    if (del) { e.preventDefault(); deleteMindNode(del.dataset.mmdel); return; }
+    const ed = e.target.closest("[data-mmedit]");
+    if (ed) { e.preventDefault(); editMindNode(ed.dataset.mmedit); return; }
+    const row = e.target.closest("[data-mmsel]");
+    if (row) { mindSel = row.dataset.mmsel; renderMindMap(); focusMindCanvas(); }
+  });
+  document.addEventListener("input", (e) => {
+    if (e.target && e.target.id === "mindmapbranch") setMindBranch(e.target.value);
+  });
+  document.addEventListener("change", (e) => {
+    if (e.target && e.target.id === "mindmaptemplate") {
+      const b = $("mindmapapply");
+      if (b) b.disabled = !e.target.value;
+    }
+    if (e.target && e.target.id === "mindmapcolor") setMindColor(e.target.value);
+    if (e.target && e.target.id === "mindmapshape") {
+      if (mindNodeById(mindSel)) setMindShape("selected");
+    }
+    if (e.target && e.target.id === "mindmapbranch") { setMindBranch(e.target.value); saveMindMap(); }
+    if (e.target && e.target.id === "mindmapscope") {
+      mindSel = "";
+      refreshMindMap();
+    }
+  });
+  function mindMoveSel(id) {
+    if (!id) return;
+    mindSel = id;
+    renderMindMap();
+    focusMindCanvas();
+  }
+  // Keyboard shortcuts for the map, adapted from the iMindMap 11 shortcut sheet:
+  // Enter = sibling, Insert / Ctrl+Enter = child, F2 = edit, Delete = delete,
+  // arrows = move selection, Shift+Alt+Down = collapse, Shift+Alt+Up = expand.
+  document.addEventListener("keydown", (e) => {
+    if (e.isComposing || (e.ctrlKey && e.altKey)) return;
+    const pane = $("mindmappane");
+    if (!pane || pane.hidden) return;
+    const modal = $("mindmapmodal");
+    const popped = !!(modal && modal.classList.contains("on"));
+    const t = e.target;
+    if (t && t.closest && t.closest("input,textarea,select,button,a,summary,[contenteditable='true'],.overlay:not(#mindmapmodal),#helpmodal,#dict,#pagetrans,#modal,#calibmodal")) return;
+    if (document.querySelector("dialog[open]") || document.querySelector(".overlay.on:not(#mindmapmodal)")) return;
+    if (!popped && !pane.contains(document.activeElement)) return;
+    const k = e.key, mod = e.ctrlKey || e.metaKey, shift = e.shiftKey, alt = e.altKey;
+    const sel = mindNodeById(mindSel);
+    const root = mindRoot();
+    if (shift && alt && (k === "ArrowDown" || k === "ArrowUp")) {
+      e.preventDefault();
+      if (k === "ArrowDown") mindCollapseSelected(); else mindExpandSelected();
+      return;
+    }
+    if (mod || alt) {
+      if (mod && !shift && !alt && k === "Enter") {
+        e.preventDefault();
+        if (!mindMap.nodes.length) { addMindNode(); return; }
+        const parent = sel || root;
+        if (parent && root) addMindBranchUnder(parent, root, "Branch keyword (one word works best)");
+      }
+      return;
+    }
+    if (shift) return;
+    if (k === "Enter") { e.preventDefault(); addMindSibling(); return; }
+    if (k === "Insert") {
+      e.preventDefault();
+      if (!mindMap.nodes.length) { addMindNode(); return; }
+      const parent = sel || root;
+      if (parent && root) addMindBranchUnder(parent, root, "Branch keyword (one word works best)");
+      return;
+    }
+    if (k === "F2") {
+      if (sel) { e.preventDefault(); editMindNode(sel.id); }
+      return;
+    }
+    if (k === "Delete" || k === "Backspace") {
+      e.preventDefault();
+      if (sel) deleteMindNode(sel.id); else toast("Select a node first.");
+      return;
+    }
+    if (k === "ArrowLeft") {
+      e.preventDefault();
+      if (sel && sel.parent) mindMoveSel(sel.parent);
+      return;
+    }
+    if (k === "ArrowRight") {
+      e.preventDefault();
+      if (!sel) return;
+      const kids = mindMap.nodes.filter((x) => x.parent === sel.id);
+      if (sel.collapsed && kids.length) { mindExpandSelected(); return; }
+      if (kids.length) mindMoveSel(kids[0].id);
+      return;
+    }
+    if (k === "ArrowUp" || k === "ArrowDown") {
+      e.preventDefault();
+      if (!sel) return;
+      if (!sel.parent) {
+        const mains = mindMap.nodes.filter((x) => x.parent === sel.id);
+        if (mains.length) mindMoveSel((k === "ArrowDown" ? mains[0] : mains[mains.length - 1]).id);
+        return;
+      }
+      const moves = mindMap.nodes.filter((x) => x.parent === sel.parent);
+      const i = moves.findIndex((x) => x.id === sel.id);
+      const j = i + (k === "ArrowDown" ? 1 : -1);
+      if (i >= 0 && j >= 0 && j < moves.length) mindMoveSel(moves[j].id);
+      return;
+    }
+  });
   function renderZettels() {
     const list = $("zettellist");
     if (!list) return;
@@ -15548,7 +16724,7 @@
     if (document.hidden || !M) return true;
     if (window.__focusModeOn || autoOn || speaking) return true;
     const busy = ["helpmodal", "spritzmodal", "moonmodal", "vstudy", "study",
-      "modal", "linkpop", "fmtpick", "calibmodal"].some((id) => {
+      "modal", "linkpop", "fmtpick", "calibmodal", "mindmapmodal"].some((id) => {
       const el = $(id);
       return !!(el && el.classList.contains("on"));
     });
@@ -15831,24 +17007,58 @@
       // flower
       const flower = $("dandFlower");
       flower.innerHTML = "";
+      const n = tips.length;
+      const R = 86;
+      const cx = 130, cy = 100;
+      // connecting lines first (behind the petals)
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "dand-lines");
+      svg.setAttribute("width", "260");
+      svg.setAttribute("height", "200");
+      svg.style.position = "absolute";
+      svg.style.left = "0";
+      svg.style.top = "0";
+      svg.style.pointerEvents = "none";
+      const pts = tips.map((t, i) => {
+        const ang = (2 * Math.PI * i / Math.max(1, n)) - Math.PI / 2;
+        return { x: cx + R * Math.cos(ang), y: cy + R * Math.sin(ang), t };
+      });
+      pts.forEach((p) => {
+        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+        line.setAttribute("x1", cx); line.setAttribute("y1", cy);
+        line.setAttribute("x2", p.x); line.setAttribute("y2", p.y);
+        line.setAttribute("stroke", "var(--line)");
+        line.setAttribute("stroke-width", "1");
+        line.setAttribute("stroke-dasharray", "3 3");
+        svg.appendChild(line);
+      });
+      flower.appendChild(svg);
+
       const core = document.createElement("div");
       core.className = "dand-core";
       core.textContent = res.word;
       flower.appendChild(core);
-      const n = tips.length;
-      const R = 78;
-      const cx = 130, cy = 100;
-      tips.forEach((t, i) => {
-        const ang = (2 * Math.PI * i / Math.max(1, n)) - Math.PI / 2;
-        const x = cx + R * Math.cos(ang);
-        const y = cy + R * Math.sin(ang);
+
+      pts.forEach((p) => {
+        const t = p.t;
+        const x = p.x, y = p.y;
         const btn = document.createElement("button");
         btn.className = "dand-tip";
-        btn.textContent = t.text;
+        const wspan = document.createElement("span");
+        wspan.className = "dand-tipword";
+        wspan.textContent = t.text;
+        btn.appendChild(wspan);
+        const pos = (senses[t.sense] && senses[t.sense][0]) ? senses[t.sense][0] : "";
+        if (pos) {
+          const pspan = document.createElement("span");
+          pspan.className = "dand-tippo";
+          pspan.textContent = " (" + pos + ")";
+          btn.appendChild(pspan);
+        }
         btn.style.left = (x - 40) + "px";
         btn.style.top = (y - 12) + "px";
-        btn.style.borderColor = DAND_COLORS[t.sense % DAND_COLORS.length];
-        btn.style.color = DAND_COLORS[t.sense % DAND_COLORS.length];
+        btn.style.borderColor = "var(--accent)";
+        btn.style.color = "var(--text)";
         btn.addEventListener("click", () => { copyAlt(t.text); });
         btn.addEventListener("keydown", (e) => {
           if (e.key === "Enter" || e.key === " ") { e.preventDefault(); copyAlt(t.text); }
@@ -15972,7 +17182,7 @@
     dandHoverTimer = setTimeout(() => {
       const r = info.rect;
       openDandelion(info.word, r);
-    }, 900);
+    }, 1800);
   }, { passive: true });
 
   // close triggers

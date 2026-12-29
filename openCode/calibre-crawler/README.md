@@ -177,6 +177,12 @@ or WebP.
 - **Zettelkasten.** Atomic notes kept across all books. Open the **Z** tab in
   the side rail, add one idea per note with tags and links, see backlinks and
   the source book or chapter, and export as Markdown, JSON or CSV.
+- **Mind map.** A Tony Buzan style map of the book or of each chapter in the
+  side panel. Templates give a central topic, coloured tapered curved branches
+  and one keyword per node. Add, drag, edit, delete or reset nodes; pick from
+  34 colour shades. Export one map as PNG or PDF in landscape or portrait, or
+  all maps of the book in one PDF. Maps are saved on the server with the
+  book's notes and highlights.
 - **Summary notebook.** One summary per chapter plus a whole-book summary.
 - **Export.** Markdown, HTML, Text, EPUB, Obsidian, Joplin, Notion, CSV and
   Anki-ready word lists; one-zip backup and restore of your own data.

@@ -3,6 +3,23 @@
 All notable features of Calibre Crawler, newest first. The full build history
 is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
+## 2026-12-29
+
+### Added
+
+- **Mind map (Phases 332-349).** A Mind map tab in the reader side panel: maps of the whole book or each chapter, 8 Buzan-style templates, curved tapered branches joined to node edges and underline bars, 34 colour shades, four node shapes, line thickness, collapse a branch with a +N badge, cascade delete with warning, double-confirm reset, PNG/PDF/All maps PDF export, pop-out window, keyboard shortcuts and an always-light editor with a white canvas. The central idea uses a solid colour and gradients are never used. Maps save on the server with the book's notes.
+- **macOS and Linux release packages (Phase 351).** `calibre-crawler-v1.1.4-macos.tar.gz` and `calibre-crawler-v1.1.4-linux.tar.gz` ship with `run.sh` and `Calibre Crawler.command` executable.
+
+### Changed
+
+- **Breeze Reading and Creative Reading (Phases 329-331).** Breeze skips common words, catches capitalised sentence-start words, uses exact CEFR levels from a larger list, and shows short meanings without ellipses. The Creative Reading dandelion popup has dashed lines, part of speech labels and theme colours, and Help has a new "What each tool is" section.
+
+### Fixed
+
+- **Library page script.** Removed the broken duplicate-variable block from the spine hover cover change (Phase 328).
+- **Mind map save and export.** Slow save replies no longer replace a newer map, and PDF export waits for a pending save.
+- **Install and ship.** `install.py` now copies `thesaurus/`, and `pack_ship.py` now ships `Calibre Crawler.command`.
+
 ## 2026-12-27
 
 ### Changed

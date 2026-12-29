@@ -24,6 +24,7 @@ import hashlib
 import html
 import io
 import json
+import math
 import mimetypes
 import os
 import posixpath
@@ -487,6 +488,8 @@ MAX_MASTER_VOCAB = 20000
 MAX_QUOTES = 2000
 MAX_MASTER_QUOTES = 20000
 MAX_ZETTELS = 5000
+MAX_MINDMAP_NODES = 400
+MAX_MINDMAP_LABEL = 200
 
 FORMAT_ORDER = ("EPUB", "AZW3", "MOBI", "PDF")
 
@@ -543,6 +546,8 @@ def _empty_entry() -> dict:
     return {"annotations": [], "notes": [], "cards": [], "vocab": [],
             "quotes": [], "folds": [], "last": {}, "progress": {},
             "prefs": {}, "moon_pos": {},
+            "mindmap": {"nodes": [], "template": "", "updated": ""},
+            "mindmaps": {},
             "summary": {"overview": "", "chapters": []}}
 
 
@@ -594,6 +599,607 @@ def _clean_summary(raw) -> dict:
             "chapters": unique}
 
 
+_MIND_COLOR = re.compile(r"^#[0-9a-f]{6}$", re.I)
+
+
+def _clean_mindmap(raw) -> dict:
+    """A mind map: keyword nodes on branches that radiate from one centre.
+
+    Each node keeps one keyword, its place on the canvas (620 x 460), a
+    colour and the id of its parent branch. An old basic map (a plain list)
+    keeps every node; they read as branches of the first node.
+    """
+    if isinstance(raw, list):
+        first = str((raw[0] or {}).get("id") or "") if raw and isinstance(raw[0], dict) else ""
+        raw = {"nodes": [dict(n, parent=(first if i else ""))
+                         for i, n in enumerate(raw) if isinstance(n, dict)]}
+    raw = raw if isinstance(raw, dict) else {}
+    nodes: list[dict] = []
+    seen: set[str] = set()
+    for i, item in enumerate(raw.get("nodes") or []):
+        if not isinstance(item, dict):
+            continue
+        label = str(item.get("label") or "").strip()[:MAX_MINDMAP_LABEL]
+        if not label:
+            continue
+        nid = str(item.get("id") or "").strip()[:40] or f"m{i:x}"
+        while nid in seen:
+            nid += "x"
+        seen.add(nid)
+        try:
+            x = float(item.get("x", 310))
+            y = float(item.get("y", 230))
+        except (TypeError, ValueError):
+            x, y = 310.0, 230.0
+        if x != x or y != y:
+            x, y = 310.0, 230.0
+        x = max(0.0, min(620.0, x))
+        y = max(0.0, min(460.0, y))
+        color = str(item.get("color") or "").strip()
+        if not _MIND_COLOR.match(color):
+            color = ""
+        shape = str(item.get("shape") or "").strip().lower()
+        if shape not in ("rect", "circle", "ellipse", "underline"):
+            shape = ""
+        nodes.append({"id": nid, "label": label, "x": round(x, 1),
+                      "y": round(y, 1),
+                      "parent": str(item.get("parent") or "").strip()[:40],
+                      "color": color.lower(), "shape": shape,
+                      "collapsed": item.get("collapsed") is True})
+        if len(nodes) >= MAX_MINDMAP_NODES:
+            break
+    ids = {n["id"] for n in nodes}
+    for n in nodes:
+        if n["parent"] and n["parent"] not in ids:
+            n["parent"] = ""
+    try:
+        branch = float(raw.get("branch", 1.0))
+    except (TypeError, ValueError):
+        branch = 1.0
+    if branch != branch:
+        branch = 1.0
+    branch = round(max(0.4, min(2.4, branch)), 2)
+    return {"nodes": nodes,
+            "template": str(raw.get("template") or "").strip()[:40],
+            "branch": branch,
+            "title": str(raw.get("title") or "").strip()[:200],
+            "updated": str(raw.get("updated") or "").strip()[:40]}
+
+
+_MIND_PALETTE = ("#d6453d", "#e07b1f", "#3d8f4a", "#2f6fb5",
+                 "#7a4fc4", "#1e8f8f", "#b03a78", "#6b7a1f")
+_SCOPE_RE = re.compile(r"^c(\d+)$")
+MAX_MINDMAP_SCOPES = 600
+
+
+def _scope_name(value) -> str:
+    """A map scope: "book" for the whole book, or "c3" for chapter 3."""
+    s = str(value or "").strip().lower()
+    m = _SCOPE_RE.match(s)
+    if m:
+        try:
+            return "c" + str(max(1, int(m.group(1))))
+        except ValueError:
+            return "book"
+    return "book"
+
+
+def _clean_mindmaps(raw) -> dict:
+    out: dict = {}
+    if not isinstance(raw, dict):
+        return out
+    for scope, item in raw.items():
+        s = _scope_name(scope)
+        mp = _clean_mindmap(item)
+        if mp["nodes"] or mp["template"] or mp["updated"]:
+            out[s] = mp
+        if len(out) >= MAX_MINDMAP_SCOPES:
+            break
+    return out
+
+
+def _book_mindmaps(ent: dict) -> dict:
+    """All maps of a book: chapter maps plus the whole-book map."""
+    maps = _clean_mindmaps(ent.get("mindmaps"))
+    legacy = _clean_mindmap(ent.get("mindmap"))
+    if "book" not in maps and (legacy["nodes"] or legacy["template"]
+                               or legacy["updated"]):
+        maps["book"] = legacy
+    return maps
+
+
+def mindmaps(key: str) -> dict:
+    """Every mind map of one book, keyed by "book" or "c<chapter>"."""
+    return _book_mindmaps(_state()["books"].get(key) or {})
+
+
+def mindmap(key: str, scope: str = "book") -> dict:
+    """One book's mind map for a scope, kept in reader-state.json."""
+    return mindmaps(key).get(_scope_name(scope)) or _clean_mindmap({})
+
+
+def save_mindmap(key: str, raw, scope: str = "book") -> dict:
+    """Replace one scope's mind map with the nodes the reader sends."""
+    scope = _scope_name(scope)
+    mp = _clean_mindmap(raw)
+    mp["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+
+    def work(ent: dict) -> dict:
+        maps = _book_mindmaps(ent)
+        maps[scope] = mp
+        ent["mindmaps"] = maps
+        ent.pop("mindmap", None)
+        return dict(mp)
+
+    return _mutate(key, work)
+
+
+def delete_mindmap_node(key: str, node_id: str,
+                        scope: str = "book") -> dict:
+    """Remove one node; its child branches move up to its parent."""
+    scope = _scope_name(scope)
+
+    def work(ent: dict) -> dict:
+        maps = _book_mindmaps(ent)
+        mp = maps.get(scope) or _clean_mindmap({})
+        gone = next((n for n in mp["nodes"] if n["id"] == node_id), None)
+        if gone:
+            mp["nodes"] = [n for n in mp["nodes"] if n["id"] != node_id]
+            for n in mp["nodes"]:
+                if n["parent"] == node_id:
+                    n["parent"] = gone.get("parent") or ""
+            mp["updated"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+            maps[scope] = mp
+            ent["mindmaps"] = maps
+            ent.pop("mindmap", None)
+        return mp
+
+    return _mutate(key, work)
+
+
+# --------------------------------------------------------------------------
+# mind map PDF export (plain library-only PDF writer, vector shapes)
+# --------------------------------------------------------------------------
+
+
+def _pdf_str(value) -> str:
+    return f"{value:.3f}".rstrip("0").rstrip(".") or "0"
+
+
+def _pdf_text(value: str) -> bytes:
+    s = str(value or "").replace("…", "...")
+    s = s.encode("latin-1", "replace").decode("latin-1")
+    s = s.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+    return s.encode("latin-1", "replace")
+
+
+def _hex_rgb(value, fallback=(0.2, 0.4, 0.7)) -> tuple:
+    c = str(value or "").strip()
+    if _MIND_COLOR.match(c):
+        return (int(c[1:3], 16) / 255.0, int(c[3:5], 16) / 255.0,
+                int(c[5:7], 16) / 255.0)
+    return fallback
+
+
+def _mix_rgb(a, b, t: float) -> tuple:
+    return tuple(a[i] * (1 - t) + b[i] * t for i in range(3))
+
+
+def _rgb_cmd(rgb, stroke=False) -> str:
+    return f"{rgb[0]:.3f} {rgb[1]:.3f} {rgb[2]:.3f} {'RG' if stroke else 'rg'}"
+
+
+def _pdf_round_rect(x0: float, y0: float, x1: float, y1: float,
+                    r: float) -> str:
+    r = max(0.0, min(r, (x1 - x0) / 2, (y1 - y0) / 2))
+    k = 0.5523 * r
+    return (f"{_pdf_str(x0 + r)} {_pdf_str(y0)} m "
+            f"{_pdf_str(x1 - r)} {_pdf_str(y0)} l "
+            f"{_pdf_str(x1 - r + k)} {_pdf_str(y0)} {_pdf_str(x1)} {_pdf_str(y0 + r - k)} {_pdf_str(x1)} {_pdf_str(y0 + r)} c "
+            f"{_pdf_str(x1)} {_pdf_str(y1 - r)} l "
+            f"{_pdf_str(x1)} {_pdf_str(y1 - r + k)} {_pdf_str(x1 - r + k)} {_pdf_str(y1)} {_pdf_str(x1 - r)} {_pdf_str(y1)} c "
+            f"{_pdf_str(x0 + r)} {_pdf_str(y1)} l "
+            f"{_pdf_str(x0 + r - k)} {_pdf_str(y1)} {_pdf_str(x0)} {_pdf_str(y1 - r + k)} {_pdf_str(x0)} {_pdf_str(y1 - r)} c "
+            f"{_pdf_str(x0)} {_pdf_str(y0 + r)} l "
+            f"{_pdf_str(x0)} {_pdf_str(y0 + r - k)} {_pdf_str(x0 + r - k)} {_pdf_str(y0)} {_pdf_str(x0 + r)} {_pdf_str(y0)} c h")
+
+
+def _pdf_ellipse(cx: float, cy: float, rx: float, ry: float) -> str:
+    kx, ky = rx * 0.5523, ry * 0.5523
+    return (f"{_pdf_str(cx + rx)} {_pdf_str(cy)} m "
+            f"{_pdf_str(cx + rx)} {_pdf_str(cy + ky)} {_pdf_str(cx + kx)} {_pdf_str(cy + ry)} {_pdf_str(cx)} {_pdf_str(cy + ry)} c "
+            f"{_pdf_str(cx - kx)} {_pdf_str(cy + ry)} {_pdf_str(cx - rx)} {_pdf_str(cy + ky)} {_pdf_str(cx - rx)} {_pdf_str(cy)} c "
+            f"{_pdf_str(cx - rx)} {_pdf_str(cy - ky)} {_pdf_str(cx - kx)} {_pdf_str(cy - ry)} {_pdf_str(cx)} {_pdf_str(cy - ry)} c "
+            f"{_pdf_str(cx + kx)} {_pdf_str(cy - ry)} {_pdf_str(cx + rx)} {_pdf_str(cy - ky)} {_pdf_str(cx + rx)} {_pdf_str(cy)} c h")
+
+
+def _mind_pdf_page(mp: dict, title: str, orient: str) -> bytes:
+    """One A4 page with the map drawn as vector branches and node labels."""
+    pw, ph = (595.0, 842.0) if orient == "portrait" else (842.0, 595.0)
+    nodes = mp.get("nodes") or []
+    try:
+        bscale = max(0.4, min(2.4, float(mp.get("branch", 1.0))))
+    except (TypeError, ValueError):
+        bscale = 1.0
+    by_id = {n.get("id"): n for n in nodes}
+
+    def descendants(nid):
+        out, stack = set(), [x.get("id") for x in nodes if x.get("parent") == nid]
+        while stack:
+            cur = stack.pop()
+            if cur in out:
+                continue
+            out.add(cur)
+            stack.extend(x.get("id") for x in nodes if x.get("parent") == cur)
+        return out
+
+    # Nodes below a folded branch are left out of the PDF.
+    hidden = set()
+    for n in nodes:
+        if n.get("collapsed") is True:
+            hidden |= descendants(n.get("id"))
+
+    def depth(n):
+        d, cur, guard = 0, n, 0
+        while cur and cur.get("parent") and guard < 40:
+            p = by_id.get(cur.get("parent"))
+            if not p:
+                break
+            d += 1
+            cur = p
+            guard += 1
+        return d
+
+    def branch_color(n):
+        cur, guard = n, 0
+        while cur and guard < 40:
+            if cur.get("color") and _MIND_COLOR.match(str(cur.get("color"))):
+                return str(cur.get("color"))
+            if not cur.get("parent"):
+                break
+            cur = by_id.get(cur.get("parent"))
+            guard += 1
+        return _MIND_PALETTE[0]
+
+    def label_box(n, d):
+        centre = d == 0
+        label = str(n.get("label") or "")
+        size = 15 if centre else (12 if d == 1 else 11)
+        ch = 9.5 if centre else (7.6 if d == 1 else 6.8)
+        text = label if centre else (label.upper() if d == 1 else label)
+        max_ch = 24 if centre else (18 if d == 1 else 20)
+        if len(text) > max_ch:
+            text = text[:max_ch - 3] + "..."
+        max_w = 260 if centre else 160
+        w = max(110 if centre else 46,
+                min(max_w, len(text) * ch + (34 if centre else 22)))
+        h = 44 if centre else (28 if d == 1 else 24)
+        return text, size, w, h
+
+    def node_shape(n):
+        shape = str(n.get("shape") or "").strip().lower()
+        return shape if shape in ("rect", "circle", "ellipse", "underline") else "rect"
+
+    def shape_inside(shape, sz, x, y):
+        size, w, h = sz[1], sz[2], sz[3]
+        half_w, half_h = w / 2.0, h / 2.0
+        if shape == "circle":
+            r = max(w, h) / 2.0 + 2.0
+            return x * x + y * y <= r * r
+        if shape == "ellipse":
+            rx = half_w + 6.0
+            ry = max(half_h + 5.0, 18.0)
+            return (x * x) / (rx * rx) + (y * y) / (ry * ry) <= 1.0
+        if shape == "underline":
+            # The text column plus a slab over the whole underline bar (round
+            # caps included), matching the canvas mask.
+            gw = max(len(sz[0]) * size * 0.633 / 2.0 - 0.5, 4.0)
+            gh = max(3.5, size * 0.4)
+            bar_top, bar_bottom = half_h + 0.5, half_h + 5.5
+            in_col = abs(x) <= gw and -gh <= y <= bar_bottom
+            in_slab = abs(x) <= half_w + 2.0 and bar_top <= y <= bar_bottom
+            return in_col or in_slab
+
+    def join_point(sz, shape, n, tx, ty):
+        if shape != "underline":
+            return n["x"], n["y"]
+        half_w, half_h = sz[2] / 2.0, sz[3] / 2.0
+        by = n["y"] + half_h + 3.0
+        dx = tx - n["x"]
+        if abs(dx) < max(14.0, half_w * 0.5):
+            return n["x"], by
+        return n["x"] + (-half_w if dx < 0 else half_w), by
+        r = min(6.0, half_w, half_h)
+        dx = max(abs(x) - (half_w - r), 0.0)
+        dy = max(abs(y) - (half_h - r), 0.0)
+        return (abs(x) <= half_w and abs(y) <= half_h and
+                dx * dx + dy * dy <= r * r)
+
+    def trim_branch(p, n, pd, nd):
+        psz, nsz = label_box(p, pd), label_box(n, nd)
+        p_shape, n_shape = node_shape(p), node_shape(n)
+        sx, sy = join_point(psz, p_shape, p, n["x"], n["y"])
+        ex, ey = join_point(nsz, n_shape, n, sx, sy)
+        dx, dy = ex - sx, ey - sy
+        dist = math.hypot(dx, dy) or 1.0
+        bow = min(46.0, dist * 0.22) * (1 if nd % 2 else -1)
+        nx, ny = -dy / dist, dx / dist
+        c1x, c1y = sx + dx / 3 + nx * bow, sy + dy / 3 + ny * bow
+        c2x, c2y = sx + dx * 2 / 3 + nx * bow, sy + dy * 2 / 3 + ny * bow
+
+        def point(t):
+            mt = 1.0 - t
+            return (mt ** 3 * sx + 3 * mt * mt * t * c1x +
+                    3 * mt * t * t * c2x + t ** 3 * ex,
+                    mt ** 3 * sy + 3 * mt * mt * t * c1y +
+                    3 * mt * t * t * c2y + t ** 3 * ey)
+
+        def in_parent(t):
+            qx, qy = point(t)
+            return shape_inside(p_shape, psz, qx - p["x"], qy - p["y"])
+
+        def in_child(t):
+            qx, qy = point(t)
+            return shape_inside(n_shape, nsz, qx - n["x"], qy - n["y"])
+
+        t0 = 0.0
+        if in_parent(0.0):
+            lo, hi, found = 0.0, 1.0, False
+            for i in range(1, 257):
+                t = i / 256.0
+                if not in_parent(t):
+                    hi, lo, found = t, (i - 1) / 256.0, True
+                    break
+            if found:
+                for _ in range(14):
+                    m = (lo + hi) / 2.0
+                    if in_parent(m):
+                        lo = m
+                    else:
+                        hi = m
+                t0 = hi
+            else:
+                t0 = 1.0
+        t1 = 1.0
+        if in_child(1.0):
+            lo, hi, found = 1.0, 0.0, False
+            for i in range(255, -1, -1):
+                t = i / 256.0
+                if not in_child(t):
+                    hi, lo, found = t, (i + 1) / 256.0, True
+                    break
+            if found:
+                for _ in range(14):
+                    m = (lo + hi) / 2.0
+                    if in_child(m):
+                        lo = m
+                    else:
+                        hi = m
+                t1 = lo
+            else:
+                t1 = 0.0
+        if t1 - t0 < 0.01:
+            return None
+        prev = point(t0)
+        length = 0.0
+        for i in range(1, 11):
+            q = point(t0 + (t1 - t0) * i / 10.0)
+            length += math.hypot(q[0] - prev[0], q[1] - prev[1])
+            prev = q
+        inset = min(0.05, 1.4 / length) if length > 0 else 0.0
+        t0 = max(0.0, t0 - inset)
+        t1 = min(1.0, t1 + inset)
+        return sx, sy, ex, ey, c1x, c1y, c2x, c2y, t0, t1
+
+    margin, top = 28.0, 50.0
+    avail_w, avail_h = pw - 2 * margin, ph - top - margin
+    scale = min(avail_w / 620.0, avail_h / 460.0)
+    ox = (pw - 620.0 * scale) / 2.0
+    oy = top + (avail_h - 460.0 * scale) / 2.0
+
+    def X(x):
+        return ox + x * scale
+
+    def Y(y):
+        return ph - (oy + y * scale)
+
+    out: list[bytes] = []
+    head = str(title or "Mind map")[:80]
+    out.append((f"BT /F1 15 Tf {_rgb_cmd((0.12, 0.12, 0.12))} "
+                f"1 0 0 1 {margin:.2f} {ph - 30:.2f} Tm (").encode("latin-1")
+               + _pdf_text(head) + b") Tj ET")
+    if not nodes:
+        msg = "No mind map nodes yet."
+        out.append((f"BT /F2 12 Tf {_rgb_cmd((0.45, 0.45, 0.45))} "
+                    f"1 0 0 1 {pw / 2 - 58:.2f} {ph / 2:.2f} Tm ({msg}) Tj ET").encode("latin-1"))
+
+    for n in nodes:
+        if n.get("id") in hidden:
+            continue
+        p = by_id.get(n.get("parent") or "")
+        if not p:
+            continue
+        d = depth(n)
+        base_w = (11.0 if d == 1 else (6.0 if d == 2 else 3.6)) * bscale
+        tip_w = (4.0 if d == 1 else (2.4 if d == 2 else 1.4)) * bscale
+        col = _hex_rgb(branch_color(n))
+        trim = trim_branch(p, n, depth(p), d)
+        if trim is None:
+            continue
+        sx, sy, ex, ey, c1x, c1y, c2x, c2y, t0, t1 = trim
+        left, right, steps = [], [], 18
+        for i in range(steps + 1):
+            u = i / steps
+            t = t0 + (t1 - t0) * u
+            mt = 1 - t
+            x = (mt ** 3 * sx + 3 * mt * mt * t * c1x +
+                 3 * mt * t * t * c2x + t ** 3 * ex)
+            y = (mt ** 3 * sy + 3 * mt * mt * t * c1y +
+                 3 * mt * t * t * c2y + t ** 3 * ey)
+            tx = (3 * mt * mt * (c1x - sx) + 6 * mt * t * (c2x - c1x) +
+                  3 * t * t * (ex - c2x))
+            ty = (3 * mt * mt * (c1y - sy) + 6 * mt * t * (c2y - c1y) +
+                  3 * t * t * (ey - c2y))
+            tl = math.hypot(tx, ty) or 1.0
+            half = (base_w + (tip_w - base_w) * u) / 2.0
+            ex, ey = -ty / tl * half, tx / tl * half
+            left.append((X(x + ex), Y(y + ey)))
+            right.append((X(x - ex), Y(y - ey)))
+        pts = left + list(reversed(right))
+        cmd = _rgb_cmd(col) + " " + f"{pts[0][0]:.2f} {pts[0][1]:.2f} m "
+        cmd += " ".join(f"{px:.2f} {py:.2f} l" for px, py in pts[1:])
+        cmd += " h f"
+        out.append(cmd.encode("ascii"))
+
+    for n in nodes:
+        if n.get("id") in hidden:
+            continue
+        d = depth(n)
+        centre = d == 0
+        text, size, w, h = label_box(n, d)
+        col = _hex_rgb(branch_color(n))
+        shape = node_shape(n)
+        cx, cy = X(n["x"]), Y(n["y"])
+        x0, x1 = X(n["x"] - w / 2), X(n["x"] + w / 2)
+        y0, y1 = Y(n["y"] + h / 2), Y(n["y"] - h / 2)
+        if d <= 1:
+            fill = (_hex_rgb(n.get("color")) if (centre and n.get("color"))
+                    else (col if not centre else (0.18, 0.44, 0.72)))
+            ink = (1.0, 1.0, 1.0)
+        else:
+            fill = _mix_rgb(col, (1.0, 1.0, 1.0), 0.84)
+            ink = (0.13, 0.13, 0.13)
+        if shape == "underline":
+            ink = (0.13, 0.13, 0.13)
+            line_col = (_hex_rgb(n.get("color")) if (centre and n.get("color"))
+                        else (col if not centre else (0.18, 0.44, 0.72)))
+            ly = Y(n["y"] + h / 2) - 3.0 * scale
+            out.append((_rgb_cmd(line_col, True) +
+                        f" {4.0 * scale:.2f} w {x0 + 2 * scale:.2f} {ly:.2f} m "
+                        f"{x1 - 2 * scale:.2f} {ly:.2f} l S").encode("ascii"))
+        elif shape in ("circle", "ellipse"):
+            if shape == "circle":
+                rx = ry = (max(w, h) / 2 + 2) * scale
+            else:
+                rx = (w / 2 + 6) * scale
+                ry = max(h / 2 + 5, 18) * scale
+            path = _pdf_ellipse(cx, cy, rx, ry)
+            if d <= 1:
+                out.append((path + " " + _rgb_cmd(fill) + " f").encode("ascii"))
+            else:
+                out.append((path + " " + _rgb_cmd(fill) + " " + _rgb_cmd(col, True) +
+                            f" {0.9 * scale:.2f} w B").encode("ascii"))
+        else:
+            rr = _pdf_round_rect(x0, y0, x1, y1, 6 * scale)
+            if d <= 1:
+                out.append((rr + " " + _rgb_cmd(fill) + " f").encode("ascii"))
+            else:
+                out.append((rr + " " + _rgb_cmd(fill) + " " + _rgb_cmd(col, True) +
+                            f" {0.9 * scale:.2f} w B").encode("ascii"))
+        font = 1 if (centre or d == 1) else 2
+        tx = X(n["x"]) - len(text) * size * 0.30 * scale
+        ty = Y(n["y"]) - size * 0.35 * scale
+        out.append((f"BT /F{font} {size * scale:.2f} Tf {_rgb_cmd(ink)} "
+                    f"1 0 0 1 {tx:.2f} {ty:.2f} Tm (").encode("latin-1") +
+                   _pdf_text(text) + b") Tj ET")
+        if n.get("collapsed") is True:
+            cnt = len(descendants(n.get("id")))
+            if cnt:
+                if shape == "circle":
+                    br = (max(w, h) / 2 + 2) * 0.72
+                    bx, by = X(n["x"] + br), Y(n["y"] + br)
+                elif shape == "ellipse":
+                    bx = X(n["x"] + (w / 2 + 6) * 0.72)
+                    by = Y(n["y"] + max(h / 2 + 5, 18) * 0.72)
+                elif shape == "underline":
+                    bx, by = X(n["x"] + w / 2 + 6), Y(n["y"] + h / 2 + 3)
+                else:
+                    bx, by = X(n["x"] + w / 2 - 4), Y(n["y"] + h / 2 - 4)
+                badge = "+" + str(cnt)
+                brx = max(9.0, 4.0 + len(badge) * 3.2) * scale
+                bry = 9.0 * scale
+                out.append((_pdf_ellipse(bx, by, brx, bry) + " " +
+                            _rgb_cmd((0.18, 0.44, 0.71)) + " f").encode("ascii"))
+                bfs = 9.5 * scale
+                btx = bx - len(badge) * bfs * 0.30
+                bty = by - bfs * 0.35
+                out.append((f"BT /F1 {bfs:.2f} Tf {_rgb_cmd((1.0, 1.0, 1.0))} "
+                            f"1 0 0 1 {btx:.2f} {bty:.2f} Tm (").encode("latin-1") +
+                           _pdf_text(badge) + b") Tj ET")
+    return b"\n".join(out)
+
+
+def _build_pdf(pages: list[bytes], pw: float, ph: float) -> bytes:
+    objs: dict = {
+        1: b"<< /Type /Catalog /Pages 2 0 R >>",
+        3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>",
+        4: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    }
+    kids, next_id = [], 5
+    for content in pages:
+        pid, cid = next_id, next_id + 1
+        next_id += 2
+        kids.append(f"{pid} 0 R")
+        objs[pid] = (f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {pw:.2f} {ph:.2f}] "
+                     f"/Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> "
+                     f"/Contents {cid} 0 R >>").encode("ascii")
+        objs[cid] = (f"<< /Length {len(content)} >>\nstream\n".encode("ascii") +
+                     content + b"\nendstream")
+    objs[2] = (f"<< /Type /Pages /Kids [{' '.join(kids)}] "
+               f"/Count {len(pages)} >>").encode("ascii")
+    out = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
+    offsets: dict = {}
+    for i in range(1, next_id):
+        offsets[i] = len(out)
+        out += f"{i} 0 obj\n".encode("ascii") + objs[i] + b"\nendobj\n"
+    xref = len(out)
+    out += f"xref\n0 {next_id}\n".encode("ascii")
+    out += b"0000000000 65535 f \n"
+    for i in range(1, next_id):
+        out += f"{offsets[i]:010d} 00000 n \n".encode("ascii")
+    out += (f"trailer\n<< /Size {next_id} /Root 1 0 R >>\n"
+            f"startxref\n{xref}\n%%EOF\n").encode("ascii")
+    return bytes(out)
+
+
+def _slug(value: str) -> str:
+    s = re.sub(r"[^A-Za-z0-9._-]+", "-", str(value or "")).strip("-._")
+    return s[:70] or "book"
+
+
+def export_mindmap_pdf(key: str, meta: dict, scope: str = "book",
+                       orient: str = "landscape") -> tuple[bytes, str]:
+    """Download one map or every map of the book as a PDF."""
+    orient = "portrait" if str(orient).lower() == "portrait" else "landscape"
+    pw, ph = (595.0, 842.0) if orient == "portrait" else (842.0, 595.0)
+    book_title = str((meta or {}).get("title") or "Book")
+    maps = mindmaps(key)
+    raw_scope = str(scope or "book").strip().lower()
+    if raw_scope == "all":
+        def order(item):
+            s = item[0]
+            if s == "book":
+                return (0, 0)
+            return (1, int(s[1:]) if s[1:].isdigit() else 0)
+        chosen = sorted(((s, m) for s, m in maps.items() if m.get("nodes")),
+                        key=order)
+        if not chosen:
+            chosen = [("book", _clean_mindmap({}))]
+        pages = []
+        for s, m in chosen:
+            label = m.get("title") or (book_title if s == "book"
+                                       else f"Chapter {s[1:]}")
+            pages.append(_mind_pdf_page(m, label, orient))
+        name = _slug(book_title) + "-mindmaps.pdf"
+        return _build_pdf(pages, pw, ph), name
+    s = _scope_name(raw_scope)
+    mp = maps.get(s) or _clean_mindmap({})
+    label = mp.get("title") or (book_title if s == "book"
+                                else f"Chapter {s[1:]}")
+    name = _slug(book_title + ("" if s == "book" else "-" + s)) + "-mindmap.pdf"
+    return _build_pdf([_mind_pdf_page(mp, label, orient)], pw, ph), name
+
+
 def book_state(key: str) -> dict:
     """One book's annotations, notes, cards and last position (never the library)."""
     ent = _state()["books"].get(key) or {}
@@ -612,6 +1218,8 @@ def book_state(key: str) -> dict:
         "moon_sync": dict(ent.get("moon_sync") or {}),
         "moon_pos": dict(ent.get("moon_pos") or {}),
         "moon_out": dict(ent.get("moon_out") or {}),
+        "mindmap": _book_mindmaps(ent).get("book") or _clean_mindmap({}),
+        "mindmaps": _book_mindmaps(ent),
     }
 
 
@@ -676,6 +1284,8 @@ def _mutate(key: str, fn):
         ent.setdefault("quotes", [])
         ent.setdefault("folds", [])
         ent.setdefault("prefs", {})
+        ent.setdefault("mindmap", {"nodes": [], "template": "", "updated": ""})
+        ent.setdefault("mindmaps", {})
         ent.setdefault("summary", {"overview": "", "chapters": []})
         result = fn(ent)
         _save(data)

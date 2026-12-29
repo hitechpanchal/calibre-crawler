@@ -4385,3 +4385,163 @@ combination nor a fixed key`; restoring it passes.
 - **Request.** Avoid padding the shelf; make the popped cover escape the clipping container instead.
 - **Change.** `index.html`: reverted the shelf horizontal padding to 8 px; the hover cover now uses `position: fixed` (set on hover) with left/top computed in JS, flipping inward near window edges. Removed the temporary padding approach. `sw.js`: cache `cc-shell-v406` -> `cc-shell-v407`.
 - **Checked.** `node --check sw.js` passed.
+
+## Phase 329 - Creative Reading dandelion look and help (2026-12-28)
+
+- **Request.** Make the Creative Reading pop-up look like a dandelion (connecting lines, part of speech under each alternative), use app theme colours, and add a "what each tool is" section to Help.
+- **Change.** `js/reader-main.js`: dandelion petals now sit on dashed lines from the centre, show the part of speech in small parentheses, and use `var(--accent)` / `var(--text)`. `reader.html`: tip styles updated; Help overlay gained a "What each tool is" section. `sw.js`: cache `cc-shell-v409` -> `cc-shell-v410`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed.
+
+## Phase 330 - Breeze common-word skip and dandelion border removal (2026-12-28)
+
+- **Request.** Improve Breeze Reading so common words are not highlighted and difficult words are not missed; remove ellipses tooltips; remove border boxes from dandelion petals.
+- **Change.** `js/cefr-words.json`: added a `common` list (top frequency words plus A1-B1). `js/reader-main.js`: Breeze now skips common words; initial tooltip no longer shows ellipses. `reader.html`: dandelion petals have no border. `sw.js`: cache `cc-shell-v410` -> `cc-shell-v411`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed.
+
+## Phase 331 - Breeze exact CEFR levels and sentence-start words (2026-12-28)
+
+- **Request.** Improve Breeze Reading so common words are not highlighted and difficult words are not missed; use a better exact-level source.
+- **Change.** `js/cefr-words.json`: levels corrected/expanded from the CEFR-J/Octanove CEFR word list (HuggingFace w3nabil/english-cefr-wordlist), preserving meanings. `js/reader-main.js`: Breeze regex now also catches capitalised sentence-start words. `sw.js`: cache `cc-shell-v412` -> `cc-shell-v413`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed.
+
+## Phase 332 - Mind map side-panel tab (basic) (2026-12-28)
+
+- **Request.** Start the mind-map feature with its button on the side panel.
+- **Change.** Added a "Mind map" tab button in the side rail and a `mindmappane` with a canvas and node list. Basic node add, drag and localStorage save per book. `sw.js`: cache `cc-shell-v415` -> `cc-shell-v416`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed.
+
+## Phase 333 - Mind map server save, Buzan templates, delete and docs (2026-12-28)
+
+- **Request.** Document the Mind map tab, save its nodes on the server like other book data, add delete for nodes, and add good templates on Tony Buzan's guidelines after checking *Mind Map Mastery*.
+- **Change.** `reader.py`: added `mindmap` to the book state with `_clean_mindmap`, `mindmap`, `save_mindmap` and `delete_mindmap_node` (children move up to the parent). `server.py`: `GET /api/reader/mindmap` and `POST /api/reader/mindmap` (`save`, `delete`, `clear`), returning the book state like the notes endpoints. `js/reader-main.js`: replaced the localStorage-only list with a server-saved SVG map: 8 templates built from Buzan's Basic Ordering Ideas, central topic, coloured curved branches that get thinner outward, one keyword per node, add, drag, edit, delete, and migration of old localStorage nodes. `reader.html`: new pane controls/styles, Help "What each tool is" and "Side panel tabs" mentions, new Help section "Mind map" with Buzan's rules and how-to, export note. Docs: `USER_GUIDE.md`, `OVERVIEW.md`, `README.md`, `MIND_MAP_PLAN.md` (Buzan laws from *Mind Map Mastery*, storage, templates) and `intDocs/features.txt`. Backup: `backups/pre-mindmap-server-20261228.zip`. `sw.js`: cache `cc-shell-v416` -> `cc-shell-v417`.
+- **Checked.** `python -m py_compile reader.py server.py`, `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py`, Python test of save/delete/state with a temp state file.
+
+## Phase 334 - Mind map bezier branches and node colours (2026-12-28)
+
+- **Request.** Make the connecting lines real bezier curves, and let the reader choose colours for nodes.
+- **Change.** `js/reader-main.js`: branch paths now bow sideways with cubic Bezier control points, so vertical and horizontal connectors curve too; added `setMindColor` and colour controls that recolour the selected node and its branch; the central node uses its chosen colour when set. `reader.html`: added eight colour dots and a custom colour box to the Mind map pane, plus Help text. `USER_GUIDE.md`: documented colour choice and curved lines. `sw.js`: cache `cc-shell-v417` -> `cc-shell-v418`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed.
+
+## Phase 335 - Mind map tapered bezier branches (2026-12-28)
+
+- **Request.** Check *Mind Map Handbook* (Tony Buzan) on branches, and make the connecting lines Bezier curves that start thick at the parent and taper thin toward the child node.
+- **Book notes.** *Mind Map Handbook*, Chapter 2: "draw some thick branches radiating out from the central image. Use a different colour for each"; "Connect your main branches to the central image and connect your second and third-level branches to the first and second levels"; "Make your branches CURVED rather than straight-lined... Curved, organic branches, like the branches of trees".
+- **Change.** `js/reader-main.js`: each branch is now a filled outline of a cubic Bezier, sampled at 18 points, with width shrinking from 11 px to 4 px for main branches, 6 px to 2.4 px for level 2 and 3.6 px to 1.4 px deeper. `reader.html`: Help text says the branches start thick at the parent and taper thin toward the child. `USER_GUIDE.md`: same note. `sw.js`: cache `cc-shell-v418` -> `cc-shell-v419`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed.
+
+## Phase 336 - Mind map chapter scopes, colours, reset and PNG/PDF export (2026-12-28)
+
+- **Request.** Export the mind map in landscape or portrait as PNG or PDF; add at least 25 standard crayon/sketchpen colours; delete or reset the whole map; keep a separate map per chapter; download all maps of a book in one PDF.
+- **Change.** `reader.py`: added `mindmaps` per book keyed `book` or `c<N>` (old `mindmap` reads as whole-book), scope-aware save/delete, `mindmap` title, and a standard-library PDF writer (`_mind_pdf_page`, `_build_pdf`, `export_mindmap_pdf`) that draws A4 vector pages in landscape or portrait, with tapered Bezier branches and node labels, and one page per map for `scope=all`. `server.py`: scope-aware `/api/reader/mindmap` reply and `GET /api/reader/export-mindmap` (`fmt=pdf`, `scope`, `orient`). `js/reader-main.js`: scope selector with chapter maps that follow page turns, 34 colour shades, Reset map, PNG export from an inline SVG rendered to canvas, PDF export, All maps PDF, per-scope local cache. `reader.html`: scope and export/reset controls, colour row layout, Help text. Docs: `USER_GUIDE.md`, `OVERVIEW.md`, `README.md`, `MIND_MAP_PLAN.md`, `intDocs/features.txt`. Backup: `backups/pre-mindmap-export-20261228.zip`. `sw.js`: cache `cc-shell-v419` -> `cc-shell-v420`.
+- **Checked.** `python -m py_compile reader.py server.py`, `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py`, Python temp-state test of scopes, reset and PDF export.
+
+## Phase 337 - Mind map delete warning shows attached nodes (2026-12-28)
+
+- **Request.** When deleting a parent node with child nodes, warn that there are n nodes attached.
+- **Change.** `js/reader-main.js`: `deleteMindNode` counts all attached child nodes with `mindAttachedCount` and shows them in the confirm text ("There are N nodes attached. They will move up to the parent."). `reader.html` and `USER_GUIDE.md`: Help and guide mention the warning. `sw.js`: cache `cc-shell-v420` -> `cc-shell-v421`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed.
+
+## Phase 338 - Mind map pop-out window and browser test (2026-12-28)
+
+- **Request.** Test the Mind map in the browser (chapter scopes, colours, reset, delete warning, PNG/PDF export in both orientations, All maps PDF), fix failures, add a pop-out window and a way to collapse it back to the panel, and fix the PDF export "not found" error.
+- **PDF error cause.** The running servers (8756/8772) were started before the export route existed. A fresh server on 8772 returned 200 with `application/pdf`; the user's main server on 8765 still needs a restart.
+- **Change.** `reader.html`: added the **Pop out** button, a `#mindmapmodal` window with **Back to panel**, and styles that scale the canvas to about 1064 x 789 px. `js/reader-main.js`: `popOutMindMap` moves the pane into the pop-out slot; `collapseMindMap` (also on Esc) moves it back and hides it; overlay and auto-turn blockers include the pop-out window; Help and `USER_GUIDE.md` updated. `sw.js`: cache `cc-shell-v421` -> `cc-shell-v422`.
+- **Browser test (fresh server, Chromium, key 513dd8:46).** Book template saved 14 nodes (13 branches) to whole-book scope; chapter 7 template saved 7 nodes as a separate map titled "Chapter 7 · Respect"; recolouring KEY IDEAS to #e53935 saved and recoloured its branch path; delete warning on CHARACTERS showed "There are 2 nodes attached. They will move up to the parent." (cancel kept 14 nodes, confirm reparented Main and Others to the root, 13 left); chapter reset left the book map at 13 and book reset left both at 0; PNG export produced valid 2480x1754 landscape and 1754x2480 portrait files; PDF export gave 200 PDFs for book/c7 landscape/portrait and all maps (2 pages in all maps, correct A4 orientation); pop-out opened the map at 1064x789 and Back to panel / tab click restored it. Test maps were left empty afterwards.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed; browser console had no errors.
+
+## Phase 339 - Mind map node shapes and branch thickness (2026-12-28)
+
+- **Request.** Let the reader choose a node shape (circle, rectangle, ellipse or underline), use it on the central node and on all nodes, and vary the thickness of connecting lines.
+- **Change.** `js/reader-main.js`: nodes keep a `shape` and the map keeps a `branch` thickness scale (0.4 to 2.4, default 1); `mindShapeSvg` draws the four shapes on the canvas and in the PNG SVG export; `setMindShape` applies the shape to the selected node, the central node or all nodes; `setMindBranch` changes the branch width scale; the select shows the selected node's shape. `reader.py`: `_clean_mindmap` keeps `shape` and `branch`; `_mind_pdf_page` draws circles, ellipses and underlines and scales branch widths by `branch`. `reader.html`: shape picker row with Selected node, Central node and All nodes buttons, Lines slider with value, hint and Help text. `USER_GUIDE.md` and `MIND_MAP_PLAN.md` updated. Backup: `backups/pre-mindmap-shapes-20261228.zip`. `sw.js`: cache `cc-shell-v422` -> `cc-shell-v423`.
+- **Checked.** `python -m py_compile reader.py server.py`, `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py` passed.
+
+## Phase 340 - Mind map dropdown menus readable and not cut off (2026-12-28)
+
+- **Request.** The drop-down menus were not clearly visible and looked cut off in the Mind map pane. Check every drop-down menu.
+- **Cause.** The export row held two selects and a button in the 264 px side panel, so both selects were squeezed and their text was cut. The selects also used the browser arrow, which is faint when the app theme and the reader theme differ, and option colours were not set for the side panel.
+- **Change.** `reader.html`: every Mind map select (scope, template, shape, export format, orientation) is now 32 px tall, full width in its row, with 9 px left padding, a drawn arrow that shows in light and dark themes, and a focus ring. The export format and orientation selects have their own row; Export and All maps PDF share the next row; Reset map has its own row. Options for side panel, overlay, dictionary and translation selects set both background and text colour, so option lists stay readable in every theme. `sw.js`: cache `cc-shell-v423` -> `cc-shell-v424`. Backup: `backups/pre-mindmap-dropdowns-20261228.zip`.
+- **Checked.** `node --check sw.js`, `python tools/check_help.py` passed. The Mind map pane was then checked in the browser; see Phase 341.
+
+## Phase 341 - Mind map shapes kept on save and export, browser check of menus (2026-12-28)
+
+- **Request.** Open the reader in a browser, check every Mind map drop-down in light and dark themes, fix anything cut off or hard to read, confirm on screen. Also: node shapes reset when selecting another node and when exporting.
+- **Cause of the shape reset.** The running server on port 8765 was started before the shape code existed, so its save reply dropped `shape` and `branch` and its PDF used the default shape. Separately, a slow earlier save reply could replace a newer map, and a PDF export did not wait for the save in flight. Also the "Central node" button text was clipped in the side panel.
+- **Change.** `js/reader-main.js`: `saveMindMap` numbers each save and ignores any reply that is not the newest; `mindSavePending` is awaited before a PDF export, so the PDF matches the map on screen; choosing a shape in the menu now applies it to the selected node at once. `reader.html`: shape buttons are two rows (Selected node + Central node, then All nodes) so no label is cut; export format option is now "PNG image" / "PDF file". `sw.js`: cache `cc-shell-v425` -> `cc-shell-v426`. Restarted the server on port 8765 with the current code. Backup: `backups/pre-shape-save-fix-20261228.zip`.
+- **Browser check (Chromium, key 513dd8:46, fresh server on 8765).** All five Mind map menus measured with no text cut and option contrast 18.94:1 (light) and 14.39:1 (dark); screenshots taken in light and dark. Pop-out menus also not cut. A circle shape stayed on its node after selecting another node; ellipse, underline and All nodes saved to the server (`book` map, 14 nodes) with line thickness 1.8; the dropdown showed each selected node's own shape. An immediate PDF export after a shape change saved first: PDF was 200 `application/pdf` with 13 circle/ellipse shapes and 1 underline; PNG export was 2480x1754 and shapes stayed in the saved map. Test map was reset to empty afterwards.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py` passed.
+
+## Phase 342 - Leaf branches stop at the node edge (2026-12-28)
+
+- **Request.** If a node is the last node and has no children yet, its connecting line should only reach the edge of the node, not the centre.
+- **Change.** `js/reader-main.js`: `mindLeafEnd` finds where the branch meets the boundary of the child's shape (rectangle box, circle radius, ellipse curve). In `renderMindMap` and `mindMapExportSvg` a branch to a leaf node now ends at that boundary point; branches to nodes with children still meet the centre. `reader.py`: `_mind_pdf_page` uses the same rule, with a `label_box` helper shared by branches and nodes. `USER_GUIDE.md`: noted the rule. `sw.js`: cache `cc-shell-v426` -> `cc-shell-v427`. Backup: `backups/pre-leaf-branch-end-20261228.zip`. Restarted the server on port 8765.
+- **Browser check (Chromium, key 513dd8:46).** A two-node map (Root, Leaf) with the leaf as Underline: the branch path stopped 13 px from the leaf centre on a 28 px tall node, at its edge, not at the centre. PDF export returned 200. Test map reset to empty afterwards.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py` passed.
+
+## Phase 343 - Branches welded to node edges (2026-12-28)
+
+- **Request.** The lines that end on nodes were not welded to the node.
+- **Cause.** Phase 342 stopped a leaf branch at the boundary point along the straight parent-to-node ray, but the bowed curve arrived at a different angle. The flat tip was skewed against the outline, and the rounded corner radius of the node box was ignored, so a gap or overlap could show.
+- **Change.** `js/reader-main.js`: replaced `mindLeafEnd` with `mindShapeInside` (matches `mindShapeSvg`, including rounded corners and the underline bar) and `mindBranchTrim` (finds where the natural Bezier leaves the parent shape and enters the child shape). `renderMindMap` and `mindMapExportSvg` now draw only the trimmed part of the curve. `reader.py`: same helper logic in `_mind_pdf_page`. Branches now meet both the parent and the child node on their edge, along the real curve direction. `USER_GUIDE.md`: updated the rule. `sw.js`: cache `cc-shell-v427` -> `cc-shell-v428`. Backup: `backups/pre-branch-weld-20261228.zip`. Restarted the server on port 8765.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py`. Browser and PDF checks listed below.
+
+## Phase 344 - Branches tucked into both node edges (2026-12-28)
+
+- **Request.** The lines that end on nodes were not welded to the node. The start of each line on the parent node must also join the parent fully, and the same for the child.
+- **Cause.** Underline nodes used the padded label box as their outline, so a branch could stop in empty space beside the text or the underline bar. The branch ends also met the edge exactly, which can leave a hairline gap.
+- **Change.** `mindShapeInside` (JS) and `shape_inside` (Python) now use the visible text line plus the underline bar for Underline nodes, so branches meet ink, not padding. `mindBranchTrim` and `trim_branch` extend both ends 1.4 px under the node edge so the branch tucks into the parent and the child with no gap. These rules apply on the canvas, in the PNG export and in the PDF export. `sw.js`: cache `cc-shell-v429` -> `cc-shell-v430`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py`. Browser and PDF checks listed below.
+
+## Phase 345 - Masked branch joints, cascade delete, double-check reset (2026-12-28)
+
+- **Request.** The line start on the parent node and end on the child node must join the node fully. Deleting a parent node must delete its children. Resetting a mind map to blank must ask for confirmation twice.
+- **Weld change.** `js/reader-main.js`: replaced the JS trim (`mindShapeInside`, `mindBranchTrim`) with an SVG mask. `mindShapeMask` makes a hole for every node shape (rounded rect, circle, ellipse, underline). For Underline nodes the hole is the text column plus a slab from the text bottom down through the underline bar, so a branch meets the letters or the bar and cannot show between them or across the bar. Branches are drawn along the full centre-to-centre curve and cut by the mask at the visible edge of both nodes, in `renderMindMap` and `mindMapExportSvg`, so each joint closes across the full branch width. `reader.py`: the same underline area in `shape_inside`, with the 1.4 px tuck. Tested on the Book overview template and on a mixed map (circle, rect, ellipse, underline): branches leave the parent edge and meet the child edge with no gap; the all-Underline map has no branch stubs between text and underline bar. `sw.js`: `cc-shell-v432` -> `cc-shell-v433`.
+- **Delete change.** `deleteMindNode` collects the node and all descendants (`mindSubtreeIds`), warns with the child count ("It/They will be deleted too"), and removes the whole subtree. The selection moves to the parent when the selected node is deleted.
+- **Reset change.** `resetMindMap` now asks twice ("Reset ... to blank?" then "Are you sure? This cannot be undone.") before it clears the map. `reader.html` Help, `USER_GUIDE.md` updated. `sw.js`: `cc-shell-v431` -> `cc-shell-v432`. Backup: `backups/pre-delete-cascade-reset-20261228.zip`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py` passed. Browser checks: cascade delete of a parent removed its children; reset asked twice and cancelled on No; accepted twice left the map blank.
+
+## Phase 346 - Branches join the underline bar (2026-12-28)
+
+- **Request.** Lines ending on a node and lines leaving a parent node must be fully joined to the node. For an Underline node (usually the last child) the line must touch the underline.
+- **Change.** `js/reader-main.js`: `mindJoinPoint` / `mindBranchJoins` choose the join point for each branch. Filled shapes join at the centre and the mask cuts the branch at the shape edge. Underline nodes join their underline bar: a branch ends on the bar end nearest the other node (or the bar middle when the other node is straight above or below), and a branch from an Underline parent starts at the bar end nearest its child. Used in `renderMindMap` and `mindMapExportSvg`. The underline mask now covers the full bar with round caps, and the text column, so branches meet the bar or letters and never show through the gap. `reader.py`: same join points and underline area in `_mind_pdf_page`. `USER_GUIDE.md` updated. `sw.js`: `cc-shell-v433` -> `cc-shell-v434`. Backup: `backups/pre-underline-join-20261228.zip`. Restarted the server on port 8765.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py`. Browser checks (key 513dd8:46): on the all-Underline Word or concept map all six branches start and end exactly on the underline bar (anchor error 0 for every branch; end Y equals the bar Y for every branch), screenshot `mindmap-weld-underline3.png`; the Rectangle Book overview template shows flush joints at the parent and child box edges, screenshot `mindmap-weld-rect2.png`. PDF export: 200 for the Rectangle map (14 rounded rects) and 200 for the all-Underline map (14 underline strokes), after fixing the `sx`/`sy` unpack in `_mind_pdf_page`. Test map reset to empty afterwards.
+
+## Phase 347 - Mind map editor always light with a white canvas (2026-12-28)
+
+- **Request.** The mind map editor should always use a light theme, preferably a white background, whatever the app theme is.
+- **Change.** `reader.html`: `.mmcanvas` (side panel and pop-out) now has a white background and light border. A scoped light theme block sets the light palette variables on `#side .sidebody:has(#mindmappane:not([hidden]))` (only while the Mind map pane is shown) and on `#mindmapmodal .mm-popsheet` (pop-out window), with `color-scheme:light` so native controls and option lists come up light. `#mindmappane` gets a white background and dark text. `js/reader-main.js`: canvas node text is fixed `#222222` on pale node fills and `#ffffff` on the centre and main nodes (it was `var(--text)`, which is light in dark themes), and the selected-node dashed ring is fixed blue `#2f6fb5` so it shows on white. `USER_GUIDE.md` updated. `sw.js`: `cc-shell-v434` -> `cc-shell-v435`. Backup: `backups/pre-mindmap-light-theme-20261228.zip`.
+- **Browser check (Chromium, key 513dd8:46, dark theme forced on the page).** With the Mind map tab open: side body, pane and canvas background `rgb(255,255,255)`; pane and row text `rgb(15,17,17)`; scope select background white with dark text and light option; Add button `rgb(255,216,20)` with dark text; small note `rgb(107,107,107)`; SVG node text fills only `#ffffff` and `#222222`; selected-node ring `#2f6fb5`. Pop-out: sheet white, head text dark, canvas white, select light with dark option. After switching to another tab the side body returned to the dark theme. Screenshot: `mindmap-light-editor-dark.png`. Test map reset to empty afterwards and the saved theme restored by reload.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py` passed.
+
+
+
+
+
+## Phase 348 - Collapse a branch and mind map keyboard shortcuts (2026-12-28)
+
+- **Request.** Add an option to collapse a branch. Also check the iMindMap 11 shortcut document at https://www.scribd.com/document/415316729/imindmap-11 and use useful keyboard shortcuts.
+- **Collapse change.** `js/reader-main.js`: node data now carries `collapsed`. `mindVisibleNodes()` hides every node below a collapsed node, on the canvas, in the Nodes list and in PNG export. A folded node shows a blue `+N` badge with the number of hidden nodes; its row has a caret (▾ open, ▸ folded) that folds and unfolds it. `#mindmapfold` button (beside Reset map) collapses or expands the selected branch; it is disabled when the selected node has no children. `toggleMindFold`, `mindCollapseSelected`, `mindExpandSelected`. The state is saved with the map, stays after reload and is kept in PNG and PDF exports. `reader.py`: `_clean_mindmap` keeps `collapsed` as a strict bool; `_mind_pdf_page` skips hidden nodes and draws the same `+N` badge on a folded node. `reader.html`: fold button, canvas `tabindex="0"` with a focus ring, fold row/button CSS, Help text. `USER_GUIDE.md` updated.
+- **Shortcuts adopted (iMindMap 11).** `Insert` or `Ctrl+Enter` adds a child branch; `Enter` adds a sibling branch; `F2` edits; `Delete`/`Backspace` deletes the node and its children; `←` selects the parent; `→` selects the first child (or opens a folded branch); `↑`/`↓` move between siblings (from the centre, `↓`/`↑` move to the first/last main branch); `Shift+Alt+Down` collapses and `Shift+Alt+Up` expands the selected branch. Keys do nothing while typing in a box or menu. The source is an unverified user-uploaded guide on Scribd; the chosen keys match iMindMap 11 where they do not clash with browser or reader shortcuts. `Tab` was not used because it moves focus; `Ctrl+B`/`Ctrl+I` were not used because they are taken by the reader; `Ctrl+Z`/`Ctrl+Y`, zoom and colour shortcuts were left to the browser or existing controls.
+- **Files.** `js/reader-main.js`, `reader.html`, `reader.py`, `sw.js`, `Documentation/USER_GUIDE.md`, `Documentation/BUILD_LOG.md`. Backup: `backups/pre-collapse-shortcuts-20261228.zip`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py` (81 keys). Browser checks on Chromium tab `b0f7efc6-d920-4921-8beb-a9a96f715da0`: Book overview template (14 nodes) applied; collapsing CHARACTERS hid 2 nodes, showed a `+2` badge and reduced the Nodes list and SVG from 14 to 12; caret click and the fold button both work; Shift+Alt+Down/Up collapse and expand; Insert, Enter, Delete and the arrow keys move the selection and add or remove nodes; server save kept `collapsed:true`; PDF export had 2 branches and a `+1` badge where collapsed (3 branches and no badge when expanded); test maps reset to empty afterwards. `sw.js`: cache `cc-shell-v443` -> `cc-shell-v444`. Server restarted on port 8765.
+
+
+## Phase 349 - Solid colour for the central idea (2026-12-28)
+
+- **Request.** Use a solid colour instead of a gradient fill for the central idea in the mind map; gradients are never used.
+- **Change.** `js/reader-main.js`: the centre node now fills with solid `#2f6fb5` (or its chosen colour) on the canvas and in the PNG export instead of the `mmgrad`/`mmexpgrad` linear gradients; the gradient `<defs>` were removed. The PDF export already used a solid fill. `sw.js`: cache `cc-shell-v444` -> `cc-shell-v445`.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`. Browser check: Book overview template centre node fill is `#2f6fb5`, no `<linearGradient>` in the SVG. Test maps reset to empty.
+
+
+## Phase 350 - Review after handoff and test-map cleanup (2026-12-29)
+
+- **Review.** No source files changed after Phase 349. The app server was started again on port 8765 at 10:23 on 2026-12-29 from the current code; it answers `/` and `/reader` with 200. `user/reader-state.json` and `user/ui-state.json` changed through normal use.
+- **Error found.** Two books still held populated mind-map test templates: `b0c11b:1651` (book map, 9 nodes, Chapter map with centre "10", Q1, Q2) and `af5f69:1422` (book map, 14 nodes, Book overview). Both dated 2026-12-28 before the server mind-map phase and were migrated test data.
+- **Fix.** Saved both `book` maps as empty with their original titles through `/api/reader/mindmap`. Backup: `backups/user-state.pre-mindmap-testmap-cleanup-20261229.json`. All mind maps in the state are now empty. Checked: state file, API reply, `node --check js/reader-main.js`, `node --check sw.js`, `python -m py_compile reader.py server.py`, `python tools/check_help.py`.
+
+## Phase 351 - Release v1.1.4 prep, pack-ship fixes, macOS/Linux packages (2026-12-29)
+
+- **Pack check.** `pack_ship.py` shipped `thesaurus`, `js/` and `vendor/`, but it did not ship `Calibre Crawler.command` (the macOS launcher), gave `.command` no executable bit, and `install.py` `COPY_DIRS` did not copy `thesaurus/`, so an installed copy would have lost the WordNet data. Fixed both: `pack_ship.py` includes `Calibre Crawler.command` in `INCLUDE_FILES` and `REQUIRED`, packs `.sh` and `.command` as LF with mode 755, and its `SHIP-README.txt` now covers macOS, the mind map, Breeze Reading, Creative Reading and the WordNet dictionary. `install.py` copies `thesaurus/`, requires its key files and gives `Calibre Crawler.command` LF endings and mode 755. `VERSION` -> `v1.1.4`.
+- **Packages.** `pack_ship.py` now writes three archives from the same 310 files: `releases/calibre-crawler-v1.1.4.zip` (Windows), `releases/calibre-crawler-v1.1.4-macos.tar.gz` and `releases/calibre-crawler-v1.1.4-linux.tar.gz`. The tar.gz files keep mode 755 for `run.sh` and `Calibre Crawler.command` and LF endings; zip regular files are 644. Checked: zip has 312 entries (310 files + `config.example.json` + `SHIP-README.txt`), no `config.json`, `user/`, `reader-state.json` or `backups/`; both tar.gz files also have 312 entries with mode 755 on both launchers.
+- **Release docs.** Added `releases/v1.1.4.md` (GitHub release notes with sizes and SHA-256 for all three packages) and `releases/v1.1.4-mobileread.txt` (MobileRead BBCode). The repo also had the untracked v1.1.3 release notes and zip from 2026-12-27; they are committed with this push.
+- **Last release on git.** Before this push, the last GitHub release and tag were `v1.1.0` (2026-12-26) and git `master` was at Phase 328. `v1.1.3` existed only as local files in `releases/`.
+- **Checks.** `node --check js/reader-main.js`, `node --check sw.js`, all three inline scripts in `index.html`, `python -m py_compile reader.py server.py pack_ship.py install.py`, `python tools/check_help.py` (81 keys) and `python tools/check_fonts.py` passed. The macOS and Linux packages were not run on a real Mac or Linux machine.

@@ -491,6 +491,66 @@ ten seconds.
 - Use **Edit** or **Delete** on a card. In the dialog, `Esc` closes it and
   `Ctrl + Enter` saves it. Export the whole box as Markdown, JSON or CSV.
 
+### Mind map
+
+- Click the linked-circles **Mind map** icon in the side panel rail to open the
+  **Mind map** pane. Press **Pop out** for a bigger window; press **Back to
+  panel** or `Esc` to put it back in the side panel. It shows a Tony Buzan style map of the book: one central
+  topic, coloured curved main branches and sub-branches, one keyword per node.
+- Use the **scope** menu to pick **Whole book** or **This chapter**. Every
+  chapter keeps its own separate map.
+- Pick a **template** and press **Apply**: Book overview, Chapter map,
+  Character study, Theme study, Problem solving, 5W1H (event), Word or
+  concept, or a blank map with only the centre. The centre takes the book
+  title (or the chapter title for Chapter map). Applying a template asks
+  before it replaces the current map.
+- Press **+ Node** to add a branch. A selected node becomes the parent; with
+  nothing selected, the first node becomes the central topic.
+- Click a node or a row in the **Nodes** list to select it. Drag a node to
+  move it on the canvas. The connecting lines are curved (bezier) branches:
+  each starts thick at the parent node and tapers thin toward the child node.
+  Each branch starts and ends on the visible edge of its nodes: the shape box,
+  circle, ellipse or, for an Underline node, the underline bar. A branch to an
+  Underline child meets the near end of the underline bar, and a branch from an
+  Underline parent starts from the bar end nearest the child. Branches never run
+  to a node centre or pass inside a node shape.
+- Select a node, then pick one of the **34 colour dots** (crayon and
+  sketchpen shades) or use the colour box to choose its colour. The node and
+  its branch change colour.
+- Each node can be a **Rectangle**, **Circle**, **Ellipse** or just an
+  **Underline**. Pick the shape, then press **Selected node**, **Central
+  node** or **All nodes** to change that node, the central node, or every
+  node in the map.
+- Move the **Lines** slider to make every connecting branch thinner or
+  thicker (0.4x to 2.4x). The thickness is saved with the map and is used in
+  PNG and PDF exports.
+- Press **Collapse branch** to hide every node below the selected node; the
+  button then reads **Expand branch** and shows them again. Nothing is
+  deleted. A folded node shows a blue **+N** badge with the count of hidden
+  nodes, and its row in the node list has a caret (▾ open, ▸ folded). The fold
+  is saved with the map and kept in PNG and PDF exports.
+- Press **Edit** to change a keyword, or **Delete** to remove a node and all
+  nodes below it. If child nodes are attached, the warning shows how many
+  there are. They are deleted too.
+- Keyboard (click a node first; keys follow the iMindMap 11 shortcut sheet):
+  `Insert` or `Ctrl+Enter` adds a child branch, `Enter` adds a sibling branch,
+  `F2` edits the node, `Delete` or `Backspace` deletes the node and its
+  children, arrow keys move the selection (`←` parent, `→` first child or
+  opens a folded branch, `↑`/`↓` sibling), `Shift+Alt+Down` collapses and
+  `Shift+Alt+Up` expands the selected branch. Keys do nothing while you type
+  in a box or menu.
+- Press **Reset map** to reset the current map to blank and delete every node
+  in it. It asks two times first, and other chapter maps stay.
+- Press **Export** to save this map as **PNG** or **PDF**, in **Landscape** or
+  **Portrait**. **All maps PDF** downloads every map of the book in one PDF,
+  one page per map (whole-book map first, then chapters in order).
+- The mind map editor always uses a light theme with a white canvas and dark
+  text, in the side panel and in the pop-out window, even when the app or the
+  reading page uses a dark theme.
+- The maps are saved on the server in `reader-state.json` with the book's
+  notes and highlights, and load again on every browser. Offline changes stay
+  in this browser and move to the server when it is reachable.
+
 ### Summary notebook
 
 - The **Summary notebook** tab keeps one summary per chapter and a whole-book

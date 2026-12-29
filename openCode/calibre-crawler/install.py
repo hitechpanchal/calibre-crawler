@@ -62,7 +62,7 @@ COPY_FILES = {
     "SHIP-README.txt", "config.example.json", "manifest.webmanifest",
     "sw.js", "offline.html", "favicon.png",
 }
-COPY_DIRS = {"vendor", "js"}
+COPY_DIRS = {"vendor", "js", "thesaurus"}
 SKIP_DIRS = {"__pycache__", ".reader-cache", ".freebuff", "myResources",
              "Documentation", "tools"}
 SKIP_SUFFIXES = (".pyc", ".log", ".lnk")
@@ -81,6 +81,12 @@ REQUIRED = (
     "js/reader-main.js",
     "js/user-fonts.js",
     "js/cefr-words.json",
+    "thesaurus/index.json",
+    "thesaurus/chunks/a.json",
+    "thesaurus/irregular-forms.json",
+    "thesaurus/LICENSE.md",
+    "thesaurus/WNDB_License.txt",
+    "thesaurus/CREDITS.md",
     "vendor/quotecard/cardmaker.css", "vendor/quotecard/cardmaker.js",
     "vendor/quotecard/cardengine.js", "vendor/quotecard/cardfonts.js",
     "vendor/quotecard/fonts/card/inter-400.woff2",
@@ -300,6 +306,14 @@ def fix_launcher(target: Path) -> None:
         os.chmod(run, 0o755)
     except OSError:
         pass
+    command = target / "Calibre Crawler.command"
+    if command.is_file():
+        try:
+            body = command.read_bytes().replace(b"\r\n", b"\n").replace(b"\r", b"\n")
+            command.write_bytes(body)
+            os.chmod(command, 0o755)
+        except OSError:
+            pass
 
 
 def verify(target: Path) -> list[str]:

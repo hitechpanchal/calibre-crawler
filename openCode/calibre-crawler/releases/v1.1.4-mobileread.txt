@@ -1,0 +1,60 @@
+[size=4][b]Calibre Crawler v1.1.4 - Update[/b][/size]
+Release date: 29 December 2026
+
+[b]Download (Windows):[/b] calibre-crawler-v1.1.4.zip (11.75 MB)
+[b]Download (macOS):[/b] calibre-crawler-v1.1.4-macos.tar.gz (11.55 MB)
+[b]Download (Linux):[/b] calibre-crawler-v1.1.4-linux.tar.gz (11.55 MB)
+[b]SHA-256 (Windows zip):[/b] d9128be34679599ea76f990fd43a86cc3891be52044ad6a9d315435d78e42dd1
+[b]SHA-256 (macOS):[/b] 7b727d8a8dc51d29efea0f03ddb2eb8b4fe2977223e88a1465cc949826f4c702
+[b]SHA-256 (Linux):[/b] 8f034fd551d2bf6cfc0077a7fd58c0e6152f8ce2588987a0a0a48835482f8134
+[b]Project page:[/b] [url=https://github.com/hitechpanchal/calibre-crawler]https://github.com/hitechpanchal/calibre-crawler[/url]
+
+Calibre Crawler is a local reader and library app for Calibre libraries. It runs offline. It needs only Python, with no extra packages.
+
+[size=3][b]INSTALL[/b][/size]
+[b]Windows:[/b]
+[list=1]
+[*]Unzip calibre-crawler-v1.1.4.zip.
+[*]Double-click install.bat.
+[*]Open the app from the shortcut or the start command in SHIP-README.txt.
+[/list]
+[b]macOS:[/b]
+[list=1]
+[*]Unpack calibre-crawler-v1.1.4-macos.tar.gz with tar -xzf.
+[*]Double-click "Calibre Crawler.command" in Finder (right-click, Open the first time), or run ./run.sh in a terminal.
+[*]To add it to Applications, run ./run.sh --install-menu.
+[/list]
+[b]Linux:[/b]
+[list=1]
+[*]Unpack calibre-crawler-v1.1.4-linux.tar.gz with tar -xzf.
+[*]Run ./run.sh in the calibre-crawler folder.
+[*]To add it to the application menu, run ./run.sh --install-menu.
+[/list]
+All packages include all fonts, the local WordNet thesaurus and the word-level file. After the update, click the "Update ready - Reload" prompt to load the new offline cache.
+
+[size=3][b]NEW IN v1.1.4[/b][/size]
+[list]
+[*][b]Mind map tab:[/b] make a Tony Buzan style mind map of the whole book or of each chapter in the reader side panel. 8 templates, curved tapered branches, 34 colour shades, four node shapes (rectangle, circle, ellipse, underline), a line thickness slider, and a solid colour for the central idea (no gradients).
+[*][b]Mind map editing:[/b] add, drag, edit, delete and reset nodes. Delete removes a node and its children and says how many nodes are attached. Reset asks twice. Collapse a branch to hide its children; a blue +N badge shows how many are hidden.
+[*][b]Mind map shortcuts:[/b] Insert or Ctrl+Enter adds a child, Enter adds a sibling, F2 edits, Delete or Backspace deletes, arrow keys move the selection, Shift+Alt+Down or Up collapses and expands a branch.
+[*][b]Mind map export and pop-out:[/b] save one map as PNG or PDF in landscape or portrait, or all maps of the book in one PDF. Open the map in a larger pop-out window. Maps save on the server with the book's notes and highlights.
+[*][b]Mind map light editor:[/b] the map editor always uses a light theme with a white canvas, even in dark themes.
+[*][b]Breeze Reading improvements:[/b] skips common words, catches capitalised sentence-start words, uses exact CEFR levels from a larger list, and shows short meanings without ellipses.
+[*][b]Creative Reading look:[/b] the dandelion popup now has dashed lines from the centre, the part of speech under each alternative and theme colours. Help has a new "What each tool is" section.
+[*][b]macOS and Linux packages:[/b] separate release files for macOS and Linux, with run.sh and "Calibre Crawler.command" ready to start.
+[/list]
+
+[size=3][b]FIXED[/b][/size]
+[list]
+[*]Removed a broken block in the library page script (spine hover cover change), so the library page loads cleanly again.
+[*]Mind map saves and PDF exports no longer use an old map or shape.
+[/list]
+
+[size=3][b]NOTES[/b][/size]
+[list]
+[*]The app reads metadata.db in read-only mode.
+[*]Reader state and mind maps are stored in user/reader-state.json.
+[*]No commercial font files ship with the app.
+[*]The app needs only the Python standard library.
+[*]The macOS and Linux packages were checked by unpacking the archives and running bash -n on the shell scripts, not on a real Mac or Linux machine.
+[/list]

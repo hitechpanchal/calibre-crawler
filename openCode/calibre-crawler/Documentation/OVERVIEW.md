@@ -589,6 +589,16 @@ EPUB passes its format).
   title, body, tags and links to other zettels. Backlinks are computed, and
   each zettel can point back to its source book and chapter. The dialog follows
   the UI theme. Export the whole box as **Markdown**, **JSON** or **CSV**.
+- Mind map: a Tony Buzan style map of the book, saved on the server in
+  `reader-state.json` with the book's annotations and notes. Click the linked
+  circles icon in the side panel rail. A central topic sits in the middle with
+  curved, coloured main branches that get thinner outward, and one keyword per
+  node. Templates: Book overview, Chapter map, Character study, Theme study,
+  Problem solving, 5W1H (event), Word or concept and a blank map. Maps are
+  whole-book or per-chapter (scope menu), with 34 crayon/sketchpen colours.
+  Add a node, drag it, edit it, delete it (child branches move up to its
+  parent) or reset the whole map. Export one map as PNG or PDF in landscape
+  or portrait, or all maps of the book in one PDF.
 - Keyboard actions for a selection: `H` highlights it, `Shift+N` highlights
   and notes it, `C` makes a card, `D` looks the word up — the same buttons as
   the selection bar, so there is one implementation of each.
