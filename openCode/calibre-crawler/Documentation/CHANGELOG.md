@@ -28,6 +28,13 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
   line "I simply hope that a little kindness gets passed along." uses `<em>`
   and is underlined. The pulse stops if the system asks for reduced motion.
   Cache bumped `cc-shell-v449` -> `cc-shell-v450`.
+- **Release v1.1.5 (Phase 356).** Built `releases/calibre-crawler-v1.1.5.zip`,
+  `calibre-crawler-v1.1.5-macos.tar.gz` and `calibre-crawler-v1.1.5-linux.tar.gz`
+  (310 files each). Added `releases/v1.1.5.md` and
+  `releases/v1.1.5-mobileread.txt`. `pack_ship.py` `VERSION` -> `v1.1.5` and
+  its `SHIP-README.txt` names the Read shelf, read dates and the Donate
+  button. Root `README.md` synced with the project README, so the GitHub main
+  page shows the new text.
 
 ## 2026-12-29
 

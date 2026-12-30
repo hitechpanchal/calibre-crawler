@@ -34,7 +34,7 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-VERSION = "v1.1.4"
+VERSION = "v1.1.5"
 OUT = HERE / "releases" / ("calibre-crawler-" + VERSION + ".zip")
 OUT_MAC = HERE / "releases" / ("calibre-crawler-" + VERSION + "-macos.tar.gz")
 OUT_LINUX = HERE / "releases" / ("calibre-crawler-" + VERSION + "-linux.tar.gz")
@@ -178,7 +178,10 @@ Library page:
 - Spines view: books on a shelf with cover-derived colours, wood shelves,
   a face-out newest book, hover covers, genre-based spine fonts and
   superscript trademark symbols.
-- Continue reading, Favorites and To be read shelves; read and unread marks.
+- Continue reading, Favorites, To be read and Read shelves; read and unread
+  marks. A book on the Read shelf can have Started and Finished dates.
+- Pulsing heart button in the library and reader toolbars: the author's short
+  kindness letter and links to his pages.
 - Review view (metadata gaps, missing files, possible duplicates) and a
   Statistics view (totals, formats, ratings, decades, per library).
 - 67 app themes checked for readable contrast, a theme maker, and a reading
@@ -264,7 +267,7 @@ one, run this once; the answer is saved in browser.txt beside it:
 
 macOS
 -----
-Unpack calibre-crawler-v1.1.4-macos.tar.gz, then from the calibre-crawler
+Unpack calibre-crawler-v1.1.5-macos.tar.gz, then from the calibre-crawler
 folder:
 
     ./run.sh                     start it and open the page in the browser
@@ -283,7 +286,7 @@ CC.bat and install.bat do nothing here.
 
 Linux
 -----
-Unpack calibre-crawler-v1.1.4-linux.tar.gz, then from the calibre-crawler
+Unpack calibre-crawler-v1.1.5-linux.tar.gz, then from the calibre-crawler
 folder:
 
     ./run.sh                     start it and open the page in the browser
@@ -314,7 +317,7 @@ Notes
   user/reader-state.json; custom theme images live in user/theme-images/.
   The user/ folder is created on first run.
 - Saved searches live in searches.json; unread marks in unread.json;
-  Favorites and To be read in shelves.json.
+  Favorites, To be read and Read in shelves.json, with the read dates.
 - The app itself needs only the Python standard library - no pip install.
   The optional Read aloud server engines use the packages listed above.
 - Running install.bat again updates the program and keeps your config.json,

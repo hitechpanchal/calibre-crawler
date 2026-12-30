@@ -1,0 +1,57 @@
+[size=4][b]Calibre Crawler v1.1.5 - Update[/b][/size]
+Release date: 30 December 2026
+
+[b]Download (Windows):[/b] calibre-crawler-v1.1.5.zip (11.75 MB)
+[b]Download (macOS):[/b] calibre-crawler-v1.1.5-macos.tar.gz (11.56 MB)
+[b]Download (Linux):[/b] calibre-crawler-v1.1.5-linux.tar.gz (11.56 MB)
+[b]SHA-256 (Windows zip):[/b] a0655674d5f8808aeeff9ca801d116d8c3c5c48e7d202751f1bb1cdcc6de4055
+[b]SHA-256 (macOS):[/b] 306f980dfa88666dcec9f06bf6639f61a5c3d2fba17d0c1464f3398e65a52587
+[b]SHA-256 (Linux):[/b] 6a3f33bee53e25c98eae7862b5c801aa0b3193da9e5df57f7e899f853836f3b9
+[b]Project page:[/b] [url=https://github.com/hitechpanchal/calibre-crawler]https://github.com/hitechpanchal/calibre-crawler[/url]
+
+Calibre Crawler is a local reader and library app for Calibre libraries. It is not a library manager and does not replace Calibre. It runs offline. It needs only Python, with no extra packages.
+
+[size=3][b]INSTALL[/b][/size]
+[b]Windows:[/b]
+[list=1]
+[*]Unzip calibre-crawler-v1.1.5.zip.
+[*]Double-click install.bat.
+[*]Open the app from the shortcut or the start command in SHIP-README.txt.
+[/list]
+[b]macOS:[/b]
+[list=1]
+[*]Unpack calibre-crawler-v1.1.5-macos.tar.gz with tar -xzf.
+[*]Double-click "Calibre Crawler.command" in Finder (right-click, Open the first time), or run ./run.sh in a terminal.
+[*]To add it to Applications, run ./run.sh --install-menu.
+[/list]
+[b]Linux:[/b]
+[list=1]
+[*]Unpack calibre-crawler-v1.1.5-linux.tar.gz with tar -xzf.
+[*]Run ./run.sh in the calibre-crawler folder.
+[*]To add it to the application menu, run ./run.sh --install-menu.
+[/list]
+All packages include all fonts, the local WordNet thesaurus and the word-level file. After the update, click the "Update ready - Reload" prompt to load the new offline cache.
+
+[size=3][b]NEW IN v1.1.5[/b][/size]
+[list]
+[*][b]Read shelf:[/b] press the Read button on a row or in the details panel to mark a book as read. The book leaves To be read and Continue reading, and joins a new Read shelf (newest finished first).
+[*][b]Read dates:[/b] the details panel shows Started and Finished date fields for a book on the Read shelf. The finish day defaults to today. Press Read again to remove the book and clear its dates.
+[*][b]Donate button:[/b] a pulsing pink heart icon in the library toolbar and the reader toolbar opens the author's short kindness letter. It asks for one small act of kindness for someone else, not money. The letter links to his Instagram, website and profile.
+[*][b]Feature Guide:[/b] a new detailed guide that explains every main feature (what, why, how) and lists keyboard shortcuts for both pages.
+[*][b]README:[/b] covers all the new features, links to Calibre, and says clearly that Calibre Crawler is not a library manager. It also thanks Kovid Goyal for Calibre.
+[/list]
+
+[size=3][b]FIXED[/b][/size]
+[list]
+[*]Clicking a Started or Finished date field no longer re-renders the details panel before the date picker opens.
+[*]Opening the Read shelf directly (?shelf=read) keeps the shelf rows after the first book search.
+[/list]
+
+[size=3][b]NOTES[/b][/size]
+[list]
+[*]The app reads metadata.db in read-only mode.
+[*]Reader state and mind maps are stored in user/reader-state.json; shelves and read dates are stored in shelves.json.
+[*]No commercial font files ship with the app.
+[*]The app needs only the Python standard library.
+[*]The macOS and Linux packages were checked by unpacking the archives, not on a real Mac or Linux machine.
+[/list]
