@@ -12,6 +12,11 @@ dates, 67 app themes and a theme maker.
 Everything runs on your own computer. There is no account, no cloud and no
 telemetry. Your Calibre database is only read, never changed.
 
+> **Calibre Crawler is not a library manager.** It does not replace
+> [Calibre](https://calibre-ebook.com/). It reads the libraries that Calibre
+> already keeps. If you do not have Calibre yet, install it first and add your
+> books there.
+
 Calibre Crawler is free. You can download it, use it and share it at no cost.
 There is no paid version, no price and no subscription. The pulsing heart
 icon (in the library toolbar and the reader toolbar) opens a short letter from the
@@ -254,7 +259,8 @@ tools, extra tools and a full shortcut sheet for both pages.
 
 - **Python 3** — the app uses only the Python standard library.
 - A modern Chromium-based browser (Chrome, Edge or Brave).
-- An optional Calibre library. You can also open single book files from disk.
+- An optional [Calibre](https://calibre-ebook.com/) library. You can also open
+  single book files from disk.
 - Optional for server read aloud: `pip install edge-tts piper-tts` (or run
   `install-tts.bat` on Windows).
 
@@ -367,6 +373,11 @@ checks, small missing-feature reports with a screenshot, and tests in
 ## Credits and license
 
 Built by [@hitechpanchal](https://linktr.ee/hitechpanchal).
+
+**A big thank you to Kovid Goyal** for [Calibre](https://calibre-ebook.com/),
+the free, open-source e-book manager. It has been a gift to readers for many
+years. Calibre Crawler sits on top of Kovid's work and would not exist without
+it.
 
 - Instagram: [@hitechpanchal](https://www.instagram.com/hitechpanchal/)
 - Website: [The Opinionated Owl](https://theopinionatedowl.netlify.app/)
