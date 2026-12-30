@@ -360,6 +360,13 @@
   /* Drawn icons stay their own size and colour; the shared toolbar rule gives
      every button svg a 16px box and a white stroke, which would halo these. */
   .htools .ibtn .isvg{width:19px;height:19px;stroke:none;display:block}
+  /* Donate: a pink heart that beats like a pulse. */
+  #donatebtn{color:var(--head-dim)}
+  #donatebtn svg{width:19px;height:19px;fill:#ff4d6d;stroke:none;display:block;
+    transform-origin:center;animation:heartPulse 1.6s ease-in-out infinite}
+  @keyframes heartPulse{0%,100%{transform:scale(1)}14%{transform:scale(1.22)}
+    28%{transform:scale(1)}42%{transform:scale(1.22)}70%{transform:scale(1)}}
+  @media (prefers-reduced-motion:reduce){#donatebtn svg{animation:none}}
   #breezeBtn{color:var(--head-dim);transition:color .2s ease,background .2s ease}
   #breezeBtn.on{color:var(--head-text);background:rgba(255,255,255,.12)}
   #pinbarbtn{color:var(--head-dim);transition:color .2s ease,background .2s ease}
@@ -1741,6 +1748,25 @@
   /* Rail icon for Zettelkasten: theme-coloured Z from svgrepo. */
   .tabs button svg.zrail{width:21px;height:21px;fill:currentColor;stroke:none}
 
+  /* ---- Donate panel ---- */
+  #donatedlg .donate-sheet{width:min(620px,94vw);max-height:88vh;overflow:auto;padding:24px}
+  #donatedlg .kindness-message h2{font:400 22px var(--serif);margin:0 0 12px}
+  #donatedlg .kindness-message p{color:var(--text);font-size:13.5px;line-height:1.6;margin:0 0 12px}
+  #donatedlg .kindness-message em{font-style:italic;text-decoration:underline;
+    text-underline-offset:2px}
+  #donatedlg .kindness-message blockquote{margin:14px 0;padding:10px 14px;
+    border-left:3px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0;
+    color:var(--text);font-size:13.5px;line-height:1.55}
+  #donatedlg .donate-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;
+    padding-top:14px;border-top:1px solid var(--line)}
+  #donatedlg .donate-links a{color:var(--link);font-size:12.5px;text-decoration:none;
+    padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel2)}
+  #donatedlg .donate-links a:hover{background:var(--hover);text-decoration:underline}
+  #donatedlg .donate-actions{display:flex;justify-content:flex-end;margin-top:16px}
+  #donatedlg .donate-actions button{padding:9px 16px;border-radius:8px;background:var(--btn-bg);
+    color:var(--btn-ink);font-weight:600;font-size:13px;border:1px solid var(--btn-line);cursor:pointer}
+  #donatedlg .donate-actions button:hover{background:var(--btn-hover)}
+
   /* ---- Help overlay ---- */
   #helpmodal .sheet{width:min(920px,95vw);max-height:88vh;overflow:auto;padding:0}
   .help-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;
@@ -2851,7 +2877,11 @@
       </button>
       <div id="settings" hidden role="dialog" aria-label="Reading settings"></div>
     </div>
-        <button id="helpbtn" class="ibtn" title="Help — features and keyboard shortcuts"
+        <button id="donatebtn" class="ibtn" title="Donate — a small kindness request"
+            aria-label="Donate" aria-haspopup="dialog">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C1 8.6 3.1 5 6.6 5c2 0 3.7 1.1 4.7 2.8l.7 1.2.7-1.2C13.7 6.1 15.4 5 17.4 5 20.9 5 23 8.6 21.3 12c-2.1 4.1-9.3 8.5-9.3 8.5z"/></svg>
+    </button>
+    <button id="helpbtn" class="ibtn" title="Help — features and keyboard shortcuts"
             aria-label="Help">?</button>
     <button id="pinbarbtn" class="ibtn" title="Pin the menu bar (keep it visible)"
             aria-pressed="false" aria-label="Pin menu bar">
@@ -3572,6 +3602,65 @@
     <div id="mindmap_pop_slot" class="mm-popbody"></div>
   </div>
 </div>
+<div id="donatedlg" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="donatetitle">
+  <div class="sheet donate-sheet">
+    <div class="kindness-message">
+      <h2 id="donatetitle">👋 Hello, Friends!</h2>
+      <p>I hope you are enjoying this app! 😊</p>
+      <p>
+        I am an avid book reader and a long-time Calibre user.
+        While I have made extensive use of AI in developing this app,
+        bringing everything together, implementing the various features,
+        ironing out the bugs, and ensuring that everything works smoothly
+        has taken a considerable amount of time and effort.
+      </p>
+      <p>
+        I intend to keep this app <strong>100% free</strong>,
+        and I hope it continues to be useful to you.
+      </p>
+      <p>
+        🙏 God has always been kind to me and has taken care of my needs,
+        often in ways I couldn't have imagined. I am truly grateful
+        for everything He has provided.
+      </p>
+      <p>
+        So, I have a small request. If you like this app and feel that
+        it has been useful to you, I would encourage you to do something
+        nice for someone less fortunate.
+      </p>
+      <p>
+        🍲 Perhaps sponsor a meal for someone who cannot afford one.
+        Perhaps help someone in need in whatever little way you can.
+        It doesn't have to be much, and it certainly doesn't have
+        to involve money.
+      </p>
+      <blockquote>
+        ❤️ <strong>Just do something kind for someone you feel
+        could use a little help.</strong>
+      </blockquote>
+      <p>
+        I am not asking for anything in return. <em>I simply hope that
+        a little kindness gets passed along.</em>
+      </p>
+      <p>
+        Thank you for using my app. And thank you for making the world
+        a little better, one small act of kindness at a time. 🌻
+      </p>
+      <p>
+        <strong>Warm regards,</strong><br>
+        Hitesh N. Panchal
+      </p>
+    </div>
+    <div class="donate-links">
+      <a href="https://www.instagram.com/hitechpanchal/" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://theopinionatedowl.netlify.app/" target="_blank" rel="noopener">The Opinionated Owl</a>
+      <a href="https://hitechpanchal.github.io/Profile/" target="_blank" rel="noopener">Profile</a>
+    </div>
+    <div class="donate-actions">
+      <button type="button" id="donateclose">Close</button>
+    </div>
+  </div>
+</div>
 <div id="helpmodal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="helptitle">
   <div class="sheet help-sheet">
     <div class="help-head">
@@ -3691,6 +3780,8 @@
             <li><b>Four squares</b>: UI theme. Top bar, panels and buttons.</li>
             <li><b>☰</b>: Reading settings. Motion, auto-scroll, speed reading,
               fold colour, saved themes, keyboard and more.</li>
+            <li><b>Heart</b>: Donate. A pulsing heart. Opens the author's short kindness letter
+              and links to his pages.</li>
             <li><b>?</b>: this Help. <b>📌</b>: pin the top bar.</li>
           </ul>
           <p><b>Active mode icons</b>: when Breeze Reading, Focus mode,

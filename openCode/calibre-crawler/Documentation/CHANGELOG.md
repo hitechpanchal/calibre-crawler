@@ -3,10 +3,37 @@
 All notable features of Calibre Crawler, newest first. The full build history
 is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
+## 2026-12-30
+
+### Added
+
+- **Donate button and kindness panel (Phase 353, reader button Phase 354).**
+  The library toolbar and the reader toolbar have a **Donate** button. They
+  open a panel with the author's kindness letter
+  ("👋 Hello, Friends!"), which asks for one small act of kindness instead of
+  money, and links to Instagram (`@hitechpanchal`), The Opinionated Owl and
+  the author's profile. The panel follows the app theme; **Close**, a click
+  outside or `Esc` closes it.
+- **Feature Guide and README overview (Phase 353).** New
+  `Documentation/FEATURES_GUIDE.md` explains every main feature with what it
+  is, why it exists, how to use it and its keyboard shortcuts, plus a full
+  shortcut sheet. The README now covers the Read shelf and dates, reading
+  record, themes and theme maker, Breeze Reading, Creative Reading, WordNet
+  dictionary, hands-free reading, profiles and the Donate button, and links to
+  the guide. `OVERVIEW.md` and `USER_GUIDE.md` updated (HTML rebuilt too).
+  The reader toolbar button followed in Phase 354 (reader Help also lists it).
+  Cache bumped `cc-shell-v447` -> `cc-shell-v448` -> `cc-shell-v449`.
+- **Donate button look (Phase 355).** Both Donate buttons are now a pulsing
+  pink heart icon. The library button has no text label. In the letter, the
+  line "I simply hope that a little kindness gets passed along." uses `<em>`
+  and is underlined. The pulse stops if the system asks for reduced motion.
+  Cache bumped `cc-shell-v449` -> `cc-shell-v450`.
+
 ## 2026-12-29
 
 ### Added
 
+- **Read shelf and read dates (Phase 352).** Mark a book as read with **✓ Read** on any row or **+ Read** in the details panel. The book moves off To be read and Continue reading and joins a new **Read** shelf (sidebar category and shelf view, newest finished first). The details panel shows **Started** and **Finished** date fields for books on the Read shelf. The finish day defaults to today. Dates and shelf keys live in `shelves.json`. Clicking a date field no longer re-renders the details panel, so the date picker opens and saves. The `?shelf=` load waits for the first book search, so the shelf view is not overwritten. Cache bumped `cc-shell-v445` -> `cc-shell-v447`.
 - **Mind map (Phases 332-349).** A Mind map tab in the reader side panel: maps of the whole book or each chapter, 8 Buzan-style templates, curved tapered branches joined to node edges and underline bars, 34 colour shades, four node shapes, line thickness, collapse a branch with a +N badge, cascade delete with warning, double-confirm reset, PNG/PDF/All maps PDF export, pop-out window, keyboard shortcuts and an always-light editor with a white canvas. The central idea uses a solid colour and gradients are never used. Maps save on the server with the book's notes.
 - **macOS and Linux release packages (Phase 351).** `calibre-crawler-v1.1.4-macos.tar.gz` and `calibre-crawler-v1.1.4-linux.tar.gz` ship with `run.sh` and `Calibre Crawler.command` executable.
 

@@ -1,6 +1,6 @@
 # Calibre Crawler — Application Overview
 
-> Last updated: 2026-12-27
+> Last updated: 2026-12-30
 
 ## What Calibre Crawler is
 
@@ -256,17 +256,20 @@ goals here are:
   newest first; each card opens the reader where you left off. The strip and
   the Continue reading shelf list reload by themselves when a reader window
   closes, so the progress and the list are current at once.
-- **Favorites and To be read.** Two shelves above the grid keep the books
-  you mark with ★ or TBR on any row, or from the details panel. Each shelf
-  draws its own cards and a ✕ takes a book back out; the keys live in
-  `shelves.json` beside the app, never in Calibre's metadata. Each strip
+- **Favorites, To be read and Read.** Three shelves above the grid keep the books
+  you mark with ★, TBR or ✓ Read on any row, or from the details panel. Read
+  marks a book as read, moves it off To be read and Continue reading, and
+  keeps optional Started and Finished dates that the reader picks in the
+  details panel. The Read shelf lists books newest finished first. Each shelf
+  draws its own cards and a ✕ takes a book back out; the keys and read dates
+  live in `shelves.json` beside the app, never in Calibre's metadata. Each strip
   (Favorites, To be read and Continue reading) folds from its caret. The count
   now reads as `Favorites (12)` rather than a bare number. **☰ List / ▦ Cards**
   switches between the cover cards and a compact scrollable list. **Freeze**
   pins the whole area to the top of the list so the books scroll underneath it.
   The main library page shows only the first three entries per shelf plus a
   "See all N →" link (or a shelf category in the sidebar) switches the sidebar
-  to three shelf categories and renders that shelf's books as library rows in
+  to four shelf categories and renders that shelf's books as library rows in
   place, with a “← Back to library” button. The Continue reading strip now
   sizes itself to the viewport: it shows as many cards as fit (at least one)
   and keeps a trailing “See all N →” tile whenever there are more books than
@@ -276,6 +279,17 @@ goals here are:
   whole area inverts the app theme — a dark theme's light colour is the panel
   background with its dark colour as text, and a light theme's dark colour is
   the background — so the shelves stand apart from the page in every theme.
+- **Donate button.** A pulsing pink heart icon in the library toolbar (no
+  text label) and in the reader toolbar. It opens a short letter from the author ("👋 Hello, Friends!").
+  The letter asks the reader to
+  do one small act of kindness for someone less fortunate instead of paying.
+  It shows links to the author's Instagram (@hitechpanchal), website (The
+  Opinionated Owl) and profile page, all in a new tab. `Esc`, the **Close**
+  button or a click outside closes the panel. The panel uses the app theme.
+- **Feature guide.** `Documentation/FEATURES_GUIDE.md` explains every main
+  feature with four parts: what it is, why it exists, how to use it and its
+  keyboard shortcuts. It covers the library page, the reader, study tools,
+  the extras and a full shortcut sheet.
 - **Marks and notes search.** The More menu has a Notes view that searches
   the quotes and notes written in every book at once and links each hit to
   its book (the server resolves titles across libraries).
@@ -782,6 +796,10 @@ header `?` button) opens a section-wise Help overlay: a left section list
 beside notes on every feature, how to open it, and the shortcut table for
 that feature (reading, selection, text and light, focus mode, find, PDF page
 view, speed reader, flashcards and vocabulary).
+
+`Documentation/FEATURES_GUIDE.md` is the full written guide: each feature
+explains what it is, why it exists, how to use it and its keyboard shortcuts,
+with a complete shortcut sheet at the end.
 The reader's letter keys and its size, theme and help keys can be rebound in
 Settings → Keyboard, with several combinations per action; the arrows, Space,
 Page Up/Down, Home and End are fixed.

@@ -283,6 +283,13 @@
   .hbtn:hover{color:var(--head-text);background:var(--head-item);text-decoration:none}
   .hbtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;
     stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
+  /* Donate: an icon-only pink heart that beats like a pulse. */
+  #donateBtn{width:34px;padding:0;border-radius:50%}
+  #donateBtn svg{width:17px;height:17px;fill:#ff4d6d;stroke:none;transform-origin:center;
+    animation:heartPulse 1.6s ease-in-out infinite}
+  @keyframes heartPulse{0%,100%{transform:scale(1)}14%{transform:scale(1.22)}
+    28%{transform:scale(1)}42%{transform:scale(1.22)}70%{transform:scale(1)}}
+  @media (prefers-reduced-motion:reduce){#donateBtn svg{animation:none}}
   #morewrap{position:relative;display:inline-block}
   #moremenu{position:absolute;right:0;top:40px;min-width:190px;background:var(--panel);
     border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);
@@ -789,6 +796,9 @@
   .d-act button.ghost:active{box-shadow:0 1px 3px rgba(0,0,0,.12),
     inset 0 1px 2px rgba(0,0,0,.08)}
   .shelfbtns{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .readdates label{display:inline-flex;align-items:center;gap:5px;font-size:11px}
+  .readdates input[type="date"]{font:inherit;font-size:12px;padding:2px 5px;
+    border:1px solid var(--line);border-radius:6px;background:var(--panel2);color:inherit}
   .shelfbtns button,#detail .kv dd > button.ghost{
     display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 12px;
     border-radius:8px;border:1px solid var(--line);
@@ -1212,6 +1222,26 @@
   #setup .card-actions{display:flex;gap:8px;justify-content:flex-end}
   #setup button.ghost{background:var(--panel2);color:var(--text);border-color:var(--line)}
   #setup button.ghost:hover{background:var(--hover)}
+  #donateDlg{position:fixed;inset:0;background:var(--overlay);display:grid;place-items:center;z-index:70}
+  #donateDlg .card{width:min(620px,94vw);max-height:90vh;overflow:auto;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:24px;
+    box-shadow:0 24px 60px rgba(0,0,0,.4)}
+  #donateDlg .kindness-message h2{font:400 22px var(--serif);margin:0 0 12px}
+  #donateDlg .kindness-message p{color:var(--text);font-size:13.5px;line-height:1.6;margin:0 0 12px}
+  #donateDlg .kindness-message em{font-style:italic;text-decoration:underline;
+    text-underline-offset:2px}
+  #donateDlg .kindness-message blockquote{margin:14px 0;padding:10px 14px;
+    border-left:3px solid var(--accent);background:var(--panel2);border-radius:0 8px 8px 0;
+    color:var(--text);font-size:13.5px;line-height:1.55}
+  #donateDlg .donate-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;
+    padding-top:14px;border-top:1px solid var(--line)}
+  #donateDlg .donate-links a{color:var(--link);font-size:12.5px;text-decoration:none;
+    padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel2)}
+  #donateDlg .donate-links a:hover{background:var(--hover);text-decoration:underline}
+  #donateDlg .card-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+  #donateDlg button{padding:9px 16px;border-radius:8px;background:var(--btn-bg);
+    color:var(--btn-ink);font-weight:600;font-size:13px;border:1px solid var(--btn-line);cursor:pointer}
+  #donateDlg button:hover{background:var(--btn-hover)}
   #updateDlg{position:fixed;inset:0;background:var(--overlay);display:grid;place-items:center;
     z-index:70}
   #updateDlg .card{width:min(520px,92vw);max-height:86vh;overflow:auto;background:var(--panel);
@@ -1357,6 +1387,10 @@
         Check for updates</button>
     </div>
   </div>
+  <button class="hbtn" id="donateBtn" title="Donate — a small kindness request"
+          aria-label="Donate" aria-haspopup="dialog">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C1 8.6 3.1 5 6.6 5c2 0 3.7 1.1 4.7 2.8l.7 1.2.7-1.2C13.7 6.1 15.4 5 17.4 5 20.9 5 23 8.6 21.3 12c-2.1 4.1-9.3 8.5-9.3 8.5z"/></svg>
+  </button>
   <div class="search">
     <span class="icon">⌕</span>
     <input id="q" type="search" autocomplete="off" spellcheck="false"
@@ -1789,6 +1823,66 @@
     <div id="cands" style="margin-top:14px"></div>
   </div>
 </div>
+<div id="donateDlg" style="display:none" role="dialog" aria-modal="true"
+     aria-labelledby="donateTitle">
+  <div class="card">
+    <div class="kindness-message">
+      <h2 id="donateTitle">👋 Hello, Friends!</h2>
+      <p>I hope you are enjoying this app! 😊</p>
+      <p>
+        I am an avid book reader and a long-time Calibre user.
+        While I have made extensive use of AI in developing this app,
+        bringing everything together, implementing the various features,
+        ironing out the bugs, and ensuring that everything works smoothly
+        has taken a considerable amount of time and effort.
+      </p>
+      <p>
+        I intend to keep this app <strong>100% free</strong>,
+        and I hope it continues to be useful to you.
+      </p>
+      <p>
+        🙏 God has always been kind to me and has taken care of my needs,
+        often in ways I couldn't have imagined. I am truly grateful
+        for everything He has provided.
+      </p>
+      <p>
+        So, I have a small request. If you like this app and feel that
+        it has been useful to you, I would encourage you to do something
+        nice for someone less fortunate.
+      </p>
+      <p>
+        🍲 Perhaps sponsor a meal for someone who cannot afford one.
+        Perhaps help someone in need in whatever little way you can.
+        It doesn't have to be much, and it certainly doesn't have
+        to involve money.
+      </p>
+      <blockquote>
+        ❤️ <strong>Just do something kind for someone you feel
+        could use a little help.</strong>
+      </blockquote>
+      <p>
+        I am not asking for anything in return. <em>I simply hope that
+        a little kindness gets passed along.</em>
+      </p>
+      <p>
+        Thank you for using my app. And thank you for making the world
+        a little better, one small act of kindness at a time. 🌻
+      </p>
+      <p>
+        <strong>Warm regards,</strong><br>
+        Hitesh N. Panchal
+      </p>
+    </div>
+    <div class="donate-links">
+      <a href="https://www.instagram.com/hitechpanchal/" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://theopinionatedowl.netlify.app/" target="_blank" rel="noopener">The Opinionated Owl</a>
+      <a href="https://hitechpanchal.github.io/Profile/" target="_blank" rel="noopener">Profile</a>
+    </div>
+    <div class="card-actions">
+      <button type="button" id="donateClose">Close</button>
+    </div>
+  </div>
+</div>
 <div id="updateDlg" style="display:none" role="dialog" aria-modal="true"
      aria-labelledby="updateTitle">
   <div class="card">
@@ -1862,8 +1956,9 @@
     dateField: "pubdate", from: "", to: "", undated: false,
     sort: "added", order: "desc", limit: 80, offset: 0, total: 0,
     vlib: "", reading: false,
-    shelves: { favorite: [], tbr: [] },
-    shelfLabels: { favorite: "Favorites", tbr: "To be read" },
+    shelves: { favorite: [], tbr: [], read: [] },
+    shelfLabels: { favorite: "Favorites", tbr: "To be read", read: "Read" },
+    readDates: {},
     readingBooks: [],
     stripsFrozen: localStorage.getItem("crawlerStripsFrozen") === "1",
     stripsView: localStorage.getItem("crawlerStripsView") === "list" ? "list" : "cards",
@@ -2963,6 +3058,9 @@ const APP_THEMES = {
           <button class="shbtn${inShelf("tbr", b.key) ? " on" : ""}" data-shelf="tbr"
             data-key="${b.key}" aria-pressed="${inShelf("tbr", b.key) ? "true" : "false"}"
             title="To be read">TBR</button>
+          <button class="shbtn${inShelf("read", b.key) ? " on" : ""}" data-shelf="read"
+            data-key="${b.key}" aria-pressed="${inShelf("read", b.key) ? "true" : "false"}"
+            title="Mark as read (moves to the Read shelf)">✓ Read</button>
           ${state.reading ? `<button data-unread="1" title="Remove from Currently reading, keeping it in the library">Unread</button>` : ""}
         </div>
       </div>
@@ -3359,6 +3457,7 @@ const APP_THEMES = {
     if ((state.readingBooks || []).some((b) => b.key === key)) return true;
     if ((state.shelves && state.shelves.favorite || []).some((b) => b.key === key)) return true;
     if ((state.shelves && state.shelves.tbr || []).some((b) => b.key === key)) return true;
+    if ((state.shelves && state.shelves.read || []).some((b) => b.key === key)) return true;
     return false;
   }
 
@@ -3824,6 +3923,14 @@ const APP_THEMES = {
         title="${stNow === id ? "Clear this status" : "Mark this book " + label}">${label}</button>`).join("");
     const statusRow = `<dt>Status</dt><dd class="shelfbtns">${statusBtns}</dd>`;
     const inReadingStrip = (state.readingBooks || []).some((x) => x.key === b.key);
+    const rd = (state.readDates || {})[b.key] || {};
+    const readRow = inShelf("read", b.key)
+      ? `<dt>Read dates</dt><dd class="shelfbtns readdates">
+           <label>Started <input type="date" class="readdate" data-key="${esc(b.key)}"
+             data-field="start" value="${esc(rd.start || "")}"></label>
+           <label>Finished <input type="date" class="readdate" data-key="${esc(b.key)}"
+             data-field="finish" value="${esc(rd.finish || "")}"></label>
+         </dd>` : "";
     const readingRow = inReadingStrip
       ? `<dt>Reading</dt><dd>in continue reading
            <button class="ghost" data-key="${esc(b.key)}"
@@ -3896,7 +4003,11 @@ const APP_THEMES = {
             <button class="ghost${inShelf("tbr", b.key) ? " on" : ""}" data-shelf="tbr"
               data-key="${esc(b.key)}" aria-pressed="${inShelf("tbr", b.key) ? "true" : "false"}"
               title="Add to or remove from To be read">${inShelf("tbr", b.key) ? "✓" : "+"} To be read</button>
+            <button class="ghost${inShelf("read", b.key) ? " on" : ""}" data-shelf="read"
+              data-key="${esc(b.key)}" aria-pressed="${inShelf("read", b.key) ? "true" : "false"}"
+              title="Mark as read or take it off the Read shelf">${inShelf("read", b.key) ? "✓" : "+"} Read</button>
           </dd>
+          ${readRow}
           ${readingRow}
           ${statusRow}
           <dt>Library</dt><dd>${esc(b.libname)}</dd>
@@ -4836,8 +4947,8 @@ const APP_THEMES = {
     await loadShelves();
     await loadShelf();
     renderShelfCats();
-    runSearch(true);
-    if (INITIAL_SHELF && ["favorite", "tbr", "reading"].includes(INITIAL_SHELF)) {
+    await runSearch(true);
+    if (INITIAL_SHELF && ["favorite", "tbr", "reading", "read"].includes(INITIAL_SHELF)) {
       await enterShelfView(INITIAL_SHELF);
     }
     try {
@@ -5398,6 +5509,9 @@ const APP_THEMES = {
     // target="_blank" reliably, so open it explicitly.
     const a = e.target.closest(".desc a[href]");
     if (a) { e.preventDefault(); window.open(a.href, "_blank", "noopener"); return; }
+    // Date fields and other form controls carry data-key too; clicking them
+    // must not re-render the panel, or the date picker closes at once.
+    if (e.target.closest("input, select, textarea")) return;
     const b = e.target.closest("[data-key]");
     if (b && b.dataset.shelf === undefined) selectBook(b.dataset.key);
   });
@@ -5531,6 +5645,20 @@ const APP_THEMES = {
     if (e.key === "Escape" && $("updateDlg").style.display === "grid") closeUpdateCheck();
   });
 
+  function openDonate() {
+    $("donateDlg").style.display = "grid";
+    $("donateClose").focus();
+  }
+  function closeDonate() { $("donateDlg").style.display = "none"; }
+  $("donateBtn").addEventListener("click", openDonate);
+  $("donateClose").addEventListener("click", closeDonate);
+  $("donateDlg").addEventListener("mousedown", (e) => {
+    if (e.target === $("donateDlg")) closeDonate();
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && $("donateDlg").style.display === "grid") closeDonate();
+  });
+
   $("libsave").addEventListener("click", async () => {
     const path = $("libpath").value.trim();
     try {
@@ -5658,7 +5786,17 @@ const APP_THEMES = {
       const d = await api("/api/shelves");
       state.shelves = d.shelves || {};
       if (d.labels) state.shelfLabels = d.labels;
-    } catch (e) { /* the two sections simply stay hidden */ }
+      state.readDates = d.readDates || {};
+      if (!d.readDates) {
+        state.readDates = {};
+        (state.shelves.read || []).forEach((b) => {
+          const item = {};
+          if (b.start) item.start = b.start;
+          if (b.finish) item.finish = b.finish;
+          if (item.start || item.finish) state.readDates[b.key] = item;
+        });
+      }
+    } catch (e) { /* the shelf sections simply stay hidden */ }
     renderShelves();
   }
 
@@ -5710,12 +5848,30 @@ const APP_THEMES = {
       await post("/api/shelves", { key, shelf, on });
       await loadShelves();
       renderShelfCats();
+      if (state.shelfView === shelf) await enterShelfView(shelf);
       if (state.booksView === "spines" && !state.shelfView) runSearch(true);
       if (state.selected === key) selectBook(key);
       toast(on ? "added to " + String(state.shelfLabels[shelf] || shelf).toLowerCase()
                : "removed from " + String(state.shelfLabels[shelf] || shelf).toLowerCase());
     } catch (e) { toast(e.message, true); }
   }
+
+  // Read shelf dates: the reader picks the day they started and finished.
+  document.addEventListener("change", async (e) => {
+    const inp = e.target.closest("input.readdate");
+    if (!inp) return;
+    const key = inp.dataset.key;
+    const field = inp.dataset.field;
+    if (!key || !field) return;
+    try {
+      await post("/api/shelves", { key, [field]: inp.value || "" });
+      await loadShelves();
+      renderShelfCats();
+      if (state.shelfView === "read") await enterShelfView("read");
+      if (state.selected === key) selectBook(key);
+      toast(inp.value ? "read date saved" : "read date cleared");
+    } catch (err) { toast(err.message, true); }
+  });
 
   // ---------------- continue reading shelf ----------------
   async function loadShelf() {
@@ -5808,12 +5964,20 @@ const APP_THEMES = {
     { key: "favorite", label: "Favorites" },
     { key: "tbr", label: "To be read" },
     { key: "reading", label: "Continue reading" },
+    { key: "read", label: "Read" },
   ];
 
   function shelfCatKeys(shelf) {
     if (shelf === "favorite") return (state.shelves.favorite || []).map((b) => b.key);
     if (shelf === "tbr") return (state.shelves.tbr || []).map((b) => b.key);
     if (shelf === "reading") return (state.readingBooks || []).map((b) => b.key);
+    if (shelf === "read") {
+      const dates = state.readDates || {};
+      const finish = (k) => (dates[k] || {}).finish || "";
+      const start = (k) => (dates[k] || {}).start || "";
+      return (state.shelves.read || []).map((b) => b.key).sort((a, b) =>
+        finish(b).localeCompare(finish(a)) || start(b).localeCompare(start(a)));
+    }
     return [];
   }
 
@@ -5824,8 +5988,9 @@ const APP_THEMES = {
       favorite: (state.shelves.favorite || []).length,
       tbr: (state.shelves.tbr || []).length,
       reading: (state.readingBooks || []).length,
+      read: (state.shelves.read || []).length,
     };
-    const total = counts.favorite + counts.tbr + counts.reading;
+    const total = counts.favorite + counts.tbr + counts.reading + counts.read;
     if (!total) { holder.hidden = true; holder.innerHTML = ""; return; }
     holder.hidden = false;
     holder.innerHTML = SHELF_CATS.map((c) =>

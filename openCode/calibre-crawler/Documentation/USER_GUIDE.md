@@ -101,7 +101,8 @@ an **Update ready — Reload** prompt.
   ship with the app. The last added
   book in the main library stands face-out with its cover, and so does the newest book in a shelf view (Continue reading,
   Favorites, To be read): the last opened book for Continue reading, the
-  last added book for Favorites and To be read. Move the mouse over a spine
+  last added book for Favorites and To be read, and the newest finished book
+  for Read. Move the mouse over a spine
   to turn it and show its cover. In Spines view the **Shelf** menu can give the
   shelf a wood look: **theme** (plain), **oak**, **maple (burl)**, **birch**,
   **cedar** or **walnut (burl)**. The grain and burl come from small SVG
@@ -122,6 +123,14 @@ an **Update ready — Reload** prompt.
 - **Reading status**: select a book and use the **Status** row in its details
   to mark it **Reading**, **Complete** or **Abandoned**. Press the lit button
   again to clear the status. Status is saved in `status.json`, not in Calibre.
+- **Read shelf and dates**: press **✓ Read** on any row or **+ Read** in the
+  details panel to mark a book as read. It moves off To be read and Continue
+  reading and joins the **Read** shelf in the sidebar and shelf view. Books on
+  the Read shelf are listed newest finished first. The details panel shows
+  **Started** and **Finished** date fields for them; the finish day starts as
+  today, and you can pick any other day. Press **✓ Read** again to take the
+  book off the Read shelf, which clears its dates. Shelf keys and dates are
+  saved in `shelves.json`, not in Calibre.
 
 ### Book details and actions
 
@@ -145,6 +154,15 @@ an **Update ready — Reload** prompt.
 - **Open from disk** opens an EPUB, MOBI, AZW3 or PDF file outside the
   library. A copy is kept in the app cache with an `ext:` key, so marks and
   progress still work.
+
+### Donate button
+
+The **Donate** button is a pink heart icon in the library toolbar and in
+the reader toolbar. It pulses softly. It opens a short letter from the
+author. It asks you to do one small act of kindness for someone else
+instead of paying. The panel also links to the
+author's Instagram, website and profile page; each link opens in a new tab.
+Press **Close**, click outside the panel, or press `Esc` to close it.
 
 ### More menu
 
@@ -676,6 +694,7 @@ to open the book.
 | Reading list | Library **Reading** view |
 | Review, Statistics, Update check | Library **More** menu |
 | Shelves, reading record | Library side buttons |
+| Donate letter, author links | Heart icon in the library and reader toolbars |
 | Contents, search results, marks, folds, flashcards, vocabulary, summary, quotes | Reader side panel tabs |
 | Fonts, size, spacing, reading ruler, dialogue highlight, custom CSS | Top bar **Text** |
 | Layout, columns, progress display | Top bar **Page layout** |
@@ -769,6 +788,8 @@ Every key in the app's Help overlay is checked by `tools/check_help.py`.
 ## 12. Documentation map
 
 - **USER_GUIDE.md** (this file): how to use every feature.
+- **FEATURES_GUIDE.md**: what each feature is, why it exists, how to use it
+  and its keyboard shortcuts.
 - **OVERVIEW.md**: the full technical overview of the app.
 - **CONTRIBUTING.md**: how to set up, change and test the code.
 - **README.md**: short project start.

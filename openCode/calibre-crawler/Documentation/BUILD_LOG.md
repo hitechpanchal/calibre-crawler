@@ -4545,3 +4545,29 @@ combination nor a fixed key`; restoring it passes.
 - **Release docs.** Added `releases/v1.1.4.md` (GitHub release notes with sizes and SHA-256 for all three packages) and `releases/v1.1.4-mobileread.txt` (MobileRead BBCode). The repo also had the untracked v1.1.3 release notes and zip from 2026-12-27; they are committed with this push.
 - **Last release on git.** Before this push, the last GitHub release and tag were `v1.1.0` (2026-12-26) and git `master` was at Phase 328. `v1.1.3` existed only as local files in `releases/`.
 - **Checks.** `node --check js/reader-main.js`, `node --check sw.js`, all three inline scripts in `index.html`, `python -m py_compile reader.py server.py pack_ship.py install.py`, `python tools/check_help.py` (81 keys) and `python tools/check_fonts.py` passed. The macOS and Linux packages were not run on a real Mac or Linux machine.
+
+## Phase 352 - Read shelf and read dates (2026-12-29)
+
+- **Request.** Add an option to mark a book as read, a Read shelf where read books move, and start/finish reading dates the reader can choose.
+- **Server.** `server.py`: `SHELF_LABELS` adds `read: Read`; `shelves.json` now also stores `readDates` (`{key: {start, finish}}`). `load_read_dates()` / `set_read_dates()` validate dates as `YYYY-MM-DD`. `set_shelf(key, "read", True)` removes the book from `tbr`, keeps or sets a finish date (today if missing) and the book leaves Continue reading via `book_reader.set_finished`. Taking it off Read clears its dates. `POST /api/shelves` accepts `{key, start, finish}` for date edits; `GET /api/shelves` returns `readDates` and start/finish on Read shelf books. `shelves.json` import validation accepts `read` and `readDates`.
+- **Date picker fix.** `index.html`: the details panel click handler ignored `input/select/textarea`, so clicking a date field no longer calls `selectBook` and re-renders the panel before the picker can open. `boot()` awaits `runSearch(true)` before `enterShelfView`, so a direct `?shelf=read` load keeps the Read shelf rows. Cache `cc-shell-v447`.
+- **Library page.** `index.html`: new **✓ Read** row button, **+ Read** details button, Started/Finished date inputs in the details panel, Read shelf category and shelf view (sorted by finish date, newest first; `/ ?shelf=read` opens it), and read cards included in the shelf book test. `sw.js`: cache `cc-shell-v445` -> `cc-shell-v446`.
+- **Checked.** `node --check sw.js`, all 3 inline scripts in `index.html`, `python -m py_compile server.py`. Server functions tested on a temp `shelves.json`: marking read moves from TBR, sets finish to today, dates save and validate, bad date rejected, removing read clears dates. UI not opened in a browser.
+
+## Phase 353 - Donate button, Feature Guide and README overview (2026-12-30)
+
+- **Request.** Update the GitHub README overview for all the new features. Add a detailed guide that tells what, why and how for each feature and its keyboard shortcuts. Add a Donate button on the main toolbar that opens a panel with the author's kindness letter and links to Instagram, The Opinionated Owl and his profile.
+- **Change.** `index.html`: added the **Donate** button in the header, a `#donateDlg` modal with the kindness letter and the three links, CSS for the panel, and `openDonate`/`closeDonate` with Close, outside-click and `Esc` handlers. `sw.js`: cache `cc-shell-v447` -> `cc-shell-v448`. `README.md`: updated the intro, Library and Reader feature lists (Read shelf and dates, reading record, 67 themes and theme maker, Breeze Reading, Creative Reading, WordNet dictionary, hands-free reading, profiles, Donate), added a Feature guide section and the author's three links. New `Documentation/FEATURES_GUIDE.md`: What / Why / How / Shortcuts for every main feature and a full shortcut sheet. `OVERVIEW.md`, `USER_GUIDE.md`, `CHANGELOG.md` updated; `OVERVIEW.html`, `USER_GUIDE.html` and `FEATURES_GUIDE.html` rebuilt with pandoc.
+- **Checked.** Inline scripts, `node --check sw.js`, `python tools/check_help.py`, pandoc rebuilds.
+
+## Phase 354 - Donate button in the reader toolbar (2026-12-30)
+
+- **Request.** Put the Donate button in the reader toolbar too.
+- **Change.** `reader.html`: added the heart `#donatebtn` button in the header before Help, the `#donatedlg` overlay with the same kindness letter and the three links, and `.kindness-message` / `.donate-links` styles. Updater: Help top-bar list names the Donate button. `js/reader-main.js`: `openDonate`/`closeDonate` with Close, outside click, `Esc` and focus return; the dialog joins the overlay lists so Space and auto page turn do not act under it. `sw.js`: cache `cc-shell-v448` -> `cc-shell-v449`. README, OVERVIEW, USER_GUIDE, CHANGELOG and HTML docs updated.
+- **Checked.** `node --check js/reader-main.js`, `node --check sw.js`, `python tools/check_help.py`, pandoc rebuilds.
+
+## Phase 355 - Pulsing Donate heart, icon-only library button, underlined em line (2026-12-30)
+
+- **Request.** Make the Donate icon pulsate like a CSS heart animation. Remove the text label of the Donate button in the library toolbar. Wrap the line "I simply hope that a little kindness gets passed along." in `<em>` and underline it in the Donate panel.
+- **Change.** `index.html`: `#donateBtn` is now icon-only (34px round button, `aria-label="Donate"`, no text). Added `@keyframes heartPulse` with a 1.6s scale beat on the pink `#ff4d6d` heart SVG, turned off under `prefers-reduced-motion: reduce`. `#donateDlg .kindness-message em` is italic and underlined. `reader.html`: same pulse on the `#donatebtn` heart, same `<em>` underline in `#donatedlg`, Help top-bar line notes the pulsing heart. `sw.js`: cache `cc-shell-v449` -> `cc-shell-v450`. README, OVERVIEW, USER_GUIDE, FEATURES_GUIDE, CHANGELOG and HTML docs updated.
+- **Checked.** `node --check sw.js`, inline script parse of `index.html`, `python tools/check_help.py`, pandoc rebuilds. Not viewed in a browser.

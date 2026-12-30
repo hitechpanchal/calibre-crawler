@@ -250,7 +250,7 @@
 <h1 id="calibre-crawler-application-overview">Calibre Crawler —
 Application Overview</h1>
 <blockquote>
-<p>Last updated: 2026-12-27</p>
+<p>Last updated: 2026-12-30</p>
 </blockquote>
 <h2 id="what-calibre-crawler-is">What Calibre Crawler is</h2>
 <p><strong>Calibre Crawler is your own reading room for a Calibre
@@ -507,18 +507,21 @@ progress bar and chapter, newest first; each card opens the reader where
 you left off. The strip and the Continue reading shelf list reload by
 themselves when a reader window closes, so the progress and the list are
 current at once.</p></li>
-<li><p><strong>Favorites and To be read.</strong> Two shelves above the
-grid keep the books you mark with ★ or TBR on any row, or from the
-details panel. Each shelf draws its own cards and a ✕ takes a book back
-out; the keys live in <code>shelves.json</code> beside the app, never in
-Calibre’s metadata. Each strip (Favorites, To be read and Continue
-reading) folds from its caret. The count now reads as
-<code>Favorites (12)</code> rather than a bare number. <strong>☰ List /
-▦ Cards</strong> switches between the cover cards and a compact
+<li><p><strong>Favorites, To be read and Read.</strong> Three shelves
+above the grid keep the books you mark with ★, TBR or ✓ Read on any row,
+or from the details panel. Read marks a book as read, moves it off To be
+read and Continue reading, and keeps optional Started and Finished dates
+that the reader picks in the details panel. The Read shelf lists books
+newest finished first. Each shelf draws its own cards and a ✕ takes a
+book back out; the keys and read dates live in <code>shelves.json</code>
+beside the app, never in Calibre’s metadata. Each strip (Favorites, To
+be read and Continue reading) folds from its caret. The count now reads
+as <code>Favorites (12)</code> rather than a bare number. <strong>☰
+List / ▦ Cards</strong> switches between the cover cards and a compact
 scrollable list. <strong>Freeze</strong> pins the whole area to the top
 of the list so the books scroll underneath it. The main library page
 shows only the first three entries per shelf plus a “See all N →” link
-(or a shelf category in the sidebar) switches the sidebar to three shelf
+(or a shelf category in the sidebar) switches the sidebar to four shelf
 categories and renders that shelf’s books as library rows in place, with
 a “← Back to library” button. The Continue reading strip now sizes
 itself to the viewport: it shows as many cards as fit (at least one) and
@@ -529,6 +532,20 @@ square corners, frozen or not. The whole area inverts the app theme — a
 dark theme’s light colour is the panel background with its dark colour
 as text, and a light theme’s dark colour is the background — so the
 shelves stand apart from the page in every theme.</p></li>
+<li><p><strong>Donate button.</strong> A pulsing pink heart icon in the
+library toolbar (no text label) and in the reader toolbar. It opens a
+short letter from the author (“👋 Hello, Friends!”). The letter asks the
+reader to do one small act of kindness for someone less fortunate
+instead of paying. It shows links to the author’s Instagram (<span
+class="citation" data-cites="hitechpanchal">@hitechpanchal</span>),
+website (The Opinionated Owl) and profile page, all in a new tab.
+<code>Esc</code>, the <strong>Close</strong> button or a click outside
+closes the panel. The panel uses the app theme.</p></li>
+<li><p><strong>Feature guide.</strong>
+<code>Documentation/FEATURES_GUIDE.md</code> explains every main feature
+with four parts: what it is, why it exists, how to use it and its
+keyboard shortcuts. It covers the library page, the reader, study tools,
+the extras and a full shortcut sheet.</p></li>
 <li><p><strong>Marks and notes search.</strong> The More menu has a
 Notes view that searches the quotes and notes written in every book at
 once and links each hit to its book (the server resolves titles across
@@ -879,6 +896,17 @@ tags and links to other zettels. Backlinks are computed, and each zettel
 can point back to its source book and chapter. The dialog follows the UI
 theme. Export the whole box as <strong>Markdown</strong>,
 <strong>JSON</strong> or <strong>CSV</strong>.</li>
+<li>Mind map: a Tony Buzan style map of the book, saved on the server in
+<code>reader-state.json</code> with the book’s annotations and notes.
+Click the linked circles icon in the side panel rail. A central topic
+sits in the middle with curved, coloured main branches that get thinner
+outward, and one keyword per node. Templates: Book overview, Chapter
+map, Character study, Theme study, Problem solving, 5W1H (event), Word
+or concept and a blank map. Maps are whole-book or per-chapter (scope
+menu), with 34 crayon/sketchpen colours. Add a node, drag it, edit it,
+delete it (child branches move up to its parent) or reset the whole map.
+Export one map as PNG or PDF in landscape or portrait, or all maps of
+the book in one PDF.</li>
 <li>Keyboard actions for a selection: <code>H</code> highlights it,
 <code>Shift+N</code> highlights and notes it, <code>C</code> makes a
 card, <code>D</code> looks the word up — the same buttons as the
@@ -1081,10 +1109,13 @@ and in the reader <code>?</code> (or the header <code>?</code> button)
 opens a section-wise Help overlay: a left section list beside notes on
 every feature, how to open it, and the shortcut table for that feature
 (reading, selection, text and light, focus mode, find, PDF page view,
-speed reader, flashcards and vocabulary). The reader’s letter keys and
-its size, theme and help keys can be rebound in Settings → Keyboard,
-with several combinations per action; the arrows, Space, Page Up/Down,
-Home and End are fixed.</p>
+speed reader, flashcards and vocabulary).</p>
+<p><code>Documentation/FEATURES_GUIDE.md</code> is the full written
+guide: each feature explains what it is, why it exists, how to use it
+and its keyboard shortcuts, with a complete shortcut sheet at the end.
+The reader’s letter keys and its size, theme and help keys can be
+rebound in Settings → Keyboard, with several combinations per action;
+the arrows, Space, Page Up/Down, Home and End are fixed.</p>
 <h3 id="library-1">Library (<code>/</code>)</h3>
 <table>
 <thead>

@@ -9069,6 +9069,10 @@
       collapseMindMap();
       return;
     }
+    if (e.key === "Escape" && $("donatedlg").classList.contains("on")) {
+      if (window.__donateClose) window.__donateClose();
+      return;
+    }
     if (e.key === "Escape" && $("helpmodal").classList.contains("on")) {
       if (window.__helpClose) window.__helpClose();
       return;
@@ -9118,7 +9122,7 @@
     // reason this is explicit: it listens for Space to play and pause, and both
     // handlers sit on document, so without this the page turned underneath
     // first and Space did two things at once.
-    const overlay = ["spritzmodal", "moonmodal", "vstudy", "helpmodal", "mindmapmodal"].some((id) => {
+    const overlay = ["spritzmodal", "moonmodal", "vstudy", "helpmodal", "mindmapmodal", "donatedlg"].some((id) => {
       const el = $(id);
       return el && el.classList.contains("on");
     }) || !!document.querySelector(".qm:not([hidden])");
@@ -10691,6 +10695,26 @@
         e.preventDefault(); first.focus();
       }
     });
+    const donateBtn = $("donatebtn"), donateDlg = $("donatedlg"), donateClose = $("donateclose");
+    let donateOpener = null;
+    function openDonate() {
+      if (!donateDlg || donateDlg.classList.contains("on")) return;
+      donateOpener = document.activeElement;
+      donateDlg.hidden = false;
+      donateDlg.classList.add("on");
+      if (donateClose) donateClose.focus();
+    }
+    function closeDonate() {
+      if (!donateDlg || !donateDlg.classList.contains("on")) return;
+      donateDlg.classList.remove("on");
+      donateDlg.hidden = true;
+      if (donateOpener && donateOpener.focus && document.contains(donateOpener)) donateOpener.focus();
+      donateOpener = null;
+    }
+    window.__donateClose = closeDonate;
+    if (donateBtn && donateDlg) donateBtn.addEventListener("click", openDonate);
+    if (donateClose && donateDlg) donateClose.addEventListener("click", closeDonate);
+    if (donateDlg) donateDlg.addEventListener("click", (e) => { if (e.target === donateDlg) closeDonate(); });
     if (helpBtn && helpModal) helpBtn.addEventListener("click", openHelp);
     if (helpClose && helpModal) helpClose.addEventListener("click", closeHelp);
     if (helpModal) helpModal.addEventListener("click", (e) => { if (e.target === helpModal) closeHelp(); });
@@ -16724,7 +16748,7 @@
     if (document.hidden || !M) return true;
     if (window.__focusModeOn || autoOn || speaking) return true;
     const busy = ["helpmodal", "spritzmodal", "moonmodal", "vstudy", "study",
-      "modal", "linkpop", "fmtpick", "calibmodal", "mindmapmodal"].some((id) => {
+      "modal", "linkpop", "fmtpick", "calibmodal", "mindmapmodal", "donatedlg"].some((id) => {
       const el = $(id);
       return !!(el && el.classList.contains("on"));
     });

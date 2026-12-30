@@ -1,0 +1,1820 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.12.1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>FEATURES_GUIDE</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      color: light-dark(#1a1a1a, #fdfdfd);
+      background-color: #fdfdfd;
+      background-color: light-dark(#fdfdfd, #1a1a1a);
+      color-scheme: light dark;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        color-scheme: light only;
+      }
+      html, body, pre, code {
+        background-color: transparent;
+      }
+      body, a, a:visited, blockquote {
+        color: black;
+      }
+      pre, code {
+        padding: 0;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a, a:visited {
+      color: inherit;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid;
+      border-color: #e6e6e6;
+      border-color: light-dark(#e6e6e6, #4c4c4c);
+      color: #606060;
+      color: light-dark(#606060, #b6b6b6);
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid currentColor;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid currentColor;
+      border-bottom: 1px solid currentColor;
+    }
+    th {
+      border-top: 1px solid currentColor;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body>
+<h1 id="calibre-crawler-feature-guide">Calibre Crawler — Feature
+Guide</h1>
+<p>This guide explains each main feature of Calibre Crawler. Every
+section has the same four parts:</p>
+<ul>
+<li><strong>What it is</strong> — the feature in one or two lines.</li>
+<li><strong>Why it exists</strong> — the problem it solves.</li>
+<li><strong>How to use it</strong> — the steps and the control to
+press.</li>
+<li><strong>Shortcuts</strong> — the keyboard keys that work with
+it.</li>
+</ul>
+<p>The guide covers the library page first, then the reader, then study
+tools, then the extras. A full shortcut sheet is at the end. The in-app
+<code>?</code> Help holds the same keys.</p>
+<hr />
+<h2 id="part-1-library-page">Part 1 — Library page (<code>/</code>)</h2>
+<h3 id="search-and-faceted-filters">1.1 Search and faceted filters</h3>
+<p><strong>What it is.</strong> One search box that searches every
+Calibre library at the same time. Filter chips narrow the result by
+author, series, tag, publisher, language, format and date.</p>
+<p><strong>Why it exists.</strong> Finding one book in a large Calibre
+library means clicking through many fields. A single query with chips
+gets you to the book in one step.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Type words in the search box and press <code>Enter</code>.</li>
+<li>Add a field word to narrow the search: <code>title:</code>,
+<code>author:</code>, <code>tag:</code>, <code>series:</code>,
+<code>publisher:</code>, <code>language:</code>, <code>format:</code>,
+<code>isbn:</code>, <code>desc:</code>, <code>pub:1960-1980</code>,
+<code>added:2024</code>.</li>
+<li>Use <code>+word</code> to require a word, <code>-word</code> to
+exclude it, <code>"exact phrase"</code> for a phrase and <code>OR</code>
+for alternatives. Example:
+<code>tags:Fiction +crime -true "exact phrase" OR author:herbert</code>.</li>
+<li>Custom Calibre columns work with their lookup name:
+<code>#edition:3</code>, <code>#epubcheck_result:true</code>. Grouped
+terms like <code>mygroup:value</code> work too.</li>
+<li>If nothing matches, a word of four or more letters with a small typo
+is corrected and the search runs again. The count line says
+<code>no exact match, showing "…"</code>.</li>
+<li>Click a filter chip to add it to the query. Click it again to remove
+it.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/</code> or <code>Ctrl/Cmd + K</code></td>
+<td>Focus the search box</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Run the search</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the Help menu or clear the selection</td>
+</tr>
+</tbody>
+</table>
+<h3 id="saved-searches-and-recent-queries">1.2 Saved searches and recent
+queries</h3>
+<p><strong>What it is.</strong> Named searches you save, plus a list of
+the last eight queries you ran.</p>
+<p><strong>Why it exists.</strong> Repeated searches, such as “unread
+science fiction”, take time to type again. One click brings them
+back.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Run a search.</li>
+<li>Open <strong>Saved</strong>, give the search a name and save
+it.</li>
+<li>Click a saved chip to run it again. Remove a chip when you no longer
+need it.</li>
+<li>Open <strong>Saved</strong> to see recent queries. Click one to run
+it, or press <strong>Clear</strong> to empty the list.</li>
+</ol>
+<p><strong>Shortcuts.</strong> None. Use the Saved menu.</p>
+<h3 id="book-views-list-covers-mosaic-and-spines">1.3 Book views: List,
+Covers, Mosaic and Spines</h3>
+<p><strong>What it is.</strong> Four ways to draw the book list.</p>
+<ul>
+<li><strong>List</strong> shows rows with details. A small menu sets 1,
+2 or 3 columns.</li>
+<li><strong>Covers</strong> shows a grid of covers with title, author
+and progress.</li>
+<li><strong>Mosaic</strong> shows a dense wall of covers.</li>
+<li><strong>Spines</strong> shows books as spines on a shelf. The spine
+colour comes from the book’s own cover. Books that are too thick or thin
+follow the page count from the file size. The last added book stands
+face-out with its cover; hover a spine to turn it and show its cover.
+The <strong>Shelf</strong> menu gives the shelf a wood look: theme, oak,
+maple, birch, cedar or walnut.</li>
+</ul>
+<p><strong>Why it exists.</strong> Some people find a book by its cover.
+Some want a compact list. Spines make a library feel like a real
+bookshelf.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Use the view switch in the filter bar.</li>
+<li>In List view, use the small menu beside the switch to pick 1, 2 or 3
+columns.</li>
+<li>In Spines view, open <strong>Shelf</strong> to pick a wood
+look.</li>
+<li>Click a book to select it. Double-click it to open it. The chosen
+view comes back on the next visit.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>↓</code> or <code>j</code></td>
+<td>Next book</td>
+</tr>
+<tr>
+<td><code>↑</code> or <code>k</code></td>
+<td>Previous book</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Open the selected book</td>
+</tr>
+<tr>
+<td><code>E</code></td>
+<td>Edit the selected book</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>Show the selected book’s folder</td>
+</tr>
+</tbody>
+</table>
+<h3 id="shelves-continue-reading-favorites-to-be-read-and-read">1.4
+Shelves: Continue reading, Favorites, To be read and Read</h3>
+<p><strong>What it is.</strong> Four shelves above the book list.</p>
+<ul>
+<li><strong>Continue reading</strong> lists the books you have opened,
+with progress and the current chapter.</li>
+<li><strong>Favorites</strong> holds books you mark with ★.</li>
+<li><strong>To be read</strong> holds books you mark with TBR.</li>
+<li><strong>Read</strong> holds books you finish or mark as read. It
+lists the newest finished book first.</li>
+</ul>
+<p><strong>Why it exists.</strong> A library is a list of books you own.
+A shelf is a list of books you are using now. The Read shelf also keeps
+the day you started and the day you finished a book, so you can look
+back at your reading year.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>On any book row, press ★ to add it to Favorites, TBR to add it to To
+be read, or <strong>✓ Read</strong> to mark it as read.</li>
+<li>You can also use the <strong>+ Favorite</strong>, <strong>+
+TBR</strong> and <strong>+ Read</strong> buttons in the details
+panel.</li>
+<li>Marking a book as read moves it off To be read and Continue reading
+and puts it on the Read shelf. The finish day is set to today.</li>
+<li>Select a book on the Read shelf. In its details panel, set
+<strong>Started</strong> and <strong>Finished</strong> with the date
+pickers. Both dates are optional.</li>
+<li>Press <strong>✓ Read</strong> again to take the book off the Read
+shelf. This clears its dates.</li>
+<li>Open a shelf category in the sidebar (or the “See all” link) to show
+that shelf as a full list. Press <strong>← Back to library</strong> to
+return.</li>
+<li>Use <strong>☰ List</strong> or <strong>▦ Cards</strong> to change
+how shelf cards look, and <strong>Freeze</strong> to pin the shelves
+while the book list scrolls.</li>
+<li>A ✕ on a shelf card takes a book back out of that shelf.</li>
+</ol>
+<p>Shelf keys and read dates live in <code>shelves.json</code> beside
+the app. They are never written into Calibre’s metadata.</p>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Enter</code></td>
+<td>Open the selected book</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Clear the selection</td>
+</tr>
+</tbody>
+</table>
+<h3 id="reading-status-and-unread-marks">1.5 Reading status and unread
+marks</h3>
+<p><strong>What it is.</strong> Two separate marks for each book:</p>
+<ul>
+<li><strong>Status</strong>: Reading, Complete or Abandoned.</li>
+<li><strong>Unread</strong>: a flag that hides the book from Continue
+reading and the Reading view.</li>
+</ul>
+<p><strong>Why it exists.</strong> A book can be finished (Complete) and
+also marked unread again to read it a second time. Status shows where
+you are in a book; Unread hides books you do not want to see in your
+reading list.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Select a book. In the details panel, use the <strong>Status</strong>
+row. Press the lit button again to clear the status.</li>
+<li>Press <strong>Mark unread</strong> on a row, in the details panel,
+or use <strong>Mark all unread</strong> in the More menu.</li>
+<li>Open the <strong>Reading</strong> view to see books in progress with
+their percentage.</li>
+</ol>
+<p>Status lives in <code>status.json</code> and unread marks live in
+<code>unread.json</code>.</p>
+<p><strong>Shortcuts.</strong> None. Use the buttons.</p>
+<h3 id="book-details-and-edit-metadata">1.6 Book details and Edit
+metadata</h3>
+<p><strong>What it is.</strong> The details panel shows the full record
+for the selected book: cover, title, authors, series, tags, identifiers,
+description, formats and actions. The <strong>Edit metadata</strong>
+button edits that record.</p>
+<p><strong>Why it exists.</strong> Calibre’s own metadata editor is slow
+to open. A small editor inside the library lets you fix a title, add a
+tag or rate a book without leaving the page.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Select a book.</li>
+<li>Read the details on the right. Fold a section from its caret to save
+screen space.</li>
+<li>To edit, press <strong>Edit metadata</strong>. Change title, title
+sort, authors, author sort, series and number, tags, publisher,
+languages, published date, rating, identifiers or description.</li>
+<li>While you type in Authors, Series, Tags, Publisher, Languages or
+Identifiers, suggestions from your libraries appear. Pick one with a
+click, the arrow keys and <code>Enter</code>, or close the list with
+<code>Esc</code>.</li>
+<li>Press <strong>Save metadata</strong>. If Calibre is open, it closes
+first. A copy of <code>metadata.db</code> goes to <code>backups/</code>.
+Calibre’s own <code>calibredb</code> tool saves the metadata and writes
+it into the book files.</li>
+<li>From the details panel you can also open the book in the reader or
+an external viewer, show its folder, open its <strong>Data
+folder</strong> files, or open its Summary notebook.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>E</code></td>
+<td>Edit metadata for the selected book</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>Show the book’s folder</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the dialog</td>
+</tr>
+</tbody>
+</table>
+<h3 id="review-and-statistics">1.7 Review and Statistics</h3>
+<p><strong>What it is.</strong> Two views in the <strong>More</strong>
+menu.</p>
+<ul>
+<li><strong>Review</strong> finds metadata gaps (no tags, no author, no
+cover, no date), possible duplicate books and — after <strong>Check
+files</strong> — missing book files.</li>
+<li><strong>Statistics</strong> shows totals for the whole library:
+books, authors, series, tags, publishers, languages, formats, ratings,
+published by decade and books per library.</li>
+</ul>
+<p><strong>Why it exists.</strong> A library grows messy over time.
+Review shows what needs fixing. Statistics show what you own.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Open <strong>More</strong> and choose <strong>Review</strong> or
+<strong>Stats</strong>.</li>
+<li>In Review, press <strong>Check files</strong> to compare the
+database with the disk.</li>
+<li>Press <code>Esc</code>, the close button, or click outside to close
+the view.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the view</td>
+</tr>
+</tbody>
+</table>
+<h3 id="reading-record">1.8 Reading record</h3>
+<p><strong>What it is.</strong> The 📊 button in the header opens the
+reading record. It shows minutes read and pages turned today, all-time
+totals, the current and longest daily streaks, average daily time,
+reading speed in words per minute, a day-by-day calendar for the last 26
+weeks, the last seven days, and time per book.</p>
+<p><strong>Why it exists.</strong> Reading is easy to lose track of. A
+small record shows your habit and helps you keep a streak.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press the 📊 button in the header.</li>
+<li>Read the today and all-time cards, the calendar and the per-book
+list.</li>
+<li>Use <strong>Merge</strong> or <strong>Delete</strong> on a book row
+to fix its time.</li>
+<li>Press <code>Esc</code> or the close button to close it.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the reading record</td>
+</tr>
+</tbody>
+</table>
+<h3 id="app-themes-theme-maker-and-custom-fonts">1.9 App themes, theme
+maker and custom fonts</h3>
+<p><strong>What it is.</strong> 67 app themes in the header palette. A
+theme maker builds your own theme for each part of the app. <strong>Your
+fonts</strong> imports your own font files.</p>
+<p><strong>Why it exists.</strong> Everyone reads in different light and
+with different eyes. A theme sets the colours of the whole app. The
+theme maker lets you change one part, such as the shelves band or the
+toolbar, without touching the rest.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press the palette button in the header to open the theme menu.</li>
+<li>Choose a theme. Use the group buttons (Classic, Light, Dark) or type
+in the search box to filter the list.</li>
+<li>Press <strong>Create theme</strong> to open the theme maker. It
+groups colours by the part they paint: Page, Top bar, Main toolbar,
+Aside, Listing, Book information, Shelves, Footer, Buttons and borders,
+and Highlight and links.</li>
+<li>Change the colours, the app font or the heading font. The preview
+updates at once. Save the theme under <strong>Custom</strong>.</li>
+<li>Use <strong>Your fonts</strong> to import TTF, OTF, WOFF or WOFF2
+files. They stay on this computer and work offline.</li>
+<li>Use <strong>Export .mrthemes</strong> to download the theme for
+Moon+ Reader.</li>
+<li>The reader has its own theme maker in its Theme panel: <strong>My
+themes</strong> → <strong>New theme…</strong>.</li>
+</ol>
+<p>Every text and background pair is checked for enough contrast. The
+chosen theme is kept in the app UI state and comes back on the next
+visit.</p>
+<p><strong>Shortcuts.</strong> None. Use the theme menu.</p>
+<h3 id="notes-search-backup-and-update-check">1.10 Notes search, backup
+and update check</h3>
+<p><strong>What it is.</strong> Three tools in the <strong>More</strong>
+menu.</p>
+<ul>
+<li><strong>Notes</strong> searches every highlight and note across all
+books.</li>
+<li><strong>Your data</strong> (in settings) exports and imports one zip
+of your app data.</li>
+<li><strong>Check for updates</strong> compares this copy with the
+newest build on GitHub.</li>
+</ul>
+<p><strong>Why it exists.</strong> Your notes are useful only if you can
+find them again and keep them safe. Update check tells you when a newer
+build is on GitHub without downloading anything on its own.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li><strong>More → Notes</strong>: type a word and press
+<code>Enter</code>. Click a hit to open its book.</li>
+<li>Settings → <strong>Your data</strong> → <strong>Export .zip</strong>
+saves reader state, page state, reading record, shelves, saved searches,
+unread marks and theme images. <strong>Import .zip…</strong> restores
+them. The old files go to <code>backups/</code> first.</li>
+<li><strong>More → Check for updates</strong>: it shows “up to date”,
+“update available”, “local copy ahead” or an offline message. It uses
+the internet only when you press it.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the open panel</td>
+</tr>
+</tbody>
+</table>
+<h3 id="open-a-book-from-disk">1.11 Open a book from disk</h3>
+<p><strong>What it is.</strong> The <strong>Open a book…</strong> button
+opens an EPUB, MOBI, AZW3 or PDF file outside your Calibre
+libraries.</p>
+<p><strong>Why it exists.</strong> Not every book you read is in
+Calibre. An external book still gets marks, notes, progress and study
+tools.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press <strong>Open a book…</strong> in the header.</li>
+<li>Choose a file. A copy is saved in the app cache with an
+<code>ext:</code> key.</li>
+<li>Read it like a library book. It also shows in Continue reading and
+can be marked unread.</li>
+</ol>
+<p><strong>Shortcuts.</strong> None. Use the button.</p>
+<h3 id="the-donate-button">1.12 The Donate button</h3>
+<p><strong>What it is.</strong> A pulsing pink heart icon in the main
+toolbar. The reader toolbar has the same heart. It opens a short letter
+from the author and links to his pages.</p>
+<p><strong>Why it exists.</strong> Calibre Crawler is free and has no
+paid version. The letter asks for one small act of kindness for someone
+else instead of a payment.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press the heart icon in the toolbar. It stays still if your system
+asks for reduced motion.</li>
+<li>Read the letter. The links open Instagram, The Opinionated Owl and
+the author’s profile in a new tab.</li>
+<li>Press <strong>Close</strong>, click outside the panel, or press
+<code>Esc</code> to close it.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the Donate panel</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="part-2-reader-reader">Part 2 — Reader
+(<code>/reader</code>)</h2>
+<h3 id="layout-and-typography">2.1 Layout and typography</h3>
+<p><strong>What it is.</strong> The way the page is built: paged or
+continuous flow, one to three pages side by side, page width, padding,
+alignment, hyphenation, paragraph spacing and first-line indent.
+Typography controls set the font, size, line spacing and page turns.</p>
+<p><strong>Why it exists.</strong> One fixed page shape does not fit
+every screen, book or eye. You shape the page and the app remembers it
+for each book.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Open the <strong>Page layout</strong> panel for flow, columns,
+measure and padding.</li>
+<li>Open the <strong>Text</strong> panel for font, size, line spacing,
+spacing, indent, alignment and hyphenation.</li>
+<li>Import your own fonts from <strong>Text</strong> or from the library
+theme maker.</li>
+<li>Pick a page-turn effect: Apple-style curl, Google-style flip, slide,
+fade or none.</li>
+<li>The <strong>perception expander</strong> draws two vertical guide
+lines around the text column. Turn it on in Text settings.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Shift + =</code></td>
+<td>Bigger text</td>
+</tr>
+<tr>
+<td><code>Shift + -</code></td>
+<td>Smaller text</td>
+</tr>
+<tr>
+<td><code>S</code></td>
+<td>Show or hide the side panel</td>
+</tr>
+<tr>
+<td><code>←</code> / <code>→</code> or <code>Page Up</code> /
+<code>Page Down</code></td>
+<td>Turn the page</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Previous or next chapter</td>
+</tr>
+<tr>
+<td><code>Home</code> / <code>End</code></td>
+<td>First or last chapter</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>Next page when no text is selected</td>
+</tr>
+</tbody>
+</table>
+<h3 id="themes-feels-eye-protection-and-e-ink">2.2 Themes, feels, eye
+protection and E-ink</h3>
+<p><strong>What it is.</strong> Reader feels (Classic, Play Books,
+iBooks, Paper, E-ink), light/sepia/dark page themes, background
+textures, page colours, screen brightness, a blue-light filter and a
+one-switch <strong>E-ink mode</strong>.</p>
+<p><strong>Why it exists.</strong> Night reading needs dark paper and
+less blue light. Day reading needs clear ink on light paper. E-ink mode
+turns off all motion and shadows for e-ink screens and for eyes that
+tire easily.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Open the <strong>Theme</strong> panel for light, sepia and dark,
+background colour, text colour and page textures.</li>
+<li>Use the <strong>Sun</strong> panel for brightness and blue-light
+warmth. Turn on follow-time-of-day to change warmth with the clock.</li>
+<li>Turn on <strong>E-ink mode</strong> for flat motion-free pages.</li>
+<li>Open the reader’s theme maker (<strong>My themes → New
+theme…</strong>) for your own reader colours. A live contrast report
+warns about low contrast.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Shift + D</code></td>
+<td>Dark or light reading theme</td>
+</tr>
+</tbody>
+</table>
+<h3 id="moving-in-a-book-contents-search-folds-and-footnotes">2.3 Moving
+in a book: contents, search, folds and footnotes</h3>
+<p><strong>What it is.</strong> The Contents panel, search inside the
+book, rabbit-ear folds that mark a page and place, footnote popups and a
+status bar with progress and markers.</p>
+<p><strong>Why it exists.</strong> A long book needs more than one way
+back to a page. Search finds a word. A fold marks a spot. A footnote
+stays on the page.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Open the <strong>Contents</strong> tab and choose a chapter.</li>
+<li>Open <strong>Find in book</strong> and pick Contains, Whole words,
+Regex or Nearby words. Set case and accents, and search the whole book
+or this chapter. Choose a preview to open that place.</li>
+<li>To add a fold, use the fold button on the page edge. The
+<strong>Folds</strong> panel lists them in the chosen colour. Press
+<strong>Go</strong> to open a fold and blink its words.</li>
+<li>Click a footnote link to open the note in a small popup. Press
+<code>Esc</code>, the × or click outside to close it.</li>
+<li>Click a progress dot in the status bar to jump to that fold or
+highlight.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Enter</code> / <code>Shift + Enter</code></td>
+<td>Find in book: next or previous match</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Find in book: clear the query; or close a popup or panel</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Previous or next chapter</td>
+</tr>
+<tr>
+<td><code>Home</code> / <code>End</code></td>
+<td>First or last chapter</td>
+</tr>
+</tbody>
+</table>
+<h3 id="focus-mode">2.4 Focus mode</h3>
+<p><strong>What it is.</strong> Focus mode hides the book page and shows
+one small unit of text at a time: a paragraph, sentence, line or word.
+Auto-read moves through the units at your reading pace.</p>
+<p><strong>Why it exists.</strong> Busy pages distract. One passage at a
+time helps you read without losing your place, and auto-read keeps you
+moving.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press <code>F</code>, or select text and press <code>F</code> to
+start from that passage.</li>
+<li>Press <code>Space</code> or <code>Shift + Space</code> to pause or
+resume reading.</li>
+<li>Press <code>N</code> or <code>P</code> (or the arrow keys) to move
+one unit.</li>
+<li>Press <code>U</code> to change the unit. With the word unit,
+<code>Ctrl + ↑</code> and <code>Ctrl + ↓</code> set how many words light
+up at once (1 to 10). The words never cross a sentence end.</li>
+<li><code>Shift + ↑</code> and <code>Shift + ↓</code> change the
+auto-read speed by 5 words per minute. <code>[</code> and <code>]</code>
+change it faster.</li>
+<li><code>B</code> adds a fold at the current passage. The floating
+<strong>Words: N</strong> button also changes the word count.</li>
+<li>Press <code>F</code> or <code>Esc</code> to leave focus mode. The
+exact text you were reading stays marked in red until focus reading
+starts again.</li>
+<li>The <code>?</code> button opens the shortcut list for focus
+mode.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>F</code></td>
+<td>Start or leave focus mode</td>
+</tr>
+<tr>
+<td><code>Space</code> or <code>Shift + Space</code></td>
+<td>Pause or resume</td>
+</tr>
+<tr>
+<td><code>N</code> / <code>P</code></td>
+<td>Next or previous unit</td>
+</tr>
+<tr>
+<td><code>U</code></td>
+<td>Cycle the unit</td>
+</tr>
+<tr>
+<td><code>B</code></td>
+<td>Add a fold here</td>
+</tr>
+<tr>
+<td><code>Shift + ↑</code> / <code>Shift + ↓</code></td>
+<td>Auto-read speed +5 / −5 wpm</td>
+</tr>
+<tr>
+<td><code>Ctrl + ↑</code> / <code>Ctrl + ↓</code></td>
+<td>Words shown (1 to 10)</td>
+</tr>
+<tr>
+<td><code>[</code> / <code>]</code></td>
+<td>Slower or faster auto-read</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Leave focus mode</td>
+</tr>
+</tbody>
+</table>
+<h3 id="auto-scroll-auto-page-turn-and-session-timer">2.5 Auto-scroll,
+auto page turn and session timer</h3>
+<p><strong>What it is.</strong> Three hands-free tools.</p>
+<ul>
+<li><strong>Auto-scroll</strong> moves the page down by itself and shows
+a cassette bar for speed and step mode.</li>
+<li><strong>Auto page turn</strong> turns the page after a set idle time
+(10 to 120 seconds).</li>
+<li><strong>Session timer</strong> counts down a reading session (5 to
+120 minutes), beeps and shows a toast at zero.</li>
+</ul>
+<p><strong>Why it exists.</strong> Reading while eating, walking on a
+treadmill or resting your hands needs a page that moves itself. A timer
+keeps a session to the time you have.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press <code>A</code> or the circle-arrow button to start
+auto-scroll. Use the bar for slower, pause, faster, step (Line, Page or
+Pixels) and exit.</li>
+<li>Open the settings panel for auto page turn. Pick the idle time, or
+turn it off.</li>
+<li>Set the session timer in the same area. The time left shows in the
+status bar.</li>
+</ol>
+<p>Auto page turn stops while focus mode, auto-scroll, read aloud or a
+dialog is open. Auto-scroll stops while read aloud is on.</p>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>A</code></td>
+<td>Start or stop auto-scroll</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>Pause or continue auto-scroll</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Auto-scroll speed</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Exit auto-scroll</td>
+</tr>
+</tbody>
+</table>
+<h3 id="read-aloud">2.6 Read aloud</h3>
+<p><strong>What it is.</strong> Text-to-speech with Edge TTS, Kokoro,
+Piper, Azure TTS or the browser voice. A spoken-word highlight follows
+the page. It has a sleep timer, sentence pauses and jump keys.</p>
+<p><strong>Why it exists.</strong> Read aloud helps tired eyes, long
+commutes and language learners. It also lets you read while your hands
+are busy.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press <code>L</code> or the speaker button. Pick the engine, voice
+and speed (0.5× to 2×), and set the pause sliders.</li>
+<li>Reading starts at the first word of the first full line in view.
+Click a word to start there or to jump.</li>
+<li>Use the cassette bar to pause, continue, change speed or stop.</li>
+<li>Open the Read aloud menu for the <strong>Sleep timer</strong> (5,
+10, 15, 30 or 60 minutes, or end of chapter) and <strong>Pause each
+sentence</strong>.</li>
+<li><code>Ctrl + ]</code> and <code>Ctrl + [</code> go to the next or
+previous sentence. With <code>Shift</code>, they go by paragraph.
+<code>[</code> and <code>]</code> change the speed by 0.05×.</li>
+</ol>
+<p>The browser voice needs no extra package. The server engines need the
+optional packages from <code>install-tts.bat</code>.</p>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>L</code></td>
+<td>Start or stop read aloud</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>Pause or continue</td>
+</tr>
+<tr>
+<td><code>[</code> / <code>]</code></td>
+<td>Slower or faster by 0.05×</td>
+</tr>
+<tr>
+<td><code>Ctrl + ]</code> / <code>Ctrl + [</code></td>
+<td>Next or previous sentence</td>
+</tr>
+<tr>
+<td><code>Ctrl + Shift + ]</code> / <code>Ctrl + Shift + [</code></td>
+<td>Next or previous paragraph</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Stop read aloud</td>
+</tr>
+</tbody>
+</table>
+<h3 id="speed-reader">2.7 Speed reader</h3>
+<p><strong>What it is.</strong> An RSVP speed reader with Spritz-style
+and Swift-style display, per-book speed and word timing that gives rarer
+words more time.</p>
+<p><strong>Why it exists.</strong> RSVP shows one word at a fixed place,
+so your eyes do not move across the line. This helps some readers read
+faster.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press the ▶▶ button in the top bar.</li>
+<li>Press <code>Space</code> to play or pause. <code>↑</code> and
+<code>↓</code> change the speed by 25 wpm.</li>
+<li><strong>Restart</strong> clears the saved word place for this
+chapter.</li>
+<li>Press the ⏱ button to calibrate your words-per-minute pace from a
+short sample passage.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Space</code></td>
+<td>Play or pause</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Speed +25 / −25 wpm</td>
+</tr>
+</tbody>
+</table>
+<h3 id="breeze-reading-hard-word-hints">2.8 Breeze Reading (hard-word
+hints)</h3>
+<p><strong>What it is.</strong> The wind button underlines CEFR words
+above the level you choose in HTML books (EPUB, MOBI, AZW3) and shows a
+short meaning on hover.</p>
+<p><strong>Why it exists.</strong> Language learners meet too many hard
+words at once. Breeze shows which words are above your level and gives a
+quick meaning without a full lookup.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press the wind button in the top bar.</li>
+<li>Pick <strong>Word levels</strong>: CEFR (B1+, B2+, C1+, C2) or IELTS
+(Band 5+, 6+, 7+, 8.5+; an approximate CEFR mapping).</li>
+<li>Hover an underlined word to see its short meaning.</li>
+<li>Turn the switch off to remove the hints. A pulsing wind icon in the
+lower-left corner shows that the mode is on; click it to turn it
+off.</li>
+</ol>
+<p>Breeze uses the local word file <code>js/cefr-words.json</code>. An
+unlisted rare word needs one online lookup the first time.</p>
+<p><strong>Shortcuts.</strong> None. Click the wind button or its
+active-mode icon.</p>
+<h3 id="creative-reading-and-the-dandelion-thesaurus-popup">2.9 Creative
+Reading and the dandelion thesaurus popup</h3>
+<p><strong>What it is.</strong> With <strong>Creative Reading</strong>
+on, hover a word in the reader for about 0.9 seconds to open a dandelion
+popup. Up to 10 alternative words show as tips around the word, with the
+first definition, a “More words” list and a separate “Opposites” list.
+Click a tip to copy it.</p>
+<p><strong>Why it exists.</strong> A thesaurus helps you find a better
+word or understand a word’s family. The popup keeps the book text
+unchanged and works offline from the local WordNet data.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Open the Breeze panel and turn on <strong>Creative
+Reading</strong>.</li>
+<li>Hover a word for about 0.9 seconds. On a touch screen, long-press a
+word.</li>
+<li>Click a tip or chip to copy that word. The popup closes when you
+move away from its edges, scroll, turn the page or click outside.</li>
+<li>A dandelion icon in the lower-left corner shows that the mode is on.
+Click it to turn the mode off.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Alt + T</code></td>
+<td>Open the popup for the hovered or selected word</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the popup</td>
+</tr>
+</tbody>
+</table>
+<h3 id="dictionary-lookup-and-translation">2.10 Dictionary lookup and
+translation</h3>
+<p><strong>What it is.</strong> Double-click a word or select text and
+press <strong>Look up</strong>. The popup shows WordNet data, a cached
+dictionary entry, Wiktionary and Wikipedia cards and your own web
+searches. <strong>Translate</strong> shows the page or
+sentence-by-sentence bilingual translation with a transliteration
+line.</p>
+<p><strong>Why it exists.</strong> A reader should not need a second app
+to check a word or a sentence. Cached lookups and translations work
+offline after the first use.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Double-click a word, or select text and press <strong>Look
+up</strong>. The Dictionary panel shows part of speech, definitions,
+examples, synonyms and opposites from the local WordNet data, then the
+cached dictionary and web cards.</li>
+<li>Add your own web searches in settings → <strong>Dictionary &amp; web
+search</strong>, one <code>Name | URL</code> per line, with
+<code>%WORD%</code> for the word.</li>
+<li>Press <strong>Translate</strong> for the page. Use the
+<strong>Page</strong> / <strong>Bilingual</strong> switch for
+sentence-by-sentence text. One eye button hides or shows all
+translations. <code>Esc</code> or the close button returns to the
+original text.</li>
+<li>Each translated block is cached per book, chapter and language, so
+page turns redraw at once and work offline.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>D</code></td>
+<td>Look up the selected word</td>
+</tr>
+<tr>
+<td><code>Alt + T</code></td>
+<td>Thesaurus popup for the selected word</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the popup or the translate band</td>
+</tr>
+</tbody>
+</table>
+<h3 id="pdf-page-view-and-snapshots">2.11 PDF page view and
+snapshots</h3>
+<p><strong>What it is.</strong> PDFs open in a real page view with
+PDF.js: thumbnails, zoom, facing and continuous pages, rotate, text
+selection, a snapshot tool and a <strong>Reflow text</strong>
+switch.</p>
+<p><strong>Why it exists.</strong> A PDF is a fixed page. Text
+extraction loses its layout. The page view keeps the real page and still
+lets you select, look up and highlight words.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Open a PDF book. The page view starts by default.</li>
+<li>Use the PDF toolbar for previous/next, page number, Fit page, Fit
+width, Actual size, 50–400 % zoom, single/facing/continuous layout,
+rotate and Copy.</li>
+<li>Use <strong>Snapshot</strong> to send a dragged region, the current
+page or the selected passage to the clipboard as a PNG.</li>
+<li>Turn on <strong>Reflow text</strong> for the text-extraction reader
+with full typography and study tools.</li>
+<li>Password-protected PDFs ask for the password when they open.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Ctrl +</code> / <code>Ctrl -</code> / <code>Ctrl 0</code></td>
+<td>Zoom in, out or fit page</td>
+</tr>
+<tr>
+<td><code>Home</code> / <code>End</code></td>
+<td>First or last page</td>
+</tr>
+<tr>
+<td><code>Enter</code> in the page box</td>
+<td>Jump to that page</td>
+</tr>
+</tbody>
+</table>
+<h3 id="profiles-command-palette-and-keyboard-settings">2.12 Profiles,
+command palette and keyboard settings</h3>
+<p><strong>What it is.</strong> Profiles save the current reader
+settings as a named bundle. The command palette
+(<code>Ctrl + Shift + P</code>) searches every action and setting.
+Keyboard settings let you rebind the reader’s letter keys.</p>
+<p><strong>Why it exists.</strong> One reader setup does not fit every
+kind of reading. A profile switches a whole setup in one click. The
+palette runs any action without hunting through menus.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Use the profile button in the reader header to save, apply or delete
+a profile.</li>
+<li>Press <code>Ctrl + Shift + P</code> to open the palette. Type to
+filter. Use the arrow keys or <code>Page Up</code> /
+<code>Page Down</code> to move, <code>Enter</code> to run,
+<code>Esc</code> or an outside click to close.</li>
+<li>Open Settings → <strong>Keyboard</strong>. Press <strong>+</strong>
+beside an action and type the keys. An action can have several
+combinations. Press <strong>Reset shortcuts</strong> to go back.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Ctrl/Cmd + Shift + P</code></td>
+<td>Open or close the command palette</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>Open or close the Help overlay</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Close any overlay or panel</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="part-3-study-and-sharing-tools">Part 3 — Study and sharing
+tools</h2>
+<h3 id="highlights-notes-styles-and-reading-presets">3.1 Highlights,
+notes, styles and reading presets</h3>
+<p><strong>What it is.</strong> Highlights in four colours plus a custom
+colour, three styles (highlight, underline, squiggly), notes, a Marks
+list with search and export, and reading presets that set a label set
+for each book.</p>
+<p><strong>Why it exists.</strong> A plain highlight says “this
+matters”. A label says why it matters — a theme, a character, a fact.
+Presets give you the right labels for the kind of book you read.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Select text. Use the selection bar for style, colour, label and
+note.</li>
+<li><code>H</code> highlights the selection. <code>Shift + N</code>
+highlights it and opens a note.</li>
+<li>Open the <strong>Marks</strong> tab to see, search and filter every
+mark. Click a mark to jump back; its words blink in their own
+colour.</li>
+<li>Choose a preset from the preset menu (Standard, Study, Fiction,
+Memoir, Technical, Self-Help, Spiritual). Press <strong>Edit</strong> to
+make, copy, change or delete your own presets, with your own categories,
+labels, colours, tags and styles.</li>
+<li>Export marks as Markdown, HTML, Text, Obsidian, Joplin or
+Notion.</li>
+<li>Delete a mark and press <strong>Undo</strong> in the toast within
+ten seconds to bring it back.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>H</code></td>
+<td>Highlight the selection</td>
+</tr>
+<tr>
+<td><code>Shift + N</code></td>
+<td>Highlight and add a note</td>
+</tr>
+<tr>
+<td><code>C</code></td>
+<td>Make a flashcard from the selection</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td>Look up the selected word</td>
+</tr>
+</tbody>
+</table>
+<h3 id="flashcards-and-vocabulary-review">3.2 Flashcards and vocabulary
+review</h3>
+<p><strong>What it is.</strong> Flashcards made from the book, a study
+overlay, review boxes (Again / Hard / Good) with due dates, and a
+vocabulary list with a master list across all books.</p>
+<p><strong>Why it exists.</strong> Looking a word up once does not make
+it stick. Spaced review shows a card again on the day you are likely to
+forget it.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Select text and press <code>C</code> to make a flashcard, or use the
+<strong>Cards</strong> tab.</li>
+<li>Use <strong>Study</strong> to review. Press <code>Space</code> or
+<code>Enter</code> to flip. Use the arrow buttons or keys for the next
+card. Press <code>1</code>/<code>A</code>, <code>2</code>/<code>H</code>
+or <code>3</code>/<code>G</code> for Again, Hard or Good.</li>
+<li>Use the checkboxes, <strong>Select all</strong> and <strong>Delete
+selected</strong> to remove several cards at once.</li>
+<li>Save words to Vocabulary from the dictionary popup. Press <strong>+
+Master</strong> to add a word to the master list.</li>
+<li>Export this book or the master list as Anki, CSV, JSON or
+Markdown.</li>
+</ol>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Space</code> or <code>Enter</code></td>
+<td>Flip the card</td>
+</tr>
+<tr>
+<td><code>←</code> / <code>→</code> or <code>Page Up</code> /
+<code>Page Down</code></td>
+<td>Previous or next card</td>
+</tr>
+<tr>
+<td><code>1</code> / <code>A</code>, <code>2</code> / <code>H</code>,
+<code>3</code> / <code>G</code></td>
+<td>Grade Again, Hard or Good</td>
+</tr>
+</tbody>
+</table>
+<h3 id="quotes-quote-cards-and-the-master-quote-list">3.3 Quotes, quote
+cards and the master quote list</h3>
+<p><strong>What it is.</strong> Save a quote from a book, keep a list of
+quotes across books, and make a shareable quote-card image with a QR
+link.</p>
+<p><strong>Why it exists.</strong> Some lines are worth keeping and
+sharing. A quote card turns a passage into an image for a message or a
+post.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Select text and press the quote button in the selection bar. Add an
+optional speaker and note.</li>
+<li>Open the <strong>Quotes</strong> tab to edit, delete or export
+quotes. Press <strong>+ Master</strong> or <strong>+ All</strong> to
+copy quotes to the master list.</li>
+<li>Press the quote-mark button in the reader top bar to open the
+quote-card maker. Choose a layout, typeface, colour, border and card
+shape, and download or share as JPG, PNG or WebP.</li>
+<li>Turn the QR link on or off on the card.</li>
+</ol>
+<p><strong>Shortcuts.</strong> None. Use the selection bar and
+buttons.</p>
+<h3 id="summary-notebook">3.4 Summary notebook</h3>
+<p><strong>What it is.</strong> One summary per chapter plus a
+whole-book summary, saved per book and exported as Markdown or HTML.</p>
+<p><strong>Why it exists.</strong> A summary you write in your own words
+makes a book easier to remember and to find again.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Open the <strong>Summary</strong> tab in the reader, or press
+<strong>Summary</strong> on a library book row. The notebook also opens
+for a book the reader cannot open.</li>
+<li>Paste a chapter summary. A second summary for the same chapter asks
+first, then replaces the old text.</li>
+<li>Add the whole-book summary.</li>
+<li>Use the search box to find a chapter by name or by a word in its
+summary. Click the result to open that chapter.</li>
+<li>Download as Markdown or HTML, or open it as a web page.</li>
+</ol>
+<p><strong>Shortcuts.</strong> None. Use the buttons.</p>
+<h3 id="zettelkasten-notes">3.5 Zettelkasten notes</h3>
+<p><strong>What it is.</strong> Atomic notes across all books, with
+tags, links, backlinks and a link to the source book and chapter.</p>
+<p><strong>Why it exists.</strong> An idea often connects to ideas from
+other books. The Zettelkasten keeps ideas apart from single books, so
+links between them become visible.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Click the <strong>Z</strong> icon in the side panel rail.</li>
+<li>Press <strong>Add</strong> and write a title, body, tags and links
+to other notes.</li>
+<li>Open a note to see its backlinks and its source book or
+chapter.</li>
+<li>Export the whole box as Markdown, JSON or CSV.</li>
+</ol>
+<p><strong>Shortcuts.</strong> None. Use the Z tab.</p>
+<h3 id="mind-map">3.6 Mind map</h3>
+<p><strong>What it is.</strong> A Tony Buzan style mind map of the whole
+book or of each chapter. It has curved, tapered, coloured branches, a
+central topic and one keyword per node. It offers 8 templates, 34 colour
+shades, four node shapes, branch thickness, collapse, PNG export, PDF
+export in landscape or portrait, and one PDF with all maps of the
+book.</p>
+<p><strong>Why it exists.</strong> A map shows the shape of a book at a
+glance. Keywords and branches help you remember structure better than a
+page of notes.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Click the linked-circles <strong>Mind map</strong> icon in the side
+panel rail.</li>
+<li>Pick a scope: <strong>Whole book</strong> or <strong>This
+chapter</strong>.</li>
+<li>Pick a template: Book overview, Chapter map, Character study, Theme
+study, Problem solving, 5W1H, Word or concept or a blank map.</li>
+<li>Add a node, drag it, edit it, delete it or reset the map. A delete
+of a parent warns how many child nodes are attached and deletes them
+too. Reset asks two times.</li>
+<li>Pick a node and set its shape (circle, rectangle, ellipse,
+underline) or colour. Use the <strong>Lines</strong> slider to change
+branch thickness.</li>
+<li>Press <strong>+</strong> on a branch to collapse it, with a count
+badge. Press <strong>Pop out</strong> for a larger window; <strong>Back
+to panel</strong> or <code>Esc</code> returns.</li>
+<li>Export as PNG or PDF (landscape or portrait), or <strong>All maps
+PDF</strong>.</li>
+</ol>
+<p>Maps save on the server with the book’s notes and highlights. The
+editor always uses a light canvas.</p>
+<p><strong>Shortcuts.</strong> Click a node first, then use these
+keys.</p>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Insert</code> or <code>Ctrl + Enter</code></td>
+<td>Add a child branch</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Add a sibling branch</td>
+</tr>
+<tr>
+<td><code>F2</code></td>
+<td>Edit the node</td>
+</tr>
+<tr>
+<td><code>Delete</code> or <code>Backspace</code></td>
+<td>Delete the node and its children</td>
+</tr>
+<tr>
+<td><code>←</code></td>
+<td>Select the parent node</td>
+</tr>
+<tr>
+<td><code>→</code></td>
+<td>Select the first child, or open a folded branch</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Move between sibling nodes</td>
+</tr>
+<tr>
+<td><code>Shift + Alt + ↓</code> / <code>Shift + Alt + ↑</code></td>
+<td>Collapse or expand the selected branch</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Collapse the pop-out window</td>
+</tr>
+</tbody>
+</table>
+<h3 id="export-and-backup">3.7 Export and backup</h3>
+<p><strong>What it is.</strong> Exports for marks, notes, cards, words,
+quotes, the summary notebook, the Zettelkasten and the mind map. One zip
+backup and restore of your app data in Settings → <strong>Your
+data</strong>.</p>
+<p><strong>Why it exists.</strong> Your study material should work in
+other tools and survive a new computer.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Use the export row in each side panel tab: Markdown, HTML, Text,
+EPUB, Obsidian, Joplin, Notion, CSV, JSON or Anki.</li>
+<li>Use Settings → <strong>Your data</strong> → <strong>Export
+.zip</strong> for a full backup and <strong>Import .zip…</strong> to
+restore it.</li>
+</ol>
+<p><strong>Shortcuts.</strong> None. Use the buttons.</p>
+<hr />
+<h2 id="part-4-extras">Part 4 — Extras</h2>
+<h3 id="moon-reader-sync">4.1 Moon+ Reader sync</h3>
+<p><strong>What it is.</strong> Import of Moon+ Reader highlights,
+bookmarks and reading place. The reader also writes its own place and
+folds back to Moon+.</p>
+<p><strong>Why it exists.</strong> Some readers use Moon+ on a phone and
+Calibre Crawler on a computer. The sync keeps the place and marks
+together.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Use <code>Moon-Sync.bat</code> on Windows (it runs from
+<code>CC.bat</code>), or import a Moon+ export file.</li>
+<li>Moon+ bookmarks become folds. The Moon+ place opens at the same
+spot.</li>
+<li>A book started on Moon+ joins Continue reading and opens in its own
+window.</li>
+</ol>
+<p>Everything is optional and does nothing when the Moon+ folder is
+missing.</p>
+<p><strong>Shortcuts.</strong> None.</p>
+<h3 id="offline-reading-and-the-pwa">4.2 Offline reading and the
+PWA</h3>
+<p><strong>What it is.</strong> The app installs as a PWA. Opened
+chapters, the book manifest and its stylesheet are kept in the browser.
+The library and reader open with no network.</p>
+<p><strong>Why it exists.</strong> A local app should keep working
+without a connection.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Use the browser install button (“Install app”) to add the app.</li>
+<li>Opened chapters stay in the browser database
+<code>crawler-offline</code>. Up to 600 chapters per book are kept; the
+oldest go first. Pictures are not saved.</li>
+<li>When a new version is ready, press <strong>Reload</strong> on the
+update prompt.</li>
+<li>If the page looks old, press <code>Ctrl + Shift + R</code>.</li>
+</ol>
+<p><strong>Shortcuts.</strong> None.</p>
+<hr />
+<h2 id="full-keyboard-shortcut-sheet">Full keyboard shortcut sheet</h2>
+<h3 id="library">Library</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/</code> or <code>Ctrl/Cmd + K</code></td>
+<td>Focus the search box</td>
+</tr>
+<tr>
+<td><code>↓</code> or <code>j</code></td>
+<td>Next book</td>
+</tr>
+<tr>
+<td><code>↑</code> or <code>k</code></td>
+<td>Previous book</td>
+</tr>
+<tr>
+<td><code>Enter</code></td>
+<td>Open the selected book</td>
+</tr>
+<tr>
+<td><code>E</code></td>
+<td>Edit the selected book</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>Show the selected book’s folder</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Clear the selection, or close the open menu or dialog</td>
+</tr>
+</tbody>
+</table>
+<h3 id="reader">Reader</h3>
+<table>
+<colgroup>
+<col style="width: 38%" />
+<col style="width: 61%" />
+</colgroup>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>←</code> / <code>→</code> or <code>Page Up</code> /
+<code>Page Down</code></td>
+<td>Turn the page</td>
+</tr>
+<tr>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Previous or next chapter</td>
+</tr>
+<tr>
+<td><code>Home</code> / <code>End</code></td>
+<td>First or last chapter</td>
+</tr>
+<tr>
+<td><code>Space</code></td>
+<td>Next page when no text is selected</td>
+</tr>
+<tr>
+<td><code>A</code></td>
+<td>Auto-scroll on or off</td>
+</tr>
+<tr>
+<td><code>L</code></td>
+<td>Read aloud on or off</td>
+</tr>
+<tr>
+<td><code>[</code> / <code>]</code></td>
+<td>Read aloud slower or faster</td>
+</tr>
+<tr>
+<td><code>S</code></td>
+<td>Show or hide the side panel</td>
+</tr>
+<tr>
+<td><code>F</code></td>
+<td>Focus mode</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Close a panel or popup, stop auto-read or read aloud, leave focus
+mode</td>
+</tr>
+<tr>
+<td><code>?</code></td>
+<td>Help overlay</td>
+</tr>
+<tr>
+<td><code>Ctrl + Shift + P</code></td>
+<td>Command palette</td>
+</tr>
+<tr>
+<td><code>Shift + =</code> / <code>Shift + -</code></td>
+<td>Bigger or smaller text</td>
+</tr>
+<tr>
+<td><code>Shift + D</code></td>
+<td>Dark or light reading theme</td>
+</tr>
+<tr>
+<td><code>Alt + T</code></td>
+<td>Dandelion thesaurus popup for the hovered or selected word</td>
+</tr>
+</tbody>
+</table>
+<h3 id="selection">Selection</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>H</code></td>
+<td>Highlight</td>
+</tr>
+<tr>
+<td><code>Shift + N</code></td>
+<td>Highlight and add a note</td>
+</tr>
+<tr>
+<td><code>C</code></td>
+<td>Make a flashcard</td>
+</tr>
+<tr>
+<td><code>D</code></td>
+<td>Look up the word</td>
+</tr>
+</tbody>
+</table>
+<h3 id="focus-mode-1">Focus mode</h3>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Space</code> or <code>Shift + Space</code></td>
+<td>Pause or resume</td>
+</tr>
+<tr>
+<td><code>N</code> / <code>P</code></td>
+<td>Next or previous unit</td>
+</tr>
+<tr>
+<td><code>U</code></td>
+<td>Cycle unit</td>
+</tr>
+<tr>
+<td><code>B</code></td>
+<td>Add a fold</td>
+</tr>
+<tr>
+<td><code>Shift + ↑</code> / <code>Shift + ↓</code></td>
+<td>Auto-read speed +5 / −5 wpm</td>
+</tr>
+<tr>
+<td><code>Ctrl + ↑</code> / <code>Ctrl + ↓</code></td>
+<td>Words shown (1 to 10)</td>
+</tr>
+<tr>
+<td><code>[</code> / <code>]</code></td>
+<td>Slower or faster auto-read</td>
+</tr>
+<tr>
+<td><code>Esc</code> or <code>F</code></td>
+<td>Leave focus mode</td>
+</tr>
+</tbody>
+</table>
+<h3 id="find-pdf-speed-reader-and-study-cards">Find, PDF, speed reader
+and study cards</h3>
+<table>
+<colgroup>
+<col style="width: 35%" />
+<col style="width: 25%" />
+<col style="width: 40%" />
+</colgroup>
+<thead>
+<tr>
+<th>Where</th>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Find in book</td>
+<td><code>Enter</code> / <code>Shift + Enter</code></td>
+<td>Next or previous match</td>
+</tr>
+<tr>
+<td>Find in book</td>
+<td><code>Esc</code></td>
+<td>Clear the query</td>
+</tr>
+<tr>
+<td>PDF page view</td>
+<td><code>Ctrl +</code> / <code>Ctrl -</code> / <code>Ctrl 0</code></td>
+<td>Zoom in, out or fit page</td>
+</tr>
+<tr>
+<td>PDF page view</td>
+<td><code>Home</code> / <code>End</code></td>
+<td>First or last page</td>
+</tr>
+<tr>
+<td>PDF page view</td>
+<td><code>Enter</code> in the page box</td>
+<td>Jump to that page</td>
+</tr>
+<tr>
+<td>Speed reader</td>
+<td><code>Space</code></td>
+<td>Play or pause</td>
+</tr>
+<tr>
+<td>Speed reader</td>
+<td><code>↑</code> / <code>↓</code></td>
+<td>Speed +25 / −25 wpm</td>
+</tr>
+<tr>
+<td>Flashcards and vocabulary</td>
+<td><code>Space</code> or <code>Enter</code></td>
+<td>Flip the card</td>
+</tr>
+<tr>
+<td>Flashcards and vocabulary</td>
+<td><code>←</code> / <code>→</code> or <code>Page Up</code> /
+<code>Page Down</code></td>
+<td>Previous or next card</td>
+</tr>
+<tr>
+<td>Vocabulary</td>
+<td><code>1</code>/<code>A</code>, <code>2</code>/<code>H</code>,
+<code>3</code>/<code>G</code></td>
+<td>Grade Again, Hard or Good</td>
+</tr>
+<tr>
+<td>Read aloud</td>
+<td><code>Ctrl + ]</code> / <code>Ctrl + [</code></td>
+<td>Next or previous sentence</td>
+</tr>
+<tr>
+<td>Read aloud</td>
+<td><code>Ctrl + Shift + ]</code> / <code>Ctrl + Shift + [</code></td>
+<td>Next or previous paragraph</td>
+</tr>
+<tr>
+<td>Mind map</td>
+<td><code>Insert</code> / <code>Enter</code> / <code>F2</code> /
+<code>Delete</code></td>
+<td>Add child, add sibling, edit, delete</td>
+</tr>
+<tr>
+<td>Mind map</td>
+<td><code>←</code> / <code>→</code> / <code>↑</code> /
+<code>↓</code></td>
+<td>Move between nodes</td>
+</tr>
+<tr>
+<td>Mind map pop-out</td>
+<td><code>Esc</code></td>
+<td>Collapse the window</td>
+</tr>
+<tr>
+<td>Any overlay</td>
+<td><code>Esc</code></td>
+<td>Close it</td>
+</tr>
+</tbody>
+</table>
+<p>The reader’s letter keys, text size, theme and help keys can be
+rebound in Settings → <strong>Keyboard</strong>.</p>
+</body>
+</html>

@@ -5,14 +5,20 @@
 Calibre Crawler began as a quick search front-end for Calibre libraries. It is
 now a complete reading and study app: search every book you own, then read
 EPUB, MOBI, AZW3 and PDF in the same place, with highlights, notes, flashcards,
-vocabulary, quotes, translation, read aloud, a speed reader and a quote-card
-maker.
+vocabulary, quotes, translation, read aloud, a speed reader, a quote-card maker,
+mind maps, zettelkasten notes, a reading record, a Read shelf with reading
+dates, 67 app themes and a theme maker.
 
 Everything runs on your own computer. There is no account, no cloud and no
 telemetry. Your Calibre database is only read, never changed.
 
 Calibre Crawler is free. You can download it, use it and share it at no cost.
-There is no paid version, no price and no subscription.
+There is no paid version, no price and no subscription. The pulsing heart
+icon (in the library toolbar and the reader toolbar) opens a short letter from the
+author: it asks for one small act of kindness for someone else, not money.
+
+Need to know what a feature is for, how to use it and which keys to press? See
+the [Feature Guide](Documentation/FEATURES_GUIDE.md).
 
 ![Calibre Crawler — library page](Documentation/screenshots/git/library.png)
 
@@ -20,6 +26,7 @@ There is no paid version, no price and no subscription.
 
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [Feature guide](#feature-guide)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [Project structure](#project-structure)
@@ -109,19 +116,38 @@ or WebP.
   columns (`#edition:3`, `#epubcheck_result:true`) and grouped search terms
   (`mygroup:value`) work too. A small typo in a word of four or more letters
   is corrected and the search retried.
-- **Views and lists.** List, Covers, Mosaic and Spines views; a Reading view;
-  Favorites
-  and To be read shelves; unread marks; **Edit metadata** in the book panel
-  (uses Calibre's `calibredb`, works across libraries, and embeds the metadata
-  into the EPUB and other book files); data files from the book's Calibre
-  `data` folder (listed and opened from the book panel; **Data folder** opens
-  the folder); **Reading status** (Reading, Complete,
-  Abandoned); and a Continue reading strip.
+- **Views and lists.** List (1, 2 or 3 columns), Covers, Mosaic and Spines
+  views; a Reading view; **Favorites**, **To be read** and **Read** shelves;
+  unread marks; **Edit metadata** in the book panel (uses Calibre's
+  `calibredb`, works across libraries, suggests values as you type, and embeds
+  the metadata into the EPUB and other book files); data files from the book's
+  Calibre `data` folder (listed and opened from the book panel; **Data folder**
+  opens the folder); **Reading status** (Reading, Complete, Abandoned); and a
+  Continue reading strip.
+- **Read shelf and reading dates.** Press **✓ Read** on a row or **+ Read** in
+  the details panel to mark a book as read. It moves off To be read and Continue
+  reading and joins the **Read** shelf, newest finished first. The details
+  panel has **Started** and **Finished** date pickers; the finish day defaults
+  to today. Press **✓ Read** again to remove it and clear its dates. Shelves
+  and dates live in `shelves.json`, never in Calibre.
 - **Book details.** Cover, metadata, identifiers, description, formats, and
   actions to read in the browser, edit in Calibre, open the folder, or use an
   external viewer.
 - **Review and Statistics.** Metadata gaps, possible duplicates, missing files,
   and totals for the whole library.
+- **Reading record.** The 📊 button shows today and all-time totals, current
+  and longest daily streaks, average daily time, reading speed in words per
+  minute, a 26-week calendar and time per book with merge and delete.
+- **67 app themes and a theme maker.** Light and dark themes grouped as
+  Classic / Light / Dark, with a search box. The theme maker sets colours for
+  each part of the app (Page, Top bar, Main toolbar, Aside, Listing, Book
+  information, Shelves, Footer, Buttons and borders, Highlight and links),
+  previews live, and saves under Custom. **Your fonts** imports TTF, OTF, WOFF
+  or WOFF2 files. A theme can be exported as a Moon+ Reader theme file. Every
+  text and background pair passes a WCAG 4.5:1 contrast check.
+- **Donate button.** A pulsing pink heart icon in the library toolbar and the
+  reader toolbar. It opens the author's kindness letter and links to his
+  Instagram, website and profile.
 - **Open from disk.** Open an EPUB, MOBI, AZW3 or PDF file that is not in a
   Calibre library.
 
@@ -145,7 +171,25 @@ or WebP.
 - **Read aloud.** Edge TTS (online), Kokoro, Piper, Azure TTS and the browser
   voice; sleep timer, pause after each sentence, sentence and paragraph jump
   keys, and a spoken-word highlight that follows the page.
-- **Speed reader.** Spritz-style and Swift-style RSVP with per-book speed.
+- **Speed reader.** Spritz-style and Swift-style RSVP with per-book speed,
+  per-chapter saved place and a words-per-minute calibration test.
+- **Breeze Reading.** Underlines CEFR words above the chosen level in EPUB,
+  MOBI and AZW3 books (B1+ to C2, or IELTS bands) and shows a short meaning on
+  hover. A frequency list covers 60,000+ more words and inflected forms use
+  their base word.
+- **Creative Reading.** With it on, hover a word for about 0.9 seconds to open
+  the dandelion thesaurus popup: up to 10 alternative words as tips, the first
+  definition, a grouped "More words" list and a separate "Opposites" list.
+  Click a tip to copy it. It works offline from the local Open English WordNet
+  data.
+- **Hands-free reading.** Auto-scroll with a cassette bar, auto page turn
+  after an idle time, and a reading session timer with a beep and a toast.
+- **Profiles, palette and keyboard.** Save named reader profiles; run any of
+  25 actions and settings from `Ctrl+Shift+P`; rebind the reader's letter keys
+  in Settings → Keyboard.
+- **Dictionary and WordNet.** The Dictionary panel uses the local WordNet
+  thesaurus first (part of speech, definitions, examples, synonyms and
+  opposites), then the cached dictionary and Wiktionary/Wikipedia cards.
 - **Translate.** A translation band for the page or sentence-by-sentence
   bilingual mode, with a transliteration line.
 - **Command palette.** `Ctrl+Shift+P` opens a search box over actions and
@@ -186,6 +230,13 @@ or WebP.
 - **Summary notebook.** One summary per chapter plus a whole-book summary.
 - **Export.** Markdown, HTML, Text, EPUB, Obsidian, Joplin, Notion, CSV and
   Anki-ready word lists; one-zip backup and restore of your own data.
+
+### Feature guide
+
+The [Feature Guide](Documentation/FEATURES_GUIDE.md) explains every main
+feature in four parts: **what it is**, **why it exists**, **how to use it** and
+its **keyboard shortcuts**. It covers the library page, the reader, study
+tools, extra tools and a full shortcut sheet for both pages.
 
 ### Offline, privacy and extras
 
@@ -303,6 +354,8 @@ checks, small missing-feature reports with a screenshot, and tests in
 
 ## Documentation
 
+- [Feature Guide](Documentation/FEATURES_GUIDE.md) — what each feature is,
+  why it exists, how to use it and its keyboard shortcuts.
 - [User Guide](Documentation/USER_GUIDE.md) — how to use every feature
   ([HTML version](Documentation/USER_GUIDE.html)).
 - [Overview](Documentation/OVERVIEW.md) — what the app is and how it works
@@ -314,6 +367,10 @@ checks, small missing-feature reports with a screenshot, and tests in
 ## Credits and license
 
 Built by [@hitechpanchal](https://linktr.ee/hitechpanchal).
+
+- Instagram: [@hitechpanchal](https://www.instagram.com/hitechpanchal/)
+- Website: [The Opinionated Owl](https://theopinionatedowl.netlify.app/)
+- Profile: [hitechpanchal.github.io/Profile](https://hitechpanchal.github.io/Profile/)
 
 Calibre Crawler is given away for free. It is released under the
 [MIT License](LICENSE), so you can use, copy, share and change it. Bundled

@@ -506,19 +506,23 @@ def set_status(key: str, status: str) -> str:
 
 # Favourites and To be read: two more lists of book keys kept beside the
 # library, written here and never in Calibre.
-SHELF_LABELS = {"favorite": "Favorites", "tbr": "To be read"}
+SHELF_LABELS = {"favorite": "Favorites", "tbr": "To be read", "read": "Read"}
 SHELVES_LOCK = threading.Lock()
+_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def load_shelves() -> dict[str, list[str]]:
-    """{'favorite': ['a1b2c3:86', ...], 'tbr': [...]}, newest first."""
-    out: dict[str, list[str]] = {name: [] for name in SHELF_LABELS}
+def _read_shelves_raw() -> dict:
     try:
         data = json.loads(SHELVES_PATH.read_text(encoding="utf-8"))
     except Exception:
-        return out
-    if not isinstance(data, dict):
-        return out
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def load_shelves() -> dict[str, list[str]]:
+    """{'favorite': ['a1b2c3:86', ...], 'tbr': [...], 'read': [...]}, newest first."""
+    data = _read_shelves_raw()
+    out: dict[str, list[str]] = {name: [] for name in SHELF_LABELS}
     for name in out:
         items = data.get(name)
         if isinstance(items, list):
@@ -526,11 +530,74 @@ def load_shelves() -> dict[str, list[str]]:
     return out
 
 
-def _write_shelves(data: dict[str, list[str]]) -> None:
+def load_read_dates() -> dict[str, dict[str, str]]:
+    """{'a1b2c3:86': {'start': 'YYYY-MM-DD', 'finish': 'YYYY-MM-DD'}}."""
+    raw = _read_shelves_raw().get("readDates")
+    out: dict[str, dict[str, str]] = {}
+    if not isinstance(raw, dict):
+        return out
+    for key, value in raw.items():
+        if not isinstance(key, str) or not isinstance(value, dict):
+            continue
+        item = {}
+        for field in ("start", "finish"):
+            val = str(value.get(field) or "").strip()
+            if _DATE_RE.match(val):
+                item[field] = val
+        if item:
+            out[key] = item
+    return out
+
+
+def _write_shelves(data: dict[str, list[str]],
+                   dates: dict | None = None) -> None:
     """Replace the file atomically; callers hold SHELVES_LOCK."""
+    payload = {name: data.get(name, []) for name in SHELF_LABELS}
+    payload["readDates"] = (load_read_dates() if dates is None else dates)
     tmp = SHELVES_PATH.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(data, indent=2), encoding="utf-8")
+    tmp.write_text(json.dumps(payload, indent=2), encoding="utf-8")
     os.replace(tmp, SHELVES_PATH)
+
+
+def _clean_date(value) -> str:
+    val = str(value or "").strip()
+    if not val:
+        return ""
+    if not _DATE_RE.match(val):
+        raise ValueError("bad date")
+    try:
+        time.strptime(val, "%Y-%m-%d")
+    except ValueError:
+        raise ValueError("bad date")
+    return val
+
+
+def set_read_dates(key: str, start=None, finish=None) -> dict[str, str]:
+    """Save the started/finished dates of one book on the Read shelf."""
+    with SHELVES_LOCK:
+        data = load_shelves()
+        if key not in data["read"]:
+            raise ValueError("not on the Read shelf")
+        dates = load_read_dates()
+        item = dates.get(key) or {}
+        if start is not None:
+            val = _clean_date(start)
+            if val:
+                item["start"] = val
+            else:
+                item.pop("start", None)
+        if finish is not None:
+            val = _clean_date(finish)
+            if val:
+                item["finish"] = val
+            else:
+                item.pop("finish", None)
+        if item:
+            dates[key] = item
+        else:
+            dates.pop(key, None)
+        _write_shelves(data, dates)
+    return dates.get(key) or {}
 
 
 def set_shelf(key: str, shelf: str, on: bool) -> bool:
@@ -539,17 +606,30 @@ def set_shelf(key: str, shelf: str, on: bool) -> bool:
         raise ValueError(shelf)
     with SHELVES_LOCK:
         data = load_shelves()
+        dates = load_read_dates()
         keys = [k for k in data[shelf] if k != key]
         if on:
             keys.insert(0, key)
         data[shelf] = keys
-        _write_shelves(data)
+        if shelf == "read":
+            if on:
+                # Marked as read: it moves off To be read and gets today's
+                # finish date until the reader picks another one.
+                data["tbr"] = [k for k in data["tbr"] if k != key]
+                item = dates.get(key) or {}
+                if not item.get("finish"):
+                    item["finish"] = time.strftime("%Y-%m-%d")
+                dates[key] = item
+            else:
+                dates.pop(key, None)
+        _write_shelves(data, dates)
     return on
 
 
 def shelf_books() -> dict:
-    """The two shelves with whatever titles still resolve, for the library page."""
+    """The shelves with whatever titles still resolve, for the library page."""
     data = load_shelves()
+    dates = load_read_dates()
     meta = book_titles([k for keys in data.values() for k in keys])
     shelves = {}
     for name, keys in data.items():
@@ -559,10 +639,16 @@ def shelf_books() -> dict:
             if not title:
                 continue  # the book left every library; keep the key for later
             lib = parse_key(key)[0]
-            books.append({"key": key, "title": title, "authors": authors,
-                          "libname": lib["name"] if lib else ""})
+            book = {"key": key, "title": title, "authors": authors,
+                    "libname": lib["name"] if lib else ""}
+            if name == "read":
+                item = dates.get(key) or {}
+                book["start"] = item.get("start", "")
+                book["finish"] = item.get("finish", "")
+            books.append(book)
         shelves[name] = books
     return {"shelves": shelves, "labels": SHELF_LABELS,
+            "readDates": dates,
             "counts": {n: len(b) for n, b in shelves.items()}}
 
 
@@ -4047,11 +4133,8 @@ class Handler(BaseHTTPRequestHandler):
 
     # -- favourites / to be read -----------------------------------------
     def _set_shelf(self, payload):
-        """Add a book to Favorites or To be read, or take it out again."""
+        """Add a book to a shelf, take it out again, or set Read dates."""
         key = str(payload.get("key", ""))
-        shelf = str(payload.get("shelf", ""))
-        if shelf not in SHELF_LABELS:
-            return self._error(400, f"unknown shelf: {shelf}")
         lib, book_id = parse_key(key)
         if not lib:
             return self._error(404, "unknown library")
@@ -4062,11 +4145,29 @@ class Handler(BaseHTTPRequestHandler):
             con.close()
         if not found:
             return self._error(404, "book not found")
+        if "start" in payload or "finish" in payload:
+            try:
+                dates = set_read_dates(key, payload.get("start"),
+                                       payload.get("finish"))
+            except ValueError as exc:
+                return self._error(400, str(exc))
+            except OSError as exc:
+                return self._error(500, f"could not save: {exc}")
+            return self._json({"ok": True, "key": key, "readDates": dates})
+        shelf = str(payload.get("shelf", ""))
+        if shelf not in SHELF_LABELS:
+            return self._error(400, f"unknown shelf: {shelf}")
         on = payload.get("on") in (True, 1, "1", "true")
         try:
             on = set_shelf(key, shelf, on)
         except OSError as exc:
             return self._error(500, f"could not save: {exc}")
+        if shelf == "read" and on:
+            # A book marked read leaves Continue reading, as with Finish.
+            try:
+                book_reader.set_finished(key, True)
+            except OSError:
+                pass
         return self._json({"ok": True, "key": key, "shelf": shelf, "on": on})
 
     # -- reader ----------------------------------------------------------
@@ -5633,13 +5734,25 @@ def _valid_user_json(name: str, parsed) -> bool:
     if name == "shelves.json":
         if not isinstance(parsed, dict):
             return False
-        for key in ("favorite", "tbr"):
+        for key in ("favorite", "tbr", "read"):
             if key in parsed:
                 items = parsed[key]
                 if not isinstance(items, list):
                     return False
                 if not all(isinstance(k, str) for k in items):
                     return False
+        dates = parsed.get("readDates")
+        if dates is not None:
+            if not isinstance(dates, dict):
+                return False
+            for bkey, item in dates.items():
+                if not isinstance(bkey, str) or not isinstance(item, dict):
+                    return False
+                for field in ("start", "finish"):
+                    val = item.get(field)
+                    if val is not None and not (
+                            isinstance(val, str) and _DATE_RE.match(val)):
+                        return False
         return True
     if name == "searches.json":
         return isinstance(parsed, list) and all(

@@ -288,19 +288,19 @@ full title and author fit the spine, with no ellipsis. All three faces
 ship with the app. The last added book in the main library stands
 face-out with its cover, and so does the newest book in a shelf view
 (Continue reading, Favorites, To be read): the last opened book for
-Continue reading, the last added book for Favorites and To be read. Move
-the mouse over a spine to turn it and show its cover. In Spines view the
-<strong>Shelf</strong> menu can give the shelf a wood look:
-<strong>theme</strong> (plain), <strong>oak</strong>, <strong>maple
-(burl)</strong>, <strong>birch</strong>, <strong>cedar</strong> or
-<strong>walnut (burl)</strong>. The grain and burl come from small SVG
-noise tiles built into the page, so they work offline. A spine is thick
-according to the book’s page count, taken from its file size on a log
-scale, from 26 px to 52 px; it is never thinner than the title text
-needs. Covers, mosaic tiles and the cover in the book-information panel
-are drawn as a real book with a spine groove, a page edge and a shadow.
-Click a book to select it; double-click to open it. The chosen view is
-remembered.</li>
+Continue reading, the last added book for Favorites and To be read, and
+the newest finished book for Read. Move the mouse over a spine to turn
+it and show its cover. In Spines view the <strong>Shelf</strong> menu
+can give the shelf a wood look: <strong>theme</strong> (plain),
+<strong>oak</strong>, <strong>maple (burl)</strong>,
+<strong>birch</strong>, <strong>cedar</strong> or <strong>walnut
+(burl)</strong>. The grain and burl come from small SVG noise tiles
+built into the page, so they work offline. A spine is thick according to
+the book’s page count, taken from its file size on a log scale, from 26
+px to 52 px; it is never thinner than the title text needs. Covers,
+mosaic tiles and the cover in the book-information panel are drawn as a
+real book with a spine groove, a page edge and a shadow. Click a book to
+select it; double-click to open it. The chosen view is remembered.</li>
 <li><strong>Reading list</strong> collects books you have started, with
 their progress, and resumes them.</li>
 <li><strong>Unread marks</strong> hide a book from the Continue reading
@@ -315,6 +315,16 @@ close the opened book.</li>
 <strong>Abandoned</strong>. Press the lit button again to clear the
 status. Status is saved in <code>status.json</code>, not in
 Calibre.</li>
+<li><strong>Read shelf and dates</strong>: press <strong>✓ Read</strong>
+on any row or <strong>+ Read</strong> in the details panel to mark a
+book as read. It moves off To be read and Continue reading and joins the
+<strong>Read</strong> shelf in the sidebar and shelf view. Books on the
+Read shelf are listed newest finished first. The details panel shows
+<strong>Started</strong> and <strong>Finished</strong> date fields for
+them; the finish day starts as today, and you can pick any other day.
+Press <strong>✓ Read</strong> again to take the book off the Read shelf,
+which clears its dates. Shelf keys and dates are saved in
+<code>shelves.json</code>, not in Calibre.</li>
 </ul>
 <h3 id="book-details-and-actions">Book details and actions</h3>
 <ul>
@@ -341,6 +351,14 @@ the folder on this computer.</li>
 file outside the library. A copy is kept in the app cache with an
 <code>ext:</code> key, so marks and progress still work.</li>
 </ul>
+<h3 id="donate-button">Donate button</h3>
+<p>The <strong>Donate</strong> button is a pink heart icon in the
+library toolbar and in the reader toolbar. It pulses softly. It opens a
+short letter from the author. It asks you to do one small act of
+kindness for someone else instead of paying. The panel also links to the
+author’s Instagram, website and profile page; each link opens in a new
+tab. Press <strong>Close</strong>, click outside the panel, or press
+<code>Esc</code> to close it.</p>
 <h3 id="more-menu">More menu</h3>
 <ul>
 <li><strong>Library settings</strong>: add or remove library roots,
@@ -745,6 +763,82 @@ zettel keeps its source book and chapter.</li>
 the dialog, <code>Esc</code> closes it and <code>Ctrl + Enter</code>
 saves it. Export the whole box as Markdown, JSON or CSV.</li>
 </ul>
+<h3 id="mind-map">Mind map</h3>
+<ul>
+<li>Click the linked-circles <strong>Mind map</strong> icon in the side
+panel rail to open the <strong>Mind map</strong> pane. Press <strong>Pop
+out</strong> for a bigger window; press <strong>Back to panel</strong>
+or <code>Esc</code> to put it back in the side panel. It shows a Tony
+Buzan style map of the book: one central topic, coloured curved main
+branches and sub-branches, one keyword per node.</li>
+<li>Use the <strong>scope</strong> menu to pick <strong>Whole
+book</strong> or <strong>This chapter</strong>. Every chapter keeps its
+own separate map.</li>
+<li>Pick a <strong>template</strong> and press <strong>Apply</strong>:
+Book overview, Chapter map, Character study, Theme study, Problem
+solving, 5W1H (event), Word or concept, or a blank map with only the
+centre. The centre takes the book title (or the chapter title for
+Chapter map). Applying a template asks before it replaces the current
+map.</li>
+<li>Press <strong>+ Node</strong> to add a branch. A selected node
+becomes the parent; with nothing selected, the first node becomes the
+central topic.</li>
+<li>Click a node or a row in the <strong>Nodes</strong> list to select
+it. Drag a node to move it on the canvas. The connecting lines are
+curved (bezier) branches: each starts thick at the parent node and
+tapers thin toward the child node. Each branch starts and ends on the
+visible edge of its nodes: the shape box, circle, ellipse or, for an
+Underline node, the underline bar. A branch to an Underline child meets
+the near end of the underline bar, and a branch from an Underline parent
+starts from the bar end nearest the child. Branches never run to a node
+centre or pass inside a node shape.</li>
+<li>Select a node, then pick one of the <strong>34 colour dots</strong>
+(crayon and sketchpen shades) or use the colour box to choose its
+colour. The node and its branch change colour.</li>
+<li>Each node can be a <strong>Rectangle</strong>,
+<strong>Circle</strong>, <strong>Ellipse</strong> or just an
+<strong>Underline</strong>. Pick the shape, then press <strong>Selected
+node</strong>, <strong>Central node</strong> or <strong>All
+nodes</strong> to change that node, the central node, or every node in
+the map.</li>
+<li>Move the <strong>Lines</strong> slider to make every connecting
+branch thinner or thicker (0.4x to 2.4x). The thickness is saved with
+the map and is used in PNG and PDF exports.</li>
+<li>Press <strong>Collapse branch</strong> to hide every node below the
+selected node; the button then reads <strong>Expand branch</strong> and
+shows them again. Nothing is deleted. A folded node shows a blue
+<strong>+N</strong> badge with the count of hidden nodes, and its row in
+the node list has a caret (▾ open, ▸ folded). The fold is saved with the
+map and kept in PNG and PDF exports.</li>
+<li>Press <strong>Edit</strong> to change a keyword, or
+<strong>Delete</strong> to remove a node and all nodes below it. If
+child nodes are attached, the warning shows how many there are. They are
+deleted too.</li>
+<li>Keyboard (click a node first; keys follow the iMindMap 11 shortcut
+sheet): <code>Insert</code> or <code>Ctrl+Enter</code> adds a child
+branch, <code>Enter</code> adds a sibling branch, <code>F2</code> edits
+the node, <code>Delete</code> or <code>Backspace</code> deletes the node
+and its children, arrow keys move the selection (<code>←</code> parent,
+<code>→</code> first child or opens a folded branch,
+<code>↑</code>/<code>↓</code> sibling), <code>Shift+Alt+Down</code>
+collapses and <code>Shift+Alt+Up</code> expands the selected branch.
+Keys do nothing while you type in a box or menu.</li>
+<li>Press <strong>Reset map</strong> to reset the current map to blank
+and delete every node in it. It asks two times first, and other chapter
+maps stay.</li>
+<li>Press <strong>Export</strong> to save this map as
+<strong>PNG</strong> or <strong>PDF</strong>, in
+<strong>Landscape</strong> or <strong>Portrait</strong>. <strong>All
+maps PDF</strong> downloads every map of the book in one PDF, one page
+per map (whole-book map first, then chapters in order).</li>
+<li>The mind map editor always uses a light theme with a white canvas
+and dark text, in the side panel and in the pop-out window, even when
+the app or the reading page uses a dark theme.</li>
+<li>The maps are saved on the server in <code>reader-state.json</code>
+with the book’s notes and highlights, and load again on every browser.
+Offline changes stay in this browser and move to the server when it is
+reachable.</li>
+</ul>
 <h3 id="summary-notebook">Summary notebook</h3>
 <ul>
 <li>The <strong>Summary notebook</strong> tab keeps one summary per
@@ -895,6 +989,10 @@ book.</p>
 <tr>
 <td>Shelves, reading record</td>
 <td>Library side buttons</td>
+</tr>
+<tr>
+<td>Donate letter, author links</td>
+<td>Heart icon in the library and reader toolbars</td>
 </tr>
 <tr>
 <td>Contents, search results, marks, folds, flashcards, vocabulary,
@@ -1222,6 +1320,8 @@ path.</td>
 <ul>
 <li><strong>USER_GUIDE.md</strong> (this file): how to use every
 feature.</li>
+<li><strong>FEATURES_GUIDE.md</strong>: what each feature is, why it
+exists, how to use it and its keyboard shortcuts.</li>
 <li><strong>OVERVIEW.md</strong>: the full technical overview of the
 app.</li>
 <li><strong>CONTRIBUTING.md</strong>: how to set up, change and test the
