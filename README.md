@@ -5,8 +5,9 @@
 Calibre Crawler began as a quick search front-end for Calibre libraries. It is
 now a complete reading and study app: search every book you own, then read
 EPUB, MOBI, AZW3 and PDF in the same place, with highlights, notes, flashcards,
-vocabulary, quotes, translation, read aloud, a speed reader and a quote-card
-maker.
+vocabulary, quotes, translation, read aloud, a speed reader, a quote-card maker,
+mind maps, zettelkasten notes, a reading record, a Read shelf with reading
+dates, 67 app themes and a theme maker.
 
 Everything runs on your own computer. There is no account, no cloud and no
 telemetry. Your Calibre database is only read, never changed.
@@ -14,12 +15,26 @@ telemetry. Your Calibre database is only read, never changed.
 The app lives in [`openCode/calibre-crawler/`](openCode/calibre-crawler/). This
 page is the project README, copied to the repository root so GitHub shows it.
 
+> **Calibre Crawler is not a library manager.** It does not replace
+> [Calibre](https://calibre-ebook.com/). It reads the libraries that Calibre
+> already keeps. If you do not have Calibre yet, install it first and add your
+> books there.
+
+Calibre Crawler is free. You can download it, use it and share it at no cost.
+There is no paid version, no price and no subscription. The pulsing heart
+icon (in the library toolbar and the reader toolbar) opens a short letter from the
+author: it asks for one small act of kindness for someone else, not money.
+
+Need to know what a feature is for, how to use it and which keys to press? See
+the [Feature Guide](openCode/calibre-crawler/Documentation/FEATURES_GUIDE.md).
+
 ![Calibre Crawler — library page](openCode/calibre-crawler/Documentation/screenshots/git/library.png)
 
 ## Contents
 
 - [Screenshots](#screenshots)
 - [Features](#features)
+- [Feature guide](#feature-guide)
 - [Requirements](#requirements)
 - [Quick start](#quick-start)
 - [Project structure](#project-structure)
@@ -40,9 +55,18 @@ Abandoned), shelves, library review, statistics and typo-tolerant search.
 
 ### Covers view — a grid of covers with title, author and progress
 
-Switch between **List**, **Covers** and **Mosaic** in one click. Search,
-filter, sort, shelves and paging work in every view, and a click selects a
-book to show its details.
+Switch between **List**, **Covers**, **Mosaic** and **Spines** in one click.
+Every font the library, reader and quote-card maker use ships inside the app
+(see `Documentation/FONTS.md`) and is cached for offline use. No commercial
+font file is included. You can import your own font files from the library
+Theme maker or the reader's Text settings; they stay in this browser and work
+offline. **Spines** stands books on a shelf, each spine coloured from its own cover
+with clear dark or cream text, and each spine is as thick as its page count
+says (from the file size). The last added book in the main library stands
+face-out with its cover, and so does the newest book in a shelf view. Hover
+a spine to turn it and show its cover. Covers, mosaic tiles and the
+book-information cover look like real books. Search, filter, sort, shelves and paging work in every
+view, and a click selects a book to show its details.
 
 ![Covers view](openCode/calibre-crawler/Documentation/screenshots/git/covers.png)
 
@@ -96,16 +120,42 @@ or WebP.
   found and can be searched alone or all together.
 - **Faceted search.** Title, author, series, tag, publisher, language, format
   and date filters, field words (`author:`, `tag:`, `pub:1960-1980`, …),
-  `+`/`-`, phrases, `OR`, saved searches and recent queries. A small typo in a
-  word of four or more letters is corrected and the search retried.
-- **Views and lists.** List, Covers and Mosaic views; a Reading view; Favorites
-  and To be read shelves; unread marks; **Reading status** (Reading, Complete,
-  Abandoned); and a Continue reading strip.
+  `+`/`-`, phrases, `OR`, saved searches and recent queries. Calibre custom
+  columns (`#edition:3`, `#epubcheck_result:true`) and grouped search terms
+  (`mygroup:value`) work too. A small typo in a word of four or more letters
+  is corrected and the search retried.
+- **Views and lists.** List (1, 2 or 3 columns), Covers, Mosaic and Spines
+  views; a Reading view; **Favorites**, **To be read** and **Read** shelves;
+  unread marks; **Edit metadata** in the book panel (uses Calibre's
+  `calibredb`, works across libraries, suggests values as you type, and embeds
+  the metadata into the EPUB and other book files); data files from the book's
+  Calibre `data` folder (listed and opened from the book panel; **Data folder**
+  opens the folder); **Reading status** (Reading, Complete, Abandoned); and a
+  Continue reading strip.
+- **Read shelf and reading dates.** Press **✓ Read** on a row or **+ Read** in
+  the details panel to mark a book as read. It moves off To be read and Continue
+  reading and joins the **Read** shelf, newest finished first. The details
+  panel has **Started** and **Finished** date pickers; the finish day defaults
+  to today. Press **✓ Read** again to remove it and clear its dates. Shelves
+  and dates live in `shelves.json`, never in Calibre.
 - **Book details.** Cover, metadata, identifiers, description, formats, and
   actions to read in the browser, edit in Calibre, open the folder, or use an
   external viewer.
 - **Review and Statistics.** Metadata gaps, possible duplicates, missing files,
   and totals for the whole library.
+- **Reading record.** The 📊 button shows today and all-time totals, current
+  and longest daily streaks, average daily time, reading speed in words per
+  minute, a 26-week calendar and time per book with merge and delete.
+- **67 app themes and a theme maker.** Light and dark themes grouped as
+  Classic / Light / Dark, with a search box. The theme maker sets colours for
+  each part of the app (Page, Top bar, Main toolbar, Aside, Listing, Book
+  information, Shelves, Footer, Buttons and borders, Highlight and links),
+  previews live, and saves under Custom. **Your fonts** imports TTF, OTF, WOFF
+  or WOFF2 files. A theme can be exported as a Moon+ Reader theme file. Every
+  text and background pair passes a WCAG 4.5:1 contrast check.
+- **Donate button.** A pulsing pink heart icon in the library toolbar and the
+  reader toolbar. It opens the author's kindness letter and links to his
+  Instagram, website and profile.
 - **Open from disk.** Open an EPUB, MOBI, AZW3 or PDF file that is not in a
   Calibre library.
 
@@ -129,7 +179,25 @@ or WebP.
 - **Read aloud.** Edge TTS (online), Kokoro, Piper, Azure TTS and the browser
   voice; sleep timer, pause after each sentence, sentence and paragraph jump
   keys, and a spoken-word highlight that follows the page.
-- **Speed reader.** Spritz-style and Swift-style RSVP with per-book speed.
+- **Speed reader.** Spritz-style and Swift-style RSVP with per-book speed,
+  per-chapter saved place and a words-per-minute calibration test.
+- **Breeze Reading.** Underlines CEFR words above the chosen level in EPUB,
+  MOBI and AZW3 books (B1+ to C2, or IELTS bands) and shows a short meaning on
+  hover. A frequency list covers 60,000+ more words and inflected forms use
+  their base word.
+- **Creative Reading.** With it on, hover a word for about 0.9 seconds to open
+  the dandelion thesaurus popup: up to 10 alternative words as tips, the first
+  definition, a grouped "More words" list and a separate "Opposites" list.
+  Click a tip to copy it. It works offline from the local Open English WordNet
+  data.
+- **Hands-free reading.** Auto-scroll with a cassette bar, auto page turn
+  after an idle time, and a reading session timer with a beep and a toast.
+- **Profiles, palette and keyboard.** Save named reader profiles; run any of
+  25 actions and settings from `Ctrl+Shift+P`; rebind the reader's letter keys
+  in Settings → Keyboard.
+- **Dictionary and WordNet.** The Dictionary panel uses the local WordNet
+  thesaurus first (part of speech, definitions, examples, synonyms and
+  opposites), then the cached dictionary and Wiktionary/Wikipedia cards.
 - **Translate.** A translation band for the page or sentence-by-sentence
   bilingual mode, with a transliteration line.
 - **Command palette.** `Ctrl+Shift+P` opens a search box over actions and
@@ -142,7 +210,15 @@ or WebP.
 ### Study and sharing tools
 
 - **Highlights and notes** in four colours and three styles (highlight,
-  underline, squiggly), with a marks list, search and export.
+  underline, squiggly), with a marks list, search and export. Reading presets
+  (Standard, Study, Fiction, Memoir, Technical, Self-Help, Spiritual) set a
+  label set for each book. With a labeled preset the selection bar has a label
+  picker, saved highlights show a label
+  badge, and the popup changes or clears the label. The Marks list searches
+  labels and filters by label or unlabelled marks. **Edit** beside the preset
+  menu opens a preset editor: make, copy, change and delete your own presets
+  with your own categories, labels, colours and tags. Built-in presets
+  cannot be changed.
 - **Flashcards and vocabulary** with review boxes (Again / Hard / Good),
   due dates, master lists, bulk actions and a study overlay.
 - **Dictionary lookup** with auto-save to Vocabulary and the sentence where
@@ -150,16 +226,33 @@ or WebP.
   searches.
 - **Quotes — “Best things said”.** Save quotes from the book, keep a master
   list across books, generate quote cards with a QR link, and export.
+- **Zettelkasten.** Atomic notes kept across all books. Open the **Z** tab in
+  the side rail, add one idea per note with tags and links, see backlinks and
+  the source book or chapter, and export as Markdown, JSON or CSV.
+- **Mind map.** A Tony Buzan style map of the book or of each chapter in the
+  side panel. Templates give a central topic, coloured tapered curved branches
+  and one keyword per node. Add, drag, edit, delete or reset nodes; pick from
+  34 colour shades. Export one map as PNG or PDF in landscape or portrait, or
+  all maps of the book in one PDF. Maps are saved on the server with the
+  book's notes and highlights.
 - **Summary notebook.** One summary per chapter plus a whole-book summary.
 - **Export.** Markdown, HTML, Text, EPUB, Obsidian, Joplin, Notion, CSV and
   Anki-ready word lists; one-zip backup and restore of your own data.
+
+### Feature guide
+
+The [Feature Guide](openCode/calibre-crawler/Documentation/FEATURES_GUIDE.md) explains every main
+feature in four parts: **what it is**, **why it exists**, **how to use it** and
+its **keyboard shortcuts**. It covers the library page, the reader, study
+tools, extra tools and a full shortcut sheet for both pages.
 
 ### Offline, privacy and extras
 
 - **Offline reading** of opened chapters through the service worker and
   IndexedDB, and an installable PWA with an update prompt.
 - **Moon+ Reader** import of highlights and bookmarks, and optional sync of
-  the reading place and folds.
+  the reading place and folds. A book that opens from Moon+ at start opens
+  in its own window, beside the library page.
 - **HTTPS** with a self-made certificate (`--https`).
 - **No database of its own.** State is plain JSON in the `calibre-crawler`
   folder and in browser storage. Nothing is sent to a third party except the
@@ -169,7 +262,8 @@ or WebP.
 
 - **Python 3** — the app uses only the Python standard library.
 - A modern Chromium-based browser (Chrome, Edge or Brave).
-- An optional Calibre library. You can also open single book files from disk.
+- An optional [Calibre](https://calibre-ebook.com/) library. You can also open
+  single book files from disk.
 - Optional for server read aloud: `pip install edge-tts piper-tts` (or run
   `install-tts.bat` on Windows).
 
@@ -202,7 +296,7 @@ settings and press **Rescan**.
 | `sw.js` | Service worker and offline cache (`CACHE` name) |
 | `vendor/` | Bundled libraries: PDF.js, quote-card maker, QR generator, fonts (about 6 MB) |
 | `tools/` | Checks: `check_help.py`, `check_contrast.py`, `test_sort_paging.js`; `shoot_readme.cjs` refreshes the README screenshots |
-| `Documentation/` | Overview, user guide, build log, checklist, backlog, screenshots |
+| `Documentation/` | Overview, user guide, build log, changelog, screenshots |
 
 ## How it is built
 
@@ -214,7 +308,8 @@ settings and press **Rescan**.
   browser cache; the `CACHE` name is bumped on every HTML, JS or CSS change.
 - **Plain JSON files** hold state (`user/reader-state.json`, `unread.json`,
   `status.json`, `shelves.json`, `searches.json`). Calibre's database is
-  opened read-only.
+  read in read-only mode; metadata edits save through Calibre's own
+  `calibredb` tool.
 - **Small vendored libraries** (MIT or similar): PDF.js, the quote-card maker
   and qrcode-generator, and the reading fonts.
 
@@ -229,15 +324,10 @@ better accessibility.
 
 1. Read [CONTRIBUTING.md](openCode/calibre-crawler/CONTRIBUTING.md) for setup, coding rules and the
    checks every change runs.
-2. Look at [Documentation/PENDING_FEATURES.md](openCode/calibre-crawler/Documentation/PENDING_FEATURES.md)
-   for agreed work, sorted by cost. Items 62–72 are good medium and large
-   projects: reading statistics upgrade, proofread replacement rules, FB2/TXT/CBZ
-   support, vertical CJK text, offline TTS audio and more.
-3. Keep changes focused. Back up the files you edit into `backups/`, bump
-   `CACHE` in `sw.js`, and update the docs: `BUILD_LOG.md`, `CHECKLIST.md`,
-   `PENDING_FEATURES.md`, `OVERVIEW.md` and `USER_GUIDE.md` (rebuild the HTML
-   with pandoc).
-4. Run the checks:
+2. Keep changes focused. Back up the files you edit into `backups/`, bump
+   `CACHE` in `sw.js`, and update the docs: `CHANGELOG.md`, `BUILD_LOG.md`,
+   `OVERVIEW.md` and `USER_GUIDE.md` (rebuild the HTML with pandoc).
+3. Run the checks:
 
    ```bash
    node --check js/reader-main.js
@@ -247,7 +337,7 @@ better accessibility.
    python tools/check_contrast.py
    ```
 
-5. Open a pull request that says what changed and what you tested. Do not
+4. Open a pull request that says what changed and what you tested. Do not
    commit local state (`user/`, `backups/`, `reader-state.json`,
    `unread.json`, `status.json`, `shelves.json`, `searches.json`).
 
@@ -273,18 +363,31 @@ checks, small missing-feature reports with a screenshot, and tests in
 
 ## Documentation
 
+- [Feature Guide](openCode/calibre-crawler/Documentation/FEATURES_GUIDE.md) — what each feature is,
+  why it exists, how to use it and its keyboard shortcuts.
 - [User Guide](openCode/calibre-crawler/Documentation/USER_GUIDE.md) — how to use every feature
   ([HTML version](openCode/calibre-crawler/Documentation/USER_GUIDE.html)).
 - [Overview](openCode/calibre-crawler/Documentation/OVERVIEW.md) — what the app is and how it works
   ([HTML version](openCode/calibre-crawler/Documentation/OVERVIEW.html)).
 - [Contributing](openCode/calibre-crawler/CONTRIBUTING.md) — setup, project map, coding and doc rules.
-- [Pending features](openCode/calibre-crawler/Documentation/PENDING_FEATURES.md) — the backlog.
+- [Changelog](openCode/calibre-crawler/Documentation/CHANGELOG.md) — notable changes by date.
 - [Build log](openCode/calibre-crawler/Documentation/BUILD_LOG.md) — change history by phase.
 
 ## Credits and license
 
-Built by [@hitechpanchal](https://hitechpanchal.github.io/Profile/).
+Built by [@hitechpanchal](https://linktr.ee/hitechpanchal).
 
-Released under the [MIT License](openCode/calibre-crawler/LICENSE). Bundled third-party libraries keep
+**A big thank you to Kovid Goyal** for [Calibre](https://calibre-ebook.com/),
+the free, open-source e-book manager. It has been a gift to readers for many
+years. Calibre Crawler sits on top of Kovid's work and would not exist without
+it.
+
+- Instagram: [@hitechpanchal](https://www.instagram.com/hitechpanchal/)
+- Website: [The Opinionated Owl](https://theopinionatedowl.netlify.app/)
+- Profile: [hitechpanchal.github.io/Profile](https://hitechpanchal.github.io/Profile/)
+
+Calibre Crawler is given away for free. It is released under the
+[MIT License](openCode/calibre-crawler/LICENSE), so you can use, copy, share and change it. Bundled
+third-party libraries keep
 their own licenses: see `vendor/pdfjs/LICENSE`, `vendor/reader-fonts/NOTICE.txt`
 and the license headers in `vendor/quotecard/` (qrcode-generator is MIT).
