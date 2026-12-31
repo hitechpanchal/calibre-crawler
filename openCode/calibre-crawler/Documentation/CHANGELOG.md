@@ -7,6 +7,8 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
 ### Changed
 
+- **Release v1.1.5 packages rebuilt (Phases 360-361).** `releases/calibre-crawler-v1.1.5.zip`, `calibre-crawler-v1.1.5-macos.tar.gz` and `calibre-crawler-v1.1.5-linux.tar.gz` now hold `guide.html` and the Feature Guide build tools `tools/build_guide.py` and `tools/guide_style.html` (313 app files plus `config.example.json` and `SHIP-README.txt`, 315 entries each). `pack_ship.py` has an `EXTRA_FILES` set for these two tools. `releases/v1.1.5.md` and `v1.1.5-mobileread.txt` now list the Feature Guide page and the build tools, the new sizes and the new SHA-256 values. Cache stays `cc-shell-v458`.
+
 - **Collapsible Feature Guide side rail.** The side contents bar is now a tree:
   each part heading has a fold button that hides or shows its sections. All
   parts start collapsed. The open parts are remembered, and a link to a

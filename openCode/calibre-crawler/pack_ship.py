@@ -71,6 +71,9 @@ INCLUDE_FILES |= {"moon_import.py", "tts_reader.py"}
 # ...and these folders, whole. vendor/ is the quote-card maker plus the fonts its
 # cards are drawn in, so every file under it is needed.
 INCLUDE_DIRS = {"vendor", "js", "thesaurus"}
+# Build tools that ship too: the Feature Guide builder and its style. Only
+# these two files go, not the whole tools folder.
+EXTRA_FILES = {"tools/build_guide.py", "tools/guide_style.html"}
 # Never worth shipping even inside an included folder.
 SKIP_DIRS = {"__pycache__", ".freebuff", ".reader-cache"}
 SKIP_SUFFIXES = (".pyc", ".log", ".lnk")
@@ -87,6 +90,8 @@ REQUIRED = (
     "header-text.svg",
     "favicon.svg",
     "cc.ico",
+    "tools/build_guide.py",
+    "tools/guide_style.html",
     "moon_import.py",
     "tts_reader.py",
     "CC.bat",
@@ -335,6 +340,8 @@ def shipped(rel: str) -> bool:
     name = rel.rsplit("/", 1)[-1]
     if name.endswith(SKIP_SUFFIXES):
         return False
+    if rel in EXTRA_FILES:
+        return True
     if "/" not in rel:
         return rel in INCLUDE_FILES
     return rel.split("/", 1)[0] in INCLUDE_DIRS
@@ -351,7 +358,9 @@ def walk_dirs(rel_dir: str) -> list[str]:
         if rel_dir in ("", "."):
             if name in INCLUDE_DIRS:
                 keep.append(name)
-        elif rel_dir.split("/", 1)[0] in INCLUDE_DIRS:
+            elif name == "tools":
+                keep.append(name)
+        elif rel_dir.split("/", 1)[0] in INCLUDE_DIRS or rel_dir == "tools":
             keep.append(name)
     return keep
 
