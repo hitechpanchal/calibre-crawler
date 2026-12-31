@@ -23,7 +23,8 @@ icon (in the library toolbar and the reader toolbar) opens a short letter from t
 author: it asks for one small act of kindness for someone else, not money.
 
 Need to know what a feature is for, how to use it and which keys to press? See
-the [Feature Guide](Documentation/FEATURES_GUIDE.md).
+the [Feature Guide](Documentation/FEATURES_GUIDE.md), or press the book icon
+in the library or reader toolbar.
 
 ![Calibre Crawler — library page](Documentation/screenshots/git/library.png)
 
@@ -241,7 +242,8 @@ or WebP.
 The [Feature Guide](Documentation/FEATURES_GUIDE.md) explains every main
 feature in four parts: **what it is**, **why it exists**, **how to use it** and
 its **keyboard shortcuts**. It covers the library page, the reader, study
-tools, extra tools and a full shortcut sheet for both pages.
+tools, extra tools and a full shortcut sheet for both pages. The guide
+page uses your app theme and has a foldable side contents bar.
 
 ### Offline, privacy and extras
 

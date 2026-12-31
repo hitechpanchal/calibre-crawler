@@ -1,0 +1,154 @@
+/* Calibre Crawler Feature Guide page. CSS only: tools/build_guide.py wraps
+   it in a <style> tag and fills the theme marker below with the app theme
+   blocks taken from index.html. Colours come from the app theme tokens
+   (--bg, --panel, --text, --link and so on), so the guide follows the theme
+   chosen in the app. The layout follows the reader Help overlay: a grouped
+   side nav on the left, a sticky header bar, serif section headings, small
+   uppercase labels, key-like code chips and line-only shortcut tables. */
+:root{
+  --gnav-w:264px;
+  --ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+  /* Light fallback before the app theme is known. */
+  --bg:#EAEDED; --panel:#FFFFFF; --panel2:#F7F8F8; --line:#D5D9D9;
+  --text:#0F1111; --muted:#565959; --dim:#6a6a6a; --link:#007185;
+  --accent:#FF9900; --accent-soft:#FFF3E0; --accent-line:#F2C078;
+  --hover:#F2F4F4; --sel:#FFF8E5; --sel-line:#F0C37A;
+  --shadow:0 1px 4px rgba(15,17,17,.14);
+  --aside-bg:var(--panel); --aside-text:var(--text); --aside-dim:var(--dim);
+}
+/*__APP_THEMES__*/
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;background:var(--bg)}
+body{margin:0;padding:0;max-width:none;min-height:100vh;
+  font:13.5px/1.62 var(--ui);color:var(--text);background:var(--bg);
+  overflow-wrap:break-word;-webkit-text-size-adjust:100%}
+.glayout{display:flex;align-items:flex-start;min-height:100vh;background:var(--bg)}
+
+/* Side contents bar, same pattern as the Help overlay nav. */
+.gnav{position:sticky;top:0;flex:0 0 var(--gnav-w);width:var(--gnav-w);height:100vh;
+  overflow-y:auto;padding:0 10px 28px;background:var(--aside-bg);color:var(--aside-text);
+  border-right:1px solid var(--line);scrollbar-width:thin}
+.gnavtitle{font:700 10px/1 var(--ui);letter-spacing:.09em;text-transform:uppercase;
+  color:var(--aside-dim);padding:18px 8px 10px;border-bottom:1px solid var(--line)}
+.gnav nav{display:flex;flex-direction:column;padding-top:2px}
+.gnav a{text-decoration:none;border-radius:6px}
+/* Each part group folds: a toggle button (app accent colours) plus its label. */
+.gngroup{margin-top:14px}
+.gnhead{display:flex;align-items:center;gap:2px;margin:0 0 3px}
+.gntoggle{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;
+  width:22px;height:22px;padding:0;border:0;border-radius:5px;background:none;
+  color:var(--aside-dim);font:700 12px/1 var(--ui);cursor:pointer}
+.gntoggle span{display:inline-block;transition:transform .15s ease}
+.gntoggle[aria-expanded="false"] span{transform:rotate(-90deg)}
+.gntoggle:hover{background:var(--hover);color:var(--accent)}
+.gntoggle:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.gnav a.lvl1{flex:1 1 auto;min-width:0;display:block;padding:3px 4px;border-radius:5px;
+  font:700 10px/1.4 var(--ui);letter-spacing:.09em;text-transform:uppercase;
+  color:var(--aside-dim)}
+.gnav a.lvl1:hover{background:var(--hover);color:var(--accent)}
+.gnav a.lvl1.active{color:var(--link)}
+.gnsubs{padding-bottom:2px}
+.gngroup.collapsed .gnsubs{display:none}
+.gnav a.lvl2{display:block;padding:5px 8px;font:12.5px/1.45 var(--ui);
+  color:var(--aside-text)}
+.gnav a.lvl2:hover{background:var(--panel2);color:var(--accent)}
+.gnav a.lvl2.active{background:var(--accent-soft);color:var(--text);font-weight:600}
+.gnav a:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+
+/* Main column: sticky title bar like the Help header, panel body. */
+.gcol{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+  background:var(--panel);min-height:100vh}
+.ghead{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:14px;
+  min-height:52px;padding:8px 28px;background:var(--panel);
+  border-bottom:1px solid var(--line)}
+.gheadtitle{font:600 17px/1.25 var(--serif);color:var(--text)}
+.gheadhint{margin-left:auto;font:12px/1.4 var(--ui);color:var(--dim);text-align:right}
+.gmain{width:100%;max-width:900px;margin:0 auto;padding:8px 28px 84px;
+  font:13.5px/1.62 var(--ui);color:var(--text)}
+
+/* Headings and text, as in the Help body. */
+.gmain h2{font:600 20px/1.25 var(--serif);color:var(--text);margin:34px 0 10px;
+  padding-top:20px;border-top:1px solid var(--line);scroll-margin-top:64px}
+.gmain h3{font:600 16px/1.3 var(--serif);color:var(--text);margin:22px 0 6px;
+  padding-top:16px;border-top:1px solid var(--line);scroll-margin-top:64px}
+.gmain h2+h3{margin-top:8px;padding-top:0;border-top:0}
+.gmain h4{font:700 11px/1.8 var(--ui);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--dim);margin:12px 0 4px}
+.gmain p{margin:0 0 8px}
+.gmain ul,.gmain ol{margin:0 0 10px;padding-left:20px}
+.gmain li{margin:0 0 5px}
+.gmain li>ul,.gmain li>ol{margin-top:4px;margin-bottom:0}
+.gmain b,.gmain strong{font-weight:600;color:var(--text)}
+.gmain p>strong.lead:first-child{font:700 11px/1.8 var(--ui);letter-spacing:.08em;
+  text-transform:uppercase;color:var(--dim);margin-right:4px}
+.gmain a{color:var(--link)}
+.gmain hr{display:none}
+.gmain img,.gmain svg{max-width:100%}
+.gmain span.smallcaps{font-variant:small-caps}
+.gmain div.columns{display:flex;gap:1.5em}
+.gmain div.column{flex:auto;overflow-x:auto}
+.gmain div.hanging-indent{margin-left:1.5em;text-indent:-1.5em}
+
+/* Inline code looks like the Help key chips; code blocks stay plain. */
+.gmain code{font:600 11.5px/1.5 ui-monospace,Consolas,"Courier New",monospace;
+  background:var(--panel2);color:var(--text);border:1px solid var(--line);
+  border-bottom-width:2px;border-radius:5px;padding:1px 6px;
+  white-space:pre-wrap;overflow-wrap:anywhere;hyphens:manual}
+.gmain pre{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  padding:12px 14px;overflow:auto;margin:1em 0}
+.gmain pre code{background:none;border:0;border-radius:0;padding:0;
+  font:400 12.5px/1.5 ui-monospace,Consolas,"Courier New",monospace;white-space:pre}
+.gmain blockquote{margin:12px 0;padding:8px 14px;border-left:3px solid var(--accent);
+  background:var(--panel2);border-radius:0 8px 8px 0}
+.gmain blockquote p{color:var(--muted);margin:0}
+
+/* Shortcut tables, like the Help key tables: row lines only. */
+.gmain table{width:100%;border-collapse:collapse;margin:4px 0 14px;
+  font:12.5px/1.5 var(--ui)}
+.gmain th{font:700 10px/1.4 var(--ui);letter-spacing:.08em;text-transform:uppercase;
+  color:var(--dim);text-align:left;padding:4px 12px 6px 0;
+  border-bottom:1px solid var(--line)}
+.gmain td{padding:5px 12px 5px 0;vertical-align:top;color:var(--text);
+  border-bottom:1px solid var(--line)}
+.gmain td+td{color:var(--muted)}
+.gmain td:first-child{width:42%}
+.gmain tr:last-child td{border-bottom:none}
+
+/* Opening note card. */
+.gintro{margin:16px 0 6px;padding:12px 16px;background:var(--panel2);
+  border:1px solid var(--line);border-left:3px solid var(--accent);
+  border-radius:0 10px 10px 0}
+.gintro p{margin:0 0 8px}
+.gintro ul{margin:0 0 8px;padding-left:18px}
+.gintro p:last-child,.gintro ul:last-child{margin-bottom:0}
+
+.gmenubtn{display:none}
+@media (max-width:900px){
+  .glayout{display:block}
+  .gmenubtn{display:inline-flex;align-items:center;gap:8px;position:fixed;top:10px;left:10px;
+    z-index:30;padding:8px 13px;border:1px solid var(--line);border-radius:999px;
+    background:var(--panel);color:var(--text);font:600 13.5px var(--ui);
+    box-shadow:var(--shadow);cursor:pointer}
+  .gnav{position:fixed;top:0;left:0;bottom:0;z-index:25;width:min(310px,86vw);
+    height:auto;transform:translateX(-102%);transition:transform .18s ease;
+    box-shadow:0 0 24px rgba(0,0,0,.28)}
+  body.gnavopen .gnav{transform:none}
+  .ghead{padding:8px 16px 8px 124px}
+  .gheadhint{display:none}
+  .gmain{padding:8px 18px 70px}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .gnav,.gntoggle span{transition:none}
+}
+@media print{
+  .gnav,.gmenubtn{display:none!important}
+  .glayout{display:block}
+  .ghead{position:static}
+  .gcol{min-height:0}
+  .gmain{max-width:none;padding:0}
+  html,body{background:#fff;color:#000}
+  .gmain p,.gmain li,.gmain td,.gmain th{color:#000}
+  .gmain a{color:#000}
+}

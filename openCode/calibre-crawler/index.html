@@ -284,7 +284,7 @@
   .hbtn svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8;
     stroke-linecap:round;stroke-linejoin:round;flex:0 0 auto}
   /* Donate: an icon-only pink heart that beats like a pulse. */
-  #donateBtn{width:34px;padding:0;border-radius:50%}
+  #donateBtn,#guideBtn{width:34px;padding:0;border-radius:50%}
   #donateBtn svg{width:17px;height:17px;fill:#ff4d6d;stroke:none;transform-origin:center;
     animation:heartPulse 1.6s ease-in-out infinite}
   @keyframes heartPulse{0%,100%{transform:scale(1)}14%{transform:scale(1.22)}
@@ -1387,6 +1387,11 @@
         Check for updates</button>
     </div>
   </div>
+  <a class="hbtn" id="guideBtn" href="/guide" target="_blank" rel="noopener"
+     title="Feature Guide — what every feature is for, how to use it and its keys"
+     aria-label="Feature Guide">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/></svg>
+  </a>
   <button class="hbtn" id="donateBtn" title="Donate — a small kindness request"
           aria-label="Donate" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.2-4.4-9.3-8.5C1 8.6 3.1 5 6.6 5c2 0 3.7 1.1 4.7 2.8l.7 1.2.7-1.2C13.7 6.1 15.4 5 17.4 5 20.9 5 23 8.6 21.3 12c-2.1 4.1-9.3 8.5-9.3 8.5z"/></svg>

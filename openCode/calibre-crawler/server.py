@@ -3679,6 +3679,11 @@ class Handler(BaseHTTPRequestHandler):
             if not page.is_file():
                 return self._error(404, "reader page missing")
             return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
+        if path in ("/guide", "/guide.html"):
+            page = HERE / "guide.html"
+            if not page.is_file():
+                return self._error(404, "guide page missing")
+            return self._send(200, page.read_bytes(), "text/html; charset=utf-8")
         if path == "/api/metadata/status":
             libs = active_libraries()
             return self._json(metadata_status(libs[0]["path"] if libs else str(HERE)))

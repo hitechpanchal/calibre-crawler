@@ -164,6 +164,16 @@ instead of paying. The panel also links to the
 author's Instagram, website and profile page; each link opens in a new tab.
 Press **Close**, click outside the panel, or press `Esc` to close it.
 
+### Feature Guide button
+
+The **Feature Guide** button is a book icon in the library toolbar and the
+reader toolbar. It opens the full guide to every feature in a new browser
+tab. The guide tells what each feature is, why it exists, how to use it and
+its keys. The `?` Help panels hold the short lists. The guide page uses
+your app theme and has a side contents bar. Each part of the bar folds:
+press the fold button to open a part. All parts start closed. The page
+marks the section you are reading.
+
 ### More menu
 
 - **Library settings**: add or remove library roots, choose external viewers,

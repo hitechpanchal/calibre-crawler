@@ -289,7 +289,18 @@ goals here are:
 - **Feature guide.** `Documentation/FEATURES_GUIDE.md` explains every main
   feature with four parts: what it is, why it exists, how to use it and its
   keyboard shortcuts. It covers the library page, the reader, study tools,
-  the extras and a full shortcut sheet.
+  the extras and a full shortcut sheet. A book icon in the library toolbar
+  and the reader toolbar opens the guide page (`/guide`, built from the same
+  Markdown to `guide.html`) in a new tab. The server route `/guide` serves
+  `guide.html`, and the service worker keeps it offline. `tools/build_guide.py`
+  builds `guide.html`: it copies the app theme blocks from `index.html` and
+  adds a sticky side contents bar built from the guide headings, and shapes
+  the page like the reader Help overlay: grouped side nav, sticky title bar,
+  serif section headings with line separators, uppercase What / Why / How /
+  Shortcuts labels, key-like code chips and line-only shortcut tables. The
+  page follows the app theme (including a custom theme) and marks the current
+  section as you scroll. The side contents bar is a tree of parts; each part
+  folds, all parts start closed, and the open parts are remembered.
 - **Marks and notes search.** The More menu has a Notes view that searches
   the quotes and notes written in every book at once and links each hit to
   its book (the server resolves titles across libraries).

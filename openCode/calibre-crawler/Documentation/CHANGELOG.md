@@ -3,6 +3,27 @@
 All notable features of Calibre Crawler, newest first. The full build history
 is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
 
+## 2026-12-31
+
+### Changed
+
+- **Collapsible Feature Guide side rail.** The side contents bar is now a tree:
+  each part heading has a fold button that hides or shows its sections. All
+  parts start collapsed. The open parts are remembered, and a link to a
+  section opens the part that holds it. The fold button, part labels and the
+  current row use the app theme colours. The guide text, the User Guide, the
+  overview, both READMEs and the reader Help now describe the foldable bar.
+  Cache bumped `cc-shell-v456` -> `cc-shell-v457` -> `cc-shell-v458`.
+
+### Fixed
+
+- **Feature Guide side bar highlight.** The side contents bar now marks the
+  current section on scroll, and also marks the part group above it. The
+  scroll check now runs on a timer when the browser pauses paint frames in a
+  background tab, and on resize, hash change and page load. Changing the app
+  theme (light, dark or a custom theme) updates the guide at once. Cache
+  bumped `cc-shell-v454` -> `cc-shell-v455`.
+
 ## 2026-12-30
 
 ### Added
@@ -35,6 +56,35 @@ is in `BUILD_LOG.md`. The raw feature requests are in `features.txt`.
   its `SHIP-README.txt` names the Read shelf, read dates and the Donate
   button. Root `README.md` synced with the project README, so the GitHub main
   page shows the new text.
+- **Feature Guide button in the toolbars (Phase 357).** A book icon in the
+  library toolbar and the reader toolbar opens the Feature Guide in a new
+  tab. The server route `/guide` serves `guide.html`, built from
+  `Documentation/FEATURES_GUIDE.md` with `tools/guide_style.html` and the
+  same light/dark look. `/guide` joins the offline shell; cache bumped
+  `cc-shell-v450` -> `cc-shell-v451`. `guide.html` ships in the packages
+  (`pack_ship.py`). Section 3.5 gives the full Zettelkasten step list: the
+  `+ Zettel` dialog, tags, links, backlinks, source book and chapter, edit
+  and delete, export formats and dialog keys.
+- **Feature Guide theme and side contents bar.** The guide page now uses the
+  app theme you selected (all built-in themes and your custom theme) and has a
+  sticky side contents bar with every section. Click a heading to jump there;
+  the current section is marked while you scroll. On a narrow screen a
+  **Contents** button opens the bar. `tools/build_guide.py` builds
+  `guide.html` from `Documentation/FEATURES_GUIDE.md` and the theme blocks in
+  `index.html`. Cache bumped `cc-shell-v451` -> `cc-shell-v452`.
+- **Feature Guide layout matches the reader Help.** The guide page now uses the
+  same format as the in-app Help overlay: a grouped side nav with small
+  uppercase group labels and the active section in an accent box, a sticky
+  title bar, serif headings with line separators, uppercase labels for What /
+  Why / How / Shortcuts, key-like code chips and line-only shortcut tables.
+  The opening text is in a note card. The app theme and side bar stay. Cache
+  bumped `cc-shell-v452` -> `cc-shell-v453`.
+- **Feature Guide page fix.** `tools/build_guide.py` copied two JavaScript
+  template lines from `index.html` as if they were theme CSS. Their braces
+  stopped the browser from reading the guide layout CSS, so the page showed
+  as plain text. The copy now takes only real theme blocks. The guide shows
+  the Help-style layout, the app theme and the side bar on wide and narrow
+  screens. Cache bumped `cc-shell-v453` -> `cc-shell-v454`.
 
 ## 2026-12-29
 

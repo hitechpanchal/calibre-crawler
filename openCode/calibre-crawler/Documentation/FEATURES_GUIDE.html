@@ -196,7 +196,9 @@ it.</li>
 </ul>
 <p>The guide covers the library page first, then the reader, then study
 tools, then the extras. A full shortcut sheet is at the end. The in-app
-<code>?</code> Help holds the same keys.</p>
+<code>?</code> Help holds the same keys. To open this guide from the
+app, press the book icon in the library toolbar or the reader
+toolbar.</p>
 <hr />
 <h2 id="part-1-library-page">Part 1 — Library page (<code>/</code>)</h2>
 <h3 id="search-and-faceted-filters">1.1 Search and faceted filters</h3>
@@ -651,6 +653,29 @@ the author’s profile in a new tab.</li>
 </tr>
 </tbody>
 </table>
+<h3 id="feature-guide-button">1.13 Feature Guide button</h3>
+<p><strong>What it is.</strong> A book icon in the library toolbar and
+the reader toolbar. It opens this guide in a new browser tab.</p>
+<p><strong>Why it exists.</strong> The <code>?</code> Help panels give a
+short list. The Feature Guide explains each feature in full: what it is,
+why it exists, how to use it and its keys.</p>
+<p><strong>How to use it.</strong></p>
+<ol type="1">
+<li>Press the book icon in the library toolbar, or in the reader
+toolbar.</li>
+<li>The guide opens in a new tab, so the book stays open behind it.</li>
+<li>Close the tab to return to the app.</li>
+</ol>
+<p>The page uses the app theme you selected, including your own custom
+theme. It has a side contents bar on the left. The bar is a tree: each
+part heading has a fold button that hides or shows its sections. All
+parts start collapsed. Press a part’s fold button to open it; the open
+parts are kept for your next visit. Click a heading to jump to that
+section. The bar marks the section you are reading and its part, and a
+link to a section opens the part that holds it. On a narrow screen,
+press <strong>Contents</strong> at the top left to open the bar. It
+works offline too.</p>
+<p><strong>Shortcuts.</strong> None. Use the button.</p>
 <hr />
 <h2 id="part-2-reader-reader">Part 2 — Reader
 (<code>/reader</code>)</h2>
@@ -1370,21 +1395,55 @@ summary. Click the result to open that chapter.</li>
 </ol>
 <p><strong>Shortcuts.</strong> None. Use the buttons.</p>
 <h3 id="zettelkasten-notes">3.5 Zettelkasten notes</h3>
-<p><strong>What it is.</strong> Atomic notes across all books, with
-tags, links, backlinks and a link to the source book and chapter.</p>
+<p><strong>What it is.</strong> Atomic notes kept across all books. Each
+note has its own id, a title, a body, tags and links to other notes. The
+card list shows the newest note first, the backlinks of each note, and
+the source book and chapter.</p>
 <p><strong>Why it exists.</strong> An idea often connects to ideas from
 other books. The Zettelkasten keeps ideas apart from single books, so
-links between them become visible.</p>
+links between them become visible. One idea per note also makes the idea
+easy to find and to reuse.</p>
 <p><strong>How to use it.</strong></p>
 <ol type="1">
-<li>Click the <strong>Z</strong> icon in the side panel rail.</li>
-<li>Press <strong>Add</strong> and write a title, body, tags and links
-to other notes.</li>
-<li>Open a note to see its backlinks and its source book or
-chapter.</li>
-<li>Export the whole box as Markdown, JSON or CSV.</li>
+<li>Open a book in the reader. Click the <strong>Z</strong> icon in the
+side panel rail. The icon shows the note count, such as
+<code>(12)</code>.</li>
+<li>Press <strong>+ Zettel</strong>. The dialog shows the current book
+and chapter. Write a title, the text, tags (space separated) and links
+to other note ids (space separated). A new note keeps this source book
+and chapter.</li>
+<li>Press <strong>Save zettel</strong>. A note needs a title or some
+text. Each new note gets its own id. The card shows the id, body, tags
+as <code>#tag</code>, links as <code>[[id]]</code>, backlinks (notes
+that link to this note) and the source book and chapter.</li>
+<li>Press <strong>Edit</strong> or <strong>Delete</strong> on a card to
+change or remove a note. Delete asks first.</li>
+<li>Use the <strong>Export zettels</strong> row to export the whole box
+as <strong>Markdown</strong>, <strong>JSON</strong> or
+<strong>CSV</strong>. The export includes notes from every book.</li>
 </ol>
-<p><strong>Shortcuts.</strong> None. Use the Z tab.</p>
+<p>Notes save on the server, so every browser sees the same box. A full
+backup in Settings → <strong>Your data</strong> also keeps the
+Zettelkasten.</p>
+<p><strong>Shortcuts.</strong></p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Ctrl + Enter</code></td>
+<td>Save the open zettel dialog</td>
+</tr>
+<tr>
+<td><code>Esc</code></td>
+<td>Close the zettel dialog without saving</td>
+</tr>
+</tbody>
+</table>
 <h3 id="mind-map">3.6 Mind map</h3>
 <p><strong>What it is.</strong> A Tony Buzan style mind map of the whole
 book or of each chapter. It has curved, tapered, coloured branches, a

@@ -45,6 +45,7 @@ INCLUDE_FILES = {
     "reader.py",
     "reader.html",
     "index.html",
+    "guide.html",
     "notebook.html",
     "header-text.svg",
     "favicon.svg",
@@ -81,6 +82,7 @@ REQUIRED = (
     "reader.py",
     "reader.html",
     "index.html",
+    "guide.html",
     "notebook.html",
     "header-text.svg",
     "favicon.svg",
@@ -189,6 +191,8 @@ Library page:
 - Import your own fonts (TTF, OTF, WOFF, WOFF2) in the Theme maker and the
   reader. All shipped and imported fonts work offline.
 - "Check for updates" compares this copy with GitHub only when pressed.
+- Book icon: Feature Guide. Opens the full guide to every feature, how to
+  use it and its keys in a new tab.
 - Settings menu: export or import all your data as one zip file.
 
 Reader page:
@@ -228,6 +232,7 @@ Reader page:
   with categories, labels, filters, exports and a custom preset editor.
 - Zettelkasten notes across all books, with tags, links, backlinks and
   export to Markdown, JSON or CSV.
+- Book icon: Feature Guide in a new tab.
 - Profiles, per-book settings, side panel on left or right, themes and
   custom reader themes, Moon+ Reader sync, keyboard shortcuts and Help.
 - Offline reading: opened chapters, the manifest and the stylesheet are

@@ -10695,6 +10695,8 @@
         e.preventDefault(); first.focus();
       }
     });
+    const guideBtn = $("guidebtn");
+    if (guideBtn) guideBtn.addEventListener("click", () => window.open("/guide", "_blank", "noopener"));
     const donateBtn = $("donatebtn"), donateDlg = $("donatedlg"), donateClose = $("donateclose");
     let donateOpener = null;
     function openDonate() {

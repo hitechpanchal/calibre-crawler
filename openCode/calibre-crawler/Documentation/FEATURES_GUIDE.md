@@ -10,7 +10,8 @@ the same four parts:
 
 The guide covers the library page first, then the reader, then study tools,
 then the extras. A full shortcut sheet is at the end. The in-app `?` Help
-holds the same keys.
+holds the same keys. To open this guide from the app, press the book icon
+in the library toolbar or the reader toolbar.
 
 ---
 
@@ -359,6 +360,25 @@ payment.
 | Key | Action |
 |-----|--------|
 | `Esc` | Close the Donate panel |
+
+### 1.13 Feature Guide button
+
+**What it is.** A book icon in the library toolbar and the reader toolbar.
+It opens this guide in a new browser tab.
+
+**Why it exists.** The `?` Help panels give a short list. The Feature Guide
+explains each feature in full: what it is, why it exists, how to use it and
+its keys.
+
+**How to use it.**
+
+1. Press the book icon in the library toolbar, or in the reader toolbar.
+2. The guide opens in a new tab, so the book stays open behind it.
+3. Close the tab to return to the app.
+
+The page uses the app theme you selected, including your own custom theme. It has a side contents bar on the left. The bar is a tree: each part heading has a fold button that hides or shows its sections. All parts start collapsed. Press a part's fold button to open it; the open parts are kept for your next visit. Click a heading to jump to that section. The bar marks the section you are reading and its part, and a link to a section opens the part that holds it. On a narrow screen, press **Contents** at the top left to open the bar. It works offline too.
+
+**Shortcuts.** None. Use the button.
 
 ---
 
@@ -839,21 +859,41 @@ to remember and to find again.
 
 ### 3.5 Zettelkasten notes
 
-**What it is.** Atomic notes across all books, with tags, links, backlinks
-and a link to the source book and chapter.
+**What it is.** Atomic notes kept across all books. Each note has its own
+id, a title, a body, tags and links to other notes. The card list shows the
+newest note first, the backlinks of each note, and the source book and
+chapter.
 
 **Why it exists.** An idea often connects to ideas from other books. The
 Zettelkasten keeps ideas apart from single books, so links between them
-become visible.
+become visible. One idea per note also makes the idea easy to find and to
+reuse.
 
 **How to use it.**
 
-1. Click the **Z** icon in the side panel rail.
-2. Press **Add** and write a title, body, tags and links to other notes.
-3. Open a note to see its backlinks and its source book or chapter.
-4. Export the whole box as Markdown, JSON or CSV.
+1. Open a book in the reader. Click the **Z** icon in the side panel rail.
+   The icon shows the note count, such as `(12)`.
+2. Press **+ Zettel**. The dialog shows the current book and chapter. Write
+   a title, the text, tags (space separated) and links to other note ids
+   (space separated). A new note keeps this source book and chapter.
+3. Press **Save zettel**. A note needs a title or some text. Each new note
+   gets its own id. The card shows the id, body, tags as `#tag`, links as
+   `[[id]]`, backlinks (notes that link to this note) and the source book
+   and chapter.
+4. Press **Edit** or **Delete** on a card to change or remove a note.
+   Delete asks first.
+5. Use the **Export zettels** row to export the whole box as **Markdown**,
+   **JSON** or **CSV**. The export includes notes from every book.
 
-**Shortcuts.** None. Use the Z tab.
+Notes save on the server, so every browser sees the same box. A full backup
+in Settings → **Your data** also keeps the Zettelkasten.
+
+**Shortcuts.**
+
+| Key | Action |
+|-----|--------|
+| `Ctrl + Enter` | Save the open zettel dialog |
+| `Esc` | Close the zettel dialog without saving |
 
 ### 3.6 Mind map
 
