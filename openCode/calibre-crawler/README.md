@@ -1,6 +1,6 @@
 # Calibre Crawler
 
-**A local, private library and reading app for your Calibre books.**
+**A fast, distraction-free browser companion that sits on top of your Calibre library.**
 
 Calibre Crawler began as a quick search front-end for Calibre libraries. It is
 now a complete reading and study app: search every book you own, then read
